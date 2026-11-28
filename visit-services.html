@@ -35,4 +35,5 @@ box.append(card);}}
 async function start(){try{const {data,error}=await db.auth.getUser();if(error||!data.user)throw Error();userId=data.user.id;const r=await db.from('profiles').select('role,approval_status').eq('id',userId).maybeSingle();if(r.error||r.data?.approval_status!=='approved')throw Error();role=r.data.role;const links={patient:'patients.html',doctor:'doctor.html',medical_center:'medical-center.html',admin:'admin.html',representative:'representatives.html',home_provider:'home-provider.html'};$('back').href=links[role]??'index.html';$('account').textContent='اختر الخدمة المطلوبة.';const actions=['support_list','support_create','visit_notifications'];if(role==='patient')actions.push('queue_my','nearby','visit_reminders');if(['doctor','medical_center'].includes(role))actions.push('queue_bookings','queue_provider');if(role==='admin')actions.push('geo_providers');for(const a of actions)$('menu').append(button(titles[a],()=>choose(a)));}catch{$('account').textContent='يرجى تسجيل الدخول إلى بوابتك بحساب فعال أولاً.';}}
 db.auth.onAuthStateChange((event,session)=>{if(userId&&(!session||session.user.id!==userId)){location.reload();}});
 start();
-</script></body></html>
+</script><script src="./bell.js" defer></script>
+</body></html>

@@ -16,3 +16,6 @@ verify_jwt = false
 verify_jwt = false
 [functions."patient-api-v1"]
 verify_jwt = true
+
+[functions.balsam-push]
+verify_jwt = false

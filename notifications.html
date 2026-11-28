@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>التنبيهات | بلسم</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5fbfc;color:#173e48;font:16px/1.6 system-ui}main{max-width:44rem;margin:auto;padding:1.2rem}a{color:#086e72}button{font:inherit;color:white;background:#087578;border:0;border-radius:.6rem;padding:.5rem .9rem;cursor:pointer}button:disabled{opacity:.55}article{padding:1rem;border:1px solid #cde4e4;border-radius:.8rem;margin:.7rem 0;background:white}article p{margin:.4rem 0}time{font-size:.85rem}button[hidden]{display:none}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+</head>
+<body><main><a href="./index.html">بوابات بلسم</a><h1>التنبيهات</h1>
+<section id="account" hidden><button id="phone" disabled>تفعيل إشعارات الهاتف</button>
+<p id="device" role="status"></p></section>
+<p id="status" role="status"></p><div id="list"></div><button id="more" hidden>عرض المزيد</button>
+</main><script src="./inbox.js"></script></body></html>
