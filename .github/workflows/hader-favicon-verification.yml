@@ -1,0 +1,59 @@
+name: HADER live favicon and console verification
+on:
+  push:
+    branches: ['test/hader-cloudflare-20261129']
+    paths: ['.github/workflows/hader-favicon-verification.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Verify all live production pages
+        run: |
+          node <<'JS'
+          const { chromium } = require('playwright');
+          const base='https://iivestro.github.io/-/';
+          const files=['admin-doctor-photos.html','admin-representatives.html','admin.html','doctor.html','emergency-chat.html','emergency.html','home-admin.html','home-provider.html','home-services.html','index.html','medical-center.html','notifications.html','patients.html','representative.html','representatives.html','visit-services.html'];
+          (async()=>{
+            let ready=false;
+            for(let i=0;i<24;i++){
+              const r=await fetch(base+'?verify=564c775-'+i,{cache:'no-store'});
+              if(r.ok && (await r.text()).includes('rel="icon" type="image/png" sizes="192x192"')) {ready=true;break;}
+              await new Promise(r=>setTimeout(r,10000));
+            }
+            if(!ready) throw Error('Production update not visible yet');
+            const browser=await chromium.launch({headless:true});
+            let passed=0;
+            for(const file of files){
+              const context=await browser.newContext({serviceWorkers:'block'});
+              const page=await context.newPage();
+              const errs=new Set();
+              page.on('pageerror',e=>errs.add('JS '+e.message.slice(0,150)));
+              page.on('console',m=>{if(m.type()==='error')errs.add('Console '+m.text().slice(0,150));});
+              page.on('response',r=>{if(r.status()>=400 && r.url().startsWith('https://iivestro.github.io/'))errs.add('HTTP '+r.status()+' '+new URL(r.url()).pathname);});
+              const cdp=await context.newCDPSession(page);
+              await cdp.send('Log.enable');
+              cdp.on('Log.entryAdded',({entry})=>{if(entry.level==='error')errs.add('Browser '+(entry.url?new URL(entry.url).pathname:entry.text.slice(0,100)));});
+              try{
+                const response=await page.goto(base+(file==='index.html'?'':file),{waitUntil:'load',timeout:30000});
+                const href=await page.locator('link[rel="icon"]').getAttribute('href',{timeout:3000});
+                const icon=new URL(href,page.url()).href;
+                const image=await context.request.get(icon);
+                await page.waitForTimeout(750);
+                const ok=response.status()===200 && image.status()===200 && image.headers()['content-type'].includes('image/png') && errs.size===0;
+                if(ok)passed++;
+                console.log(JSON.stringify({file,ok,status:response.status(),icon_status:image.status(),console_errors:[...errs]}));
+              }catch(e){console.log(JSON.stringify({file,ok:false,error:e.message.slice(0,250)}));}
+              await context.close();
+            }
+            await browser.close();
+            console.log('PASSED '+passed+'/'+files.length);
+            if(passed!==files.length)process.exitCode=1;
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
+          JS
