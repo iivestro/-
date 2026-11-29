@@ -7,7 +7,9 @@
 </style><link rel="stylesheet" href="balsam-demo/balsam-theme.css?v=20261126-balsam">
 <link rel="stylesheet" href="./visual/atelier.css?v=1">
 <link rel="stylesheet" href="./visual/hader-unified.css?v=3">
-<link rel="stylesheet" href="./visual/hader-patient.css?v=1"></head><body class="hader-subpage"><header><strong>حاضر | HADER</strong><a id="back" href="index.html">العودة إلى البوابة</a></header><main><div class="hero"><h1>خدمات حاضر</h1><p>الدعم الفني، الدور الإلكتروني، أقرب الأطباء والمراكز، وتذكير المواعيد.</p></div><section><p id="account" role="status">جارٍ التحقق من الحساب…</p><div id="menu"></div></section><section id="panel" hidden><h2 id="heading"></h2><p class="muted" id="description"></p><form id="form"></form><div id="results"></div><p id="notice" role="status" aria-live="polite"></p></section></main>
+<link rel="stylesheet" href="./visual/hader-patient.css?v=1">
+<link rel="stylesheet" href="./visual/hader-clinical.css?v=1">
+</head><body class="hader-subpage"><header><strong>حاضر | HADER</strong><a id="back" href="index.html">العودة إلى البوابة</a></header><main><div class="hero"><h1>خدمات حاضر</h1><p>الدعم الفني، الدور الإلكتروني، أقرب الأطباء والمراكز، وتذكير المواعيد.</p></div><section><p id="account" role="status">جارٍ التحقق من الحساب…</p><div id="menu"></div></section><section id="panel" hidden><h2 id="heading"></h2><p class="muted" id="description"></p><form id="form"></form><div id="results"></div><p id="notice" role="status" aria-live="polite"></p></section></main>
 <script>
 'use strict';
 const db=window.supabase.createClient('https://oejkeqlqkwdfropylxsv.supabase.co','sb_publishable_Ue8nsJFsLpDLFUgSTB24cw_rckeqWag');
@@ -40,5 +42,5 @@ async function start(){try{const {data,error}=await db.auth.getUser();if(error||
 db.auth.onAuthStateChange((event,session)=>{if(userId&&(!session||session.user.id!==userId)){location.reload();}});
 start();
 </script><script src="./bell.js" defer></script>
-<script src="./visual/hader-role-nav.js?v=3" defer></script>
+<script src="./visual/hader-role-nav.js?v=5" defer></script>
 </body></html>
