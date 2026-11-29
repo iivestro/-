@@ -1,11 +1,15 @@
-export function createOffersDialog(db, canPublish) {
+export function createOffersDialog(db, canPublish, fixedAudience = '') {
   const doctorPortal = location.pathname.endsWith('/doctor.html');
-  let audience = canPublish ? '' : doctorPortal ? 'doctor' : 'medical_center';
+  let audience = fixedAudience || (canPublish ? '' : doctorPortal ? 'doctor' : 'medical_center');
+  if (fixedAudience && !['doctor', 'medical_center'].includes(fixedAudience)) throw new Error('Invalid offer audience');
   const dialog = document.createElement('dialog');
   dialog.className = 'hader-role-menu';
   dialog.setAttribute('aria-labelledby', 'offersHeading');
   dialog.innerHTML = '<h2 id="offersHeading">العروض</h2>';
-  if (!canPublish) dialog.querySelector('h2').textContent = doctorPortal ? 'عروض الأطباء' : 'عروض المراكز الطبية';
+  const heading = dialog.querySelector('h2');
+  heading.id = 'offersHeading-' + (audience || 'all');
+  dialog.setAttribute('aria-labelledby', heading.id);
+  if (audience) heading.textContent = audience === 'doctor' ? 'عروض الأطباء' : 'عروض المراكز الطبية';
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   const list = document.createElement('div');
@@ -18,11 +22,21 @@ export function createOffersDialog(db, canPublish) {
     const form = document.createElement('form');
     form.innerHTML = '<label for="offerAudience">قائمة العروض</label><select id="offerAudience" required><option value="">اختر القائمة</option><option value="doctor">عروض الأطباء</option><option value="medical_center">عروض المراكز الطبية</option></select><label for="offerBody">نص العرض</label><textarea id="offerBody" required maxlength="4000" rows="4"></textarea><button type="submit">نشر العرض</button>';
     const picker = form.querySelector('select');
+    if (fixedAudience) {
+      picker.value = fixedAudience;
+      picker.disabled = true;
+      form.querySelector('label[for="offerAudience"]').hidden = true;
+      picker.hidden = true;
+    }
+    picker.id += '-' + (audience || 'all');
+    form.querySelector('label').htmlFor = picker.id;
     picker.onchange = () => {
       audience = picker.value;
       load();
     };
     const input = form.querySelector('textarea');
+    input.id += '-' + (audience || 'all');
+    form.querySelector('label[for="offerBody"]').htmlFor = input.id;
     const button = form.querySelector('button');
     form.onsubmit = async event => {
       event.preventDefault();
@@ -37,7 +51,8 @@ export function createOffersDialog(db, canPublish) {
       } catch {
         status.textContent = 'تعذّر تأكيد النشر. راجع القائمة قبل إعادة المحاولة.';
       } finally {
-        button.disabled = picker.disabled = false;
+        button.disabled = false;
+        picker.disabled = Boolean(fixedAudience);
       }
     };
     dialog.append(form);

@@ -6,19 +6,27 @@ const $=id=>document.getElementById(id), scroll=id=>$(id)?.scrollIntoView({behav
 const toAdmin=id=>{let btn=[...document.querySelectorAll('.side-link')].find(b=>(b.getAttribute('onclick')||'').includes("'"+id+"'"));call('showSection',id,btn);scroll(id)};
 const repTab=name=>{const btn=[...document.querySelectorAll('nav.tabs button')].find(b=>(b.getAttribute('onclick')||'').includes("'"+name+"'"));call('showSection',name,btn);scroll(name+'Section')};
 const support=['الدعم الفني',()=>link('visit-services.html')], notices=['الإشعارات',()=>link('notifications.html')];
-let offersDialog;
-async function openOffers(){
-  const {createOffersDialog} = await import('./portal-offers.js?v=2');
-  offersDialog ??= createOffersDialog(db, page === 'admin.html');
-  offersDialog();
+const offersDialogs = new Map();
+async function openOffers(audience){
+  try {
+    const {createOffersDialog} = await import('./portal-offers.js?v=3');
+    if (!visible()) return;
+    if (!offersDialogs.has(audience)) offersDialogs.set(audience, createOffersDialog(db, page === 'admin.html', audience));
+    offersDialogs.get(audience)();
+  } catch (error) {
+    console.error('Unable to open offers', error);
+    window.alert('تعذّر فتح العروض. حاول مرة أخرى.');
+  }
 }
+const openDoctorOffers = () => openOffers('doctor');
+const openCenterOffers = () => openOffers('medical_center');
 const cfg={
 'doctor.html':{root:'app',existing:'.doctor-nav',menu:[['الدوام والأوقات',()=>call('showDoctorPanel','schedule')],['تحديث الحجوزات',()=>call('loadAppointments')],support,notices,['تسجيل الخروج',()=>call('logoutDoctor'),true]]},
-'medical-center.html':{root:'dashboardSection',tabs:[['home','الرئيسية',()=>scroll('centerName')],['doctor','الأطباء والحجوزات',()=>scroll('doctorsContainer')],['list','العروض',openOffers]],menu:[['تحديث البيانات',()=>call('loadDashboard')],support,notices,['تسجيل الخروج',()=>call('logout'),true]]},
+'medical-center.html':{root:'dashboardSection',tabs:[['home','الرئيسية',()=>scroll('centerName')],['doctor','الأطباء والحجوزات',()=>scroll('doctorsContainer')],['list','عروض المراكز',openCenterOffers]],menu:[['تحديث البيانات',()=>call('loadDashboard')],support,notices,['تسجيل الخروج',()=>call('logout'),true]]},
 'representative.html':{root:'app',tabs:[['doctor','الأطباء',()=>repTab('doctors')],['calendar','حجوزاتي',()=>repTab('bookings')]],menu:[['تحديث البيانات',()=>call('refreshAll')],support,notices,['تسجيل الخروج',()=>call('logout'),true]]},
 'home-provider.html':{root:'dashboard',tabs:[['home','حسابي',()=>scroll('name')],['list','الطلبات',()=>scroll('requests')]],menu:[['تحديث الطلبات',()=>click('refresh')],support,notices,['تسجيل الخروج',()=>click('logout'),true]]},
 'emergency.html':{root:'dashboardSection',tabs:[['list','المحادثات',()=>scroll('chatList')],['message','الرسائل',()=>scroll('chatHeader')]],menu:[['تحديث المحادثات',()=>click('refreshBtn')],support,['تسجيل الخروج',()=>click('logoutBtn'),true]]},
-'admin.html':{root:'dashboard',tabs:[['home','الرئيسية',()=>toAdmin('homeSection')],['people','المراجعون',()=>toAdmin('patientsSection')],['calendar','الحجوزات',()=>toAdmin('bookingsSection')],['doctor','الأطباء',()=>toAdmin('manageDoctorsSection')]],menu:[['نشر العروض',openOffers],['إضافة طبيب',()=>toAdmin('doctorsSection')],['إدارة المندوبين',()=>toAdmin('representativesSection')],['إدارة طبيب الطوارئ',()=>toAdmin('emergencyDoctorSection')],['المراكز الطبية',()=>toAdmin('medicalCentersAdminSection')],['المختبرات والتمريض',()=>link('home-admin.html')],['صور الأطباء',()=>link('admin-doctor-photos.html')],['تحديث البيانات',()=>call('refreshAll')],support,['تسجيل الخروج',()=>call('logout'),true]]},
+'admin.html':{root:'dashboard',tabs:[['home','الرئيسية',()=>toAdmin('homeSection')],['people','المراجعون',()=>toAdmin('patientsSection')],['calendar','الحجوزات',()=>toAdmin('bookingsSection')],['doctor','الأطباء',()=>toAdmin('manageDoctorsSection')]],menu:[['عروض الأطباء',openDoctorOffers],['عروض المراكز الطبية',openCenterOffers],['إضافة طبيب',()=>toAdmin('doctorsSection')],['إدارة المندوبين',()=>toAdmin('representativesSection')],['إدارة طبيب الطوارئ',()=>toAdmin('emergencyDoctorSection')],['المراكز الطبية',()=>toAdmin('medicalCentersAdminSection')],['المختبرات والتمريض',()=>link('home-admin.html')],['صور الأطباء',()=>link('admin-doctor-photos.html')],['تحديث البيانات',()=>call('refreshAll')],support,['تسجيل الخروج',()=>call('logout'),true]]},
 'home-admin.html':{root:'panel',tabs:[['home','الإدارة',()=>link('admin.html')],['people','مقدمو الخدمات',()=>scroll('providers')],['list','إضافة مقدم',()=>scroll('add')]],menu:[support]},
 'admin-doctor-photos.html':{root:'panel',tabs:[['home','الإدارة',()=>link('admin.html')],['doctor','صور الأطباء',()=>scroll('panel')]],menu:[['تسجيل الخروج',()=>call('logout'),true]]},
 'admin-representatives.html':{root:'panel',tabs:[['home','الإدارة',()=>link('admin.html')],['people','المندوبون',()=>scroll('list')]],menu:[['تحديث البيانات',()=>call('loadRepresentatives')],support]}
@@ -33,14 +41,18 @@ if(!nav){nav=document.createElement('nav');nav.className='hader-role-nav';nav.se
 if (page === 'doctor.html' || page === 'admin.html') {
   const button = document.createElement('button');
   button.type = 'button';
-  button.onclick = openOffers;
   if (page === 'doctor.html') {
-    button.innerHTML = svg('list') + '<span>العروض</span>';
+    button.onclick = openDoctorOffers;
+    button.innerHTML = '<span class="hader-nav-icon">' + svg('list') + '</span><span>عروض الأطباء</span>';
     nav.insertBefore(button, nav.lastElementChild);
   } else {
     button.className = 'side-link';
-    button.textContent = 'نشر العروض';
-    document.querySelector('.side-link').after(button);
+    button.textContent = 'عروض الأطباء';
+    button.onclick = openDoctorOffers;
+    const centers = button.cloneNode(false);
+    centers.textContent = 'عروض المراكز الطبية';
+    centers.onclick = openCenterOffers;
+    document.querySelector('.side-link').after(button, centers);
   }
 }
 function visible(){return !root.hidden&&!root.classList.contains('hidden')&&getComputedStyle(root).display!=='none'}
