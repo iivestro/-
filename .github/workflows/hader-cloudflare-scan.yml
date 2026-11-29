@@ -51,14 +51,24 @@ jobs:
                   with urllib.request.urlopen(req, timeout=45) as res:
                       return res.status, json.load(res)
               except urllib.error.HTTPError as e:
+                  try:
+                      err=json.load(e)
+                      print("Cloudflare response error codes:",[x.get("code") for x in err.get("errors",[]) if isinstance(x,dict)],flush=True)
+                  except Exception:
+                      pass
                   return e.code, None
-          status, body=call("bulk", [{"url":u,"visibility":visibility,"screenshotsResolutions":["desktop","mobile","tablet"]} for u in urls])
-          if status!=200:
-              raise SystemExit("Cloudflare bulk submission failed: HTTP "+str(status))
-          if isinstance(body,dict):
-              body=body.get("result")
-          if not isinstance(body,list):
-              raise SystemExit("Unexpected Cloudflare response.")
+          body=[]
+          for u in urls:
+              status,item=call("scan",{"url":u,"visibility":visibility})
+              if status not in (200,201,202) or not isinstance(item,dict):
+                  print("Scan submission rejected",u,"HTTP",status,flush=True)
+                  if not body:
+                      raise SystemExit("First scan rejected; no further submissions attempted.")
+                  break
+              if isinstance(item.get("result"),dict):
+                  item=item["result"]
+              body.append(item)
+              time.sleep(11)
           items={}
           for item in body:
               if not isinstance(item,dict):
