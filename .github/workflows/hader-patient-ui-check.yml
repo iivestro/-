@@ -1,0 +1,62 @@
+name: HADER mobile patient design verification
+on:
+  push:
+    branches: ['test/hader-cloudflare-20261129']
+    paths: ['.github/workflows/hader-patient-ui-check.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Validate production UI without real user data
+        run: |
+          node <<'JS'
+          const { chromium }=require('playwright');
+          const base='https://iivestro.github.io/-/';
+          (async()=>{
+            let ready=false;
+            for(let i=0;i<24;i++){
+              const r=await fetch(base+'patients.html?ui=51dba94-'+i,{cache:'no-store'});
+              if(r.ok&&(await r.text()).includes('id="haderBottom"')){ready=true;break;}
+              await new Promise(r=>setTimeout(r,10000));
+            }
+            if(!ready)throw Error('Deployment not visible');
+            const browser=await chromium.launch();
+            for(const w of [320,390,430,768,1440]){
+              const context=await browser.newContext({viewport:{width:w,height:844},serviceWorkers:'block'});
+              await context.route('**/*.supabase.co/**',r=>r.abort());
+              const p=await context.newPage(),errors=[];
+              p.on('pageerror',e=>errors.push(e.message));
+              await p.goto(base+'patients.html',{waitUntil:'load'});
+              if(await p.locator('#haderBottom').isVisible())throw Error('Navigation visible before approved login');
+              await p.evaluate(()=>{
+                // UI-only simulation, no real credentials or data.
+                loadDoctors=async()=>{};loadMedicalCenters=async()=>{};loadMyAppointments=async()=>{};loadMedicalHistory=async()=>{};loadMedicalRecords=async()=>{};
+                el('auth').classList.add('hidden');haderSetApproved(true);backToPortals();
+              });
+              await p.locator('.hader-welcome img').evaluate(i=>i.decode());
+              if(await p.locator('.hader-service').count()!==5)throw Error('Wrong service count');
+              const metrics=await p.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,hero:document.querySelector('.hader-welcome img').naturalWidth,grid:getComputedStyle(document.querySelector('.hader-services')).gridTemplateColumns}));
+              if(metrics.width>metrics.viewport||!metrics.hero)throw Error('Layout overflow or image unavailable '+JSON.stringify(metrics));
+              for(const [button,section] of [['#haderNavRecord','#patientMedicalRecord'],['#haderNavBookings','#myAppointments'],['#haderNavHome','#portalChoices']]){
+                await p.locator(button).click();if(!await p.locator(section).isVisible())throw Error('Navigation failed '+section);
+              }
+              await p.locator('#haderBottom button').last().click();
+              if(!await p.locator('#haderMoreDialog').isVisible())throw Error('More menu did not open');
+              await p.locator('#haderMoreDialog button').first().click();
+              await p.locator('.hader-service').first().click();if(!await p.locator('#doctors').isVisible())throw Error('Doctors navigation');
+              await p.locator('#haderNavHome').click();
+              await p.locator('.hader-service').nth(1).click();if(!await p.locator('#centers').isVisible())throw Error('Centers navigation');
+              if(errors.length)throw Error(errors.join(';'));
+              console.log('PASS',w,JSON.stringify(metrics));
+              await context.close();
+            }
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
