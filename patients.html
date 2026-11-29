@@ -4,7 +4,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./app-icons/balsam-192.png">
 
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5fbff">
 <title>حاضر | HADER - بوابة المراجعين</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
@@ -215,6 +215,40 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
 <link rel="stylesheet" href="./visual/atelier.css?v=1">
 <link rel="stylesheet" href="./visual/hader-unified.css?v=3">
 <link rel="stylesheet" href="./visual/hader-patient.css?v=3">
+<style>
+html[data-balsam=care] body.hader-patient.hader-approved {
+  position: fixed;
+  inset: 0;
+  height: 100%;
+  height: 100dvh;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.hader-approved > .topbar {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.hader-patient.hader-approved > main {
+  grid-row: 2;
+  min-height: 0;
+  width: 100%;
+  margin: 0 auto;
+  overflow-y: auto;
+  padding-bottom: 16px !important;
+}
+.hader-approved > #haderBottom {
+  grid-row: 3;
+  position: static;
+  transform: none;
+  width: min(100%, 900px);
+  margin-inline: auto;
+  border-radius: 18px 18px 0 0;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(6px, env(safe-area-inset-left, 0px));
+  padding-right: max(6px, env(safe-area-inset-right, 0px));
+}
+</style>
 </head>
 <body class="hader-patient">
 
@@ -374,6 +408,10 @@ const SUPABASE_URL="https://oejkeqlqkwdfropylxsv.supabase.co";
 const SUPABASE_KEY="sb_publishable_Ue8nsJFsLpDLFUgSTB24cw_rckeqWag";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const el=id=>document.getElementById(id);
+function scrollPortalToTop(){
+ const scroller=document.body.classList.contains("hader-approved") ? document.querySelector("main") : window;
+ scroller.scrollTo({top:0,behavior:"smooth"});
+}
 
 let selectedDoctor=null;
 let selectedCenterDoctor=null;
@@ -774,7 +812,7 @@ function backToPortals(){
  el("myAppointments").classList.add("hidden");
  el("patientMedicalRecord").classList.add("hidden");
  el("portalChoices").classList.remove("hidden");
- window.scrollTo({top:0,behavior:"smooth"});
+ scrollPortalToTop();
 }
 
 function openPatientMedicalRecord(){
@@ -788,7 +826,7 @@ function openPatientMedicalRecord(){
  const dateInput=el("medicalRecordDate");
  if(dateInput&&!dateInput.value)dateInput.value=baghdadDateOffset(0);
  Promise.all([loadMedicalHistory(),loadMedicalRecords()]);
- window.scrollTo({top:0,behavior:"smooth"});
+ scrollPortalToTop();
 }
 function backFromMedicalRecord(){
  el("patientMedicalRecord").classList.add("hidden");
@@ -806,7 +844,7 @@ function openDoctorsPortal(){
  el("nearestDoctorToolbar").classList.remove("hidden");
  el("doctorSearch").value="";
  loadDoctors();
- window.scrollTo({top:0,behavior:"smooth"});
+ scrollPortalToTop();
 }
 
 function openCentersPortal(){
@@ -815,7 +853,7 @@ function openCentersPortal(){
  el("doctors").classList.add("hidden");
  el("centers").classList.remove("hidden");
  loadMedicalCenters();
- window.scrollTo({top:0,behavior:"smooth"});
+ scrollPortalToTop();
 }
 
 function backFromDoctors(){
@@ -919,7 +957,7 @@ async function openCenterDoctors(centerId,centerName){
  el("doctorSearch").value="";
 
  await loadDoctors(centerId);
- window.scrollTo({top:0,behavior:"smooth"});
+ scrollPortalToTop();
 }
 
 function normalizeSearch(value){
@@ -1460,7 +1498,7 @@ function openMyAppointments(){
  el("myBookingsButton").classList.add("hidden");
 
  loadMyAppointments();
- window.scrollTo({top:0,behavior:"smooth"});
+ scrollPortalToTop();
 }
 
 function backToPrevious(){
