@@ -243,6 +243,11 @@ html[data-balsam=care] body.hader-patient.hader-approved {
   padding-right: max(6px, env(safe-area-inset-right, 0px));
 }
 </style>
+<style>
+.hader-patient-offer-button{display:flex!important;width:100%;align-items:center;justify-content:center;gap:12px;margin:12px 0 16px;padding:14px 18px;border:1px solid #cce8e6;border-radius:14px;background:linear-gradient(120deg,#e9f8f5,#fff8e5)!important;color:#075e65!important;font-weight:800;font-size:16px;box-shadow:none!important}
+.hader-patient-offer-button span:first-child{color:#ad7f21}
+.hader-patient-offer-button span:last-child{margin-inline-start:auto;font-size:22px}
+</style>
 </head>
 <body class="hader-patient">
 
@@ -340,6 +345,7 @@ html[data-balsam=care] body.hader-patient.hader-approved {
  <section id="centers" class="card hidden">
   <button type="button" class="secondary portal-back" onclick="backToPortals()">← العودة إلى البوابات</button>
   <h2>المراكز الطبية</h2>
+  <button type="button" class="hader-patient-offer-button" onclick="openPatientOffers('medical_center')"><span aria-hidden="true">✦</span> عروض المراكز الطبية <span aria-hidden="true">‹</span></button>
   <p class="muted">ابحث باسم المركز أو المحافظة أو المنطقة أو رقم الهاتف، ثم اختر المركز لعرض أطبائه.</p>
   <div class="search-wrap"><input id="centerSearch" type="search" placeholder="ابحث عن مركز طبي..." oninput="filterMedicalCenters()" autocomplete="off"></div>
   <p id="centerSearchInfo" class="muted" aria-live="polite"></p>
@@ -350,6 +356,7 @@ html[data-balsam=care] body.hader-patient.hader-approved {
  <section id="doctors" class="card hidden">
   <button type="button" class="secondary portal-back" onclick="backFromDoctors()">← العودة</button>
   <h2 id="doctorsTitle">الأطباء المعتمدون</h2>
+  <button type="button" id="patientDoctorOffers" class="hader-patient-offer-button" onclick="openPatientOffers(currentCenterId ? 'medical_center' : 'doctor')"><span aria-hidden="true">✦</span> <span id="patientDoctorOfferLabel">عروض الأطباء</span> <span aria-hidden="true">‹</span></button>
   <p id="doctorsIntro" class="muted">اختر الطبيب لعرض تفاصيله وحجز موعد معه.</p>
   <div class="search-wrap">
    <input id="doctorSearch" type="search" placeholder="ابحث باسم الطبيب أو الاختصاص...">
@@ -825,6 +832,7 @@ function backFromMedicalRecord(){
 }
 
 function openDoctorsPortal(){
+ el("patientDoctorOfferLabel").textContent="عروض الأطباء";
  currentCenterId=null;
  previousView="doctors";
  el("portalChoices").classList.add("hidden");
@@ -936,6 +944,7 @@ async function loadMedicalCenters(){
 }
 
 async function openCenterDoctors(centerId,centerName){
+ el("patientDoctorOfferLabel").textContent="عروض المراكز الطبية";
  currentCenterId=centerId;
  previousView="centers";
 
@@ -1550,6 +1559,17 @@ async function logout(){
  location.reload();
 }
 
+const patientOfferDialogs = new Map();
+async function openPatientOffers(audience){
+ if(!document.body.classList.contains('hader-approved')) return;
+ if(!['doctor','medical_center'].includes(audience)) return;
+ try {
+  const {createOffersDialog}=await import('./visual/portal-offers.js?v=3');
+  if(!document.body.classList.contains('hader-approved')) return;
+  if(!patientOfferDialogs.has(audience))patientOfferDialogs.set(audience,createOffersDialog(db,false,audience));
+  patientOfferDialogs.get(audience)();
+ }catch(error){console.warn('Patient offers:',error);haderInfo('العروض','تعذر فتح العروض، حاول مجدداً.');}
+}
 function haderSetApproved(approved){document.body.classList.toggle('hader-approved',approved);el('haderBottom').classList.toggle('hidden',!approved);el('haderTopTools').classList.toggle('hidden',!approved);if(!approved)for(const id of ['haderMoreDialog','haderInfoDialog'])if(el(id).open)el(id).close();}
 function haderGo(view){if(!document.body.classList.contains('hader-approved'))return;if(el('haderMoreDialog').open)el('haderMoreDialog').close();hideAllViews();if(view==='home')backToPortals();else if(view==='record')openPatientMedicalRecord();else if(view==='bookings')openMyAppointments();else if(view==='doctors')openDoctorsPortal();else if(view==='centers')openCentersPortal();else if(view==='emergency')openEmergencyChat();haderUpdateNav();}
 function haderUpdateNav(){for(const [id,view] of [['haderNavHome','portalChoices'],['haderNavRecord','patientMedicalRecord'],['haderNavBookings','myAppointments']]){const a=el(id),active=!el(view).classList.contains('hidden');a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}}
