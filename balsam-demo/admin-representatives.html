@@ -69,9 +69,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
  </section>
 </main>
 <script>
-const URL="https://sfaatbfiwwbvobpvhwxo.supabase.co";
+const SUPABASE_URL="https://sfaatbfiwwbvobpvhwxo.supabase.co";
 const KEY="sb_publishable_CBPPwjIcmVbGK1fr8EHyYg_DlfldbK6";
-const db=window.supabase.createClient(URL,KEY);
+const db=window.supabase.createClient(SUPABASE_URL,KEY);
 let reps=[];
 
 const $=id=>document.getElementById(id);
