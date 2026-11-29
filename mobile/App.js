@@ -62,7 +62,7 @@ export default function App() {
   return <SafeAreaProvider><SafeAreaView style={styles.page}>
     <StatusBar barStyle="dark-content" />
     {failed ? <View style={styles.center}>
-      <Text style={styles.title}>تعذّر فتح بلسم</Text>
+      <Text style={styles.title}>تعذّر فتح حاضر</Text>
       <Text>تأكد من اتصال الإنترنت وحاول مرة ثانية.</Text>
       <Pressable accessibilityRole="button" onPress={retry} style={styles.button}><Text style={styles.white}>إعادة المحاولة</Text></Pressable>
     </View> : <WebView ref={web} key={attempt} source={source}
