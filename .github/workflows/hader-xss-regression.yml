@@ -1,0 +1,60 @@
+name: HADER safe DOM regression
+on:
+  push:
+    branches: ['test/hader-cloudflare-20261129']
+    paths: ['.github/workflows/hader-xss-regression.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Validate rendered text and URL protocol with synthetic data only
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const base='https://iivestro.github.io/-/';
+          (async()=>{
+            for(let i=0;i<24;i++){
+              const r=await fetch(base+'medical-center.html?audit='+i,{cache:'no-store'});
+              if(r.ok&&(await r.text()).includes('link.href = mapUrl;'))break;
+              if(i===23)throw Error('Patch not deployed');
+              await new Promise(r=>setTimeout(r,10000));
+            }
+            const browser=await chromium.launch();
+            const c=await browser.newContext({serviceWorkers:'block'});
+            await c.route('**/*.supabase.co/**',r=>r.abort());
+            const p=await c.newPage();
+            const errors=[];p.on('pageerror',e=>errors.push(e.message));
+            await p.goto(base+'medical-center.html',{waitUntil:'load'});
+            const a=await p.evaluate(()=>{
+              const marker='<img src=x onerror="window.__syntheticAudit=1">';
+              const obj={name:marker,address:marker,phone:marker,maps_url:'javascript:void(0)'};
+              renderCenter(obj);
+              const mapBlocked=!document.querySelector('#centerMap a');
+              const centerText=document.getElementById('centerName').textContent===marker;
+              showMessage('dashboardMessage',marker,'error');
+              const safeText=document.getElementById('dashboardMessage').textContent===marker&&!document.querySelector('#dashboardMessage img');
+              renderCenter({...obj,maps_url:'https://www.google.com/maps'});
+              const legit=document.querySelector('#centerMap a')?.protocol==='https:';
+              return {mapBlocked,centerText,safeText,legit};
+            });
+            console.log('CENTER',JSON.stringify(a));
+            if(!Object.values(a).every(Boolean))throw Error('Center regression failed');
+            await p.goto(base+'representatives.html',{waitUntil:'load'});
+            const d=await p.evaluate(()=>{
+              const marker='<img src=x onerror="window.__syntheticAudit=1">';
+              showStatus(marker,'pending');
+              return {literal:document.getElementById('statusContent').textContent===marker,noElement:!document.querySelector('#statusContent img'),status:!!document.querySelector('#statusContent .pending')};
+            });
+            console.log('REP',JSON.stringify(d));
+            if(!Object.values(d).every(Boolean)||errors.length)throw Error('Representative regression or script error');
+            await browser.close();
+            console.log('PASS 7/7');
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
+          JS
