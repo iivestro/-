@@ -19,7 +19,7 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 65
     env:
       CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -57,49 +57,45 @@ jobs:
                   except Exception:
                       pass
                   return e.code, None
-          body=[]
+          items={}
+          results={}
           for u in urls:
-              status,item=call("scan",{"url":u,"visibility":visibility})
+              for attempt in range(3):
+                  status,item=call("scan",{"url":u,"visibility":visibility})
+                  if status in (200,201,202) and isinstance(item,dict):
+                      break
+                  if status not in (409,429,503) or attempt==2:
+                      break
+                  print("Transient conflict or limit",u,status,"retry in",30*(attempt+1),"seconds",flush=True)
+                  time.sleep(30*(attempt+1))
               if status not in (200,201,202) or not isinstance(item,dict):
-                  print("Scan submission rejected",u,"HTTP",status,flush=True)
-                  if not body:
-                      raise SystemExit("First scan rejected; no further submissions attempted.")
-                  break
+                  results[u]="Submission HTTP "+str(status)
+                  print(u,results[u],flush=True)
+                  if status in (401,403):
+                      break
+                  continue
               if isinstance(item.get("result"),dict):
                   item=item["result"]
-              body.append(item)
-              time.sleep(11)
-          items={}
-          for item in body:
-              if not isinstance(item,dict):
-                  continue
-              u=item.get("url")
               scan=item.get("uuid","")
-              if u in urls and re.fullmatch(r"[0-9a-fA-F-]{36}",scan):
-                  items[u]=(scan,item.get("visibility","").lower())
-          print("Submitted:",len(items),"of",len(urls),flush=True)
-          for u,(scan,actual) in sorted(items.items()):
-              print("Submitted",u,"https://radar.cloudflare.com/scan/"+scan,actual,flush=True)
-          pending=set(items)
-          results={}
-          for attempt in range(3):
-              if not pending:
-                  break
-              time.sleep(11)
-              for u in sorted(list(pending)):
-                  scan,_=items[u]
+              if not re.fullmatch(r"[0-9a-fA-F-]{36}",scan):
+                  results[u]="No valid scan ID"
+                  continue
+              items[u]=(scan,item.get("visibility","").lower())
+              print("Submitted",u,scan,flush=True)
+              for poll in range(6):
+                  time.sleep(15)
                   code,report=call("result/"+scan)
                   if code==200 and isinstance(report,dict):
                       task=report.get("task",{})
                       if not task and isinstance(report.get("result"),dict):
                           task=report["result"].get("task",{})
                       results[u]="Finished" if task.get("success") is True else "Scan failed or unconfirmed"
-                      pending.remove(u)
-                      print(u,results[u],flush=True)
-                  elif code not in (404,429,503):
-                      results[u]="HTTP "+str(code)
-                      pending.remove(u)
-                  time.sleep(11)
+                      break
+                  if code not in (404,429,503):
+                      results[u]="Result HTTP "+str(code)
+                      break
+              print(u,results.get(u,"Pending"),flush=True)
+          print("Submitted:",len(items),"of",len(urls),flush=True)
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf-8") as f:
               f.write("# HADER Cloudflare URL scans\n\nPublic unauthenticated pages only. No medical data or session tokens supplied.\n\n")
               f.write("| Page | Status | Report |\n|---|---|---|\n")
