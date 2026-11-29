@@ -42,7 +42,7 @@ jobs:
                           import re
                           raw=re.sub(r'https?://[^\\s]+',lambda m: urlsplit(m.group()).hostname or '[url]',raw)
                           raw=re.sub(r'[A-Za-z0-9_=-]{40,}', '[redacted]', raw)
-                          print('CONSOLE '+json.dumps({'page':url,'source':m.get('source'),'text':raw,'host':urlsplit(str(m.get('url',''))).hostname}),flush=True)
+                          print('CONSOLE '+json.dumps({'page':url,'source':m.get('source'),'text':raw,'host':urlsplit(str(m.get('url',''))).hostname,'path':urlsplit(str(m.get('url',''))).path if urlsplit(str(m.get('url',''))).hostname=='iivestro.github.io' else None}),flush=True)
                   row={'page':url,'success':d.get('task',{}).get('success'),'malicious':overall.get('malicious'),'hasVerdicts':overall.get('hasVerdicts'),'https_percent':stats.get('securePercentage'),'requests':stats.get('requests'),'size':stats.get('size'),'encodedSize':stats.get('encodedSize'),'navigation_ms':nav.get('duration'),'console_errors':sum(1 for x in data.get('console',[]) if x.get('message',{}).get('level')=='error'),'http_status':page.get('status'),'id':scan}
               except Exception as e:
                   row={'page':url,'error':type(e).__name__,'http_status':getattr(e,'code',None)}
