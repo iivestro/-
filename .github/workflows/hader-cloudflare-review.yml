@@ -1,0 +1,49 @@
+name: HADER Cloudflare report review
+on:
+  push:
+    branches: ['test/hader-cloudflare-20261129']
+    paths: ['.github/workflows/hader-cloudflare-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Read completed reports without new scans
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error, time
+          entries=json.loads('''[["https://iivestro.github.io/-/admin-doctor-photos.html","0e6e3abe-7a16-4d23-be1d-d58dabca11f7"],["https://iivestro.github.io/-/admin-representatives.html","88d4ce09-9ccc-433a-abc9-a0fd1f1e61f3"],["https://iivestro.github.io/-/admin.html","aec2cc65-48fd-42e3-ba9f-a5f914db3b46"],["https://iivestro.github.io/-/doctor.html","3e941d28-ac12-41cd-bde7-dac7eddcf86d"],["https://iivestro.github.io/-/emergency-chat.html","d89b75c4-ca2e-4a88-84a3-ba8ab66911bf"],["https://iivestro.github.io/-/emergency.html","ef4021aa-4e00-4903-b2ce-60d726d7ac72"],["https://iivestro.github.io/-/home-admin.html","8f67252a-70b0-4b6c-ac6e-3a05282feeb9"],["https://iivestro.github.io/-/home-provider.html","102edca1-e9df-4675-8911-13f01ceff72a"],["https://iivestro.github.io/-/home-services.html","2c45cf23-9943-4c2d-842d-b283a1fcf988"],["https://iivestro.github.io/-/","c6d180c4-b0e3-4054-841d-1426cce059fe"],["https://iivestro.github.io/-/medical-center.html","5cfa568d-289a-408b-861d-8dcf0793eca8"],["https://iivestro.github.io/-/notifications.html","d5063b47-6177-4c5a-bcb2-899cb94cefa7"],["https://iivestro.github.io/-/patients.html","001a3136-c01c-4422-9741-7373ae48ae97"],["https://iivestro.github.io/-/representative.html","8851641f-1fee-4d5d-8b33-254718ea076d"],["https://iivestro.github.io/-/representatives.html","3d87750f-9853-42c2-85ea-8b597ba6d3a2"],["https://iivestro.github.io/-/visit-services.html","cebad404-1bb9-4f09-9896-b2e3d44983a7"]]''')
+          account=os.environ['CF_ACCOUNT_ID'].strip().strip('"').strip("'").strip()
+          token=os.environ['CF_API_TOKEN'].strip()
+          base='https://api.cloudflare.com/client/v4/accounts/'+account+'/urlscanner/v2/result/'
+          rows=[]
+          for url,scan in entries:
+              try:
+                  req=urllib.request.Request(base+scan,headers={'Authorization':'Bearer '+token,'Accept':'application/json'})
+                  with urllib.request.urlopen(req,timeout=30) as response:
+                      d=json.load(response)
+                  if isinstance(d.get('result'),dict): d=d['result']
+                  overall=d.get('verdicts',{}).get('overall',{})
+                  stats=d.get('stats',{})
+                  data=d.get('data',{})
+                  page=d.get('page',{})
+                  nav=next((x for x in data.get('performance',[]) if x.get('entryType')=='navigation'),{})
+                  row={'page':url,'success':d.get('task',{}).get('success'),'malicious':overall.get('malicious'),'hasVerdicts':overall.get('hasVerdicts'),'https_percent':stats.get('securePercentage'),'requests':stats.get('requests'),'size':stats.get('size'),'encodedSize':stats.get('encodedSize'),'navigation_ms':nav.get('duration'),'console_errors':sum(1 for x in data.get('console',[]) if x.get('message',{}).get('level')=='error'),'http_status':page.get('status'),'id':scan}
+              except Exception as e:
+                  row={'page':url,'error':type(e).__name__,'http_status':getattr(e,'code',None)}
+              rows.append(row)
+              print('REVIEW '+json.dumps(row),flush=True)
+              time.sleep(1)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('## Existing Cloudflare report review\n\n')
+              f.write('|Page|Scan success|Malicious|HTTPS %|Requests|Bytes|Navigation ms|Console errors|\n|---|---|---|---|---|---|---|---|\n')
+              for r in rows:
+                  f.write('| '+' | '.join(str(r.get(k,'unknown')) for k in ['page','success','malicious','https_percent','requests','size','navigation_ms','console_errors'])+' |\n')
+          if any(r.get('success') is not True for r in rows): raise SystemExit('Some reports could not be verified')
+          PY
