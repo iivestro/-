@@ -676,7 +676,7 @@ async function checkAccount(){
 
  if(profile.approval_status!=="approved"||rep.status!=="approved"){
   showStatus(
-   "مرحباً "+escapeHTML(profile.full_name||"بك")+
+   "مرحباً "+(profile.full_name||"بك")+
    "، طلبك قيد مراجعة الإدارة. ستتمكن من استخدام خدمات المندوبين بعد اعتماد الحساب.",
    "pending"
   );
@@ -705,8 +705,11 @@ function showStatus(message,status){
  el("authCard").classList.add("hidden");
  el("accountStatus").classList.remove("hidden");
 
- el("statusContent").innerHTML=
-  '<div class="status-box '+status+'">'+message+'</div>';
+ const box=document.createElement("div");
+ box.className="status-box";
+ if(["pending","approved","rejected","suspended"].includes(status))box.classList.add(status);
+ box.textContent=String(message??"");
+ el("statusContent").replaceChildren(box);
 }
 
 async function logout(){

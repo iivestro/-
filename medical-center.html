@@ -635,11 +635,11 @@ function showMessage(elementId, message, type = "info") {
 
   if (!element) return;
 
-  element.innerHTML = `
-    <div class="message ${type}">
-      ${escapeHTML(message)}
-    </div>
-  `;
+  const box = document.createElement("div");
+  box.className = "message";
+  if (["info","success","error","warning"].includes(type)) box.classList.add(type);
+  box.textContent = String(message ?? "");
+  element.replaceChildren(box);
 }
 
 function clearMessage(elementId) {
@@ -992,10 +992,15 @@ function renderCenter(center) {
 
   mapContainer.textContent = "";
 
-  if (center.maps_url) {
+  let mapUrl = null;
+  try {
+    const parsed = new URL(String(center.maps_url || ""));
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") mapUrl = parsed.href;
+  } catch {}
+  if (mapUrl) {
     const link = document.createElement("a");
 
-    link.href = center.maps_url;
+    link.href = mapUrl;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = "فتح الموقع على الخريطة";
