@@ -1,0 +1,88 @@
+name: HADER read-only visual and navigation audit
+on:
+  push:
+    branches: ['test/hader-web-audit-20261129']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install browser test runner
+        run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - name: Browser audit (no patient sessions)
+        shell: bash
+        run: |
+          mkdir -p audit-results
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/hader-http.log 2>&1 &
+          cat > audit.cjs <<'JS'
+          const { chromium } = require('playwright');
+          const fs = require('node:fs');
+          const pages=fs.readdirSync('.').filter(p=>p.endsWith('.html')).sort();
+          const sizes=[{width:390,height:844},{width:768,height:1024},{width:1440,height:900}];
+          const local='http://127.0.0.1:8765/';
+          const live='https://iivestro.github.io/-/';
+          const results=[];
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
+            try {
+              for(const viewport of sizes){
+                const context=await browser.newContext({viewport,serviceWorkers:'block',locale:'ar-IQ',deviceScaleFactor:1});
+                await context.route('**/*',route=>{
+                  const u=new URL(route.request().url());
+                  if(u.origin===new URL(local).origin || (u.hostname==='cdn.jsdelivr.net' && route.request().method()==='GET'))return route.continue();
+                  return route.abort();
+                });
+                for(const file of pages){
+                  const page=await context.newPage();
+                  const errors=[],failedAssets=[];
+                  page.on('pageerror',e=>errors.push(e.message.slice(0,180)));
+                  page.on('response',r=>{if(r.status()>=400 && /127\.0\.0\.1|cdn\.jsdelivr\.net/.test(r.url()))failedAssets.push(new URL(r.url()).pathname+':'+r.status());});
+                  try {
+                    const response=await page.goto(local+file,{waitUntil:'domcontentloaded',timeout:15000});
+                    await page.waitForTimeout(350);
+                    const measurements=await page.evaluate(()=>({
+                      title:document.title,lang:document.documentElement.lang,dir:document.documentElement.dir,
+                      theme:[...document.styleSheets].some(s=>s.href?.includes('/visual/atelier.css')),
+                      horizontalOverflow:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth,
+                      visible:document.body.innerText.trim().length>0,
+                      links:[...document.querySelectorAll('a[href]')].map(a=>a.getAttribute('href')).filter(h=>h && /^[a-z0-9-]+\.html(?:[?#].*)?$/i.test(h))
+                    }));
+                    const broken=measurements.links.filter(h=>!fs.existsSync(h.split(/[?#]/)[0]));
+                    await page.screenshot({path:'audit-results/'+viewport.width+'-'+file+'.png',fullPage:true,timeout:10000});
+                    const r={file,width:viewport.width,status:response?.status(),...measurements,broken,errors,failedAssets};
+                    results.push(r); console.log(JSON.stringify(r));
+                  }catch(e){results.push({file,width:viewport.width,errors:[e.message.slice(0,180)]});}
+                  await page.close();
+                }
+                await context.close();
+              }
+            }finally{await browser.close();}
+            const liveResults=[];
+            for(const file of pages){
+              try{
+                const r=await fetch(live+file,{signal:AbortSignal.timeout(10000)});
+                const html=await r.text();
+                liveResults.push({file,status:r.status,branded:/<title>[^<]*(?:حاضر|HADER)/i.test(html)});
+              }catch(e){liveResults.push({file,error:e.message});}
+            }
+            fs.writeFileSync('audit-results/summary.json',JSON.stringify({results,liveResults},null,2));
+            const failures=results.filter(r=>r.status!==200||!r.theme||!r.visible||r.dir!=='rtl'||r.horizontalOverflow>3||r.broken?.length||r.errors?.length||r.failedAssets?.length);
+            const liveFailures=liveResults.filter(r=>r.status!==200||!r.branded);
+            console.log(JSON.stringify({tested:results.length,failures,liveTested:liveResults.length,liveFailures},null,2));
+            if(failures.length||liveFailures.length)process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+          node audit.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hader-visual-audit
+          path: audit-results/
+          retention-days: 3
