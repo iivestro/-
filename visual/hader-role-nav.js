@@ -52,25 +52,7 @@ if (page === 'doctor.html' || page === 'admin.html') {
     const centers = button.cloneNode(false);
     centers.textContent = 'عروض المراكز الطبية';
     centers.onclick = openCenterOffers;
-    const sidebar = document.querySelector('.sidebar-nav');
-    if (sidebar) {
-      sidebar.append(button, centers);
-      const entries = [...sidebar.querySelectorAll('.side-link')];
-      const groups = [
-        ['نظرة عامة', ['الرئيسية']],
-        ['إدارة الرعاية', ['إدارة المراجعين','إدارة الحجوزات','إدارة الأطباء','إضافة طبيب','إدارة المراكز الطبية','المراكز الطبية','إدارة طبيب الطوارئ','إدارة المختبرات والتمريض']],
-        ['الزيارات المهنية', ['إدارة المندوبين']],
-        ['نشر العروض', ['عروض الأطباء','عروض المراكز الطبية']]
-      ];
-      const used = new Set();
-      for (const [title, names] of groups) {
-        const matched = names.flatMap(name=>entries.filter(el=>!used.has(el)&&el.textContent.trim()===name));
-        if (!matched.length) continue;
-        const label = document.createElement('span'); label.className='hader-admin-nav-label'; label.textContent=title; sidebar.append(label);
-        for (const item of matched) {used.add(item);sidebar.append(item);}
-      }
-      for (const item of entries) if(!used.has(item))sidebar.append(item);
-    }
+    document.querySelector('.side-link').after(button, centers);
   }
 }
 function visible(){return !root.hidden&&!root.classList.contains('hidden')&&getComputedStyle(root).display!=='none'}
