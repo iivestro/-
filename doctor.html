@@ -146,6 +146,7 @@ button{min-height:44px;font-family:inherit}
 </style>
 <link rel="stylesheet" href="balsam-demo/balsam-theme.css?v=20261126-balsam">
 <link rel="stylesheet" href="./visual/atelier.css?v=1">
+<link rel="stylesheet" href="./visual/hader-unified.css?v=3">
 </head>
 <body>
 <header>
@@ -197,10 +198,11 @@ button{min-height:44px;font-family:inherit}
 </div>
 </div>
 
-<nav class="doctor-nav" aria-label="أقسام لوحة الطبيب">
-<button type="button" class="active" data-panel="appointments" onclick="showDoctorPanel('appointments')">♙ حجوزات المراجعين</button>
-<button type="button" data-panel="reps" onclick="showDoctorPanel('reps')" id="repNavButton">▣ المندوبون</button>
-<button type="button" data-panel="schedule" onclick="showDoctorPanel('schedule')">◷ الدوام والأوقات</button>
+<nav class="doctor-nav hader-role-nav" aria-label="أقسام لوحة الطبيب">
+<button type="button" class="active" data-panel="appointments" onclick="showDoctorPanel('appointments')"><span class="hader-nav-icon" data-icon="calendar"></span><span>حجوزاتي</span></button>
+<button type="button" data-panel="approvals" onclick="showDoctorPanel('approvals')"><span class="hader-nav-icon" data-icon="check"></span><span>الموافقات</span></button>
+<button type="button" data-panel="reps" onclick="showDoctorPanel('reps')" id="repNavButton"><span class="hader-nav-icon" data-icon="people"></span><span>المندوبون</span></button>
+<button type="button" data-panel="more" onclick="HaderNav.more()"><span class="hader-nav-icon" data-icon="more"></span><span>المزيد</span></button>
 </nav>
 
 <section class="workspace-panel" id="panel-schedule"><section class="card">
@@ -286,11 +288,15 @@ const days=[
 ];
 
 function showDoctorPanel(name){
- const allowed=["appointments","reps","schedule"];
- if(!allowed.includes(name))return;
- document.querySelectorAll(".workspace-panel").forEach(panel=>panel.classList.toggle("active",panel.id==="panel-"+name));
- document.querySelectorAll(".doctor-nav [data-panel]").forEach(button=>button.classList.toggle("active",button.dataset.panel===name));
- const target=document.getElementById("panel-"+name);
+ const allowed=["appointments","approvals","reps","schedule"];
+ if(!allowed.includes(name)||(name==="reps"&&isCenterDoctor))return;
+ const actual=name==="approvals"?"appointments":name;
+ const list=document.getElementById("appointmentsList");
+ list.classList.toggle("hader-pending-only",name==="approvals");
+ const title=document.querySelector("#panel-appointments .panel-title h3");if(title)title.textContent=name==="approvals"?"طلبات بانتظار الموافقة":"حجوزات المراجعين";
+ document.querySelectorAll(".workspace-panel").forEach(p=>p.classList.toggle("active",p.id==="panel-"+actual));
+ document.querySelectorAll(".doctor-nav [data-panel]").forEach(button=>{const active=button.dataset.panel===name;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");});
+ const target=document.getElementById("panel-"+actual);
  if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
@@ -627,7 +633,7 @@ async function loadAppointments(){
   if(!appointments.length){showMessage("appointmentsStatus","لا توجد حجوزات حالياً.");return;}
   showMessage("appointmentsStatus","عدد الحجوزات: "+appointments.length+" | آخر تحديث: "+new Date().toLocaleTimeString("ar-IQ"));
   appointments.forEach(item=>{
-   const card=document.createElement("div");card.className="appointment";
+   const card=document.createElement("div");card.className="appointment";card.dataset.appointmentStatus=item.appointment_status||"";
    const title=document.createElement("strong");title.textContent="طلب موعد من: "+(item.patient_name||"مراجع");
    const requested=item.requested_date||(item.appointment_at?new Date(item.appointment_at).toLocaleDateString("en-CA",{timeZone:"Asia/Baghdad"}):"غير محدد");
    const date=document.createElement("p");date.textContent=baghdadAppointmentLabel(item.appointment_at,requested);
@@ -665,7 +671,7 @@ async function loadCenterDoctorAppointments(){
   if(!mine.length){showMessage("appointmentsStatus","لا توجد طلبات حجز لهذا الطبيب.");return;}
   showMessage("appointmentsStatus","عدد الطلبات: "+mine.length+" | آخر تحديث: "+new Date().toLocaleTimeString("ar-IQ"));
   mine.forEach(item=>{
-   const card=document.createElement("div");card.className="appointment";
+   const card=document.createElement("div");card.className="appointment";card.dataset.appointmentStatus=item.appointment_status||"";
    const title=document.createElement("strong");title.textContent="طلب مراجعة من: "+(item.patient_name||"مراجع");
    const date=document.createElement("p");date.textContent=baghdadAppointmentLabel(item.appointment_at,item.requested_date);
    const patient=document.createElement("p");patient.textContent="العمر: "+(item.patient_age??"غير محدد")+" | المحافظة: "+(item.patient_governorate||"غير محددة");
@@ -1007,5 +1013,6 @@ if(data.session)loadDoctor();
 });
 </script>
 <script src="./bell.js" defer></script>
+<script src="./visual/hader-role-nav.js?v=3" defer></script>
 </body>
 </html>

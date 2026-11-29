@@ -45,3 +45,21 @@ html[data-balsam=care] .hader-menu-grid .hader-delete{color:#a72a32!important;ba
 @media(max-width:420px){.hader-patient .hader-service{gap:7px!important;padding:9px!important;min-height:104px}.hader-service-icon{flex-basis:39px;height:39px;border-radius:12px}.hader-service-icon svg{width:23px;height:23px}.hader-chevron{display:none}.hader-patient .hader-services{gap:9px!important}.hader-welcome{min-height:175px}.hader-welcome img{min-height:175px}.hader-welcome-text{padding:10px}.hader-patient main{padding-inline:10px!important}}
 @media(prefers-reduced-motion:reduce){.hader-patient *{transition:none!important;scroll-behavior:auto!important}}
 .hader-patient .brand-mark{background:url("./hader-logo.webp") center/cover no-repeat!important;width:48px!important;height:48px!important;border-radius:14px!important;box-shadow:0 0 12px #6cf9ff55!important}.hader-patient .brand-mark svg{visibility:hidden}
+
+/* Four navigation items, clearer illustration, larger colored service icons */
+html[data-balsam=care] .hader-patient .hader-bottom{grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-balsam=care] .hader-patient .hader-welcome{display:flex;flex-direction:column;min-height:0;gap:0}
+.hader-patient .hader-welcome-text{padding:14px 18px;text-align:center;width:100%}
+.hader-patient .hader-welcome img{display:block;width:100%;height:auto;min-height:0;max-height:none;object-fit:contain;mask-image:none;image-rendering:auto}
+.hader-patient .hader-welcome::after{display:none}
+html[data-balsam=care] .hader-patient .hader-service{flex-direction:column;justify-content:center;align-items:center;gap:7px;text-align:center!important;min-height:136px;padding:12px!important}
+.hader-patient .hader-service-icon{flex:0 0 auto;width:64px;height:64px;background:linear-gradient(145deg,#efffff,#a2e5ef)!important;color:#007b9d!important;box-shadow:0 4px 12px #057b9b35!important;border:1px solid #fff!important}
+.hader-patient .hader-service-icon svg{width:43px;height:43px;filter:drop-shadow(0 2px 1px #ffffff)}
+.hader-patient .hader-service:nth-child(2) .hader-service-icon{color:#1677a3!important}
+.hader-patient .hader-service:nth-child(3) .hader-service-icon{color:#0a8f8b!important}
+.hader-patient .hader-service:nth-child(4) .hader-service-icon{color:#5365ad!important}
+.hader-patient .hader-chevron{display:none}
+.hader-patient .hader-service-copy{flex:0 0 auto}
+html[data-balsam=care] .hader-patient .hader-emergency{flex-direction:row;min-height:100px;gap:14px}
+.hader-patient .hader-emergency .hader-service-icon{color:#b42e35!important}
+.hader-patient .hader-emergency .hader-service-copy{flex:0 1 auto;text-align:right}
