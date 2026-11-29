@@ -1,0 +1,72 @@
+/* Balsam • clinical editorial identity */
+html[data-balsam] {
+  --ink:#193b3c; --paper:#f6f4ee; --forest:#124e4c; --jade:#14655e;
+  --copper:#a85b37; --stroke:#d7dfd7; --wash:#edf4ec;
+  --bs-ink:var(--ink); --bs-line:var(--stroke); --bs-deep:var(--forest);
+  --accent:var(--jade); --tint:var(--wash);
+}
+html[data-balsam=urgent] {--accent:#94452f;--tint:#fff0e8}
+html[data-balsam=clinic] {--accent:#205972;--tint:#eaf3f7}
+html[data-balsam=business] {--accent:#624d70;--tint:#f3eef5}
+html[data-balsam=admin] {--accent:#344e58;--tint:#ecf1f3}
+[data-balsam] body {
+  background:radial-gradient(ellipse at 100% 0%,#dfebe3,transparent 36rem),var(--paper)!important;
+  color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.7;
+}
+[data-balsam] :is(h1,h2,h3,h4){letter-spacing:normal;line-height:1.45;text-wrap:balance}
+[data-balsam] :is(header,.topbar){background:#fffef9!important;border-bottom:1px solid var(--stroke)!important;box-shadow:0 4px 18px #123b3520}
+[data-balsam] :is(.brand-mark,.logo){background:var(--accent)!important;color:white;border-radius:15px 15px 5px 15px!important}
+[data-balsam] :is(.brand,.brand strong,.brand h2,.section-heading h2,main>h1){color:var(--forest)}
+[data-balsam] :is(.hero,.welcome) {
+  position:relative; isolation:isolate;overflow:hidden;
+  color:#fff!important;border:0!important;border-radius:24px 24px 7px 24px!important;
+  background:linear-gradient(90deg,transparent 10%,#092b2d44 33%,#0b3536 56%,#124848),url("./care.webp") left 47% / 57% auto no-repeat,#0b3536!important;
+  box-shadow:0 16px 38px #133e3926!important;
+  padding:clamp(24px,4vw,56px);padding-inline-end:44%;text-align:start;
+}
+[data-balsam] :is(.hero,.welcome) :is(h1,h2,p,.hero-tag){color:#fff!important}
+[data-balsam] :is(.hero,.welcome) p{color:#e2ece6!important;font-size:clamp(.9rem,1.4vw,1.08rem)}
+[data-balsam] .hero-content{width:100%;max-width:100%}
+[data-balsam] .hero-art,[data-balsam] .hero-icon,[data-balsam] .hero::before,[data-balsam] .hero::after{display:none!important}
+[data-balsam=home] .hero{min-height:clamp(280px,29vw,390px);display:grid;align-content:center}
+[data-balsam=home] .hero h1{font-size:clamp(2.35rem,5vw,4.45rem);margin:0}
+[data-balsam=home] .section-heading{margin-block:clamp(1.6rem,4vw,3rem) 1rem}
+[data-balsam=home] .portal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px!important}
+[data-balsam=home] .portal {position:relative;min-height:162px;padding:1.3rem;text-align:start}
+[data-balsam] :is(.portal,.portal-card){background:#fffefb!important;border:1px solid var(--stroke)!important;border-inline-start:4px solid var(--accent)!important;border-radius:17px!important}
+[data-balsam=home] .portal[href*="emergency"]{--accent:#94452f;--tint:#fff0e8}
+[data-balsam=home] .portal[href*="doctor"],[data-balsam=home] .portal[href*="center"]{--accent:#205972;--tint:#eaf3f7}
+[data-balsam=home] .portal[href*="representative"]{--accent:#624d70;--tint:#f3eef5}
+[data-balsam] .portal-icon{background:var(--tint)!important;color:var(--accent)!important;border:0!important;border-radius:14px 14px 5px 14px}
+[data-balsam=home] .portal h3{font-size:1.08rem;color:var(--ink)!important}
+[data-balsam] :is(.card,.login-box,.login-card,.workspace-panel,.panel,.chart-card,.doctor-card,.appointment,.section-card,article) {
+  background:#fffefb!important;border:1px solid var(--stroke)!important;border-radius:18px!important;box-shadow:0 7px 22px #183c350a!important
+}
+[data-balsam] :is(.card,.panel,.login-card,.workspace-panel)>:is(h2,h3):first-child {
+  border-inline-start:4px solid var(--accent);padding-inline-start:.7rem;color:var(--ink)
+}
+[data-balsam] :is(.stat,.stats .stat){background:var(--tint)!important;border:1px solid var(--stroke)!important;border-radius:14px!important}
+[data-balsam] .stat-value{color:var(--accent)!important;font-variant-numeric:tabular-nums}
+[data-balsam] :is(button,.btn){background:var(--accent)!important;color:white!important;border-radius:11px!important}
+[data-balsam] :is(button.secondary,.btn-light,.secondary,.light,.tab:not(.active)){background:var(--tint)!important;color:var(--accent)!important;border:1px solid var(--stroke)!important}
+[data-balsam] :is(.doctor-nav,.tabs) button.active,[data-balsam] .side-link.active{background:var(--accent)!important;color:white!important}
+[data-balsam] :is(.btn-danger,.btn-red,button.reject,button.logout,button.suspend){background:#92392f!important;color:white!important}
+[data-balsam] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select){border-color:#aebfb8!important;border-radius:10px!important;background:#fdfefb!important;color:var(--ink)!important}
+[data-balsam] :is(a,button,input,select,textarea):focus-visible{outline:3px solid #ad663a!important;outline-offset:3px}
+[data-balsam] th{background:var(--tint)!important;color:var(--ink)!important}
+[data-balsam] :is(.sidebar-nav,.doctor-nav,.tabs){background:#f1f3ec;border-radius:14px}
+[data-balsam] .patient-records-panel{border-inline-start:3px solid var(--accent);padding-inline:1rem;background:var(--tint)}
+[data-balsam=urgent] .wrap header{background:#fdf4ee!important;border-top:5px solid var(--accent);color:#4b2922}
+[data-balsam=urgent] .wrap header :is(h1,.sub){color:#4b2922}
+[data-balsam] main>h1:first-of-type{border-inline-start:5px solid var(--accent);padding-inline-start:.7em}
+[data-balsam] .top-note,[data-balsam] .brand-sub{color:#455f5c!important}
+@media(max-width:650px){
+  [data-balsam] :is(.topbar-inner,.header-inner){flex-wrap:wrap;height:auto;padding-block:8px;gap:6px}
+  [data-balsam] :is(.hero,.welcome){padding:22px;background:linear-gradient(90deg,#0a3033b8,#0a3435ed 65%),url("./care.webp") 30% 45% / cover no-repeat!important}
+  [data-balsam=home] .hero{min-height:280px;padding:22px 20px 145px;background:linear-gradient(180deg,#0f3839 18%,#0f3839c7 47%,transparent 75%),url("./care.webp") center 67% / cover no-repeat!important}
+  [data-balsam=home] .portal-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important}
+  [data-balsam=home] .portal{min-height:148px;padding:12px}
+  [data-balsam=home] .portal h3{font-size:1rem}
+}
+@media(max-width:345px){[data-balsam=home] .portal-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){[data-balsam] *{scroll-behavior:auto!important;transition:none!important;animation-duration:.01ms!important}}
