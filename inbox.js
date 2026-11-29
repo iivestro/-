@@ -41,7 +41,7 @@
   }
   async function setup() {
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-      el("device").textContent="على الآيفون، أضف بلسم إلى الشاشة الرئيسية وافتحه من أيقونته لتفعيل الإشعارات.";
+      el("device").textContent="على الآيفون، أضف حاضر إلى الشاشة الرئيسية وافتحه من أيقونته لتفعيل الإشعارات.";
       return;
     }
     await navigator.serviceWorker.register("./push-worker.js");
@@ -59,14 +59,14 @@
         await subscription.unsubscribe();subscription=null;localStorage.removeItem(marker);
         el("device").textContent="توقفت إشعارات هذا الهاتف.";
       } else {
-        if(await Notification.requestPermission()!=="granted"){el("device").textContent="اسمح بإشعارات بلسم من إعدادات الجهاز لتفعيلها.";return;}
+        if(await Notification.requestPermission()!=="granted"){el("device").textContent="اسمح بإشعارات حاضر من إعدادات الجهاز لتفعيلها.";return;}
         const {data,error}=await db.functions.invoke("balsam-push",{body:{action:"key"}});
         if(error || !data?.publicKey)throw new Error();
         const key=Uint8Array.from(atob(data.publicKey.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
         subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
         const saved=await db.rpc("balsam_push_device",{p_subscription:subscription.toJSON(),p_enable:true});
         if(saved.error)throw saved.error;
-        localStorage.setItem(marker,uid);el("device").textContent="تم تفعيل إشعارات بلسم على هذا الهاتف.";
+        localStorage.setItem(marker,uid);el("device").textContent="تم تفعيل إشعارات حاضر على هذا الهاتف.";
       }
     } catch {el("device").textContent="تعذر تغيير إعداد الإشعارات. حاول مجدداً.";}
     finally {phoneLabel();phone.disabled=false;}

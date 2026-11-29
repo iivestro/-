@@ -1,7 +1,7 @@
 self.addEventListener("push", event => {
   let tag = "balsam";
   try { tag += "-" + event.data.json().notice; } catch {}
-  event.waitUntil(self.registration.showNotification("بلسم", {
+  event.waitUntil(self.registration.showNotification("حاضر", {
     body: "لديك تنبيه جديد. افتح حسابك للاطلاع عليه.",
     icon: "./app-icons/balsam-192.png", tag, lang: "ar", dir: "rtl"
   }));

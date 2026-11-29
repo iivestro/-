@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f4faff">
-<title>بلسم | بوابة المندوبين</title>
+<title>حاضر | بوابة المندوبين</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 
 <style>
@@ -285,7 +285,7 @@ input::placeholder{color:#8aa6b5}
  .top-link{font-size:11px}
 }
 
-/* BALSAM — unified medical identity */
+/* HADER — unified medical identity */
 :root{--primary:#087f83;--dark:#12656c;--light:#e8f7f5;--page:#f4faf9;--text:#173e4a;--muted:#506d77;--border:#dcebea;--navy:#153b49;--shadow:0 12px 32px rgba(16,74,78,.08)}
 body{margin:0;min-height:100vh;font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:var(--text);background:radial-gradient(ellipse at 95% 0%,#def3f0 0,transparent 38%),#f4faf9;line-height:1.75}
 .topbar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--border);box-shadow:0 4px 20px #123b4909}
@@ -338,7 +338,7 @@ input::placeholder{color:#6b838e}
   <div class="brand">
    <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 4v24M4 16h24" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M2 17h7l3-6 5 11 3-6h10" stroke="#baf8eb" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg></span>
    <span>
-    بلسم | BALSAM
+    حاضر | HADER
     <span class="brand-sub">بوابة المندوبين</span>
    </span>
   </div>
@@ -464,7 +464,7 @@ input::placeholder{color:#6b838e}
 </main>
 
 <footer class="footer">
- بلسم | BALSAM — بوابة المندوبين
+ حاضر | HADER — بوابة المندوبين
 </footer>
 
 <script>
@@ -665,7 +665,7 @@ async function checkAccount(){
 
  if(profile.approval_status==="rejected"||rep.status==="rejected"){
   showStatus(
-   "تم رفض طلب إنشاء الحساب. يرجى التواصل مع إدارة بلسم لمعرفة التفاصيل.",
+   "تم رفض طلب إنشاء الحساب. يرجى التواصل مع إدارة حاضر لمعرفة التفاصيل.",
    "rejected"
   );
   return;
