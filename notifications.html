@@ -11,8 +11,8 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <link rel="stylesheet" href="./visual/atelier.css?v=1">
-</head>
-<body><main><a href="./index.html">بوابات حاضر</a><h1>التنبيهات</h1>
+<link rel="stylesheet" href="./visual/hader-patient.css?v=1"></head>
+<body class="hader-subpage"><main><a id="haderNotificationBack" href="./index.html">بوابات حاضر</a><script>if(new URLSearchParams(location.search).get("from")==="patient"){document.getElementById("haderNotificationBack").href="./patients.html";document.getElementById("haderNotificationBack").textContent="العودة إلى بوابة المراجع";}</script><h1>التنبيهات</h1>
 <section id="account" hidden><button id="phone" disabled>تفعيل إشعارات الهاتف</button>
 <p id="device" role="status"></p></section>
 <p id="status" role="status"></p><div id="list"></div><button id="more" hidden>عرض المزيد</button>
