@@ -8,7 +8,7 @@ const repTab=name=>{const btn=[...document.querySelectorAll('nav.tabs button')].
 const support=['الدعم الفني',()=>link('visit-services.html')], notices=['الإشعارات',()=>link('notifications.html')];
 let offersDialog;
 async function openOffers(){
-  const {createOffersDialog} = await import('./portal-offers.js');
+  const {createOffersDialog} = await import('./portal-offers.js?v=2');
   offersDialog ??= createOffersDialog(db, page === 'admin.html');
   offersDialog();
 }
