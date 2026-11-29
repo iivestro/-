@@ -1,0 +1,59 @@
+name: HADER unified portal UI check
+on:
+  push:
+    branches: ['test/hader-cloudflare-20261129']
+    paths: ['.github/workflows/hader-unified-ui-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Check public pages and simulated navigation
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const base='https://iivestro.github.io/-/';
+          const files=['index.html','patients.html','doctor.html','medical-center.html','representatives.html','representative.html','emergency.html','emergency-chat.html','home-provider.html','home-services.html','home-admin.html','admin.html','admin-representatives.html','admin-doctor-photos.html','notifications.html','visit-services.html'];
+          (async()=>{
+            for(let i=0;i<24;i++){let r=await fetch(base+'doctor.html?v=996df06-'+i);if(r.ok&&(await r.text()).includes('data-panel="approvals"'))break;if(i===23)throw Error('Deployment not visible');await new Promise(r=>setTimeout(r,10000))}
+            const b=await chromium.launch();let fail=0,pass=0;
+            for(const w of [390,768,1440]){
+              for(const f of files){
+                const c=await b.newContext({viewport:{width:w,height:844},serviceWorkers:'block'});
+                await c.route('**/*.supabase.co/**',r=>r.abort());
+                const p=await c.newPage(),errors=[];
+                p.on('pageerror',e=>errors.push(e.message));
+                try{
+                  const r=await p.goto(base+f,{waitUntil:'load',timeout:30000});
+                  const status=await p.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,theme:!!document.querySelector('link[href*="hader-unified.css"]')}));
+                  if(r.status()!==200||status.overflow||!status.theme)throw Error(JSON.stringify(status));
+                  if(f==='doctor.html'){
+                    if(await p.locator('.hader-role-nav').isVisible())throw Error('Doctor nav visible before login');
+                    await p.evaluate(()=>{document.getElementById('login').style.display='none';document.getElementById('app').style.display='block';document.getElementById('appointmentsList').innerHTML='<div class="appointment" data-appointment-status="pending">Test pending</div><div class="appointment" data-appointment-status="approved">Test approved</div>'});
+                    await p.locator('[data-panel="approvals"]').click();
+                    if(await p.locator('[data-appointment-status="approved"]').isVisible()||!await p.locator('[data-appointment-status="pending"]').isVisible())throw Error('Approvals filter failed');
+                    await p.locator('[data-panel="more"]').click();if(!await p.locator('.hader-role-menu').isVisible())throw Error('More failed');
+                    await p.locator('.hader-role-menu button').last().click();
+                    await p.locator('[data-panel="reps"]').click();if(!await p.locator('#panel-reps').isVisible())throw Error('Representative navigation failed');
+                  }
+                  if(f==='patients.html'){
+                    await p.evaluate(()=>{el('auth').classList.add('hidden');haderSetApproved(true);backToPortals()});
+                    if(await p.locator('#haderBottom button').count()!==4)throw Error('Expected 4 patient tabs');
+                    if(await p.locator('.hader-service').count()!==5)throw Error('Missing patient service');
+                    if(!await p.locator('.hader-welcome img').evaluate(i=>i.decode().then(()=>i.naturalWidth>0)))throw Error('Hero failed');
+                  }
+                  if(errors.length)throw Error(errors.join(';'));
+                  pass++;console.log('PASS',w,f);
+                }catch(e){fail++;console.log('FAIL',w,f,e.message.slice(0,250))}
+                await c.close();
+              }
+            }
+            await b.close();console.log('TOTAL',pass,fail);if(fail)process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
