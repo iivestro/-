@@ -217,14 +217,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
 <link rel="stylesheet" href="./visual/hader-patient.css?v=3">
 <style>
 html[data-balsam=care] body.hader-patient.hader-approved {
-  position: fixed;
-  inset: 0;
-  height: 100%;
-  height: 100dvh;
-  min-height: 0;
+  min-height: 100dvh;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  overflow: hidden;
+  grid-template-rows: auto 1fr auto;
 }
 .hader-approved > .topbar {
   padding-top: env(safe-area-inset-top, 0px);
@@ -234,7 +229,6 @@ html[data-balsam=care] body.hader-patient.hader-approved {
   min-height: 0;
   width: 100%;
   margin: 0 auto;
-  overflow-y: auto;
   padding-bottom: 16px !important;
 }
 .hader-approved > #haderBottom {
@@ -408,10 +402,7 @@ const SUPABASE_URL="https://oejkeqlqkwdfropylxsv.supabase.co";
 const SUPABASE_KEY="sb_publishable_Ue8nsJFsLpDLFUgSTB24cw_rckeqWag";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const el=id=>document.getElementById(id);
-function scrollPortalToTop(){
- const scroller=document.body.classList.contains("hader-approved") ? document.querySelector("main") : window;
- scroller.scrollTo({top:0,behavior:"smooth"});
-}
+
 
 let selectedDoctor=null;
 let selectedCenterDoctor=null;
@@ -812,7 +803,7 @@ function backToPortals(){
  el("myAppointments").classList.add("hidden");
  el("patientMedicalRecord").classList.add("hidden");
  el("portalChoices").classList.remove("hidden");
- scrollPortalToTop();
+ window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function openPatientMedicalRecord(){
@@ -826,7 +817,7 @@ function openPatientMedicalRecord(){
  const dateInput=el("medicalRecordDate");
  if(dateInput&&!dateInput.value)dateInput.value=baghdadDateOffset(0);
  Promise.all([loadMedicalHistory(),loadMedicalRecords()]);
- scrollPortalToTop();
+ window.scrollTo({top:0,behavior:"smooth"});
 }
 function backFromMedicalRecord(){
  el("patientMedicalRecord").classList.add("hidden");
@@ -844,7 +835,7 @@ function openDoctorsPortal(){
  el("nearestDoctorToolbar").classList.remove("hidden");
  el("doctorSearch").value="";
  loadDoctors();
- scrollPortalToTop();
+ window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function openCentersPortal(){
@@ -853,7 +844,7 @@ function openCentersPortal(){
  el("doctors").classList.add("hidden");
  el("centers").classList.remove("hidden");
  loadMedicalCenters();
- scrollPortalToTop();
+ window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function backFromDoctors(){
@@ -957,7 +948,7 @@ async function openCenterDoctors(centerId,centerName){
  el("doctorSearch").value="";
 
  await loadDoctors(centerId);
- scrollPortalToTop();
+ window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function normalizeSearch(value){
@@ -1498,7 +1489,7 @@ function openMyAppointments(){
  el("myBookingsButton").classList.add("hidden");
 
  loadMyAppointments();
- scrollPortalToTop();
+ window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function backToPrevious(){
