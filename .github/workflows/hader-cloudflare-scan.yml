@@ -32,11 +32,11 @@ jobs:
           python3 - <<'PY'
           import os, json, re, time, urllib.request, urllib.error
           from pathlib import Path
-          account=os.environ.get("CF_ACCOUNT_ID","")
-          token=os.environ.get("CF_API_TOKEN","")
+          account=os.environ.get("CF_ACCOUNT_ID","").strip().strip('"\'').strip()
+          token=os.environ.get("CF_API_TOKEN","").strip()
           visibility=os.environ.get("SCAN_VISIBILITY","Public")
           if not token or not re.fullmatch(r"[a-fA-F0-9]{32}", account):
-              raise SystemExit("Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in repository Actions secrets.")
+              raise SystemExit("Cloudflare credentials invalid format: account length="+str(len(account))+"; token present="+str(bool(token))+". Check repository Actions secrets.")
           if visibility not in ("Public","Unlisted"):
               raise SystemExit("Invalid visibility.")
           base="https://iivestro.github.io/-/"
