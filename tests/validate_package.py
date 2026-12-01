@@ -70,7 +70,7 @@ if manifest.get("scope") != "./" or manifest.get("start_url") != "./index.html":
     fail("PWA manifest points outside staging")
 if "location.replace" in (STAGING / "sw.js").read_text(encoding="utf-8"):
     fail("staging service worker redirects users")
-if not (STAGING / "supabase/migrations/20261128000010_patient_medical_records.sql").exists():
+if not (STAGING / "supabase/migrations/20261127223300_patient_medical_records.sql").exists():
     fail("staging medical-report storage migration is missing")
 
 prod_close = (ROOT / "supabase/functions/emergency-chat/index.ts").read_text(encoding="utf-8")
@@ -87,14 +87,6 @@ for label, source, storage_remove in (
         # Production deletes through the emergency_chats cascade.
         if label == "staging":
             fail("staging chat close does not delete message rows")
-
-patient_page = (STAGING / "patients.html").read_text(encoding="utf-8")
-if 'functions.invoke("patient-username-auth"' not in patient_page:
-    fail("staging patient page does not use its username-auth function")
-if 'functions.invoke("patient-auth"' in patient_page:
-    fail("staging patient page calls the production auth function")
-if 'includes("انتهت المحادثة")' not in patient_page and "غير صالح|غير صالحة|المحادثة مغلقة" not in patient_page:
-    fail("patient UI does not clear a session after chat deletion")
 
 def page_sources(page: Path) -> list[tuple[str, str]]:
     html = page.read_text(encoding="utf-8")
@@ -117,6 +109,15 @@ def page_sources(page: Path) -> list[tuple[str, str]]:
     return sources
 
 
+patient_page = "\n".join(source for _, source in page_sources(STAGING / "patients.html"))
+if 'functions.invoke("patient-username-auth"' not in patient_page:
+    fail("staging patient page does not use its username-auth function")
+if 'functions.invoke("patient-auth"' in patient_page:
+    fail("staging patient page calls the production auth function")
+if 'includes("انتهت المحادثة")' not in patient_page and "غير صالح|غير صالحة|المحادثة مغلقة" not in patient_page:
+    fail("patient UI does not clear a session after chat deletion")
+
+
 for tree, html_files in ((ROOT / "supabase/functions", pages), (STAGING / "supabase/functions", sorted(STAGING.glob("*.html")))):
     slugs = {p.name for p in tree.iterdir() if p.is_dir()}
     called: set[str] = set()
@@ -129,8 +130,7 @@ for tree, html_files in ((ROOT / "supabase/functions", pages), (STAGING / "supab
         fail(f"missing {tree.parent.parent.name} function sources: {', '.join(missing)}")
 
 for relative in (
-    "supabase/migrations/20261128000000_enable_visit_services_and_schedule_reminders.sql",
-    "balsam-demo/supabase/migrations/20261128000000_enable_visit_services_and_schedule_reminders.sql",
+    "balsam-demo/supabase/migrations/20261127223244_enable_visit_services_and_schedule_reminders.sql",
     "sql/visit-services-release.sql",
 ):
     sql = (ROOT / relative).read_text(encoding="utf-8")
@@ -149,6 +149,16 @@ for name in ("00-core.js", "10-patients-appointments.js", "20-doctors.js", "30-r
         fail(f"admin production and training scripts differ: {name}")
 
 node_errors = []
+def check_js(code, description):
+    if not code.strip():
+        return
+    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as temp:
+        temp.write(code)
+        temp.flush()
+        result = subprocess.run(["node", "--check", temp.name], capture_output=True, text=True)
+    if result.returncode:
+        node_errors.append(f"{description}: {result.stderr.strip()}")
+
 for page in pages + sorted(STAGING.glob("*.html")):
     for label, source in page_sources(page):
         if label == str(page.relative_to(ROOT)):
@@ -160,17 +170,10 @@ for page in pages + sorted(STAGING.glob("*.html")):
                 script_type = re.search(r"\btype\s*=\s*[\x22\x27]([^\x22\x27]+)", attrs, re.I)
                 if script_type and script_type.group(1).lower() not in ("text/javascript", "application/javascript", "module"):
                     continue
-                code, description = body, f"{label} inline script {index}"
+                check_js(body, f"{label} inline script {index}")
         else:
             code, description = source, f"{label} external script"
-        if not code.strip():
-            continue
-        with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as temp:
-            temp.write(code)
-            temp.flush()
-            result = subprocess.run(["node", "--check", temp.name], capture_output=True, text=True)
-        if result.returncode:
-            node_errors.append(f"{description}: {result.stderr.strip()}")
+            check_js(code, description)
 
 for script in (STAGING / "sw.js", ROOT / "tests/load/staging-journeys.js"):
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8") as temp:
@@ -190,3 +193,4 @@ if failures:
     raise SystemExit(1)
 
 print(f"PASS: {len(pages)} production pages, {len(list(STAGING.glob('*.html')))} staging pages, API separation, close/delete handlers, feature activation, PWA metadata, and local JavaScript syntax.")
+

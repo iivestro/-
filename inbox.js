@@ -1,5 +1,5 @@
 (() => {
-  const db = window.supabase.createClient("https://oejkeqlqkwdfropylxsv.supabase.co","sb_publishable_Ue8nsJFsLpDLFUgSTB24cw_rckeqWag");
+  const db = window.supabase.createClient(HADER_SUPABASE_CONFIG.url, HADER_SUPABASE_CONFIG.publishableKey);
   const el = id => document.getElementById(id);
   const phone = el("phone");
   let uid, registration, subscription, enabled=false, limit=25, version=0;
@@ -76,3 +76,4 @@
   inbox().then(setup).catch(()=>{el("device").textContent="تعذر تهيئة إشعارات الهاتف.";});
   setInterval(()=>{if(!document.hidden)inbox();},30000);
 })();
+
