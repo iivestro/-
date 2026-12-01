@@ -1,0 +1,75 @@
+```html
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بلسم | إدارة المندوبين</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5fbff;color:#17324a;font-family:Arial,sans-serif}
+header{background:white;padding:18px 24px;border-bottom:1px solid #cceeff}
+.brand{font-size:24px;font-weight:bold;color:#0284c7}
+main{max-width:1100px;margin:25px auto;padding:0 15px}
+.card{background:white;border:1px solid #cceeff;border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 5px 20px #0284c710}
+h2{color:#0284c7}
+input{width:100%;padding:13px;border:1px solid #b9e6fb;border-radius:9px;margin:8px 0}
+button{border:0;border-radius:9px;padding:11px 15px;margin:3px;background:#0284c7;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.reject{background:#dc5555}
+.suspend{background:#7c3aed}
+.light{background:#eaf8ff;color:#0369a1;border:1px solid #cceeff}
+.status{display:inline-block;padding:6px 10px;border-radius:20px;background:#fff4d6;color:#8a6415;font-size:12px}
+.approved{background:#e0f7ee;color:#087a53}
+.rejected{background:#ffe8eb;color:#b42335}
+.suspended{background:#f1eafe;color:#6d28d9}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.rep{border:1px solid #d7effb;border-radius:14px;padding:16px;background:#fff}
+.rep h3{margin:0 0 10px;color:#0369a1}
+.meta{font-size:14px;line-height:1.9;color:#526f82}
+.actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
+.error{color:#c62828}
+.success{color:#087a53}
+.hidden{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+</style>
+<link rel="stylesheet" href="balsam-theme.css?v=20261128-stage">
+<style id="balsam-staging-style">.balsam-staging-banner{margin:0;padding:9px 16px;background:#fff4cf;color:#694d00;border-bottom:1px solid #e6c75e;text-align:center;font:700 14px/1.5 Tahoma,Arial,sans-serif}.balsam-staging-banner strong{color:#8a2c12}</style>
+</head>
+<body>
+<div class="balsam-staging-banner" role="note"><strong>نسخة تدريب منفصلة</strong> — استخدم بيانات اختبار فقط، ولا ترفع تقارير أو معلومات طبية حقيقية.</div>
+<header>
+ <div class="brand">بلسم | BALSAM</div>
+ <div>لوحة إدارة المندوبين</div>
+</header>
+<main>
+ <section class="card" id="loginBox">
+  <h2>دخول المدير</h2>
+  <input id="email" type="email" placeholder="البريد الإلكتروني">
+  <input id="password" type="password" placeholder="كلمة المرور">
+  <button id="loginBtn" onclick="login()">تسجيل الدخول</button>
+  <p id="loginError" class="error"></p>
+ </section>
+
+ <section id="panel" class="hidden">
+  <div class="card">
+   <div class="top">
+    <div>
+     <h2>إدارة حسابات المندوبين</h2>
+     <p>قبول الحسابات أو رفضها أو تعليقها وإعادة تفعيلها.</p>
+    </div>
+    <button class="light" onclick="loadRepresentatives()">تحديث القائمة</button>
+   </div>
+   <input id="search" placeholder="ابحث باسم المندوب أو جهة العمل أو المحافظة..." oninput="render()">
+   <p id="message"></p>
+   <p id="error" class="error"></p>
+   <div class="grid" id="list"></div>
+  </div>
+ </section>
+</main>
+<script src="./assets/js/pages/admin-representatives-inline-01.js"></script>
+</body>
+</html>
+```
