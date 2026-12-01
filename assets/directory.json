@@ -1,0 +1,68 @@
+{
+  "patients.html": [
+    {
+      "path": "doctor.html",
+      "title": "بوابة الطبيب"
+    },
+    {
+      "path": "medical-center.html",
+      "title": "بوابة المركز الطبي"
+    },
+    {
+      "path": "visit-services.html",
+      "title": "خدمات الزيارة"
+    }
+  ],
+  "visit-services.html": [
+    {
+      "path": "patients.html",
+      "title": "بوابة المراجعين"
+    },
+    {
+      "path": "doctor.html",
+      "title": "بوابة الطبيب"
+    },
+    {
+      "path": "home-services.html",
+      "title": "الخدمات المنزلية"
+    }
+  ],
+  "home-services.html": [
+    {
+      "path": "patients.html",
+      "title": "بوابة المراجعين"
+    },
+    {
+      "path": "visit-services.html",
+      "title": "خدمات الزيارة"
+    }
+  ],
+  "doctor.html": [
+    {
+      "path": "medical-center.html",
+      "title": "بوابة المركز الطبي"
+    },
+    {
+      "path": "patients.html",
+      "title": "بوابة المراجعين"
+    },
+    {
+      "path": "visit-services.html",
+      "title": "خدمات الزيارة"
+    }
+  ],
+  "medical-center.html": [
+    {
+      "path": "doctor.html",
+      "title": "بوابة الطبيب"
+    },
+    {
+      "path": "patients.html",
+      "title": "بوابة المراجعين"
+    },
+    {
+      "path": "visit-services.html",
+      "title": "خدمات الزيارة"
+    }
+  ]
+}

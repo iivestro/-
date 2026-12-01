@@ -6,9 +6,10 @@ RUN python build.py
 
 FROM python:3.12-slim
 WORKDIR /app
-RUN pip install --no-cache-dir gunicorn==23.0.0
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 COPY --from=build /app/rank.so /app/directory.sqlite ./
-COPY service.py .
+COPY service.py settings.py ranking.py ./
 USER 65534:65534
 EXPOSE 8000
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "service:application"]
