@@ -1,5 +1,5 @@
 """Independent synthetic booking domain; no Supabase calls or credentials."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from django.db import transaction, IntegrityError
 from django.utils import timezone
 from booking.contracts import BAGHDAD, BookingRequest, BookingDecision
@@ -22,6 +22,10 @@ def serialize(row):
         "requested_date": row.day.isoformat(),
         "appointment_at": row.arrival_at.isoformat() if row.arrival_at else None,
         "status": row.status,
+        "name": row.target.doctor.get_full_name() or row.target.doctor.username,
+        "patient_name": row.patient.get_full_name() or row.patient.username,
+        "notes": row.notes,
+        "rejection_reason": row.rejection_reason,
     }
 
 
@@ -130,7 +134,7 @@ def decide(account, data):
 def list_owned(account, page):
     if type(page) is not int or not 0 <= page <= 10000:
         raise ValueError("invalid page")
-    rows = Appointment.objects.select_related("target").order_by("-created_at", "id")
+    rows = Appointment.objects.select_related("target__doctor", "patient").order_by("-created_at", "id")
     if account.role == Account.Role.PATIENT:
         rows = rows.filter(patient=account)
     elif account.role == Account.Role.DOCTOR:
@@ -141,3 +145,34 @@ def list_owned(account, page):
         raise BookingError(403, "forbidden")
     batch = list(rows[page * 50:page * 50 + 51])
     return {"rows": [serialize(row) for row in batch[:50]], "hasMore": len(batch) > 50}
+
+
+def directory(account, page):
+    if account.role != Account.Role.PATIENT or not account.approved:
+        raise BookingError(403, "forbidden")
+    if type(page) is not int or not 0 <= page <= 10000:
+        raise ValueError("invalid page")
+    from django.db.models import Q, Prefetch
+    today = timezone.localdate()
+    schedules = BookingDay.objects.filter(active=True, day__range=(today, today + timedelta(days=1))).order_by("day")
+    targets = BookingTarget.objects.filter(
+        active=True, subscription_expires_at__gt=timezone.now(),
+        doctor__role="doctor", doctor__approval_status="approved", doctor__is_active=True
+    ).filter(Q(center__isnull=True) | Q(center__role="medical_center", center__approval_status="approved", center__is_active=True))
+    targets = targets.select_related("doctor", "center").prefetch_related(Prefetch("booking_days", queryset=schedules, to_attr="available_days")).order_by("id")
+    rows = list(targets[page * 50:page * 50 + 51])
+    result = []
+    for target in rows[:50]:
+        result.append({
+            "id": str(target.pk), "kind": "center" if target.center_id else "doctor",
+            "center_id": str(target.center_id) if target.center_id else None,
+            "name": target.doctor.get_full_name() or target.doctor.username,
+            "center_name": (target.center.get_full_name() or target.center.username) if target.center_id else None,
+            "schedules": [{"date": slot.day.isoformat(), "day_of_week": (slot.day.weekday()+1)%7,
+                           "start_time": slot.opens_at.isoformat(), "end_time": slot.closes_at.isoformat(),
+                           "is_available": True, "unlimited_daily": slot.capacity is None,
+                           "max_daily_patients": slot.capacity} for slot in target.available_days],
+        })
+    return {"rows": result, "hasMore": len(rows)>50,
+            "days": [{"value": today.isoformat(), "label": "اليوم"},
+                     {"value": (today+timedelta(days=1)).isoformat(), "label": "غداً"}]}

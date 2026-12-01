@@ -1,7 +1,10 @@
 from django.urls import path
-from . import views, booking_views
+from . import views, booking_views, portal_views
 
 urlpatterns = [
+    path("", portal_views.portal),
+    path("local-assets/<str:name>", portal_views.asset),
+    path("v1/bookings/directory", portal_views.directory),
     path("v1/bookings", booking_views.create),
     path("v1/bookings/decision", booking_views.decide),
     path("v1/bookings/list", booking_views.list_owned),
