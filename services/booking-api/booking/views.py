@@ -8,6 +8,7 @@ from .services import create, decide
 from .visit_services import visit_action, home_directory
 from .clinical_services import representative_action, medical_history, medical_records, emergency_doctor
 from .home_services import patient_home, provider_home
+from .admin_services import admin_action
 
 ORIGIN = "https://iivestro.github.io"
 
@@ -130,3 +131,7 @@ def read_schedules(request):
 
 def read_appointments(request):
     return endpoint(request, appointment_dashboard)
+
+
+def administrative_service(request):
+    return endpoint(request, admin_action, max_bytes=50000)
