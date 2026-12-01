@@ -6,7 +6,7 @@ async function loadMedicalHistory(){
  messageBox.textContent="جاري تحميل السجل الصحي...";
  const {data:{user},error:authError}=await db.auth.getUser();
  if(authError||!user){messageBox.textContent="انتهت الجلسة. سجّل الدخول مجدداً.";return;}
- const {data,error}=await db.from("patient_medical_history")
+ const {data,error}=haderServicesConfigured()?await haderServiceRequest(db,"medical_history",{action:"read"}):await db.from("patient_medical_history")
   .select("chronic_conditions,current_complaints,updated_at")
   .eq("patient_id",user.id).maybeSingle();
  if(error){messageBox.textContent="تعذر تحميل السجل الصحي. حاول تحديث الصفحة.";return;}
@@ -28,7 +28,7 @@ async function saveMedicalHistory(){
  button.disabled=true;
  messageBox.textContent="جاري حفظ معلوماتك الصحية...";
  try{
-  const {error}=await db.from("patient_medical_history").upsert({
+  const {error}=haderServicesConfigured()?await haderServiceRequest(db,"medical_history",{action:"save",chronic_conditions:chronic,current_complaints:complaints}):await db.from("patient_medical_history").upsert({
    patient_id:user.id,
    chronic_conditions:chronic,
    current_complaints:complaints,
@@ -37,7 +37,7 @@ async function saveMedicalHistory(){
   if(error)throw error;
   messageBox.textContent="تم حفظ معلوماتك في سجلك الطبي.";
  }catch(error){
-  console.warn("Medical history save failed:",error);
+  console.warn("Medical history save failed");
   messageBox.textContent="تعذر حفظ السجل الطبي. تحقق من الاتصال وحاول مجدداً.";
  }finally{button.disabled=false;}
 }
@@ -102,14 +102,14 @@ async function deleteMedicalRecord(record,button){
 async function cancelIndependentAppointment(id,button){
  if(!confirm("هل تريد إلغاء طلب الموعد؟"))return;
  button.disabled=true;
- const {data,error}=await db.rpc("doctor_decide_appointment",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
+ const {data,error}=await haderDecideBooking(db,"doctor",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
  if(error||!data?.success){button.disabled=false;alert("تعذر إلغاء الطلب: "+(error?.message||"لم يتم التأكيد"));return;}
  await loadMyAppointments();
 }
 async function cancelCenterAppointment(id,button){
  if(!confirm("هل تريد إلغاء هذا الطلب؟"))return;
  button.disabled=true;
- const {data,error}=await db.rpc("center_decide_appointment",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
+ const {data,error}=await haderDecideBooking(db,"center",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
  if(error||!data?.success){button.disabled=false;alert("تعذر إلغاء الطلب: "+(error?.message||"لم يتم التأكيد"));return;}
  await loadMyAppointments();
 }
@@ -209,6 +209,10 @@ async function refreshPortal(){
 }
 
 async function logout(){
+ haderPatientBookingVersion++;
+ if(typeof haderClearAppointmentRoots==="function")haderClearAppointmentRoots(el("myAppointmentsList"));
+ el("myAppointmentsList").textContent="";
+ closeHaderBooking();
  await db.auth.signOut();
  location.reload();
 }

@@ -1,10 +1,12 @@
 function hideAllViews(){
+ closeHaderBooking();
  stopPatientEmergencyPolling();
  ["status","portalChoices","emergencyChat","centers","doctors","myAppointments","patientMedicalRecord"].forEach(id=>el(id).classList.add("hidden"));
  el("myBookingsButton").classList.add("hidden");
 }
 
 function backToPortals(){
+ closeHaderBooking();
  stopPatientEmergencyPolling();
  currentCenterId=null;
  el("emergencyChat").classList.add("hidden");
@@ -50,6 +52,7 @@ function openDoctorsPortal(){
 }
 
 function openCentersPortal(){
+ closeHaderBooking();
  previousView="centers";
  el("portalChoices").classList.add("hidden");
  el("doctors").classList.add("hidden");
@@ -59,6 +62,7 @@ function openCentersPortal(){
 }
 
 function backFromDoctors(){
+ closeHaderBooking();
  if(currentCenterId){
   currentCenterId=null;
   el("doctors").classList.add("hidden");
@@ -219,6 +223,7 @@ function filterDoctors(){
 }
 
 async function loadDoctors(centerId=null){
+ closeHaderBooking();
  if(centerId){await loadCenterDoctors(centerId);return;}
  const list=el("doctorList");
  list.textContent="جاري تحميل الأطباء...";
@@ -273,6 +278,7 @@ async function loadDoctors(centerId=null){
 }
 
 async function loadCenterDoctors(centerId){
+ closeHaderBooking();
  const list=el("doctorList");list.textContent="جاري تحميل أطباء المركز...";
  const {data:doctors,error}=await db.from("center_doctors")
   .select("id,center_id,profile_id,full_name,specialty,qualification,experience_years,consultation_fee,bio,photo_url,is_active,profiles!center_doctors_profile_id_fkey(role,approval_status)")
@@ -303,84 +309,34 @@ async function loadCenterDoctors(centerId){
  filterDoctors();
 }
 
-async function selectCenterDoctor(doctor){
- selectedCenterDoctor=doctor;selectedDoctor=null;selectedSchedules=[];
- const old=el("booking");if(old)old.remove();
+function closeHaderBooking(){
+ if(typeof unmountHaderBooking==="function")unmountHaderBooking();
+ el("booking")?.remove();
+}
+function selectCenterDoctor(doctor){
+ showHaderBooking({kind:"center",id:doctor.id,centerId:doctor.center_id},doctor.full_name||"الطبيب");
+}
+function selectDoctor(doctor,name){
+ showHaderBooking({kind:"doctor",id:doctor.id},name);
+}
+function showHaderBooking(target,name){
+ closeHaderBooking();
  const panel=document.createElement("div");panel.id="booking";
- const heading=document.createElement("h3");heading.textContent="طلب موعد مع "+(doctor.full_name||"الطبيب");
- const msg=document.createElement("p");msg.id="scheduleMessage";msg.className="muted";msg.textContent="جاري تحميل أيام الدوام...";
- const label=document.createElement("label");label.textContent="يوم المراجعة (اليوم أو غداً)";
- const date=document.createElement("select");date.id="appointmentDate";setPatientDayOptions(date);
- const notesLabel=document.createElement("label");notesLabel.textContent="ملاحظات (اختياري)";
- const notes=document.createElement("textarea");notes.id="appointmentNotes";notes.rows=3;
- const button=document.createElement("button");button.id="bookButton";button.textContent="إرسال طلب الحجز";
- const result=document.createElement("p");result.id="bookingMessage";result.className="msg";
- panel.append(heading,msg,label,date,notesLabel,notes,button,result);el("doctorList").prepend(panel);
- const {data,error}=await db.from("center_doctor_schedules").select("day_of_week,start_time,end_time,is_available,unlimited_daily,max_daily_patients")
-  .eq("center_doctor_id",doctor.id).eq("is_available",true);
- if(error){msg.textContent="تعذر تحميل الدوام: "+error.message;button.disabled=true;return;}
- selectedSchedules=data||[];
- if(!selectedSchedules.some(s=>Number(s.day_of_week)===new Date(date.value+"T12:00:00").getDay())&&
-    selectedSchedules.some(s=>Number(s.day_of_week)===new Date(baghdadDateOffset(1)+"T12:00:00").getDay()))date.value=baghdadDateOffset(1);
- if(!selectedSchedules.length){msg.textContent="لم يحدد الطبيب أيام دوام متاحة حالياً.";button.disabled=true;return;}
- date.addEventListener("change",checkCenterSelectedDay);button.addEventListener("click",bookCenterAppointment);checkCenterSelectedDay();
-}
-function checkCenterSelectedDay(){
- const date=el("appointmentDate")?.value;if(!date)return;
- const day=new Date(date+"T12:00:00").getDay();
- const schedule=selectedSchedules.find(s=>Number(s.day_of_week)===day);
- if(!schedule){el("scheduleMessage").textContent="لا يوجد دوام متاح في هذا اليوم.";el("bookButton").disabled=true;return;}
- const cap=schedule.unlimited_daily?"العدد اليومي غير محدد":("الحد اليومي: "+schedule.max_daily_patients+" مراجع");
- el("scheduleMessage").textContent="دوام الطبيب من "+schedule.start_time.slice(0,5)+" إلى "+schedule.end_time.slice(0,5)+" — "+cap+". سيحدد الطبيب ساعة الحضور عند الموافقة.";
- el("bookButton").disabled=false;
-}
-
-async function bookCenterAppointment(){
- if(!selectedCenterDoctor)return;
- const date=el("appointmentDate").value,notes=el("appointmentNotes").value.trim();
- if(!date){el("bookingMessage").textContent="اختر يوم المراجعة.";return;}
- const day=new Date(date+"T12:00:00").getDay();
- if(!selectedSchedules.some(s=>Number(s.day_of_week)===day)){el("bookingMessage").textContent="لا يوجد دوام في اليوم المحدد.";return;}
- const {data:{user},error:authError}=await db.auth.getUser();
- if(authError||!user){el("bookingMessage").textContent="انتهت جلسة الدخول. سجل الدخول مجدداً.";return;}
- const button=el("bookButton");button.disabled=true;el("bookingMessage").textContent="جارٍ إرسال طلب الحجز...";
- const {error}=await db.from("center_appointments").insert({
-  patient_id:user.id,center_id:selectedCenterDoctor.center_id,center_doctor_id:selectedCenterDoctor.id,
-  requested_date:date,appointment_at:null,status:"pending",notes:notes||null
- });
- button.disabled=false;
- if(error){el("bookingMessage").textContent="تعذر إرسال الطلب: "+error.message;return;}
- el("bookingMessage").textContent="تم إرسال طلبك. سيحدد الطبيب أو المركز ساعة الحضور عند الموافقة.";
- await loadMyAppointments();
-}
-async function selectDoctor(doctor,name){
- selectedCenterDoctor=null;selectedDoctor=doctor;selectedSchedules=[];
- const old=el("booking");if(old)old.remove();
- const panel=document.createElement("div");panel.id="booking";
- const heading=document.createElement("h3");heading.textContent="حجز موعد مع الطبيب: "+name;
- const scheduleMessage=document.createElement("p");scheduleMessage.id="scheduleMessage";scheduleMessage.className="muted";scheduleMessage.textContent="جاري تحميل دوام الطبيب...";
- const dateLabel=document.createElement("label");dateLabel.textContent="يوم المراجعة (اليوم أو غداً)";
- const dateInput=document.createElement("select");dateInput.id="appointmentDate";setPatientDayOptions(dateInput);
- const notesLabel=document.createElement("label");notesLabel.textContent="ملاحظات (اختياري)";
- const notes=document.createElement("textarea");notes.id="appointmentNotes";notes.rows=3;notes.placeholder="اكتب ملاحظاتك هنا";
- const book=document.createElement("button");book.id="bookButton";book.textContent="إرسال طلب الحجز";
- const result=document.createElement("p");result.id="bookingMessage";result.className="msg";
- panel.append(heading,scheduleMessage,dateLabel,dateInput,notesLabel,notes,book,result);
  el("doctorList").prepend(panel);
- dateInput.addEventListener("change",checkSelectedDay);book.addEventListener("click",bookAppointment);
- const {data,error}=await db.from("doctor_schedules").select("day_of_week,start_time,end_time,is_available,unlimited_daily,max_daily_patients")
-  .eq("doctor_id",doctor.id);
- if(error){scheduleMessage.textContent="تعذر تحميل الدوام: "+error.message;book.disabled=true;return;}
- selectedSchedules=data||[];
- const activeSchedules=selectedSchedules.filter(s=>s.is_available===true);
- if(!activeSchedules.some(s=>Number(s.day_of_week)===new Date(dateInput.value+"T12:00:00").getDay())&&
-    activeSchedules.some(s=>Number(s.day_of_week)===new Date(baghdadDateOffset(1)+"T12:00:00").getDay()))dateInput.value=baghdadDateOffset(1);
- if(!selectedSchedules.length){
-  scheduleMessage.textContent="لم يحدد الطبيب ساعات دوام منشورة بعد. يمكنك إرسال طلب، وسيحدد الطبيب موعد الحضور عند الموافقة.";
-  book.disabled=false;
+ if(typeof React==="undefined"||typeof ReactDOM==="undefined"||typeof mountHaderBooking!=="function"){
+  panel.textContent="تعذر تحميل واجهة الحجز. أعد تحميل الصفحة.";
   return;
  }
- checkSelectedDay();
+ mountHaderBooking(panel,{
+  name,
+  days:[{label:"اليوم",value:baghdadDateOffset(0)},{label:"غداً",value:baghdadDateOffset(1)}],
+  loadSchedules:()=>haderLoadBookingSchedules(db,target),
+  submit:async(date,notes)=>{
+   await haderSubmitBooking(db,target,date,notes);
+   // Refresh failures must not turn a successful insert into a failed request.
+   void loadMyAppointments().catch(()=>{});
+  }
+ });
 }
 function baghdadDateOffset(offset=0){
  const p=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).reduce((o,x)=>(o[x.type]=x.value,o),{});
@@ -407,54 +363,18 @@ function appendQueuePosition(card,queueMap,serviceType,appointmentId){
  item.textContent="دورك رقم "+queue.queue_position+" — قبلك "+queue.patients_ahead+" مراجع.";
  card.append(item);
 }
-function checkSelectedDay(){
- const date=el("appointmentDate").value;
- if(!date)return;
-
- const day=new Date(date+"T12:00:00").getDay();
- const schedule=selectedSchedules.find(s=>Number(s.day_of_week)===day&&s.is_available===true);
-
- if(!schedule){
-  if(selectedSchedules.length===0){
-   el("scheduleMessage").textContent="لم يحدد الطبيب ساعات دوام منشورة بعد. يمكنك إرسال طلب، وسيحدد الطبيب موعد الحضور عند الموافقة.";
-   el("bookButton").disabled=false;
-  }else{
-   el("scheduleMessage").textContent="لا يوجد دوام متاح للطبيب في هذا اليوم.";
-   el("bookButton").disabled=true;
-  }
-  return;
- }
-
- const cap=schedule.unlimited_daily===false?("الحد اليومي: "+schedule.max_daily_patients+" مراجع"):"العدد اليومي غير محدد";
- el("scheduleMessage").textContent="دوام الطبيب من "+schedule.start_time.slice(0,5)+" إلى "+schedule.end_time.slice(0,5)+" — "+cap+". سيحدد الطبيب ساعة الحضور عند الموافقة.";
- el("bookButton").disabled=false;
-}
-
-async function bookAppointment(){
- if(!selectedDoctor)return;
- const date=el("appointmentDate").value;
- const notes=el("appointmentNotes").value.trim();
- if(!date){el("bookingMessage").textContent="اختر يوم المراجعة.";return;}
- const day=new Date(date+"T12:00:00").getDay();
- if(selectedSchedules.length&&!selectedSchedules.some(s=>Number(s.day_of_week)===day&&s.is_available===true)){el("bookingMessage").textContent="لا يوجد دوام للطبيب في هذا اليوم.";return;}
- const {data:{user},error:authError}=await db.auth.getUser();
- if(authError||!user){el("bookingMessage").textContent="انتهت جلسة الدخول. سجل الدخول مجدداً.";return;}
- const button=el("bookButton");button.disabled=true;el("bookingMessage").textContent="جارٍ إرسال طلب الحجز...";
- const {data,error}=await db.rpc("patient_request_doctor_appointment",{p_doctor_id:selectedDoctor.id,p_requested_date:date,p_notes:notes||null});
- button.disabled=false;
- if(error||!data?.success){el("bookingMessage").textContent="تعذر إرسال طلب الحجز: "+(error?.message||"تعذر التحقق من السعة اليومية");return;}
- el("bookingMessage").textContent="تم إرسال طلبك. سيحدد الطبيب ساعة الحضور عند الموافقة.";
- await loadMyAppointments();
-}
+let haderPatientBookingVersion=0;
 async function loadMyAppointments(){
-  const {data:{user}}=await db.auth.getUser();if(!user)return;
-  const list=el("myAppointmentsList");list.textContent="جاري تحميل الحجوزات...";
+  const version=++haderPatientBookingVersion;
+  const {data:{user}}=await db.auth.getUser();if(!user||version!==haderPatientBookingVersion)return;
+  const list=el("myAppointmentsList");if(typeof haderClearAppointmentRoots==="function")haderClearAppointmentRoots(list);list.textContent="جاري تحميل الحجوزات...";
   const [oldResult,centerResult,queueResult,homeRequestsResult]=await Promise.all([
    db.from("appointments").select("id,requested_date,appointment_at,status,notes,rejection_reason,doctors(profile_id,profiles!doctors_profile_id_fkey(full_name))").eq("patient_id",user.id).order("requested_date",{ascending:true}),
    db.from("center_appointments").select("id,requested_date,appointment_at,status,notes,rejection_reason,center_doctors(full_name,specialty),medical_centers(name)").eq("patient_id",user.id).order("requested_date",{ascending:true}),
    db.rpc("patient_appointment_queue_data"),
    db.from("home_service_requests").select("id,provider_id,description,status,quoted_price,arrival_date,arrival_time,scheduled_at,created_at").eq("patient_id",user.id).order("created_at",{ascending:false})
   ]);
+  if(version!==haderPatientBookingVersion)return;
   if(oldResult.error){list.textContent="تعذر تحميل حجوزات الأطباء المستقلين: "+oldResult.error.message;return;}
   if(centerResult.error){list.textContent="تعذر تحميل حجوزات المراكز الطبية: "+centerResult.error.message;return;}
   const oldRows=oldResult.data||[],centerRows=centerResult.data||[];
@@ -470,79 +390,28 @@ async function loadMyAppointments(){
    homeProviders=new Map((providerResult.data||[]).map(p=>[p.id,p]));
    homeQueueMap=new Map((homeQueueResult.data||[]).map(q=>[q.request_id,q]));
   }
-  if(!oldRows.length&&!centerRows.length&&!homeRows.length){
-   list.textContent=homeRequestsResult.error?"تعذر تحميل طلبات التمريض والمختبر. حاول تحديث الصفحة.":"ليس لديك حجوزات أو طلبات حالياً.";
-   return;
-  }
-  list.replaceChildren();
-  if(homeRequestsResult.error){
-   const warning=document.createElement("p");
-   warning.className="status-box status-pending";
-   warning.textContent="تعذر تحميل طلبات التمريض والمختبر حالياً.";
-   list.append(warning);
-  }
-  oldRows.forEach(a=>{
-   const card=document.createElement("article");card.className="doctor";
-   const doc=a.doctors?.profiles;
-   const title=document.createElement("strong");title.textContent="طبيب مستقل: "+(doc?.full_name||"غير معروف");
-   const date=document.createElement("p");date.textContent=patientAppointmentDayTime(a.appointment_at,a.requested_date);
-   const status=document.createElement("p");status.textContent="حالة الحجز: "+appointmentStatus(a.status);
-   card.append(title,date,status);appendQueuePosition(card,queueMap,"doctor",a.id);
-   if(a.rejection_reason){const reason=document.createElement("p");reason.textContent="سبب الرفض: "+a.rejection_reason;card.append(reason);}
-   if(["pending","approved","confirmed"].includes(a.status)){
-    const cancel=document.createElement("button");cancel.type="button";cancel.className="secondary";cancel.textContent="إلغاء الطلب";
-    cancel.onclick=()=>cancelIndependentAppointment(a.id,cancel);card.append(cancel);
-   }
-   list.append(card);
-  });
-  centerRows.forEach(a=>{
-   const card=document.createElement("article");card.className="doctor";
-   const title=document.createElement("strong");title.textContent="مركز طبي: "+(a.medical_centers?.name||"غير معروف")+" — "+(a.center_doctors?.full_name||"الطبيب");
-   const date=document.createElement("p");date.textContent=patientAppointmentDayTime(a.appointment_at,a.requested_date);
-   const status=document.createElement("p");status.textContent="حالة الطلب: "+appointmentStatus(a.status);
-   card.append(title,date,status);appendQueuePosition(card,queueMap,"center",a.id);
-   if(a.rejection_reason){const reason=document.createElement("p");reason.className="status-box status-rejected";reason.textContent="سبب الرفض: "+a.rejection_reason;card.append(reason);}
-   if(["pending","approved","confirmed"].includes(a.status)){
-    const cancel=document.createElement("button");cancel.type="button";cancel.className="secondary";cancel.textContent="إلغاء الطلب";
-    cancel.onclick=()=>cancelCenterAppointment(a.id,cancel);card.append(cancel);
-   }
-   list.append(card);
-  });
-  homeRows.forEach(r=>{
-   const provider=homeProviders.get(r.provider_id);
-   const serviceLabel=provider?.kind==="laboratory"?"طلب مختبر منزلي":
-    provider?.kind==="nurse"?(provider.gender==="female"?"طلب ممرضة منزلية":"طلب ممرض منزلي"):"طلب خدمة منزلية";
-   const card=document.createElement("article");card.className="doctor";
-   const title=document.createElement("strong");
-   title.textContent=serviceLabel+(provider?.display_name?" — "+provider.display_name:"");
-   const description=document.createElement("p");description.textContent="الخدمة المطلوبة: "+(r.description||"غير محددة");
-   const status=document.createElement("p");status.className="status-box "+(["pending","quoted"].includes(r.status)?"status-pending":r.status==="cancelled"?"status-rejected":"");
-   status.textContent="حالة الطلب: "+homeServiceStatus(r.status);
-   card.append(title,description,status);
-   const requestDate=r.arrival_date?new Date(String(r.arrival_date)+"T12:00:00"):r.scheduled_at?new Date(r.scheduled_at):null;
-   const date=document.createElement("p");
-   if(requestDate&&!Number.isNaN(requestDate.getTime())){
-    const day=new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeZone:"Asia/Baghdad"}).format(requestDate);
-    const time=r.arrival_time?String(r.arrival_time).slice(0,5):r.scheduled_at?new Intl.DateTimeFormat("ar-IQ",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Baghdad"}).format(new Date(r.scheduled_at)):"";
-    date.textContent="موعد الخدمة: "+day+(time?"، الساعة "+time:"، بانتظار تحديد الساعة");
-   }else{
-    date.textContent="موعد الخدمة: بانتظار تحديد الموعد";
-   }
-   card.append(date);
-   if(r.quoted_price!==null){
-    const price=document.createElement("p");price.textContent="السعر المعروض: "+Number(r.quoted_price).toLocaleString("ar-IQ")+" د.ع";card.append(price);
-   }
-   const homeQueue=homeQueueMap.get(r.id);
-   if(homeQueue){
-    const queue=document.createElement("p");
-    queue.textContent="دورك رقم "+homeQueue.queue_position+" — قبلك "+homeQueue.patients_ahead+" مراجع.";
-    card.append(queue);
-   }
-   if(r.status==="quoted"){
-    const offer=document.createElement("p");offer.className="muted";offer.textContent="افتح طلبات الخدمات المنزلية لمراجعة العرض والرد عليه.";card.append(offer);
-   }
-   list.append(card);
+  const queueText=q=>q?"دورك رقم "+q.queue_position+" — قبلك "+q.patients_ahead+" مراجع.":"";
+  const canCancel=a=>["pending","approved","confirmed"].includes(a.status);
+  const cards=[
+   ...oldRows.map(a=>({key:"doctor:"+a.id,id:a.id,kind:"doctor",title:"طبيب مستقل: "+(a.doctors?.profiles?.full_name||"غير معروف"),dateLabel:patientAppointmentDayTime(a.appointment_at,a.requested_date),statusLabel:"حالة الحجز: "+appointmentStatus(a.status),queue:queueText(queueMap.get("doctor:"+a.id)),rejection:a.rejection_reason,canCancel:canCancel(a)})),
+   ...centerRows.map(a=>({key:"center:"+a.id,id:a.id,kind:"center",title:"مركز طبي: "+(a.medical_centers?.name||"غير معروف")+" — "+(a.center_doctors?.full_name||"الطبيب"),dateLabel:patientAppointmentDayTime(a.appointment_at,a.requested_date),statusLabel:"حالة الطلب: "+appointmentStatus(a.status),queue:queueText(queueMap.get("center:"+a.id)),rejection:a.rejection_reason,canCancel:canCancel(a)})),
+   ...homeRows.map(r=>{
+    const provider=homeProviders.get(r.provider_id);
+    const serviceLabel=provider?.kind==="laboratory"?"طلب مختبر منزلي":provider?.kind==="nurse"?(provider.gender==="female"?"طلب ممرضة منزلية":"طلب ممرض منزلي"):"طلب خدمة منزلية";
+    const requestDate=r.arrival_date?new Date(String(r.arrival_date)+"T12:00:00+03:00"):r.scheduled_at?new Date(r.scheduled_at):null;
+    let dateLabel="موعد الخدمة: بانتظار تحديد الموعد";
+    if(requestDate&&!Number.isNaN(requestDate.getTime())){
+     const day=new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeZone:"Asia/Baghdad"}).format(requestDate);
+     const time=r.arrival_time?String(r.arrival_time).slice(0,5):r.scheduled_at?new Intl.DateTimeFormat("ar-IQ",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Baghdad"}).format(new Date(r.scheduled_at)):"";
+     dateLabel="موعد الخدمة: "+day+(time?"، الساعة "+time:"، بانتظار تحديد الساعة");
+    }
+    return {key:"home:"+r.id,id:r.id,kind:"home",title:serviceLabel+(provider?.display_name?" — "+provider.display_name:""),description:"الخدمة المطلوبة: "+(r.description||"غير محددة"),dateLabel,statusLabel:"حالة الطلب: "+homeServiceStatus(r.status),statusClass:"status-box "+(["pending","quoted"].includes(r.status)?"status-pending":r.status==="cancelled"?"status-rejected":""),queue:queueText(homeQueueMap.get(r.id)),price:r.quoted_price==null?"":"السعر المعروض: "+Number(r.quoted_price).toLocaleString("ar-IQ")+" د.ع",offer:r.status==="quoted"?"افتح طلبات الخدمات المنزلية لمراجعة العرض والرد عليه.":"",canCancel:false};
+   })
+  ];
+  if(version!==haderPatientBookingVersion)return;
+  if(typeof haderRenderPatientBookings!=="function"||typeof React==="undefined"||typeof ReactDOM==="undefined"){list.textContent="تعذر تحميل واجهة الحجوزات. أعد تحميل الصفحة.";return;}
+  haderRenderPatientBookings(list,cards,homeRequestsResult.error?"تعذر تحميل طلبات التمريض والمختبر حالياً.":"",async(row,button)=>{
+   if(row.kind==="doctor")await cancelIndependentAppointment(row.id,button);
+   else if(row.kind==="center")await cancelCenterAppointment(row.id,button);
   });
 }
-
-

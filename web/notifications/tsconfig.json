@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "strict": true, "target": "ES2020", "module": "none", "moduleResolution": "node", "jsx": "react",
+    "allowUmdGlobalAccess": true, "lib": ["DOM", "ES2020"],
+    "outFile": "../../assets/js/pages/notification-list.js", "noEmitOnError": true
+  },
+  "files": ["NotificationList.tsx"]
+}

@@ -1,0 +1,27 @@
+name: Check booking UI build and browser
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  booking:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web/notifications
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx --no-install tsc -p tsconfig.booking.json
+      - run: git diff --exit-code -- ../../assets/js/patient/booking-form.js
+      - run: cmp ../../assets/js/patient/booking-form.js ../../balsam-demo/assets/js/patient/booking-form.js
+      - run: cmp ../../assets/js/patient/booking-service.js ../../balsam-demo/assets/js/patient/booking-service.js
+      - run: npx --no-install tsc -p tsconfig.dashboard.json
+      - run: git diff --exit-code -- ../../assets/js/pages/appointment-dashboard.js
+      - run: cmp ../../assets/js/pages/appointment-dashboard.js ../../balsam-demo/assets/js/pages/appointment-dashboard.js
+      - run: npm install --no-save --package-lock=false playwright@1.51.1 react@18.3.1 react-dom@18.3.1
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: NODE_PATH="$PWD/node_modules" node ../../tests/booking-ui.test.cjs
+      - run: NODE_PATH="$PWD/node_modules" node ../../tests/appointment-dashboard.test.cjs

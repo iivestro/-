@@ -53,6 +53,11 @@ async function api(action, extra = {}) {
     throw new Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
   }
 
+  if(haderServicesConfigured()){
+    const {data,error}=await haderServiceRequest(db,"emergency_doctor",{action,...extra});
+    if(error)throw new Error(error.message);
+    return data;
+  }
   const response = await fetch(FUNCTION_URL, {
     method:"POST",
     headers:{

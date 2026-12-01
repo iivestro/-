@@ -1,0 +1,27 @@
+name: HADER observed RPC compatibility review
+on:
+  pull_request:
+    paths:
+      - 'tests/enterprise/rpc_catalog*'
+      - 'tests/enterprise/verify_rpc_parity.py'
+      - 'tests/enterprise/test_rpc_parity.py'
+      - '.github/workflows/hader-catalog-review.yml'
+permissions:
+  contents: read
+jobs:
+  catalog-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests/enterprise -p test_rpc_parity.py -v
+      - run: python3 tests/enterprise/verify_rpc_parity.py
+      - name: Confirm release gate blocks unresolved observed differences
+        run: |
+          if python3 tests/enterprise/verify_rpc_parity.py --require-identical; then
+            echo "Expected unresolved snapshot to block release"
+            exit 1
+          else
+            echo "Unresolved snapshot correctly blocks strict gate"
+          fi

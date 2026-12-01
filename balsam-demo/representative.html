@@ -8,133 +8,7 @@
 <title>بلسم | لوحة المندوب</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="./assets/js/supabase-config.js"></script>
-<style>
-*{box-sizing:border-box}
-:root{
- --sky:#35b8e6;--dark:#087fae;--navy:#123b55;
- --page:#f4faff;--white:#fff;--text:#183447;
- --muted:#647f91;--border:#cceaf6;
- --shadow:0 12px 34px rgba(22,111,151,.08)
-}
-body{
- margin:0;min-height:100vh;font-family:Tahoma,Arial,sans-serif;
- color:var(--text);background:
- radial-gradient(circle at 8% 12%,rgba(53,184,230,.09),transparent 24%),
- radial-gradient(circle at 92% 36%,rgba(8,127,174,.06),transparent 25%),
- var(--page);line-height:1.8
-}
-body:before{
- content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
- opacity:.2;background-image:radial-gradient(#8ed7f0 1px,transparent 1px);
- background-size:28px 28px
-}
-header{
- position:sticky;top:0;z-index:20;background:#ffffffed;
- backdrop-filter:blur(12px);border-bottom:1px solid var(--border);
- box-shadow:0 5px 22px rgba(25,112,148,.06)
-}
-.header-inner{
- max-width:1200px;margin:auto;padding:12px 20px;
- display:flex;align-items:center;justify-content:space-between;gap:12px
-}
-.brand{display:flex;align-items:center;gap:10px;font-weight:900;color:var(--navy)}
-.logo{
- width:42px;height:42px;border-radius:14px;display:grid;place-items:center;
- color:white;font-size:23px;background:linear-gradient(145deg,#45c5ed,#078bbd)
-}
-.brand small{display:block;color:var(--muted);font-size:10px;font-weight:500}
-button{
- border:0;border-radius:11px;padding:11px 16px;
- background:linear-gradient(120deg,#35b8e6,#159bc9);
- color:white;font-weight:bold;font-size:13px;cursor:pointer
-}
-button:disabled{opacity:.5;cursor:not-allowed}
-button.secondary{background:#e9f8ff;color:var(--dark);border:1px solid var(--border)}
-button.danger{background:#fff0f1;color:#a83245;border:1px solid #f4d1d5}
-main{max-width:1150px;margin:auto;padding:25px 17px 60px}
-.hero{
- padding:27px 30px;border-radius:23px;color:white;
- background:linear-gradient(112deg,#0d668c,#159fc9 55%,#48c7e9);
- box-shadow:0 16px 38px #087fae25;margin-bottom:20px;
- display:flex;align-items:center;justify-content:space-between;gap:15px
-}
-.hero h1{font-size:clamp(23px,4vw,34px);margin:5px 0}
-.hero p{margin:0;color:#e7f8ff;font-size:13px}
-.hero-icon{font-size:58px;opacity:.9}
-.card{
- background:#fff;border:1px solid var(--border);border-radius:19px;
- padding:21px;margin-bottom:17px;box-shadow:var(--shadow)
-}
-h2{font-size:19px;color:var(--navy);margin:0 0 13px}
-h2:before{
- content:"";display:inline-block;width:5px;height:21px;
- margin-left:9px;vertical-align:middle;border-radius:5px;background:var(--sky)
-}
-.muted{color:var(--muted);font-size:12px}
-.rep-appointment-notice{display:none;margin:14px 0;padding:14px 16px;border:1px solid #b8e8d9;background:#e9f8f3;color:#0c6251;border-radius:14px;line-height:1.7;font-weight:700}
-.rep-appointment-notice.visible{display:block}
-.profile-grid,.stats,.doctor-grid{
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px
-}
-.info,.stat{
- background:#f5fcff;border:1px solid var(--border);
- border-radius:13px;padding:13px
-}
-.info small,.stat small{display:block;color:var(--muted);font-size:11px}
-.info strong{display:block;margin-top:4px;font-size:14px;overflow-wrap:anywhere}
-.stat strong{display:block;font-size:25px;color:var(--dark)}
-.tabs{display:flex;gap:9px;flex-wrap:wrap;margin:17px 0}
-.tab.active{background:linear-gradient(120deg,#35b8e6,#159bc9);color:white}
-.tab:not(.active){background:#e9f8ff;color:var(--dark);border:1px solid var(--border)}
-.section{display:none}
-.section.active{display:block}
-.doctor-card{
- border:1px solid var(--border);border-radius:15px;padding:16px;
- background:#fff;display:flex;flex-direction:column;gap:8px
-}
-.doctor-card h3{margin:0;color:var(--navy);font-size:16px}
-.doctor-card p{margin:0;color:var(--muted);font-size:12px}
-.slot{
- border:1px solid var(--border);border-radius:13px;
- padding:13px;margin-top:10px;background:#f8fdff
-}
-.slot-top{display:flex;justify-content:space-between;gap:10px;align-items:center}
-.slot strong{color:var(--navy)}
-.slot p{margin:5px 0;color:var(--muted);font-size:12px}
-.slot button{margin-top:8px}
-.badge{
- display:inline-block;padding:4px 10px;border-radius:20px;
- background:#eaf8ff;color:#087fae;font-size:11px;font-weight:bold
-}
-.status-pending{background:#fff6df;color:#8a671b}
-.status-approved{background:#e8f9f1;color:#18754b}
-.status-rejected{background:#fff0f1;color:#a83245}
-.status-completed{background:#eaf1ff;color:#385a9b}
-.status-cancelled{background:#f1f3f5;color:#59636c}
-input,textarea{
- width:100%;padding:12px;border:1px solid var(--border);
- border-radius:10px;background:#fbfeff;font:inherit;font-size:13px;
- color:var(--text);outline:none
-}
-textarea{min-height:75px;resize:vertical}
-label{display:block;font-size:12px;font-weight:bold;margin:9px 0 5px}
-.message{font-size:13px;color:var(--dark);margin:10px 0;overflow-wrap:anywhere}
-.empty{
- padding:25px;text-align:center;color:var(--muted);
- background:#f7fcff;border:1px dashed var(--border);border-radius:13px;
- font-size:13px
-}
-.hidden{display:none!important}
-.footer{text-align:center;padding:20px;color:var(--muted);font-size:11px}
-@media(max-width:700px){
- main{padding:17px 12px 40px}
- .hero{padding:22px 18px}
- .hero-icon{font-size:42px}
- .profile-grid,.stats,.doctor-grid{grid-template-columns:1fr}
- .card{padding:16px}
- .header-inner{padding:10px 12px}
-}
-</style>
+<link rel="stylesheet" href="./assets/css/representative-1.css?v=20261201-modular">
 <link rel="stylesheet" href="balsam-theme.css?v=20261128-stage">
 <style id="balsam-staging-style">.balsam-staging-banner{margin:0;padding:9px 16px;background:#fff4cf;color:#694d00;border-bottom:1px solid #e6c75e;text-align:center;font:700 14px/1.5 Tahoma,Arial,sans-serif}.balsam-staging-banner strong{color:#8a2c12}</style>
 </head>
@@ -218,6 +92,6 @@ label{display:block;font-size:12px;font-weight:bold;margin:9px 0 5px}
 
 <footer class="footer">بلسم | BALSAM — نظام إدارة زيارات المندوبين</footer>
 
-<script src="./assets/js/pages/representative-inline-01.js"></script>
+<script src="./assets/js/pages/service-gateway.js"></script><script src="./assets/js/pages/representative-inline-01.js"></script>
 </body>
 </html>

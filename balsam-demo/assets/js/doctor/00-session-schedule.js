@@ -36,6 +36,10 @@ if(element)element.textContent=message;
 }
 
 function stopDoctorSession(message){
+if(typeof haderDoctorRequestVersion!=="undefined")haderDoctorRequestVersion++;
+const bookingList=document.getElementById("appointmentsList");
+if(typeof haderClearAppointmentRoots==="function")haderClearAppointmentRoots(bookingList);
+bookingList.textContent="";
 currentCenterDoctorId=null;
 isCenterDoctor=false;
 if(appointmentsRefreshTimer){
@@ -64,7 +68,7 @@ function startAppointmentsAutoRefresh(){
 if(appointmentsRefreshTimer)clearInterval(appointmentsRefreshTimer);
 appointmentsRefreshTimer=setInterval(()=>{
 if(currentDoctorId||currentCenterDoctorId){
-loadAppointments();
+if(typeof haderAppointmentLocks==="undefined"||haderAppointmentLocks.size===0)loadAppointments();
 loadRepManagement();
 }
 },60000);

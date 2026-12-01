@@ -5,6 +5,7 @@ import { WebView } from 'react-native-webview';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Alert, Button, Linking, Share } from 'react-native';
 import navigation from './navigation.cjs';
+import PatientBookings, {nativePatientEnabled} from './PatientBookings';
 
 function routeNavigation(request) {
   if (navigation.isPortalNavigation(request.url)) return true;
@@ -29,6 +30,7 @@ export default function App() {
   const [source, setSource] = useState(navigation.portalUrl);
   const [activePage, setActivePage] = useState('index.html');
   const [loading, setLoading] = useState(false);
+  const [nativePatient, setNativePatient] = useState(false);
   const directory = process.env.EXPO_PUBLIC_DIRECTORY_URL;
   const hasDirectory = directory && directory.startsWith('https://');
 
@@ -60,7 +62,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: '#06475d' }}>
+        {nativePatient ? <PatientBookings onBack={()=>setNativePatient(false)}/> : <>
         <Button title="مشاركة رابط حاضر" onPress={sharePortal} />
+        {nativePatientEnabled && <Button title="حجوزاتي — واجهة أصلية" onPress={()=>setNativePatient(true)}/>}
         {hasDirectory && <Button title="بوابات ذات صلة" disabled={loading} onPress={showRelated} />}
         <WebView
           style={{ flex: 1 }}
@@ -75,6 +79,7 @@ export default function App() {
           startInLoadingState
           allowsBackForwardNavigationGestures
         />
+        </>}
       </SafeAreaView>
     </SafeAreaProvider>
   );

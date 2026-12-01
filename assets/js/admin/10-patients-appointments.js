@@ -39,13 +39,14 @@ function appointmentDateLabel(value){
  if(!value)return "غير محدد";
  const date=new Date(value);
  if(Number.isNaN(date.getTime()))return "غير محدد";
- return date.toLocaleString("ar-IQ",{dateStyle:"medium",timeStyle:"short"});
+ return date.toLocaleString("ar-IQ",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Baghdad"});
 }
 
 async function loadAppointments(){
  const tbody=document.getElementById("appointmentsTable");
  if(!tbody)return;
  setText("appointmentsError","");
+ if(!appointmentList.length&&typeof haderClearAppointmentRoots==="function")haderClearAppointmentRoots(tbody);
  if(!appointmentList.length)tbody.innerHTML="<tr><td colspan='6' class='empty-state'>جارٍ تحميل الحجوزات...</td></tr>";
  const [independent,center]=await Promise.all([
   db.from("appointments").select(`
@@ -97,24 +98,17 @@ function renderAppointments(){
   return [patient.full_name,patient.phone,doctor.full_name,specialty,a.center_name,status,a.status].filter(Boolean).join(" ").toLowerCase().includes(term);
  });
  setText("bookingCount",filtered.length+" حجز");
- if(!filtered.length){
-  tbody.innerHTML="<tr><td colspan='6' class='empty-state'>لا توجد حجوزات مطابقة للبحث.</td></tr>";
-  return;
+ if(typeof haderRenderAdminAppointmentTable!=="function"||typeof React==="undefined"||typeof ReactDOM==="undefined"){
+  tbody.textContent="";setText("appointmentsError","تعذر تحميل واجهة الحجوزات. أعد تحميل الصفحة.");return;
  }
- tbody.innerHTML=filtered.map(a=>{
-  const patient=a.patient||{},doctor=a.doctor?.profile||{};
-  const specialty=(a.doctor?.specialty?.name_ar||"غير محدد")+(a.center_name?" — "+a.center_name:"");
-  const status=a.status||"";
-  const statusClass=["pending","approved","confirmed","completed","cancelled","rejected"].includes(status)?status:"";
-  return `<tr>
-   <td>${escapeHTML(patient.full_name||"غير محدد")}</td>
-   <td>${escapeHTML(patient.phone||"غير مسجل")}</td>
-   <td>${escapeHTML(doctor.full_name||"غير محدد")}</td>
-   <td>${escapeHTML(specialty)}</td>
-   <td>${escapeHTML(a.requested_date?(a.appointment_at?appointmentDateLabel(a.appointment_at):a.requested_date+" — بانتظار تحديد الساعة"):appointmentDateLabel(a.appointment_at))}</td>
-   <td><span class="booking-status ${statusClass}">${escapeHTML(appointmentStatusLabel(status))}</span></td>
-  </tr>`;
- }).join("");
+ haderRenderAdminAppointmentTable(tbody,filtered.map(a=>({
+  id:(a.is_center?"center:":"doctor:")+a.id,
+  patient:a.patient?.full_name||"غير محدد",phone:a.patient?.phone||"غير مسجل",
+  doctor:a.doctor?.profile?.full_name||"غير محدد",
+  specialty:(a.doctor?.specialty?.name_ar||"غير محدد")+(a.center_name?" — "+a.center_name:""),
+  dateLabel:a.requested_date?(a.appointment_at?appointmentDateLabel(a.appointment_at):a.requested_date+" — بانتظار تحديد الساعة"):appointmentDateLabel(a.appointment_at),
+  status:a.status||"",statusLabel:appointmentStatusLabel(a.status)
+ })));
 }
 
 function getStatusLabel(status){

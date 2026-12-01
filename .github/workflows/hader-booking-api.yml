@@ -1,0 +1,29 @@
+name: Check Django booking API
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  django:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: services/booking-api
+    env:
+      DJANGO_SECRET_KEY: ci-only-not-a-production-secret
+      HADER_ALLOWED_HOSTS: testserver,localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python manage.py check
+      - run: python manage.py test booking -v 2
+  service-gateway:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/service-gateway.test.cjs tests/read-gateway.test.cjs

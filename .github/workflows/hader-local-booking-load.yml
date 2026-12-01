@@ -1,0 +1,36 @@
+name: Isolated 10000 virtual-session booking load
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      DJANGO_SECRET_KEY: synthetic-ci-only
+      HADER_ALLOWED_HOSTS: localhost,127.0.0.1
+      HADER_LOCAL_LOAD_FIXTURE: isolated-ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r services/booking-api/requirements.txt
+      - name: Local load only
+        run: |
+          set -euo pipefail
+          cd services/booking-api
+          gunicorn booking.load_fixture:application --bind 127.0.0.1:8765 --workers 4 --threads 4 --timeout 20 --access-logfile /dev/null > /tmp/hader-local-load.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/health >/dev/null; then break; fi
+            sleep 1
+          done
+          cd ../..
+          python tests/load/local_booking_10000.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-load-results
+          path: local-booking-load-results.json

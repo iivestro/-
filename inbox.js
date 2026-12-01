@@ -4,12 +4,11 @@
   const phone = el("phone");
   let uid, registration, subscription, enabled=false, limit=25, version=0;
   const marker = "balsam-push-owner-v1";
-  const text = (tag,value) => {const node=document.createElement(tag);node.textContent=value;return node;};
   async function inbox() {
     const token=++version;
     const {data:{session}}=await db.auth.getSession();
     if (token!==version) return;
-    if (uid!==session?.user.id) {el("list").replaceChildren();limit=25;}
+    if (uid!==session?.user.id) {renderNotificationList([], async () => {});el("more").hidden=true;limit=25;}
     uid=session?.user.id;
     el("account").hidden=!uid;
     if (!uid) {el("status").textContent="سجّل الدخول من بوابتك لعرض تنبيهاتك.";el("more").hidden=true;return;}
@@ -19,21 +18,17 @@
     if (error) {el("status").textContent="تعذر تحميل التنبيهات. حاول تحديث الصفحة.";return;}
     el("status").textContent=data.length?"":"ليس لديك تنبيهات حتى الآن.";
     el("more").hidden=data.length<=limit;
-    const rows=data.slice(0,limit).map(item=>{
-      const row=document.createElement("article");
-      row.append(text("strong",item.title),text("p",item.message),text("time",new Date(item.created_at).toLocaleString("ar-IQ")));
-      if (!item.is_read) {
-        const button=text("button","تحديد كمقروء");row.append(document.createElement("br"),button);
-        button.onclick=async()=>{
-          button.disabled=true;
-          const {error}=await db.rpc("balsam_notice_read",{notice:item.id});
-          if(error){button.disabled=false;el("status").textContent="تعذر تحديث التنبيه.";return;}
-          await inbox();
-        };
+    const owner = uid;
+    renderNotificationList(data.slice(0, limit), async id => {
+      if (owner !== uid) return;
+      try {
+        const {error} = await db.rpc("balsam_notice_read", {notice: id});
+        if (error) throw error;
+        if (owner === uid) await inbox();
+      } catch {
+        if (owner === uid) el("status").textContent = "تعذر تحديث التنبيه.";
       }
-      return row;
     });
-    el("list").replaceChildren(...rows);
   }
   function phoneLabel() {
     enabled=Boolean(subscription && localStorage.getItem(marker)===uid);

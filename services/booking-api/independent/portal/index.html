@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>حاضر — تجربة البكند المستقل</title>
+<link rel="stylesheet" href="/local-assets/theme.css">
+<script defer src="/local-assets/react.js"></script>
+<script defer src="/local-assets/react-dom.js"></script>
+<script defer src="/local-assets/booking-form.js"></script>
+<script defer src="/local-assets/appointment-dashboard.js"></script>
+<script defer src="/local-assets/representatives.js"></script>
+<script defer src="/local-assets/home.js"></script>
+<script defer src="/local-assets/emergency.js"></script>
+<script defer src="/local-assets/administration.js"></script>
+<script defer src="/local-assets/api-client.js"></script>
+<script defer src="/local-assets/services.js"></script>
+<script defer src="/local-assets/portal.js"></script>
+</head>
+<body>
+<main class="container">
+<h1>حاضر | HADER</h1>
+<p class="balsam-staging-banner" role="note">اختبار محلي معزول — استخدم حسابات وبيانات مصطنعة فقط. ليس منصة الإنتاج.</p>
+<p id="notice" role="status"></p>
+<form id="login">
+<label for="username">اسم الحساب التجريبي</label>
+<input id="username" autocomplete="username" maxlength="150" required>
+<label for="password">كلمة المرور</label>
+<input id="password" type="password" autocomplete="current-password" maxlength="128" required>
+<button type="submit">تسجيل الدخول</button>
+</form>
+<section id="portal" hidden>
+<h2 id="role"></h2>
+<button id="logout" type="button">تسجيل الخروج</button>
+<section id="patient" hidden>
+<h3>الأطباء والمراكز المتاحة</h3>
+<div id="directory"></div>
+<div id="booking"></div>
+<h3>تقاريري الخاصة</h3>
+<div id="reports"></div>
+</section>
+<section id="service-panel" hidden></section>
+<section id="booking-panel">
+<h3>الحجوزات</h3>
+<button id="refresh" type="button">تحديث الحجوزات</button>
+<div id="appointments"></div>
+<form id="decision" hidden>
+<h3 id="decision-title"></h3>
+<label id="arrival-label" for="arrival">موعد الوصول بتوقيت بغداد</label>
+<input id="arrival" type="datetime-local">
+<label id="reason-label" for="reason">سبب الرفض</label>
+<textarea id="reason" maxlength="1000"></textarea>
+<button type="submit">تنفيذ الإجراء</button>
+<button type="button" id="close-decision">إلغاء</button>
+</form>
+</section>
+</section>
+</main>
+</body>
+</html>
