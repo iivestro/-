@@ -1,7 +1,10 @@
 from django.urls import path
-from . import views
+from . import views, booking_views
 
 urlpatterns = [
+    path("v1/bookings", booking_views.create),
+    path("v1/bookings/decision", booking_views.decide),
+    path("v1/bookings/list", booking_views.list_owned),
     path("v1/auth/csrf", views.csrf),
     path("v1/auth/login", views.sign_in),
     path("v1/auth/logout", views.sign_out),
