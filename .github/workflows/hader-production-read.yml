@@ -1,20 +1,25 @@
-name: HADER original read transport checks
+name: HADER original API regression checks
 on:
   push:
     branches: [main]
     paths:
-      - 'assets/js/api/booking-read.js'
+      - 'assets/js/**'
+      - 'services/booking-api/**'
       - 'tests/production-booking-read.test.cjs'
       - '.github/workflows/hader-production-read.yml'
   pull_request:
     paths:
-      - 'assets/js/api/booking-read.js'
+      - 'assets/js/**'
+      - 'services/booking-api/**'
       - 'tests/production-booking-read.test.cjs'
+      - '.github/workflows/hader-production-read.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,3 +32,28 @@ jobs:
       - run: node --check assets/js/doctor/10-patient-appointments.js
       - run: node --check assets/js/medical-center/10-dashboard.js
       - run: node --test tests/production-booking-read.test.cjs
+  django:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/booking-api
+    env:
+      DJANGO_SECRET_KEY: synthetic-ci-only-not-a-production-secret
+      HADER_ENVIRONMENT: ci-offline
+      HADER_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      HADER_SUPABASE_URL: ''
+      HADER_SUPABASE_PUBLIC_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/booking-api/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip check
+      - run: python manage.py check
+      - run: python manage.py test booking --noinput
