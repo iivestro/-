@@ -1,6 +1,7 @@
 /* تحميل لوحة المركز من RPC الآمنة */
 async function loadDashboard() {
   clearMessage("dashboardMessage");
+  if(typeof haderClearAppointmentRoots==="function")haderClearAppointmentRoots($("doctorsContainer"));
 
   $("doctorsContainer").innerHTML =
     '<div class="loading">جاري تحميل بيانات المركز والأطباء والحجوزات...</div>';
