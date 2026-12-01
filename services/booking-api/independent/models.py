@@ -101,3 +101,93 @@ class Appointment(models.Model):
             models.Index(fields=["target", "day", "status"], name="ind_booking_capacity_lookup"),
             models.Index(fields=["patient", "-created_at", "id"], name="ind_patient_booking_history"),
         ]
+
+
+class RepresentativeSlot(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    doctor = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="representative_slots")
+    day = models.DateField()
+    starts = models.TimeField()
+    ends = models.TimeField()
+    capacity = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(starts__lt=models.F("ends")), name="ind_rep_slot_hours"),
+            models.CheckConstraint(condition=models.Q(capacity__gte=1, capacity__lte=30), name="ind_rep_slot_capacity"),
+            models.UniqueConstraint(fields=["doctor","day","starts"], name="ind_rep_slot_unique"),
+        ]
+
+
+class RepresentativeVisit(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    slot = models.ForeignKey(RepresentativeSlot, on_delete=models.PROTECT, related_name="visits")
+    doctor = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="representative_visits")
+    representative = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="my_representative_visits")
+    day = models.DateField()
+    status = models.CharField(max_length=16, default="pending")
+    arrival = models.DateTimeField(null=True)
+    notes = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(status__in=["pending","approved","rejected","completed"]), name="ind_rep_visit_status"),
+            models.UniqueConstraint(fields=["doctor","representative","day"], name="ind_one_rep_visit_daily"),
+            models.UniqueConstraint(fields=["doctor","arrival"], condition=models.Q(status__in=["approved","completed"], arrival__isnull=False), name="ind_unique_rep_arrival"),
+            models.CheckConstraint(condition=~models.Q(status__in=["approved","completed"]) | models.Q(arrival__isnull=False), name="ind_rep_arrival_required"),
+        ]
+
+
+class HomeProvider(models.Model):
+    account = models.OneToOneField(Account, on_delete=models.PROTECT, primary_key=True)
+    kind = models.CharField(max_length=16, choices=[("nurse_male","Male nurse"),("nurse_female","Female nurse"),("laboratory","Laboratory")])
+    active = models.BooleanField(default=True)
+    subscription_expires_at = models.DateTimeField()
+
+
+class HomeRequest(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    patient = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="my_home_requests")
+    provider = models.ForeignKey(HomeProvider, on_delete=models.PROTECT, related_name="requests")
+    description = models.CharField(max_length=4000)
+    address = models.CharField(max_length=500, blank=True)
+    phone = models.CharField(max_length=11)
+    latitude = models.FloatField(null=True)
+    longitude = models.FloatField(null=True)
+    status = models.CharField(max_length=16, default="pending")
+    arrival = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(status__in=["pending","quoted","confirmed","en_route","arrived","completed","cancelled"]), name="ind_home_status"),
+            models.CheckConstraint(condition=models.Q(latitude__isnull=True,longitude__isnull=True) | models.Q(latitude__isnull=False,longitude__isnull=False,latitude__gte=-90,latitude__lte=90,longitude__gte=-180,longitude__lte=180), name="ind_home_coordinates"),
+            models.CheckConstraint(condition=~models.Q(status__in=["quoted","confirmed","en_route","arrived","completed"]) | models.Q(arrival__isnull=False), name="ind_home_arrival"),
+        ]
+        indexes = [models.Index(fields=["provider","status","created_at"],name="ind_home_provider_status")]
+
+
+class EmergencyChat(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    patient = models.ForeignKey(Account,on_delete=models.PROTECT,related_name="emergency_chats")
+    doctor = models.ForeignKey(Account,on_delete=models.PROTECT,related_name="assigned_emergencies",null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["patient"],name="ind_one_open_chat")]
+
+
+class EmergencyMessage(models.Model):
+    chat = models.ForeignKey(EmergencyChat,on_delete=models.CASCADE,related_name="messages")
+    sender = models.ForeignKey(Account,on_delete=models.PROTECT)
+    text = models.CharField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ApprovalAudit(models.Model):
+    actor = models.ForeignKey(Account,on_delete=models.PROTECT,related_name="approval_actions")
+    target = models.ForeignKey(Account,on_delete=models.PROTECT,related_name="approval_history")
+    before = models.CharField(max_length=16)
+    after = models.CharField(max_length=16)
+    created_at = models.DateTimeField(auto_now_add=True)

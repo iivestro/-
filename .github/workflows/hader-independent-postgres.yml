@@ -1,0 +1,43 @@
+name: HADER independent PostgreSQL 17
+on:
+  pull_request:
+    paths:
+      - 'services/booking-api/independent/**'
+      - '.github/workflows/hader-independent-postgres.yml'
+permissions:
+  contents: read
+jobs:
+  postgres-synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: hader_ci
+          POSTGRES_PASSWORD: synthetic-ci-db-only
+          POSTGRES_DB: hader_independent_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DJANGO_SECRET_KEY: synthetic-ci-only
+      HADER_INDEPENDENT_MODE: synthetic-local-only
+      HADER_TEST_POSTGRES: '1'
+      DJANGO_SETTINGS_MODULE: independent.settings
+    defaults:
+      run:
+        working-directory: services/booking-api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt 'psycopg[binary]==3.3.9'
+      - run: python manage.py test independent --settings=independent.settings -v 2

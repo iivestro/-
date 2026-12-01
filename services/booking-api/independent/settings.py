@@ -39,3 +39,13 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 16384
 FILE_UPLOAD_MAX_MEMORY_SIZE = 262144
 # No real media root is configured. Tests must supply a temporary private directory.
 HADER_PRIVATE_ROOT = ""
+
+
+# Disposable PostgreSQL service in CI only. No connection string from user or production.
+if os.environ.get("HADER_TEST_POSTGRES") == "1":
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        raise RuntimeError("PostgreSQL test mode requires isolated CI")
+    DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql",
+        "NAME": "hader_independent_ci", "USER": "hader_ci", "PASSWORD": "synthetic-ci-db-only",
+        "HOST": "127.0.0.1", "PORT": "5432",
+        "TEST": {"NAME": "test_hader_independent_ci"}}}
