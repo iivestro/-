@@ -6,6 +6,7 @@ from . import upstream
 from .upstream import ApiError
 from .services import create, decide
 from .visit_services import visit_action, home_directory
+from .clinical_services import representative_action, medical_history, medical_records, emergency_doctor
 
 ORIGIN = "https://iivestro.github.io"
 
@@ -40,12 +41,12 @@ def invalid_constant(value):
     raise ValueError("nonfinite JSON")
 
 
-def read_input(request):
+def read_input(request, max_bytes=8192):
     if request.content_type != "application/json":
         raise ApiError(415, "unsupported_content_type")
     try:
         raw = request.body
-        if len(raw) > 8192:
+        if len(raw) > max_bytes:
             raise ApiError(413, "request_too_large")
         data = json.loads(raw, object_pairs_hook=unique_object, parse_constant=invalid_constant)
         if not isinstance(data, dict):
@@ -53,11 +54,11 @@ def read_input(request):
         return data
     except RequestDataTooBig:
         raise ApiError(413, "request_too_large")
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         raise ApiError(400, "invalid_request")
 
 
-def endpoint(request, operation):
+def endpoint(request, operation, max_bytes=8192):
     origin = request.headers.get("Origin")
     if origin and origin != ORIGIN:
         return response(request, 403, {"error": "origin_denied"})
@@ -70,7 +71,7 @@ def endpoint(request, operation):
         return response(request, 401, {"error": "unauthorized"})
     token = token[7:]
     try:
-        data = read_input(request)
+        data = read_input(request, max_bytes)
         uid, role = upstream.authenticate(token)
         return response(request, 200, operation(token, uid, role, data))
     except ApiError as error:
@@ -93,3 +94,19 @@ def visit_service(request):
 
 def home_service_directory(request):
     return endpoint(request, home_directory)
+
+
+def representative_service(request):
+    return endpoint(request, representative_action)
+
+
+def patient_history(request):
+    return endpoint(request, medical_history, max_bytes=200000)
+
+
+def patient_records(request):
+    return endpoint(request, medical_records)
+
+
+def emergency_service(request):
+    return endpoint(request, emergency_doctor, max_bytes=16384)

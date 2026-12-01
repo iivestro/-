@@ -37,7 +37,7 @@ def config():
     return url, key
 
 
-def request(token, path, method="GET", payload=None, prefer=None):
+def request(token, path, method="GET", payload=None, prefer=None, response_limit=65536):
     url, key = config()
     headers = {"apikey": key, "Authorization": "Bearer " + token,
                "Accept": "application/json", "Content-Type": "application/json"}
@@ -46,8 +46,8 @@ def request(token, path, method="GET", payload=None, prefer=None):
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
     try:
         with build_opener(NoRedirect()).open(Request(url + path, data=body, headers=headers, method=method), timeout=8) as result:
-            raw = result.read(65537)
-            if len(raw) > 65536:
+            raw = result.read(response_limit + 1)
+            if len(raw) > response_limit:
                 raise ApiError(503, "upstream_unavailable")
             return json.loads(raw) if raw else None
     except HTTPError as error:
