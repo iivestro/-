@@ -1,0 +1,32 @@
+name: HADER isolated independent auth and storage
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'services/booking-api/independent/**'
+      - 'services/booking-api/requirements.txt'
+      - '.github/workflows/hader-independent-core.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-local:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: services/booking-api
+    env:
+      DJANGO_SECRET_KEY: ci-only-not-a-production-secret
+      HADER_INDEPENDENT_MODE: synthetic-local-only
+      DJANGO_SETTINGS_MODULE: independent.settings
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python manage.py check --settings=independent.settings
+      - run: python manage.py test independent --settings=independent.settings -v 2
