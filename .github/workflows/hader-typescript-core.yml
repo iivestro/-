@@ -1,0 +1,25 @@
+name: HADER strict TypeScript core
+on:
+  push:
+    paths:
+      - 'src/shared/api/**'
+      - 'tsconfig.core.json'
+      - '.github/workflows/hader-typescript-core.yml'
+  pull_request:
+    paths:
+      - 'src/shared/api/**'
+      - 'tsconfig.core.json'
+      - '.github/workflows/hader-typescript-core.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npx --yes --package typescript@5.9.3 tsc --project tsconfig.core.json
