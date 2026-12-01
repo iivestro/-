@@ -45,3 +45,18 @@ test("production and staging scripts match; new gateway disabled until verified"
   assert.ok(!fs.readFileSync(path,"utf8").includes("servicesApiUrl"));
  }
 });
+
+test("representative action envelope",async()=>{
+ const t=setup("https://example.invalid/",async(url,options)=>{
+  assert.equal(url.pathname,"/v1/representatives");
+  assert.deepEqual(JSON.parse(options.body),{action:"book_rep_visit",data:{p_slot_id:"synthetic",p_notes:null}});
+  return {ok:true,json:async()=>({success:true,data:"synthetic"})};
+ });
+ assert.equal((await t.rpc(t.client,"book_rep_visit",{p_slot_id:"synthetic",p_notes:null})).data,"synthetic");
+ assert.equal(t.calls(),0);
+});
+test("private services never use direct RPC fallback",async()=>{
+ const t=setup(undefined,()=>{throw Error("unexpected")});
+ for(const name of ["medical_history","medical_records","emergency_doctor"])assert.equal((await t.rpc(t.client,name)).error.code,"22023");
+ assert.equal(t.calls(),0);
+});

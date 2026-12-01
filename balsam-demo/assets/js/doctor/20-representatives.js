@@ -35,7 +35,7 @@ async function addRepVisitSlot(){
  if(!Number.isInteger(capacity)||capacity<1||capacity>30){showMessage("repSlotStatus","عدد المندوبين يجب أن يكون بين 1 و30.");return;}
  button.disabled=true;showMessage("repSlotStatus","جارٍ إضافة استقبال اليوم...");
  try{
-  const {error}=await db.rpc("doctor_create_rep_visit_slot",{p_start_time:start,p_end_time:end,p_capacity:capacity});
+  const {error}=await haderServiceRpc(db,"doctor_create_rep_visit_slot",{p_start_time:start,p_end_time:end,p_capacity:capacity});
   if(error)throw error;
   showMessage("repSlotStatus","تمت إضافة فترة استقبال اليوم.");await loadRepManagement();
  }catch(error){showMessage("repSlotStatus","تعذرت إضافة الفترة: "+error.message);}
@@ -104,7 +104,7 @@ const container=document.getElementById("repBookingsList");
 container.innerHTML="";
 showMessage("repBookingsStatus","جارٍ تحميل طلبات المندوبين...");
 
-const {data:appointments,error}=await db.rpc("doctor_rep_appointment_details_v2");
+const {data:appointments,error}=await haderServiceRpc(db,"doctor_rep_appointment_details_v2");
 
 if(error){
 showMessage("repBookingsStatus","تعذر تحميل بيانات المندوبين: "+error.message);
@@ -211,7 +211,7 @@ if(!labels[newStatus])return;
 if(newStatus!=="approved"&&!confirm("هل تريد "+labels[newStatus]+"؟"))return;
 
 showMessage("repBookingsStatus","جارٍ تحديث حالة الطلب...");
-const {data,error}=await db.rpc("doctor_update_rep_appointment",{
+const {data,error}=await haderServiceRpc(db,"doctor_update_rep_appointment",{
 p_appointment_id:item.appointment_id,
 p_new_status:newStatus,
 p_visit_at:visitAt

@@ -1,20 +1,29 @@
 "use strict";
-// Opt-in after the new backend is deployed and verified. Never retry through RPC after a gateway call.
-async function haderServiceRpc(client, rpc, args={}) {
- const routes={patient_visit_action:"/v1/visit-services",home_service_directory:"/v1/home-services/directory"};
- if(!Object.hasOwn(routes,rpc))return {data:null,error:{code:"22023",message:"تعذر تنفيذ الطلب."}};
- const configured=globalThis.HADER_SUPABASE_CONFIG?.servicesApiUrl;
- if(!configured)return client.rpc(rpc,args);
- try {
-  const base=new URL(configured);
+// Disabled unless the environment explicitly enables this gateway.
+const HADER_SERVICE_PATHS=Object.freeze({
+ patient_visit_action:"/v1/visit-services",home_service_directory:"/v1/home-services/directory",
+ book_rep_visit:"/v1/representatives",doctor_create_rep_visit_slot:"/v1/representatives",
+ doctor_rep_appointment_details_v2:"/v1/representatives",doctor_update_rep_appointment:"/v1/representatives",
+ medical_history:"/v1/medical/history",medical_records:"/v1/medical/records",emergency_doctor:"/v1/emergency/doctor"
+});
+function haderServicesConfigured(){return Boolean(globalThis.HADER_SUPABASE_CONFIG?.servicesApiUrl);}
+async function haderServiceRequest(client,service,payload){
+ if(!Object.hasOwn(HADER_SERVICE_PATHS,service))return {data:null,error:{code:"22023",message:"تعذر تنفيذ الطلب."}};
+ try{
+  const base=new URL(globalThis.HADER_SUPABASE_CONFIG?.servicesApiUrl);
   if(base.protocol!=="https:"||base.username||base.password||base.search||base.hash||base.pathname!=="/")throw Error("invalid_gateway");
   const {data:{session},error}=await client.auth.getSession();
   if(error||!session?.access_token)return {data:null,error:{code:"42501",message:"انتهت جلسة الدخول."}};
-  const payload=rpc==="patient_visit_action"?{action:args.p_action,data:args.p_data}:args;
-  const response=await fetch(new URL(routes[rpc],base),{method:"POST",redirect:"error",cache:"no-store",credentials:"omit",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
-  if(!response.ok)return {data:null,error:{code:[401,403].includes(response.status)?"42501":[400,409,422,429].includes(response.status)?"22023":"unavailable",message:"تعذر تنفيذ الطلب. تحقق من حسابك وحالة الطلب."}};
+  const response=await fetch(new URL(HADER_SERVICE_PATHS[service],base),{method:"POST",redirect:"error",cache:"no-store",credentials:"omit",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
+  if(!response.ok)return {data:null,error:{code:[401,403].includes(response.status)?"42501":[400,409,422,429].includes(response.status)?"22023":"unavailable",message:response.status===401?"انتهت جلسة الدخول. سجّل الدخول مجدداً.":"تعذر تنفيذ الطلب. تحقق من حسابك وحالة الطلب."}};
   const result=await response.json();
   if(result?.success!==true||!Object.hasOwn(result,"data"))throw Error("invalid_response");
   return {data:result.data,error:null};
  }catch{return {data:null,error:{code:"unavailable",message:"تعذر تأكيد العملية. حدّث القائمة قبل إعادة المحاولة."}};}
+}
+async function haderServiceRpc(client,rpc,args={}){
+ if(!Object.hasOwn(HADER_SERVICE_PATHS,rpc)||["medical_history","medical_records","emergency_doctor"].includes(rpc))return {data:null,error:{code:"22023",message:"تعذر تنفيذ الطلب."}};
+ if(!haderServicesConfigured())return client.rpc(rpc,args);
+ const payload=rpc==="patient_visit_action"?{action:args.p_action,data:args.p_data}:HADER_SERVICE_PATHS[rpc]==="/v1/representatives"?{action:rpc,data:args}:args;
+ return haderServiceRequest(client,rpc,payload);
 }
