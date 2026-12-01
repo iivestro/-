@@ -7,6 +7,7 @@ from .upstream import ApiError
 from .services import create, decide
 from .visit_services import visit_action, home_directory
 from .clinical_services import representative_action, medical_history, medical_records, emergency_doctor
+from .home_services import patient_home, provider_home
 
 ORIGIN = "https://iivestro.github.io"
 
@@ -58,7 +59,7 @@ def read_input(request, max_bytes=8192):
         raise ApiError(400, "invalid_request")
 
 
-def endpoint(request, operation, max_bytes=8192):
+def endpoint(request, operation, max_bytes=8192, provider=False):
     origin = request.headers.get("Origin")
     if origin and origin != ORIGIN:
         return response(request, 403, {"error": "origin_denied"})
@@ -72,7 +73,7 @@ def endpoint(request, operation, max_bytes=8192):
     token = token[7:]
     try:
         data = read_input(request, max_bytes)
-        uid, role = upstream.authenticate(token)
+        uid, role = (upstream.authenticate_provider(token) if provider else upstream.authenticate(token))
         return response(request, 200, operation(token, uid, role, data))
     except ApiError as error:
         return response(request, error.status, {"error": error.code})
@@ -110,3 +111,11 @@ def patient_records(request):
 
 def emergency_service(request):
     return endpoint(request, emergency_doctor, max_bytes=16384)
+
+
+def patient_home_service(request):
+    return endpoint(request, patient_home, max_bytes=50000)
+
+
+def provider_home_service(request):
+    return endpoint(request, provider_home, provider=True)

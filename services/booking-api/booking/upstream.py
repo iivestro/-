@@ -62,7 +62,7 @@ def request(token, path, method="GET", payload=None, prefer=None, response_limit
         raise ApiError(503, "upstream_unavailable")
 
 
-def authenticate(token):
+def verified_profile(token):
     user = request(token, "/auth/v1/user")
     try:
         uid = user["id"]
@@ -72,6 +72,24 @@ def authenticate(token):
     except (KeyError, TypeError, ValueError):
         raise ApiError(401, "unauthorized")
     profiles = request(token, "/rest/v1/profiles?select=role,approval_status&id=eq." + uid)
-    if not isinstance(profiles, list) or len(profiles) != 1 or not isinstance(profiles[0], dict) or profiles[0].get("approval_status") != "approved" or not isinstance(profiles[0].get("role"), str):
+    if not isinstance(profiles, list) or len(profiles) != 1 or not isinstance(profiles[0], dict) or not isinstance(profiles[0].get("role"), str):
         raise ApiError(403, "forbidden")
-    return uid, profiles[0].get("role")
+    return uid, profiles[0]
+
+
+def authenticate(token):
+    uid, profile = verified_profile(token)
+    if profile.get("approval_status") != "approved":
+        raise ApiError(403, "forbidden")
+    return uid, profile["role"]
+
+
+def authenticate_provider(token):
+    uid, profile = verified_profile(token)
+    if profile.get("role") not in ("staff", "home_service_provider") or profile.get("approval_status") not in ("pending", "approved"):
+        raise ApiError(403, "forbidden")
+    providers = request(token, "/rest/v1/home_service_providers?select=account_id,approved&account_id=eq." + uid)
+    if not isinstance(providers, list) or len(providers) != 1 or not isinstance(providers[0], dict) or providers[0].get("approved") is not True or providers[0].get("account_id") != uid:
+        raise ApiError(403, "forbidden")
+    return uid, profile["role"]
+
