@@ -33,6 +33,27 @@ const path = require("node:path");
   await page.click("#bookButton");
   await page.waitForFunction(()=>document.querySelector("#bookingMessage")?.textContent.includes("تم إرسال طلبك"));
   assert.deepEqual((await page.evaluate(()=>window.calls))[1],{table:"center_appointments",row:{patient_id:"patient-test",center_id:"center-test",center_doctor_id:"center-doctor",requested_date:"2026-12-01",appointment_at:null,status:"pending",notes:null}});
-  console.log("PASS: real Chromium booking form with mocked authenticated transport");
+  await page.evaluate(()=>{
+   const client={auth:{getUser:async()=>({data:{user:null},error:{message:"expired"}})},rpc:async()=>{throw Error("unexpected RPC");}};
+   mountHaderBooking(document.getElementById("booking"),{name:"جلسة منتهية",days:[{label:"اليوم",value:"2026-12-01"}],loadSchedules:async()=>[{day_of_week:2,start_time:"09:00",end_time:"12:00",is_available:true,unlimited_daily:true}],submit:(date,notes)=>haderSubmitBooking(client,{kind:"doctor",id:"doctor-test"},date,notes)});
+  });
+  await page.waitForFunction(()=>document.querySelector("#booking h3")?.textContent.includes("جلسة منتهية")&&!document.querySelector("#bookButton").disabled);
+  await page.click("#bookButton");
+  await page.waitForFunction(()=>document.querySelector("#bookingMessage")?.textContent.includes("تعذر تأكيد"));
+  assert.equal((await page.evaluate(()=>window.calls)).length,2);
+  // The inbox PR also needs a real browser click test.
+  await page.setContent('<div id="list"></div>');
+  await page.addScriptTag({path:path.resolve(__dirname,"../assets/js/pages/notification-list.js")});
+  await page.evaluate(()=>{
+   window.noticeCalls=[];
+   renderNotificationList([{id:"notice-test",title:"تنبيه تجريبي",message:"رسالة اختبار",is_read:false,created_at:"2026-12-01T00:00:00Z"}],async id=>{
+    window.noticeCalls.push(id);
+    renderNotificationList([{id,title:"تنبيه تجريبي",message:"رسالة اختبار",is_read:true,created_at:"2026-12-01T00:00:00Z"}],async()=>{});
+   });
+  });
+  await page.getByRole("button",{name:"تحديد كمقروء"}).click();
+  await page.waitForFunction(()=>document.querySelector("#list button")===null);
+  assert.deepEqual(await page.evaluate(()=>window.noticeCalls),["notice-test"]);
+  console.log("PASS: real Chromium booking and notification components with mocked authenticated transport");
  } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
