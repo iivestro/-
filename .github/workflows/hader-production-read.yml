@@ -1,0 +1,29 @@
+name: HADER original read transport checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/js/api/booking-read.js'
+      - 'tests/production-booking-read.test.cjs'
+      - '.github/workflows/hader-production-read.yml'
+  pull_request:
+    paths:
+      - 'assets/js/api/booking-read.js'
+      - 'tests/production-booking-read.test.cjs'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check assets/js/api/booking-read.js
+      - run: node --check assets/js/patient/20-directory-booking.js
+      - run: node --check assets/js/doctor/10-patient-appointments.js
+      - run: node --check assets/js/medical-center/10-dashboard.js
+      - run: node --test tests/production-booking-read.test.cjs

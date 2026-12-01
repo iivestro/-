@@ -6,7 +6,7 @@ async function loadAppointments(){
  try{
   list.innerHTML="";
   showMessage("appointmentsStatus","جارٍ تحديث الحجوزات...");
-  const {data,error}=await db.rpc("independent_doctor_appointment_dashboard_data");
+  const {data,error}=await haderLoadAppointmentDashboard(db,"doctor");
   if(error)throw error;
   const appointments=data||[];
   updateStatistics(appointments.map(x=>({status:x.appointment_status})));
@@ -43,7 +43,7 @@ async function loadCenterDoctorAppointments(){
  const list=document.getElementById("appointmentsList");
  try{
   showMessage("appointmentsStatus","جارٍ تحميل حجوزات المركز...");
-  const {data:rows,error}=await db.rpc("center_appointment_dashboard_data");
+  const {data:rows,error}=await haderLoadAppointmentDashboard(db,"center");
   if(error)throw error;
   const mine=(rows||[]).filter(x=>x.center_doctor_id===currentCenterDoctorId);
   updateStatistics([]);

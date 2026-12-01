@@ -316,8 +316,7 @@ async function selectCenterDoctor(doctor){
  const button=document.createElement("button");button.id="bookButton";button.textContent="إرسال طلب الحجز";
  const result=document.createElement("p");result.id="bookingMessage";result.className="msg";
  panel.append(heading,msg,label,date,notesLabel,notes,button,result);el("doctorList").prepend(panel);
- const {data,error}=await db.from("center_doctor_schedules").select("day_of_week,start_time,end_time,is_available,unlimited_daily,max_daily_patients")
-  .eq("center_doctor_id",doctor.id).eq("is_available",true);
+ const {data,error}=await haderReadDoctorSchedules(db,"center",doctor.id);
  if(error){msg.textContent="تعذر تحميل الدوام: "+error.message;button.disabled=true;return;}
  selectedSchedules=data||[];
  if(!selectedSchedules.some(s=>Number(s.day_of_week)===new Date(date.value+"T12:00:00").getDay())&&
@@ -368,8 +367,7 @@ async function selectDoctor(doctor,name){
  panel.append(heading,scheduleMessage,dateLabel,dateInput,notesLabel,notes,book,result);
  el("doctorList").prepend(panel);
  dateInput.addEventListener("change",checkSelectedDay);book.addEventListener("click",bookAppointment);
- const {data,error}=await db.from("doctor_schedules").select("day_of_week,start_time,end_time,is_available,unlimited_daily,max_daily_patients")
-  .eq("doctor_id",doctor.id);
+ const {data,error}=await haderReadDoctorSchedules(db,"doctor",doctor.id);
  if(error){scheduleMessage.textContent="تعذر تحميل الدوام: "+error.message;book.disabled=true;return;}
  selectedSchedules=data||[];
  const activeSchedules=selectedSchedules.filter(s=>s.is_available===true);
