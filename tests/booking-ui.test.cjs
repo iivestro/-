@@ -41,6 +41,29 @@ const path = require("node:path");
   await page.click("#bookButton");
   await page.waitForFunction(()=>document.querySelector("#bookingMessage")?.textContent.includes("تعذر تأكيد"));
   assert.equal((await page.evaluate(()=>window.calls)).length,2);
+  // A configured gateway must never fall back to direct writes after a failed response.
+  await page.evaluate(async()=>{
+   window.HADER_SUPABASE_CONFIG={bookingApiUrl:"https://booking.example/"};
+   const original=window.fetch;
+   try {
+    window.fetch=async(url,init)=>{window.gatewayCall={url:String(url),payload:JSON.parse(init.body),authorization:init.headers.Authorization};return {ok:true,json:async()=>({success:true})};};
+    const client={auth:{getSession:async()=>({data:{session:{access_token:"synthetic-token"}}})},rpc:async()=>{throw Error("unexpected fallback");},from:()=>{throw Error("unexpected fallback");}};
+    await haderSubmitBooking(client,{kind:"doctor",id:"doctor-test"},"2026-12-01","note");
+    window.gatewayCreate=window.gatewayCall;
+    const decision=await haderDecideBooking(client,"doctor",{p_appointment_id:"booking-test",p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
+    if(!decision.data?.success)throw Error("decision failed");
+    window.gatewayDecision=window.gatewayCall;
+    window.fetch=async()=>({ok:false});
+    let failed=false;try{await haderSubmitBooking(client,{kind:"doctor",id:"doctor-test"},"2026-12-01","note");}catch{failed=true;}
+    if(!failed)throw Error("expected write failure");
+   } finally {window.fetch=original;delete window.HADER_SUPABASE_CONFIG;}
+  });
+  const gateway=await page.evaluate(()=>({create:window.gatewayCreate,decision:window.gatewayDecision}));
+  assert.equal(gateway.create.url,"https://booking.example/v1/bookings");
+  assert.equal(gateway.create.payload.doctor_id,"doctor-test");
+  assert.equal(gateway.create.authorization,"Bearer synthetic-token");
+  assert.equal(gateway.decision.url,"https://booking.example/v1/bookings/decision");
+  assert.equal(gateway.decision.payload.action,"cancel");
   // The inbox PR also needs a real browser click test.
   await page.setContent('<div id="list"></div>');
   await page.addScriptTag({path:path.resolve(__dirname,"../assets/js/pages/notification-list.js")});

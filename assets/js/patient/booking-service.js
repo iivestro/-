@@ -37,3 +37,10 @@ async function haderBookingGateway(client,path,payload) {
  if(result?.success!==true)throw new Error("booking_failed");
  return true;
 }
+
+async function haderDecideBooking(client,kind,args) {
+ try{
+  if(await haderBookingGateway(client,"/v1/bookings/decision",{kind,appointment_id:args.p_appointment_id,action:args.p_action,appointment_at:args.p_appointment_at,rejection_reason:args.p_rejection_reason}))return {data:{success:true},error:null};
+  return await client.rpc(kind==="center"?"center_decide_appointment":"doctor_decide_appointment",args);
+ }catch{return {data:null,error:{message:"تعذر تأكيد العملية. حدّث الحجوزات قبل إعادة المحاولة."}};}
+}

@@ -76,7 +76,7 @@ async function decideCenterDoctorAppointment(item,action){
  }
  const confirmation=action==="reject"?"هل تريد رفض الطلب؟":action==="complete"?"هل تريد تسجيل الزيارة مكتملة؟":"هل تريد حفظ الموعد المحدد؟";
  if(!confirm(confirmation))return;
- const {data,error}=await db.rpc("center_decide_appointment",{p_appointment_id:item.id,p_action:action,p_appointment_at:at,p_rejection_reason:reason});
+ const {data,error}=await haderDecideBooking(db,"center",{p_appointment_id:item.id,p_action:action,p_appointment_at:at,p_rejection_reason:reason});
  if(error||!data?.success){alert("تعذر تنفيذ العملية: "+(error?.message||"لم يتم التأكيد"));return;}
  await loadAppointments();
 }
@@ -103,7 +103,7 @@ async function updateAppointment(appointmentId,newStatus,requestedDate="",existi
  }
  if(!confirm("هل تريد تنفيذ الإجراء؟"))return;
  showMessage("appointmentsStatus","جارٍ تحديث الحجز...");
- const {data,error}=await db.rpc("doctor_decide_appointment",{p_appointment_id:appointmentId,p_action:action,p_appointment_at:appointmentAt,p_rejection_reason:rejectionReason});
+ const {data,error}=await haderDecideBooking(db,"doctor",{p_appointment_id:appointmentId,p_action:action,p_appointment_at:appointmentAt,p_rejection_reason:rejectionReason});
  if(error||!data?.success){showMessage("appointmentsStatus","تعذر تحديث الحجز: "+(error?.message||"لم يتم التأكيد"));return;}
  showMessage("appointmentsStatus","تم تحديث الحجز بنجاح.");
  await loadAppointments();

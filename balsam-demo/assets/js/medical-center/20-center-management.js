@@ -127,7 +127,7 @@ async function decideCenterAppointment(item,action){
  }
  const confirmation=action==="reject"?"هل تريد رفض طلب الحجز؟":action==="complete"?"هل تريد تسجيل الزيارة مكتملة؟":"هل تريد حفظ الموعد المحدد؟";
  if(!confirm(confirmation))return;
- const {data,error}=await db.rpc("center_decide_appointment",{p_appointment_id:item.id,p_action:action,p_appointment_at:appointmentAt,p_rejection_reason:rejectionReason});
+ const {data,error}=await haderDecideBooking(db,"center",{p_appointment_id:item.id,p_action:action,p_appointment_at:appointmentAt,p_rejection_reason:rejectionReason});
  if(error||!data?.success){showMessage("dashboardMessage","تعذر تنفيذ العملية: "+(error?.message||"لم يتم التأكيد"),"error");return;}
  showMessage("dashboardMessage","تم تحديث طلب الحجز بنجاح.","success");
  await loadDashboard();
