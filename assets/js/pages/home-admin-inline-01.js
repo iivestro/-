@@ -34,7 +34,7 @@ const db=supabase.createClient(HADER_SUPABASE_CONFIG.url,HADER_SUPABASE_CONFIG.p
    if(!confirm('تأكيد تجديد اشتراك '+p.display_name+' لمدة 30 يوماً؟'))return;
    renew.disabled=true;
    try{
-    const {error}=await db.rpc('home_service_renew',{p_provider:p.id,p_special_fee:null,p_trial:false});
+    const {error}=await haderServiceRpc(db,'home_service_renew',{p_provider:p.id,p_special_fee:null,p_trial:false});
     if(error)throw error;
     say('تم تجديد الاشتراك لمدة 30 يوماً.');
     await load();

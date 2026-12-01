@@ -22,7 +22,7 @@ async function loadRepresentatives(){
  managedRepresentatives=(data||[]).map(row=>({...row,profile:row.profiles||{}}));
  const ids=managedRepresentatives.map(row=>row.profile_id).filter(Boolean);
  if(ids.length){
-  const phoneResult=await db.rpc("admin_get_profile_phones",{p_profile_ids:ids});
+  const phoneResult=await haderServiceRpc(db,"admin_get_profile_phones",{p_profile_ids:ids});
   if(phoneResult.error)setText("representativesError","تم تحميل المندوبين، لكن تعذر تحميل أرقام الهواتف: "+phoneResult.error.message);
   else{
    const phoneMap=new Map((phoneResult.data||[]).map(item=>[item.profile_id,item.phone]));
@@ -88,7 +88,7 @@ async function changeRepresentativeStatus(profileId,status){
  const action=labels[status]||"تغيير حالة المندوب";
  if(!confirm("هل تريد "+action+"؟"))return;
  setText("representativesError","");setText("representativesMessage","جارٍ تحديث حالة المندوب...");
- const {data,error}=await db.rpc("admin_set_representative_status",{p_profile_id:profileId,p_status:status});
+ const {data,error}=await haderServiceRpc(db,"admin_set_representative_status",{p_profile_id:profileId,p_status:status});
  if(error||data!==true){
   setText("representativesMessage","");
   setText("representativesError","تعذر تحديث حالة المندوب: "+(error?.message||"لم تؤكد قاعدة البيانات نجاح العملية."));return;
@@ -283,7 +283,7 @@ db.auth.getSession().then(async({data})=>{
  if(!confirm('تأكيد تجديد اشتراك '+name+' لمدة 30 يوماً؟'))return;
  setText('representativesError','');
  setText('representativesMessage','جارٍ تجديد الاشتراك...');
- const {data,error}=await db.rpc('admin_renew_representative_subscription',{p_profile_id:profileId});
+ const {data,error}=await haderServiceRpc(db,'admin_renew_representative_subscription',{p_profile_id:profileId});
  if(error||!data){
   setText('representativesMessage','');
   setText('representativesError','تعذر تجديد الاشتراك: '+(error?.message||'لم تُرجع قاعدة البيانات تاريخ انتهاء الاشتراك.'));
