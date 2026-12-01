@@ -96,13 +96,34 @@ if 'functions.invoke("patient-auth"' in patient_page:
 if 'includes("انتهت المحادثة")' not in patient_page and "غير صالح|غير صالحة|المحادثة مغلقة" not in patient_page:
     fail("patient UI does not clear a session after chat deletion")
 
+def page_sources(page: Path) -> list[tuple[str, str]]:
+    html = page.read_text(encoding="utf-8")
+    sources = [(str(page.relative_to(ROOT)), html)]
+    script_refs = re.findall(r"""<script\b[^>]*\bsrc\s*=\s*["']([^"']+)""", html, re.I)
+    for script_ref in script_refs:
+        if script_ref.startswith(("http://", "https://", "//", "data:")):
+            continue
+        relative = script_ref.split("?", 1)[0].lstrip("/")
+        candidate = (ROOT / relative).resolve() if script_ref.startswith("/") else (page.parent / relative).resolve()
+        try:
+            candidate.relative_to(ROOT.resolve())
+        except ValueError:
+            fail(f"local script escapes the repository: {page.relative_to(ROOT)} -> {script_ref}")
+            continue
+        if not candidate.is_file():
+            fail(f"local script is missing: {page.relative_to(ROOT)} -> {script_ref}")
+            continue
+        sources.append((str(candidate.relative_to(ROOT)), candidate.read_text(encoding="utf-8")))
+    return sources
+
+
 for tree, html_files in ((ROOT / "supabase/functions", pages), (STAGING / "supabase/functions", sorted(STAGING.glob("*.html")))):
     slugs = {p.name for p in tree.iterdir() if p.is_dir()}
     called: set[str] = set()
     for page in html_files:
-        source = page.read_text(encoding="utf-8")
-        called.update(re.findall(r"functions\.invoke\([\"']([^\"']+)", source))
-        called.update(re.findall(r"/functions/v1/([a-z0-9-]+)", source))
+        for _label, source in page_sources(page):
+            called.update(re.findall(r"functions\.invoke\([\x22\x27]([^\x22\x27]+)", source))
+            called.update(re.findall(r"/functions/v1/([a-z0-9-]+)", source))
     missing = sorted(called - slugs)
     if missing:
         fail(f"missing {tree.parent.parent.name} function sources: {', '.join(missing)}")
@@ -119,25 +140,37 @@ for relative in (
     if "cron.schedule" not in sql or "public.v2_visit_reminder_tick()" not in sql:
         fail(f"{relative} does not schedule reminders")
 
+for name in ("00-core.js", "10-patients-appointments.js", "20-doctors.js", "30-representatives-emergency.js", "40-center-management.js"):
+    production_script = ROOT / "assets/js/admin" / name
+    staging_script = STAGING / "assets/js/admin" / name
+    if not production_script.is_file() or not staging_script.is_file():
+        fail(f"admin script missing in one environment: {name}")
+    elif production_script.read_text(encoding="utf-8") != staging_script.read_text(encoding="utf-8"):
+        fail(f"admin production and training scripts differ: {name}")
+
 node_errors = []
 for page in pages + sorted(STAGING.glob("*.html")):
-    source = page.read_text(encoding="utf-8")
-    scripts = re.finditer(r"<script\b([^>]*)>(.*?)</script\s*>", source, re.I | re.S)
-    for index, match in enumerate(scripts, start=1):
-        attrs, body = match.group(1), match.group(2)
-        if re.search(r"\bsrc\s*=", attrs, re.I) or not body.strip():
-            continue
-        script_type = re.search(r"\btype\s*=\s*[\"']([^\"']+)", attrs, re.I)
-        if script_type and script_type.group(1).lower() not in ("text/javascript", "application/javascript", "module"):
+    for label, source in page_sources(page):
+        if label == str(page.relative_to(ROOT)):
+            scripts = re.finditer(r"<script\b([^>]*)>(.*?)</script\s*>", source, re.I | re.S)
+            for index, match in enumerate(scripts, start=1):
+                attrs, body = match.group(1), match.group(2)
+                if re.search(r"\bsrc\s*=", attrs, re.I) or not body.strip():
+                    continue
+                script_type = re.search(r"\btype\s*=\s*[\x22\x27]([^\x22\x27]+)", attrs, re.I)
+                if script_type and script_type.group(1).lower() not in ("text/javascript", "application/javascript", "module"):
+                    continue
+                code, description = body, f"{label} inline script {index}"
+        else:
+            code, description = source, f"{label} external script"
+        if not code.strip():
             continue
         with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as temp:
-            temp.write(body)
+            temp.write(code)
             temp.flush()
             result = subprocess.run(["node", "--check", temp.name], capture_output=True, text=True)
         if result.returncode:
-            node_errors.append(f"{page.relative_to(ROOT)} inline script {index}: {result.stderr.strip()}")
-if node_errors:
-    failures.extend(node_errors)
+            node_errors.append(f"{description}: {result.stderr.strip()}")
 
 for script in (STAGING / "sw.js", ROOT / "tests/load/staging-journeys.js"):
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8") as temp:
@@ -156,4 +189,4 @@ if failures:
     print("\n".join(f"- {item}" for item in failures))
     raise SystemExit(1)
 
-print(f"PASS: {len(pages)} production pages, {len(list(STAGING.glob('*.html')))} staging pages, API separation, close/delete handlers, feature activation, PWA metadata, and inline JavaScript syntax.")
+print(f"PASS: {len(pages)} production pages, {len(list(STAGING.glob('*.html')))} staging pages, API separation, close/delete handlers, feature activation, PWA metadata, and local JavaScript syntax.")
