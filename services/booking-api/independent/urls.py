@@ -2,6 +2,7 @@ from django.urls import include, path
 from . import views, booking_views, portal_views, operation_views
 
 urlpatterns = [
+    path("api/v1/", include("independent.api.rest_urls")),
     path("v1/services", operation_views.service),  # Compatibility during migration
     path("v1/", include("independent.api.service_urls")),
     path("", portal_views.portal),
