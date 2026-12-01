@@ -1,7 +1,7 @@
 name: HADER public availability monitor
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -19,7 +19,7 @@ jobs:
       - name: Check public pages and shared assets
         run: |
           python3 - <<'PY'
-          import urllib.request, urllib.error, time, os
+          import urllib.request, urllib.error, time, os, json
           from concurrent.futures import ThreadPoolExecutor
           base='https://iivestro.github.io/-/'
           pages=['','admin-doctor-photos.html','admin-representatives.html','admin.html','doctor.html','emergency-chat.html','emergency.html','home-admin.html','home-provider.html','home-services.html','medical-center.html','notifications.html','patients.html','representative.html','representatives.html','visit-services.html']
@@ -38,6 +38,20 @@ jobs:
                   return path or '/',0,round((time.monotonic()-start)*1000),False
           with ThreadPoolExecutor(max_workers=3) as pool:
               rows=list(pool.map(check,pages+assets))
+          # Lightweight, unauthenticated check; never fetch or log patient records.
+          start=time.monotonic()
+          status=0
+          ok=False
+          try:
+              url='https://iivestro.pythonanywhere.com/health'
+              req=urllib.request.Request(url,headers={'User-Agent':'HADER-Availability-Monitor/1.0','Accept':'application/json'})
+              with urllib.request.urlopen(req,timeout=15) as res:
+                  status=res.status
+                  body=json.loads(res.read(4096))
+                  ok=(status==200 and res.geturl()==url and body.get('status')=='ok' and body.get('service')=='hader-booking')
+          except (OSError,ValueError,AttributeError,urllib.error.URLError):
+              pass
+          rows.append(('Django staging /health',status,round((time.monotonic()-start)*1000),ok))
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
               f.write('# Public availability only\n\n| Resource | HTTP | Response ms | Status |\n|---|---:|---:|---|\n')
               for path,status,ms,ok in rows:
