@@ -6,12 +6,14 @@ on:
       - 'assets/js/**'
       - 'services/booking-api/**'
       - 'tests/production-booking-read.test.cjs'
+      - 'tests/production-booking-write.test.cjs'
       - '.github/workflows/hader-production-read.yml'
   pull_request:
     paths:
       - 'assets/js/**'
       - 'services/booking-api/**'
       - 'tests/production-booking-read.test.cjs'
+      - 'tests/production-booking-write.test.cjs'
       - '.github/workflows/hader-production-read.yml'
   workflow_dispatch:
 permissions:
@@ -31,7 +33,8 @@ jobs:
       - run: node --check assets/js/patient/20-directory-booking.js
       - run: node --check assets/js/doctor/10-patient-appointments.js
       - run: node --check assets/js/medical-center/10-dashboard.js
-      - run: node --test tests/production-booking-read.test.cjs
+      - run: node --check assets/js/api/booking-write.js
+      - run: node --test tests/production-booking-read.test.cjs tests/production-booking-write.test.cjs
   django:
     runs-on: ubuntu-latest
     timeout-minutes: 10
