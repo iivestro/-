@@ -1,0 +1,264 @@
+{
+  "observed_date": "2026-12-01",
+  "scope": "read-only catalog metadata; no patient data",
+  "production": [
+    {
+      "name": "book_rep_visit",
+      "args": "p_slot_id uuid, p_notes text",
+      "result": "uuid",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "e61c6f09b91489565ac69c6393d18aad"
+    },
+    {
+      "name": "center_decide_appointment",
+      "args": "p_appointment_id uuid, p_action text, p_appointment_at timestamp with time zone, p_rejection_reason text",
+      "result": "jsonb",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "b6683088f94980f27f80a545f948cb53"
+    },
+    {
+      "name": "doctor_create_rep_visit_slot",
+      "args": "p_start_time time without time zone, p_end_time time without time zone, p_capacity smallint",
+      "result": "uuid",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "22d2bf2de401c0db4b8607f73da6a12f"
+    },
+    {
+      "name": "doctor_decide_appointment",
+      "args": "p_appointment_id uuid, p_action text, p_appointment_at timestamp with time zone, p_rejection_reason text",
+      "result": "jsonb",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "a745c22ab70c677cbbfc1231ad9eaf01"
+    },
+    {
+      "name": "doctor_rep_appointment_details_v2",
+      "args": "",
+      "result": "TABLE(appointment_id uuid, slot_id uuid, rep_profile_id uuid, rep_name text, rep_age integer, employer_name text, employer_type text, governorate text, visit_date date, start_time time without time zone, end_time time without time zone, visit_at timestamp with time zone, capacity smallint, status text, notes text, created_at timestamp with time zone)",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "25b2a40abc3459c26c80aaab22e4f6d0"
+    },
+    {
+      "name": "doctor_update_rep_appointment",
+      "args": "p_appointment_id uuid, p_new_status text, p_visit_at timestamp with time zone",
+      "result": "boolean",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "d424b50ef51c45867115d288d0437445"
+    },
+    {
+      "name": "home_service_accept",
+      "args": "p_request uuid, p_lat double precision, p_lon double precision",
+      "result": "void",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "609c7a790c5e2ea4bec9ca83f0019431"
+    },
+    {
+      "name": "home_service_accept_saved",
+      "args": "p_request uuid",
+      "result": "void",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "65dc1b8cbd70c103edc7c8915b1b4f96"
+    },
+    {
+      "name": "home_service_book_location",
+      "args": "p_provider uuid, p_description text, p_lat double precision, p_lon double precision, p_address text",
+      "result": "uuid",
+      "allowed": false,
+      "anonymous": false,
+      "fingerprint": "0e4f2f59dedbb90aaef8f62ef1871727"
+    },
+    {
+      "name": "home_service_book_location",
+      "args": "p_provider uuid, p_description text, p_lat double precision, p_lon double precision, p_address text, p_contact_phone text",
+      "result": "uuid",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "8d1d1dd84cbb0e70bc1e2dbe95419153"
+    },
+    {
+      "name": "home_service_directory",
+      "args": "",
+      "result": "TABLE(id uuid, kind text, gender text, display_name text, governorate text)",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "486082908f81a89c1e9ab6652d1cda75"
+    },
+    {
+      "name": "home_service_patient_queue_positions",
+      "args": "",
+      "result": "TABLE(request_id uuid, queue_position integer, patients_ahead integer)",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "3c36c375b477b3b29720bb1842964017"
+    },
+    {
+      "name": "home_service_progress",
+      "args": "p_request uuid, p_status text, p_price integer, p_time text",
+      "result": "void",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "46e6fa476d73cbe04228e1c195f86f9b"
+    },
+    {
+      "name": "home_service_provider_requests_v2",
+      "args": "",
+      "result": "TABLE(id uuid, description text, status text, quoted_price integer, arrival_date date, arrival_time time without time zone, patient_name text, patient_phone text, visit_address text, latitude double precision, longitude double precision, created_at timestamp with time zone)",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "b1196679a12e9aaa1bc21a025bd73047"
+    },
+    {
+      "name": "home_service_publish_results",
+      "args": "p_request uuid",
+      "result": "void",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "047f2a5b0ca1cdd308c8d1fc2e6c69ac"
+    },
+    {
+      "name": "patient_api_rate_check",
+      "args": "",
+      "result": "boolean",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "322200b6b82547c11681778704d9285a"
+    },
+    {
+      "name": "patient_request_doctor_appointment",
+      "args": "p_doctor_id uuid, p_requested_date date, p_notes text",
+      "result": "jsonb",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "06b3856485ebd2343dd109991abc5e6c"
+    },
+    {
+      "name": "patient_visit_action",
+      "args": "p_action text, p_data jsonb",
+      "result": "jsonb",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "71e11942dfecfc509e84fc82606dc723"
+    }
+  ],
+  "staging": [
+    {
+      "name": "book_rep_visit",
+      "args": "p_slot_id uuid, p_notes text",
+      "result": "uuid",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "a6a1abd071eac3d034b5647023c473a9"
+    },
+    {
+      "name": "center_decide_appointment",
+      "args": "p_appointment_id uuid, p_action text, p_appointment_at timestamp with time zone, p_rejection_reason text",
+      "result": "jsonb",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "5b77db92c29fdbed27c4597cd8fd94da"
+    },
+    {
+      "name": "doctor_decide_appointment",
+      "args": "p_appointment_id uuid, p_action text, p_appointment_at timestamp with time zone, p_rejection_reason text",
+      "result": "jsonb",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "7b87d6ca239e0437a95fbd39cbd3e7f5"
+    },
+    {
+      "name": "doctor_rep_appointment_details_v2",
+      "args": "",
+      "result": "TABLE(appointment_id uuid, slot_id uuid, rep_profile_id uuid, rep_name text, rep_age integer, employer_name text, employer_type text, governorate text, visit_date date, start_time time without time zone, end_time time without time zone, capacity smallint, status text, notes text, created_at timestamp with time zone)",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "57f183bd28eb3fc6208a573df556d9ab"
+    },
+    {
+      "name": "doctor_update_rep_appointment",
+      "args": "p_appointment_id uuid, p_new_status text",
+      "result": "boolean",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "f050d184ea470a42d66882430be48188"
+    },
+    {
+      "name": "home_service_accept",
+      "args": "p_request uuid, p_lat double precision, p_lon double precision",
+      "result": "void",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "9d05371cf640b55d4c56df70e8abea3f"
+    },
+    {
+      "name": "home_service_accept_saved",
+      "args": "p_request uuid",
+      "result": "void",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "6316040c38ecb62d1da31edc8ee92679"
+    },
+    {
+      "name": "home_service_book_location",
+      "args": "p_provider uuid, p_description text, p_lat double precision, p_lon double precision, p_address text",
+      "result": "uuid",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "0e4f2f59dedbb90aaef8f62ef1871727"
+    },
+    {
+      "name": "home_service_directory",
+      "args": "",
+      "result": "TABLE(id uuid, kind text, gender text, display_name text, governorate text)",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "486082908f81a89c1e9ab6652d1cda75"
+    },
+    {
+      "name": "home_service_progress",
+      "args": "p_request uuid, p_status text, p_price integer, p_time timestamp with time zone",
+      "result": "void",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "e852b0123660ea7eda3eea57e8fa5024"
+    },
+    {
+      "name": "home_service_publish_results",
+      "args": "p_request uuid",
+      "result": "void",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "047f2a5b0ca1cdd308c8d1fc2e6c69ac"
+    },
+    {
+      "name": "patient_api_rate_check",
+      "args": "",
+      "result": "boolean",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "322200b6b82547c11681778704d9285a"
+    },
+    {
+      "name": "patient_request_doctor_appointment",
+      "args": "p_doctor_id uuid, p_requested_date date, p_notes text",
+      "result": "jsonb",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "3c9eab66c9e1298dc21dd64cd8cd2acc"
+    },
+    {
+      "name": "patient_visit_action",
+      "args": "p_action text, p_data jsonb",
+      "result": "jsonb",
+      "allowed": true,
+      "anonymous": false,
+      "fingerprint": "74ae1878315e70c06eaa72190187baa7"
+    }
+  ]
+}
