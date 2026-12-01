@@ -20,3 +20,17 @@ jobs:
           persist-credentials: false
       - name: Ensure no runtime or design changes
         run: python3 tests/enterprise/verify_stage_zero.py
+      - name: Test the release guard itself
+        run: python3 -m unittest discover -s tests/enterprise -p 'test_stage_zero.py' -v
+  directory-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Build local public directory only
+        run: python3 services/portal-directory/build.py
+      - name: Verify current API contracts offline
+        run: python3 -m unittest discover -s tests/enterprise -p 'test_directory_contract.py' -v
