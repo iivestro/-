@@ -32,8 +32,10 @@ function HaderBookingForm(props: HaderBookingProps) {
             const first = props.days.find(day => scheduleFor(items, day.value));
             if (first)
                 setDate(first.value);
-        }).catch(() => { if (active)
-            setLoadFailed(true); });
+        }).catch(() => {
+            if (active)
+                setLoadFailed(true);
+        });
         return () => { active = false; };
     }, [props]);
     const schedule = schedules && scheduleFor(schedules, date);
