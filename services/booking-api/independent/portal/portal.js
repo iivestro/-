@@ -3,7 +3,7 @@
 (() => {
  const el=id=>document.getElementById(id);
  const notice=text=>el("notice").textContent=text;
- const labels={patient:"بوابة المراجع",doctor:"بوابة الطبيب",medical_center:"بوابة المركز الطبي"};
+ const labels={patient:"بوابة المراجع",doctor:"بوابة الطبيب",medical_center:"بوابة المركز الطبي",representative:"بوابة المندوب",home_service_provider:"بوابة مقدم الخدمة",emergency_doctor:"بوابة طبيب الطوارئ",admin:"بوابة الإدارة"};
  const statuses={pending:"قيد الانتظار",confirmed:"مؤكد",rejected:"مرفوض",cancelled:"ملغي",completed:"مكتمل"};
  let actor=null, generation=0, selectedDecision=null;
  let sessionController=new AbortController();
@@ -33,6 +33,7 @@
   for(const id of ["directory","booking","reports","appointments"])el(id).replaceChildren();
   el("decision").hidden=true;
   el("decision").reset();
+  el("service-panel").replaceChildren();el("service-panel").hidden=true;el("booking-panel").hidden=true;
   el("password").value="";
   el("login").hidden=false;
   el("portal").hidden=true;
@@ -105,7 +106,20 @@
     const p=document.createElement("p");p.append(a);el("reports").append(p);
    }
   }
-  if(stamp===generation)await refresh();
+  if(stamp===generation){
+   const bookingRole=["patient","doctor","medical_center"].includes(actor.role);
+   el("booking-panel").hidden=!bookingRole;
+   if(bookingRole)await refresh();
+   if(stamp===generation&&actor.role!=="medical_center"){
+    el("service-panel").hidden=false;
+    await mountIndependentServices(el("service-panel"),actor.role,async(action,data)=>{
+     if(stamp!==generation)throw Error("session_changed");
+     const result=await request("/v1/services",{action,data});
+     if(stamp!==generation)throw Error("session_changed");
+     return result.data;
+    },()=>stamp===generation);
+   }
+  }
  }
  el("login").addEventListener("submit",async event=>{
   event.preventDefault();const submit=event.submitter;if(submit?.disabled)return;if(submit)submit.disabled=true;
