@@ -119,3 +119,14 @@ def patient_home_service(request):
 
 def provider_home_service(request):
     return endpoint(request, provider_home, provider=True)
+
+
+from .read_services import schedules, appointment_dashboard
+
+
+def read_schedules(request):
+    return endpoint(request, schedules)
+
+
+def read_appointments(request):
+    return endpoint(request, appointment_dashboard)

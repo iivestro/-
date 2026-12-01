@@ -83,9 +83,12 @@
   reset();actor=session;const stamp=generation;
   if(!labels[actor.role]){notice("هذه البوابة غير مربوطة بعد.");return;}
   el("login").hidden=true;el("portal").hidden=false;el("role").textContent=labels[actor.role];
+  el("logout").disabled=true;
+  try{
   if(actor.role==="patient"){
    el("patient").hidden=false;
-   const [directory,reports]=await Promise.all([request("GET","booking-targets?page=0"),request("GET","medical/reports")]);
+   const directory=await request("GET","booking-targets?page=0");
+   const reports=await request("GET","medical/reports");
    if(stamp!==generation)return;
    renderDirectory(directory.data,stamp);
    for(const row of reports.rows){
@@ -107,6 +110,7 @@
     },()=>stamp===generation);
    }
   }
+  }finally{if(stamp===generation)el("logout").disabled=false;}
  }
  el("login").addEventListener("submit",async event=>{
   event.preventDefault();const submit=event.submitter;if(submit?.disabled)return;if(submit)submit.disabled=true;
@@ -117,8 +121,11 @@
   finally{el("password").value="";if(submit)submit.disabled=false;}
  });
  el("logout").onclick=async()=>{
+  if(el("logout").disabled)return;
+  el("logout").disabled=true;
   try{await request("POST","auth/logout",{});reset();notice("تم تسجيل الخروج.");}
   catch{notice("تعذر تأكيد تسجيل الخروج.");}
+  finally{el("logout").disabled=false;}
  };
  el("refresh").onclick=()=>refresh().catch(()=>notice("تعذر تحديث الحجوزات."));
  el("close-decision").onclick=()=>{selectedDecision=null;el("decision").hidden=true;};
