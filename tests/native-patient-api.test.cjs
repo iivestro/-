@@ -33,3 +33,19 @@ test('production rejects a nonpatient profile',async()=>{
  });
  await assert.rejects(api.login('Synthetic','test'),/forbidden/);
 });
+
+test('native request and cancellation preserve user token and never write another patient',async()=>{
+ const doc='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',center='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', calls=[];
+ const api=createPatientApi('staging','sb_publishable_test',async(url,init)=>{calls.push([url,init]);return reply({success:true});});
+ const session={token:'synthetic',userId:uid};
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Baghdad',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ await api.submitBooking(session,{kind:'doctor',id:doc},day,'note');
+ await api.submitBooking(session,{kind:'center',id:doc,centerId:center},day);
+ await api.cancelBooking(session,{kind:'center',bookingId:doc,status:'pending'});
+ assert.equal(calls.length,3);
+ assert.equal(JSON.parse(calls[1][1].body).patient_id,uid);
+ assert.equal(JSON.parse(calls[2][1].body).p_action,'cancel');
+ assert.ok(calls.every(([,init])=>init.headers.Authorization==='Bearer synthetic'));
+ await assert.rejects(api.submitBooking(session,{kind:'doctor',id:doc},'2000-01-01'),/invalid_booking/);
+ assert.equal(calls.length,3);
+});

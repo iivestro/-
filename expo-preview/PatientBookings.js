@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Button, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import NativeBookingRequest from './NativeBookingRequest';
+import { Alert, ActivityIndicator, Button, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import patientApi from './patient-api.cjs';
 
 const api = patientApi.createPatientApi(process.env.EXPO_PUBLIC_HADER_ENV, process.env.EXPO_PUBLIC_HADER_PUBLIC_KEY);
@@ -17,6 +18,7 @@ export default function PatientBookings({ onBack }) {
   const [name,setName]=useState('');
   const [password,setPassword]=useState('');
   const [signedIn,setSignedIn]=useState(false);
+  const [requestOpen,setRequestOpen]=useState(false);
   const [rows,setRows]=useState([]);
   const [page,setPage]=useState(0);
   const [hasMore,setHasMore]=useState(false);
@@ -54,10 +56,21 @@ export default function PatientBookings({ onBack }) {
     const old=session.current;session.current=null;setRows([]);setSignedIn(false);setPassword('');setName('');setMessage('');
     if(old)await api.logout(old).catch(()=>{});
   }
+  async function cancel(row){
+    if(locked.current||!session.current)return;
+    Alert.alert('إلغاء الحجز','هل تريد إلغاء الطلب؟',[{text:'رجوع',style:'cancel'},{text:'إلغاء الطلب',style:'destructive',onPress:async()=>{
+      if(locked.current||!session.current)return;
+      locked.current=true;setBusy(true);
+      try{await api.cancelBooking(session.current,row);await load(session.current,0);}
+      catch{if(alive.current)setMessage('تعذر تأكيد الإلغاء. حدّث الحجوزات قبل المحاولة.');}
+      finally{locked.current=false;if(alive.current)setBusy(false);}
+    }}]);
+  }
+  if(requestOpen&&signedIn&&session.current)return <NativeBookingRequest api={api} session={session.current} onBack={()=>setRequestOpen(false)} onBooked={()=>{setRequestOpen(false);void refresh(0);}}/>;
   return <View style={s.screen}>
     <Button title="العودة إلى البوابات" onPress={onBack}/>
     <Text style={s.title}>حاضر | حجوزاتي</Text>
-    <Text style={s.note}>{api.environment==='staging'?'نسخة التدريب — حسابات تجريبية فقط':'واجهة المراجع الأصلية — قراءة الحجوزات'}</Text>
+    <Text style={s.note}>{api.environment==='staging'?'نسخة التدريب — حسابات تجريبية فقط':'واجهة المراجع الأصلية — الحجوزات'}</Text>
     {!signedIn?<View style={s.card}>
       <Text style={s.text}>الاسم الكامل</Text>
       <TextInput style={s.input} value={name} onChangeText={setName} editable={!busy} autoCorrect={false} />
@@ -65,11 +78,12 @@ export default function PatientBookings({ onBack }) {
       <TextInput style={s.input} value={password} onChangeText={setPassword} secureTextEntry editable={!busy} autoCapitalize="none" />
       <Button title="تسجيل الدخول" disabled={busy||!name.trim()||!password} onPress={signIn}/>
     </View>:<>
+      <Button title="طلب موعد جديد" disabled={busy} onPress={()=>setRequestOpen(true)}/>
       <Button title="تسجيل الخروج" disabled={busy} onPress={signOut}/>
       <FlatList data={rows} keyExtractor={row=>row.id} refreshing={busy} onRefresh={()=>refresh(0)}
         ListEmptyComponent={!busy?<Text style={s.note}>لا توجد حجوزات للعرض.</Text>:null}
         ListFooterComponent={hasMore?<Button title="عرض المزيد" disabled={busy} onPress={()=>refresh(page+1)}/>:null}
-        renderItem={({item})=><View style={s.card}><Text style={s.text}>{labels[item.kind]}</Text><Text style={s.text}>{statuses[item.status]||'قيد المعالجة'}</Text><Text style={s.note}>{dateLabel(item)}</Text></View>}/>
+        renderItem={({item})=><View style={s.card}><Text style={s.text}>{labels[item.kind]}</Text><Text style={s.text}>{statuses[item.status]||'قيد المعالجة'}</Text><Text style={s.note}>{dateLabel(item)}</Text>{item.kind!=="home"&&["pending","approved","confirmed"].includes(item.status)&&<Button title="إلغاء الطلب" disabled={busy} onPress={()=>cancel(item)}/>}</View>}/>
     </>}
     {busy&&<ActivityIndicator/>}
     {!!message&&<Text accessibilityLiveRegion="polite" style={s.error}>{message}</Text>}
