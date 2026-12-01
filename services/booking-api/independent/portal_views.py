@@ -10,6 +10,7 @@ LOCAL = Path(__file__).resolve().parent / "portal"
 VENDOR = ROOT / "web/notifications/node_modules"
 ASSETS = {
     "portal.js": (LOCAL / "portal.js", "text/javascript; charset=utf-8"),
+    "api-client.js": (LOCAL / "api-client.js", "text/javascript; charset=utf-8"),
     "services.js": (LOCAL / "services.js", "text/javascript; charset=utf-8"),
     "representatives.js": (LOCAL / "representatives.js", "text/javascript; charset=utf-8"),
     "home.js": (LOCAL / "home.js", "text/javascript; charset=utf-8"),

@@ -7,21 +7,8 @@
  const statuses={pending:"قيد الانتظار",confirmed:"مؤكد",rejected:"مرفوض",cancelled:"ملغي",completed:"مكتمل"};
  let actor=null, generation=0, selectedDecision=null;
  let sessionController=new AbortController();
- async function request(path,body){
-  const signal=sessionController.signal;
-  const init={credentials:"same-origin",cache:"no-store",redirect:"error",signal};
-  if(body!==undefined){
-   const csrf=await fetch("/v1/auth/csrf",init);
-   if(!csrf.ok)throw Error("csrf");
-   const token=(await csrf.json()).csrfToken;
-   const response=await fetch(path,{...init,method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":token},body:JSON.stringify(body)});
-   const result=await response.json();
-   if(!response.ok)throw Error(result.error||"request_failed");
-   return result;
-  }
-  const response=await fetch(path,init);
-  if(!response.ok)throw Error("request_failed");
-  return response.json();
+ async function request(method,path,body){
+  return HaderAPI.request(sessionController.signal,method,path,body);
  }
  function reset(){
   generation++;
@@ -52,7 +39,7 @@
       if(stamp!==generation)throw Error("session_changed");
       const payload={kind:target.kind,doctor_id:target.id,requested_date:date,notes:notes||null};
       if(target.kind==="center")payload.center_id=target.center_id;
-      await request("/v1/bookings",payload);
+      await request("POST","bookings",payload);
       if(stamp===generation)await refresh();
      }});
    }));
@@ -62,7 +49,7 @@
  }
  async function refresh(){
   const stamp=generation;
-  const data=(await request("/v1/bookings/list",{page:0})).data;
+  const data=(await request("GET","bookings?page=0")).data;
   if(stamp!==generation||!actor)return;
   const rows=data.rows;
   const warning=data.hasMore?"تظهر أول 50 نتيجة في هذه التجربة.":"";
@@ -71,7 +58,7 @@
    haderRenderPatientBookings(el("appointments"),rows.map(row=>({key:row.id,title:row.name,kind:row.kind,dateLabel:dateLabel(row),
     statusLabel:statuses[row.status],statusClass:"status-box",rejection:row.rejection_reason,canCancel:["pending","confirmed"].includes(row.status)})),warning,async row=>{
      if(stamp!==generation)throw Error("session_changed");
-     await request("/v1/bookings/decision",{kind:row.kind,appointment_id:row.key,action:"cancel"});
+     await request("PATCH","bookings/"+HaderAPI.id(row.key),{kind:row.kind,action:"cancel"});
      if(stamp===generation)await refresh();
     });
   }else{
@@ -98,11 +85,11 @@
   el("login").hidden=true;el("portal").hidden=false;el("role").textContent=labels[actor.role];
   if(actor.role==="patient"){
    el("patient").hidden=false;
-   const [directory,reports]=await Promise.all([request("/v1/bookings/directory",{page:0}),request("/v1/private/reports")]);
+   const [directory,reports]=await Promise.all([request("GET","booking-targets?page=0"),request("GET","medical/reports")]);
    if(stamp!==generation)return;
    renderDirectory(directory.data,stamp);
    for(const row of reports.rows){
-    const a=document.createElement("a");a.href="/v1/private/reports/"+encodeURIComponent(row.id);a.textContent=row.title;
+    const a=document.createElement("a");a.href="/api/v1/medical/reports/"+HaderAPI.id(row.id);a.textContent=row.title;
     const p=document.createElement("p");p.append(a);el("reports").append(p);
    }
   }
@@ -114,11 +101,9 @@
     el("service-panel").hidden=false;
     await mountIndependentServices(el("service-panel"),actor.role,async(action,data)=>{
      if(stamp!==generation)throw Error("session_changed");
-     const path=INDEPENDENT_SERVICE_ROUTES[action];
-     if(!Object.hasOwn(INDEPENDENT_SERVICE_ROUTES,action))throw Error("unknown_service");
-     const result=await request(path,data);
+     const result=await HaderAPI.service(sessionController.signal,action,data);
      if(stamp!==generation)throw Error("session_changed");
-     return result.data;
+     return result;
     },()=>stamp===generation);
    }
   }
@@ -126,13 +111,13 @@
  el("login").addEventListener("submit",async event=>{
   event.preventDefault();const submit=event.submitter;if(submit?.disabled)return;if(submit)submit.disabled=true;
   try{
-   const session=await request("/v1/auth/login",{username:el("username").value,password:el("password").value});
+   const session=await request("POST","auth/login",{username:el("username").value,password:el("password").value});
    el("password").value="";notice("");await openPortal(session);
   }catch{notice("تعذر تسجيل الدخول أو تحميل البوابة.");}
   finally{el("password").value="";if(submit)submit.disabled=false;}
  });
  el("logout").onclick=async()=>{
-  try{await request("/v1/auth/logout",{});reset();notice("تم تسجيل الخروج.");}
+  try{await request("POST","auth/logout",{});reset();notice("تم تسجيل الخروج.");}
   catch{notice("تعذر تأكيد تسجيل الخروج.");}
  };
  el("refresh").onclick=()=>refresh().catch(()=>notice("تعذر تحديث الحجوزات."));
@@ -141,12 +126,12 @@
   event.preventDefault();const decision=selectedDecision, submit=event.submitter;
   if(!decision||decision.stamp!==generation||submit?.disabled)return;
   if(submit)submit.disabled=true;
-  const payload={kind:decision.row.kind,appointment_id:decision.row.id,action:decision.action};
+  const payload={kind:decision.row.kind,action:decision.action};
   if(["confirm","reschedule"].includes(decision.action))payload.appointment_at=el("arrival").value+":00+03:00";
   if(decision.action==="reject")payload.rejection_reason=el("reason").value;
-  try{await request("/v1/bookings/decision",payload);if(decision.stamp===generation){selectedDecision=null;el("decision").hidden=true;await refresh();}}
+  try{await request("PATCH","bookings/"+HaderAPI.id(decision.row.id),payload);if(decision.stamp===generation){selectedDecision=null;el("decision").hidden=true;await refresh();}}
   catch{notice("تعذر تأكيد العملية. حدّث الحجوزات قبل إعادة المحاولة.");}
   finally{if(submit)submit.disabled=false;}
  });
- request("/v1/auth/session").then(openPortal).catch(()=>{});
+ request("GET","auth/session").then(openPortal).catch(()=>{});
 })();

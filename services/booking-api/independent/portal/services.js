@@ -1,23 +1,4 @@
 "use strict";
-const INDEPENDENT_SERVICE_ROUTES=Object.freeze({
-  "rep_slot": "/v1/representatives/slots/create",
-  "rep_directory": "/v1/representatives/slots/list",
-  "rep_book": "/v1/representatives/visits/create",
-  "rep_list": "/v1/representatives/visits/list",
-  "rep_decide": "/v1/representatives/visits/decision",
-  "home_directory": "/v1/home-services/directory",
-  "home_create": "/v1/home-services/requests/create",
-  "home_list": "/v1/home-services/requests/list",
-  "home_decide": "/v1/home-services/requests/decision",
-  "chat_create": "/v1/emergency/chats/create",
-  "chat_list": "/v1/emergency/chats/list",
-  "chat_claim": "/v1/emergency/chats/claim",
-  "chat_send": "/v1/emergency/messages/send",
-  "chat_read": "/v1/emergency/messages/list",
-  "chat_close": "/v1/emergency/chats/close",
-  "admin_list": "/v1/admin/accounts/list",
-  "admin_approve": "/v1/admin/accounts/approval"
-});
 // Local synthetic UI; every operation is authorized again in Django.
 async function mountIndependentServices(root,role,call,current) {
  const statusLabels={pending:"قيد الانتظار",quoted:"حدد مقدم الخدمة الموعد",confirmed:"مؤكد",approved:"مقبول",rejected:"مرفوض",en_route:"في الطريق",arrived:"وصل",completed:"مكتمل",cancelled:"ملغي",suspended:"موقوف"};
