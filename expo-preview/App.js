@@ -30,20 +30,25 @@ export default function App() {
   const [activePage, setActivePage] = useState('index.html');
   const [loading, setLoading] = useState(false);
   const directory = process.env.EXPO_PUBLIC_DIRECTORY_URL;
-  const hasDirectory = directory && directory.startsWith('https://');
+  const liveDirectory = directory?.startsWith('https://');
 
   async function showRelated() {
     setLoading(true);
     try {
-      const endpoint = new URL('/related', directory);
-      endpoint.searchParams.set('page', activePage);
+      const endpoint = liveDirectory ? new URL('/related', directory) : new URL('assets/directory.json', navigation.portalUrl);
+      if (liveDirectory) endpoint.searchParams.set('page', activePage);
       const response = await fetch(endpoint.href);
       if (response.status === 404) {
         Alert.alert('لا توجد بوابات مقترحة لهذه الصفحة');
         return;
       }
       if (!response.ok) throw new Error();
-      const rows = await response.json();
+      const payload = await response.json();
+      const rows = liveDirectory ? payload : payload[activePage];
+      if (!Array.isArray(rows) || !rows.length) {
+        Alert.alert('لا توجد بوابات مقترحة لهذه الصفحة');
+        return;
+      }
       const choices = rows.slice(0, 2).flatMap(row => {
         const link = new URL(row.path, navigation.portalUrl).href;
         return navigation.isPortalNavigation(link)
@@ -61,7 +66,7 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: '#06475d' }}>
         <Button title="مشاركة رابط حاضر" onPress={sharePortal} />
-        {hasDirectory && <Button title="بوابات ذات صلة" disabled={loading} onPress={showRelated} />}
+        <Button title="بوابات ذات صلة" disabled={loading} onPress={showRelated} />
         <WebView
           style={{ flex: 1 }}
           source={{ uri: source }}
