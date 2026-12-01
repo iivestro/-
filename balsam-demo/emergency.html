@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>بوابة طبيب الطوارئ | بلسم</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
 <style>
 :root {
   --blue:#159bd7;
@@ -270,8 +271,8 @@ button{min-height:44px}
 <script>
 "use strict";
 
-const SUPABASE_URL = "https://sfaatbfiwwbvobpvhwxo.supabase.co";
-const SUPABASE_KEY = "sb_publishable_CBPPwjIcmVbGK1fr8EHyYg_DlfldbK6";
+const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
+const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
 const FUNCTION_URL = SUPABASE_URL + "/functions/v1/emergency-chat";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);

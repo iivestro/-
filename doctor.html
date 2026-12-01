@@ -8,6 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>حاضر | HADER - لوحة الطبيب</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
 <style>
 *{box-sizing:border-box}
 :root{--sky:#38bdf8;--blue:#0284c7;--deep:#0369a1;--ink:#17324a;--muted:#668397;--line:#d7effb;--soft:#effaff;--shadow:0 10px 30px rgba(2,132,199,.08)}
@@ -265,8 +266,8 @@ button{min-height:44px;font-family:inherit}
 </main>
 
 <script>
-const SUPABASE_URL="https://oejkeqlqkwdfropylxsv.supabase.co";
-const SUPABASE_KEY="sb_publishable_Ue8nsJFsLpDLFUgSTB24cw_rckeqWag";
+const SUPABASE_URL=HADER_SUPABASE_CONFIG.url;
+const SUPABASE_KEY=HADER_SUPABASE_CONFIG.publishableKey;
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentDoctorId=null;

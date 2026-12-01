@@ -8,6 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>حاضر | إدارة المندوبين</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f5fbff;color:#17324a;font-family:Arial,sans-serif}
@@ -71,8 +72,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
  </section>
 </main>
 <script>
-const SUPABASE_URL="https://oejkeqlqkwdfropylxsv.supabase.co";
-const KEY="sb_publishable_Ue8nsJFsLpDLFUgSTB24cw_rckeqWag";
+const SUPABASE_URL=HADER_SUPABASE_CONFIG.url;
+const KEY=HADER_SUPABASE_CONFIG.publishableKey;
 const db=window.supabase.createClient(SUPABASE_URL,KEY);
 let reps=[];
 

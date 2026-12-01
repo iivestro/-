@@ -8,6 +8,7 @@
   <title>بلسم | بوابة المراكز الطبية</title>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
 
   <style>
     :root {
@@ -603,10 +604,10 @@ button{min-height:44px;font-family:inherit}
 "use strict";
 
 /* إعداد الاتصال */
-const SUPABASE_URL = "https://sfaatbfiwwbvobpvhwxo.supabase.co";
+const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 
 const SUPABASE_KEY =
-  "sb_publishable_CBPPwjIcmVbGK1fr8EHyYg_DlfldbK6";
+  HADER_SUPABASE_CONFIG.publishableKey;
 
 const db = window.supabase.createClient(
   SUPABASE_URL,

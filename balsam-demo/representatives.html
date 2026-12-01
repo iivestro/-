@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#f4faff">
 <title>بلسم | بوابة المندوبين</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
 
 <style>
 *{box-sizing:border-box}
@@ -471,8 +472,8 @@ input::placeholder{color:#6b838e}
 <script>
 "use strict";
 
-const SUPABASE_URL="https://sfaatbfiwwbvobpvhwxo.supabase.co";
-const SUPABASE_KEY="sb_publishable_CBPPwjIcmVbGK1fr8EHyYg_DlfldbK6";
+const SUPABASE_URL=HADER_SUPABASE_CONFIG.url;
+const SUPABASE_KEY=HADER_SUPABASE_CONFIG.publishableKey;
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 const el=id=>document.getElementById(id);

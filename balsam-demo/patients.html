@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#f5fbff">
 <title>بلسم | BALSAM - بوابة المراجعين</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
 <style>
 *{box-sizing:border-box}
 :root{--primary:#35b8e6;--dark:#087fae;--light:#eaf8ff;--page:#f4faff;--text:#183447;--muted:#647f91;--border:#cceaf6;--navy:#123b55}
@@ -390,8 +391,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
 <button id="myBookingsButton" class="hidden" type="button" onclick="openMyAppointments()">▤ حجوزاتي</button>
 
 <script>
-const SUPABASE_URL="https://sfaatbfiwwbvobpvhwxo.supabase.co";
-const SUPABASE_KEY="sb_publishable_CBPPwjIcmVbGK1fr8EHyYg_DlfldbK6";
+const SUPABASE_URL=HADER_SUPABASE_CONFIG.url;
+const SUPABASE_KEY=HADER_SUPABASE_CONFIG.publishableKey;
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const el=id=>document.getElementById(id);
 

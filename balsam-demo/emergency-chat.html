@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>محادثة الطوارئ | بلسم</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
 
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -343,10 +344,10 @@ required
 // إعدادات المشروع
 
 const SUPABASE_URL =
-"https://sfaatbfiwwbvobpvhwxo.supabase.co";
+HADER_SUPABASE_CONFIG.url;
 
 const SUPABASE_KEY =
-"sb_publishable_CBPPwjIcmVbGK1fr8EHyYg_DlfldbK6";
+HADER_SUPABASE_CONFIG.publishableKey;
 
 const API =
 SUPABASE_URL + "/functions/v1/emergency-chat";

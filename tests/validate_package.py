@@ -20,6 +20,27 @@ def fail(message: str) -> None:
     failures.append(message)
 
 
+prod_config_path = ROOT / "assets/js/supabase-config.js"
+staging_config_path = STAGING / "assets/js/supabase-config.js"
+if not prod_config_path.exists():
+    fail("production Supabase browser config is missing")
+    prod_config = ""
+else:
+    prod_config = prod_config_path.read_text(encoding="utf-8")
+if not staging_config_path.exists():
+    fail("staging Supabase browser config is missing")
+    staging_config = ""
+else:
+    staging_config = staging_config_path.read_text(encoding="utf-8")
+if PROD_REF not in prod_config or PROD_KEY not in prod_config:
+    fail("production browser config does not target the production project")
+if STAGING_REF not in staging_config or STAGING_KEY not in staging_config:
+    fail("staging browser config does not target the staging project")
+if PROD_REF in staging_config or PROD_KEY in staging_config:
+    fail("production connection leaked into staging browser config")
+if STAGING_REF in prod_config or STAGING_KEY in prod_config:
+    fail("staging connection leaked into production browser config")
+
 pages = sorted(ROOT.glob("*.html"))
 for production_page in pages:
     staging_page = STAGING / production_page.name
@@ -28,12 +49,17 @@ for production_page in pages:
         continue
     source = production_page.read_text(encoding="utf-8")
     copy = staging_page.read_text(encoding="utf-8")
+    config_tag = '<script src="./assets/js/supabase-config.js"></script>'
+    if "@supabase/supabase-js" in source and config_tag not in source:
+        fail(f"production Supabase config is not loaded: {production_page.name}")
+    if "@supabase/supabase-js" in copy and config_tag not in copy:
+        fail(f"staging Supabase config is not loaded: {production_page.name}")
     if PROD_REF in copy or PROD_KEY in copy:
-        fail(f"production connection leaked into staging: {production_page.name}")
+        fail(f"production connection leaked into staging HTML: {production_page.name}")
+    if STAGING_REF in source or STAGING_KEY in source:
+        fail(f"staging connection leaked into production HTML: {production_page.name}")
     if "نسخة تدريب منفصلة" not in copy:
         fail(f"missing training banner: {production_page.name}")
-    if (PROD_REF in source or PROD_KEY in source) and STAGING_REF not in copy:
-        fail(f"staging connection missing: {production_page.name}")
     if "location.replace(\"../" in copy or "url=../index.html" in copy:
         fail(f"staging route redirects out of its folder: {production_page.name}")
     if "SERVICE_ROLE_KEY" in copy or "SUPABASE_SECRET_KEY" in copy:

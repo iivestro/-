@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#f5fbff">
 <title>حاضر | HADER - بوابة المراجعين</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
 <style>
 *{box-sizing:border-box}
 :root{--primary:#35b8e6;--dark:#087fae;--light:#eaf8ff;--page:#f4faff;--text:#183447;--muted:#647f91;--border:#cceaf6;--navy:#123b55}
@@ -405,8 +406,8 @@ html[data-balsam=care] body.hader-patient.hader-approved {
 <dialog id="haderMoreDialog" class="hader-dialog" aria-labelledby="haderMoreTitle"><header><h2 id="haderMoreTitle">المزيد</h2><button type="button" class="secondary" onclick="this.closest('dialog').close()" aria-label="إغلاق">×</button></header><div class="hader-menu-grid"><button type="button" onclick="haderProfile()">حسابي الشخصي</button><button type="button" onclick="location.href='notifications.html?from=patient'">إعدادات الإشعارات</button><button type="button" onclick="location.href='visit-services.html'">الدعم الفني</button><button type="button" onclick="haderInfo('سياسة الخصوصية','السياسة الرسمية قيد الاعتماد. يمكنك التواصل مع الدعم للاستفسار عن بياناتك.')">سياسة الخصوصية</button><button type="button" onclick="haderInfo('شروط الاستخدام','الشروط الرسمية قيد الاعتماد. لا تعتمد على المحادثة بديلاً عن الإسعاف في الحالات الحرجة.')">شروط الاستخدام</button><button type="button" onclick="haderInfo('حول حاضر','حاضر منصة لتنسيق الخدمات الطبية والحجوزات في العراق.')">حول حاضر</button><button type="button" class="hader-delete" onclick="haderInfo('حذف الحساب','الحذف الذاتي لم يُفعّل بعد. يمكنك التواصل مع الدعم لطلب مراجعة حذف حسابك.')">حذف الحساب</button><button type="button" onclick="logout()">تسجيل الخروج</button></div></dialog>
 <dialog id="haderInfoDialog" class="hader-dialog" aria-labelledby="haderInfoTitle"><header><h2 id="haderInfoTitle"></h2><button type="button" class="secondary" onclick="this.closest('dialog').close()" aria-label="إغلاق">×</button></header><p id="haderInfoText"></p><a href="visit-services.html">الدعم الفني</a></dialog>
 <script>
-const SUPABASE_URL="https://oejkeqlqkwdfropylxsv.supabase.co";
-const SUPABASE_KEY="sb_publishable_Ue8nsJFsLpDLFUgSTB24cw_rckeqWag";
+const SUPABASE_URL=HADER_SUPABASE_CONFIG.url;
+const SUPABASE_KEY=HADER_SUPABASE_CONFIG.publishableKey;
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const el=id=>document.getElementById(id);
 
