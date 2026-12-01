@@ -39,3 +39,45 @@ test("no fallback after configured failure",async()=>{
  assert.ok((await ctx.haderLoadAppointmentDashboard(client,"center")).error);
  assert.equal(calls.length,1);
 });
+
+test("invalid gateway configuration never sends a session token",async()=>{
+ for(const url of ["http://example.test/","https://user:pass@example.test/","https://example.test/path","https://example.test/?x=1","https://example.test/#fragment"]){
+  const {ctx,client,calls}=setup({readApiUrl:url});
+  let sessionCalls=0;
+  client.auth.getSession=async()=>{sessionCalls++;return {data:{session:{access_token:"synthetic-token"}}};};
+  assert.ok((await ctx.haderLoadAppointmentDashboard(client,"doctor")).error);
+  assert.equal(sessionCalls,0);
+  assert.equal(calls.length,0);
+ }
+});
+test("missing or expired session never contacts gateway or direct RPC",async()=>{
+ const {ctx,client,calls}=setup({readApiUrl:"https://example.test/"});
+ for(const session of [null,{}, {access_token:""}]){
+  client.auth.getSession=async()=>({data:{session}});
+  assert.ok((await ctx.haderLoadAppointmentDashboard(client,"doctor")).error);
+ }
+ client.auth.getSession=async()=>({data:{session:{access_token:"synthetic-token"}},error:new Error("expired")});
+ assert.ok((await ctx.haderLoadAppointmentDashboard(client,"doctor")).error);
+ assert.equal(calls.length,0);
+});
+test("legacy dashboards use the original role-specific RPC",async()=>{
+ const {ctx,client,calls}=setup({});
+ await ctx.haderLoadAppointmentDashboard(client,"doctor");
+ await ctx.haderLoadAppointmentDashboard(client,"center");
+ assert.deepEqual(calls,[["rpc","independent_doctor_appointment_dashboard_data"],["rpc","center_appointment_dashboard_data"]]);
+});
+test("authenticated transport forbids redirects and caches and fails closed on malformed responses",async()=>{
+ const {ctx,client,calls}=setup({readApiUrl:"https://example.test/"});
+ ctx.fetch=async(url,init)=>{
+  calls.push(String(url));
+  assert.equal(init.headers.Authorization,"Bearer synthetic-token");
+  assert.equal(init.redirect,"error");
+  assert.equal(init.cache,"no-store");
+  assert.equal(init.credentials,"omit");
+  assert.equal(init.method,"POST");
+  return {ok:true,json:async()=>({success:true,data:{unexpected:true}})};
+ };
+ const result=await ctx.haderLoadAppointmentDashboard(client,"doctor");
+ assert.ok(result.error);
+ assert.deepEqual(calls,["https://example.test/v1/read/appointments"]);
+});
