@@ -10,3 +10,6 @@ Local tests: set DJANGO_SECRET_KEY to a disposable random value and run python m
 This is an optional gateway; direct database routes remain open according to existing RLS. It does not replace database-level authorization or capacity rules. The production/staging schema difference must be reconciled separately before enabling production.
 
 The doctor, center and patient cancellation screens use the same opt-in decision gateway. Direct fallback is available only when the URL is not configured; no fallback occurs after a failed request.
+
+## Existing visit and home-service modules (candidate only)
+POST /v1/visit-services accepts {action,data}; the server explicitly allows the 13 existing visit actions and their exact fields, role and value constraints. Existing RPC remains the authority for session, ownership and concurrency. POST /v1/home-services/directory accepts {} and returns only directory fields needed by the current UI. Both use the caller JWT, no privileged key. Client routing is opt-in via servicesApiUrl (unset in both environments until deployed and verified); no automatic RPC retry after an attempted gateway request. No patient records accessed by offline tests. Home booking/location/attachments, emergency chat, representatives, administration and standalone auth/storage migration still need separate parity work.

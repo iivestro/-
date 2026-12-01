@@ -5,6 +5,7 @@ from django.core.exceptions import RequestDataTooBig
 from . import upstream
 from .upstream import ApiError
 from .services import create, decide
+from .visit_services import visit_action, home_directory
 
 ORIGIN = "https://iivestro.github.io"
 
@@ -84,3 +85,11 @@ def create_booking(request):
 
 def decide_booking(request):
     return endpoint(request, decide)
+
+
+def visit_service(request):
+    return endpoint(request, visit_action)
+
+
+def home_service_directory(request):
+    return endpoint(request, home_directory)
