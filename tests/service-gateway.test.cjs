@@ -60,3 +60,23 @@ test("private services never use direct RPC fallback",async()=>{
  for(const name of ["medical_history","medical_records","emergency_doctor"])assert.equal((await t.rpc(t.client,name)).error.code,"22023");
  assert.equal(t.calls(),0);
 });
+
+test("home care uses separate rollout configuration and exact envelope",async()=>{
+ const client={rpc:async()=>({data:"direct",error:null}),auth:{getSession:async()=>({data:{session:{access_token:"synthetic"}}})}};
+ const paths=[];
+ const sandbox={HADER_SUPABASE_CONFIG:{servicesApiUrl:"https://example.invalid/",homeApiUrl:"https://home.example.invalid/"},URL,AbortSignal,fetch:async(url,options)=>{
+  paths.push(url.href);
+  assert.deepEqual(JSON.parse(options.body),{action:"home_service_accept_saved",data:{p_request:"synthetic"}});
+  return {ok:true,json:async()=>({success:true,data:null})};
+ }};
+ vm.runInNewContext(source,sandbox);
+ const result=await sandbox.haderServiceRpc(client,"home_service_accept_saved",{p_request:"synthetic"});
+ assert.equal(result.error,null);
+ assert.deepEqual(paths,["https://home.example.invalid/v1/home-services/patient"]);
+ delete sandbox.HADER_SUPABASE_CONFIG.homeApiUrl;
+ assert.equal((await sandbox.haderServiceRpc(client,"home_service_accept_saved",{p_request:"synthetic"})).data,"direct");
+});
+test("home gateway stays disabled in both configs",()=>{
+ for(const path of ["assets/js/supabase-config.js","balsam-demo/assets/js/supabase-config.js"])
+  assert.ok(!fs.readFileSync(path,"utf8").includes("homeApiUrl"));
+});
