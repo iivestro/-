@@ -69,15 +69,17 @@ test("legacy dashboards use the original role-specific RPC",async()=>{
 test("authenticated transport forbids redirects and caches and fails closed on malformed responses",async()=>{
  const {ctx,client,calls}=setup({readApiUrl:"https://example.test/"});
  ctx.fetch=async(url,init)=>{
-  calls.push(String(url));
-  assert.equal(init.headers.Authorization,"Bearer synthetic-token");
-  assert.equal(init.redirect,"error");
-  assert.equal(init.cache,"no-store");
-  assert.equal(init.credentials,"omit");
-  assert.equal(init.method,"POST");
+  calls.push([String(url),init]);
   return {ok:true,json:async()=>({success:true,data:{unexpected:true}})};
  };
  const result=await ctx.haderLoadAppointmentDashboard(client,"doctor");
  assert.ok(result.error);
- assert.deepEqual(calls,["https://example.test/v1/read/appointments"]);
+ assert.equal(calls.length,1);
+ const [url,init]=calls[0];
+ assert.equal(url,"https://example.test/v1/read/appointments");
+ assert.equal(init.headers.Authorization,"Bearer synthetic-token");
+ assert.equal(init.redirect,"error");
+ assert.equal(init.cache,"no-store");
+ assert.equal(init.credentials,"omit");
+ assert.equal(init.method,"POST");
 });
