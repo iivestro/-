@@ -58,10 +58,21 @@
         const {data,error}=await db.functions.invoke("balsam-push",{body:{action:"key"}});
         if(error || !data?.publicKey)throw new Error();
         const key=Uint8Array.from(atob(data.publicKey.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+        // An account change must not claim a previous account's endpoint.
+        const owner=uid;
+        const {data:{session:before}}=await db.auth.getSession();
+        if (!owner || before?.user.id!==owner) throw new Error("Session changed");
+        subscription=await registration.pushManager.getSubscription();
+        if (subscription && localStorage.getItem(marker)!==owner) {
+          if (!await subscription.unsubscribe()) throw new Error("Unable to reset previous device subscription");
+          subscription=null;
+        }
         subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+        const {data:{session:after}}=await db.auth.getSession();
+        if (after?.user.id!==owner || uid!==owner) throw new Error("Session changed");
         const saved=await db.rpc("balsam_push_device",{p_subscription:subscription.toJSON(),p_enable:true});
         if(saved.error)throw saved.error;
-        localStorage.setItem(marker,uid);el("device").textContent="تم تفعيل إشعارات حاضر على هذا الهاتف.";
+        localStorage.setItem(marker,owner);el("device").textContent="تم تفعيل إشعارات حاضر على هذا الهاتف.";
       }
     } catch {el("device").textContent="تعذر تغيير إعداد الإشعارات. حاول مجدداً.";}
     finally {phoneLabel();phone.disabled=false;}

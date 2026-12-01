@@ -3,6 +3,7 @@ import base64
 import json
 import os
 import re
+from uuid import UUID
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
@@ -67,9 +68,10 @@ def authenticate(token):
         uid = user["id"]
         if not isinstance(uid, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", uid):
             raise ValueError()
+        uid = str(UUID(uid))
     except (KeyError, TypeError, ValueError):
         raise ApiError(401, "unauthorized")
     profiles = request(token, "/rest/v1/profiles?select=role,approval_status&id=eq." + uid)
-    if not isinstance(profiles, list) or len(profiles) != 1 or profiles[0].get("approval_status") != "approved":
+    if not isinstance(profiles, list) or len(profiles) != 1 or not isinstance(profiles[0], dict) or profiles[0].get("approval_status") != "approved" or not isinstance(profiles[0].get("role"), str):
         raise ApiError(403, "forbidden")
     return uid, profiles[0].get("role")

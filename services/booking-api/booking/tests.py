@@ -83,3 +83,54 @@ class BookingTests(SimpleTestCase):
 
     def test_health(self):
         self.assertEqual(self.client.get("/health").status_code, 200)
+
+
+class DomainContractTests(SimpleTestCase):
+    def setUp(self):
+        self.now = datetime.fromisoformat("2026-12-01T23:45:00+03:00")
+        self.data = {"kind":"doctor", "doctor_id":DOC, "requested_date":"2026-12-02"}
+
+    def test_baghdad_day_and_normalization(self):
+        from .contracts import BookingRequest
+        request = BookingRequest.parse({**self.data, "notes":"  note  "}, self.now)
+        self.assertEqual(request.notes, "note")
+        self.assertEqual(request.day.isoformat(), "2026-12-02")
+
+    def test_invalid_inputs(self):
+        from .contracts import BookingRequest
+        for change in ({"notes":False},{"notes":0},{"notes":[]},{"notes":{}},{"kind":"unknown"},
+                       {"center_id":CENTER},{"requested_date":"20261202"},{"requested_date":"2026-12-03"},
+                       {"doctor_id":"invalid"},{"patient_id":UID}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                BookingRequest.parse({**self.data, **change}, self.now)
+
+    def test_decision_time_and_reason(self):
+        from .contracts import BookingDecision
+        base = {"kind":"doctor","appointment_id":DOC,"action":"confirm"}
+        for at in ("2026-12-02T01:00:00","2026-12-01T23:00:00+03:00",None):
+            with self.subTest(at=at), self.assertRaises(ValueError):
+                BookingDecision.parse({**base,"appointment_at":at}, self.now)
+        self.assertEqual(BookingDecision.parse({**base,"appointment_at":"2026-12-02T01:00:00+03:00"},self.now).action,"confirm")
+        with self.assertRaises(ValueError):
+            BookingDecision.parse({**base,"action":"reject","rejection_reason":"  "}, self.now)
+
+    @patch("booking.views.upstream.authenticate", return_value=(UID,"patient"))
+    @patch("booking.views.upstream.request")
+    def test_invalid_inputs_never_reach_database(self, req, auth):
+        body={**self.data,"requested_date":datetime.now(ZoneInfo("Asia/Baghdad")).date().isoformat(),"notes":False}
+        result=self.client.post("/v1/bookings",json.dumps(body),content_type="application/json",**AUTH)
+        self.assertEqual(result.status_code,400)
+        req.assert_not_called()
+
+    @patch("booking.views.upstream.authenticate")
+    def test_duplicate_json_fields(self, auth):
+        result=self.client.post("/v1/bookings",'{"kind":"doctor","kind":"center"}',content_type="application/json",**AUTH)
+        self.assertEqual(result.status_code,400)
+        auth.assert_not_called()
+
+    @patch("booking.upstream.request", side_effect=[{"id":UID},[None]])
+    def test_malformed_profile_denied(self, req):
+        from .upstream import authenticate
+        with self.assertRaises(ApiError) as err:
+            authenticate("synthetic")
+        self.assertEqual(err.exception.status,403)

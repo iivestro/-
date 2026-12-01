@@ -187,6 +187,8 @@ journey_script = (ROOT / "tests/load/staging-journeys.js").read_text(encoding="u
 if PROD_REF in journey_script or "patient_request_doctor_appointment" in journey_script:
     fail("staging load scenario is not isolated and read-only")
 
+failures.extend(node_errors)
+
 if failures:
     print("FAIL")
     print("\n".join(f"- {item}" for item in failures))
