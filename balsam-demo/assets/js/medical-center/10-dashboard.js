@@ -22,7 +22,7 @@ async function loadDashboard() {
       .select("id,center_id,profile_id,full_name,phone,specialty,qualification,experience_years,consultation_fee,is_active")
       .eq("center_id", center.id).order("full_name");
     if (doctorsError) throw doctorsError;
-    const { data: appointmentRows, error: appointmentsError } = await db.rpc("center_appointment_dashboard_data");
+    const { data: appointmentRows, error: appointmentsError } = await haderLoadAppointmentDashboard(db,"center");
     if (appointmentsError) throw appointmentsError;
     const appointments = (appointmentRows || []).filter(a => a.center_id === center.id).map(a => ({
       id:a.appointment_id,patient_id:a.patient_id,center_id:a.center_id,center_doctor_id:a.center_doctor_id,

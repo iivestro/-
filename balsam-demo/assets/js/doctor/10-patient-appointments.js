@@ -9,7 +9,7 @@ async function loadAppointments(){
  const list=document.getElementById("appointmentsList");
  try{
   showMessage("appointmentsStatus","جارٍ تحديث الحجوزات...");
-  const {data,error}=await db.rpc(center?"center_appointment_dashboard_data":"independent_doctor_appointment_dashboard_data");
+  const {data,error}=await haderLoadAppointmentDashboard(db,center?"center":"doctor");
   if(version!==haderDoctorRequestVersion||doctorId!==(currentCenterDoctorId||currentDoctorId))return;
   if(error)throw error;
   const rows=(data||[]).filter(item=>!center||item.center_doctor_id===doctorId);

@@ -108,31 +108,7 @@ function renderAppointments(){
   specialty:(a.doctor?.specialty?.name_ar||"غير محدد")+(a.center_name?" — "+a.center_name:""),
   dateLabel:a.requested_date?(a.appointment_at?appointmentDateLabel(a.appointment_at):a.requested_date+" — بانتظار تحديد الساعة"):appointmentDateLabel(a.appointment_at),
   status:a.status||"",statusLabel:appointmentStatusLabel(a.status)
- })));ilter(a=>{
-  const patient=a.patient||{},doctor=a.doctor?.profile||{};
-  const specialty=a.doctor?.specialty?.name_ar||"";
-  const status=appointmentStatusLabel(a.status);
-  return [patient.full_name,patient.phone,doctor.full_name,specialty,a.center_name,status,a.status].filter(Boolean).join(" ").toLowerCase().includes(term);
- });
- setText("bookingCount",filtered.length+" حجز");
- if(!filtered.length){
-  tbody.innerHTML="<tr><td colspan='6' class='empty-state'>لا توجد حجوزات مطابقة للبحث.</td></tr>";
-  return;
- }
- tbody.innerHTML=filtered.map(a=>{
-  const patient=a.patient||{},doctor=a.doctor?.profile||{};
-  const specialty=(a.doctor?.specialty?.name_ar||"غير محدد")+(a.center_name?" — "+a.center_name:"");
-  const status=a.status||"";
-  const statusClass=["pending","approved","confirmed","completed","cancelled","rejected"].includes(status)?status:"";
-  return `<tr>
-   <td>${escapeHTML(patient.full_name||"غير محدد")}</td>
-   <td>${escapeHTML(patient.phone||"غير مسجل")}</td>
-   <td>${escapeHTML(doctor.full_name||"غير محدد")}</td>
-   <td>${escapeHTML(specialty)}</td>
-   <td>${escapeHTML(a.requested_date?(a.appointment_at?appointmentDateLabel(a.appointment_at):a.requested_date+" — بانتظار تحديد الساعة"):appointmentDateLabel(a.appointment_at))}</td>
-   <td><span class="booking-status ${statusClass}">${escapeHTML(appointmentStatusLabel(status))}</span></td>
-  </tr>`;
- }).join("");
+ })));
 }
 
 function getStatusLabel(status){
