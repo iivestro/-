@@ -233,7 +233,7 @@ if(appointmentsRefreshTimer){
 clearInterval(appointmentsRefreshTimer);
 appointmentsRefreshTimer=null;
 }
-currentDoctorId=null;
+stopDoctorSession("تم تسجيل الخروج.");
 await db.auth.signOut();
 location.reload();
 }

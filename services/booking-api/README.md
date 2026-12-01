@@ -1,0 +1,12 @@
+# HADER booking API — Django
+خدمة تجريبية قابلة للنشر بصورة منفصلة. لا تنشئ قاعدة بيانات أخرى ولا تستخدم مفتاح service role.
+POST /v1/bookings: kind (doctor/center), doctor_id, center_id (center only), requested_date, notes.
+POST /v1/bookings/decision: kind, appointment_id, action, appointment_at, rejection_reason.
+Both require Authorization: Bearer <user JWT>. Ownership is enforced by the existing Supabase policies and RPCs.
+Environment: HADER_ENVIRONMENT=staging or production, HADER_SUPABASE_URL (matching existing project exactly), HADER_SUPABASE_PUBLIC_KEY (publishable or legacy anon only), DJANGO_SECRET_KEY (random private secret), HADER_ALLOWED_HOSTS (API hostname).
+Deploy behind a TLS reverse proxy with request limits. Never log authorization headers, notes or response payloads; do not retry ambiguous booking writes.
+Browser rollout: set bookingApiUrl to the trusted HTTPS service origin in the environment-specific supabase-config.js only after the service is deployed and authenticated staging checks pass. Leave unset to preserve current behavior. No automatic fallback after a write.
+Local tests: set DJANGO_SECRET_KEY to a disposable random value and run python manage.py test booking.
+This is an optional gateway; direct database routes remain open according to existing RLS. It does not replace database-level authorization or capacity rules. The production/staging schema difference must be reconciled separately before enabling production.
+
+The doctor, center and patient cancellation screens use the same opt-in decision gateway. Direct fallback is available only when the URL is not configured; no fallback occurs after a failed request.

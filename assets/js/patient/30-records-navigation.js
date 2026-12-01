@@ -102,14 +102,14 @@ async function deleteMedicalRecord(record,button){
 async function cancelIndependentAppointment(id,button){
  if(!confirm("هل تريد إلغاء طلب الموعد؟"))return;
  button.disabled=true;
- const {data,error}=await db.rpc("doctor_decide_appointment",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
+ const {data,error}=await haderDecideBooking(db,"doctor",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
  if(error||!data?.success){button.disabled=false;alert("تعذر إلغاء الطلب: "+(error?.message||"لم يتم التأكيد"));return;}
  await loadMyAppointments();
 }
 async function cancelCenterAppointment(id,button){
  if(!confirm("هل تريد إلغاء هذا الطلب؟"))return;
  button.disabled=true;
- const {data,error}=await db.rpc("center_decide_appointment",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
+ const {data,error}=await haderDecideBooking(db,"center",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
  if(error||!data?.success){button.disabled=false;alert("تعذر إلغاء الطلب: "+(error?.message||"لم يتم التأكيد"));return;}
  await loadMyAppointments();
 }
@@ -210,6 +210,10 @@ async function refreshPortal(){
 }
 
 async function logout(){
+ haderPatientBookingVersion++;
+ if(typeof haderClearAppointmentRoots==="function")haderClearAppointmentRoots(el("myAppointmentsList"));
+ el("myAppointmentsList").textContent="";
+ closeHaderBooking();
  await db.auth.signOut();
  location.reload();
 }
