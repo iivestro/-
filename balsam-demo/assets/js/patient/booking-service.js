@@ -1,0 +1,24 @@
+"use strict";
+// Data access only: retain the authenticated database contracts in both environments.
+async function haderLoadBookingSchedules(client, target) {
+ const center=target.kind==="center";
+ const {data,error}=await client.from(center?"center_doctor_schedules":"doctor_schedules")
+  .select("day_of_week,start_time,end_time,is_available,unlimited_daily,max_daily_patients")
+  .eq(center?"center_doctor_id":"doctor_id",target.id);
+ if(error)throw new Error("schedule_unavailable");
+ return data||[];
+}
+async function haderSubmitBooking(client,target,date,notes) {
+ const {data:{user},error:authError}=await client.auth.getUser();
+ if(authError||!user)throw new Error("unauthorized");
+ if(target.kind==="center"){
+  const {error}=await client.from("center_appointments").insert({
+   patient_id:user.id,center_id:target.centerId,center_doctor_id:target.id,
+   requested_date:date,appointment_at:null,status:"pending",notes:notes||null
+  });
+  if(error)throw new Error("booking_failed");
+ }else{
+  const {data,error}=await client.rpc("patient_request_doctor_appointment",{p_doctor_id:target.id,p_requested_date:date,p_notes:notes||null});
+  if(error||data?.success!==true)throw new Error("booking_failed");
+ }
+}

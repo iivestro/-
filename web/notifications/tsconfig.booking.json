@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2020",
+    "module": "none",
+    "moduleResolution": "node",
+    "allowUmdGlobalAccess": true,
+    "lib": [
+      "DOM",
+      "ES2020"
+    ],
+    "outFile": "../../assets/js/patient/booking-form.js",
+    "noEmitOnError": true
+  },
+  "files": [
+    "BookingForm.ts"
+  ]
+}
