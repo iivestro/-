@@ -6,7 +6,7 @@
 
 المستودع الحالي يجمع واجهات الويب، دوال Supabase، ترحيلات قاعدة البيانات، وفحوص GitHub Actions. إعدادات Supabase العامة منفصلة بين ملف الإنتاج وملف التدريب. تجري ترقية البنية على مراحل مع إبقاء النسخة المنشورة منفصلة عن أعمال التحديث.
 
-- [خط أساس البنية وخطة الترقية](docs/architecture/BASELINE_AND_MIGRATION_AR.md)\n- ملفات لوحة الإدارة والمراجع مقسمة بحسب الوظيفة داخل `assets/js/admin/` و`assets/js/patient/`.
+- [خط أساس البنية وخطة الترقية](docs/architecture/BASELINE_AND_MIGRATION_AR.md)\n- ملفات لوحات الإدارة والمراجع والطبيب مقسمة بحسب الوظيفة داخل `assets/js/admin/` و`assets/js/patient/` و`assets/js/doctor/`.
 - [فحوص الاختبار الحالية](tests/README_AR.md)
 
 ## قاعدة العمل
