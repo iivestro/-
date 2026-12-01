@@ -2,12 +2,12 @@ name: HADER strict TypeScript core
 on:
   push:
     paths:
-      - 'src/shared/api/**'
+      - 'src/**'
       - 'tsconfig.core.json'
       - '.github/workflows/hader-typescript-core.yml'
   pull_request:
     paths:
-      - 'src/shared/api/**'
+      - 'src/**'
       - 'tsconfig.core.json'
       - '.github/workflows/hader-typescript-core.yml'
   workflow_dispatch:
