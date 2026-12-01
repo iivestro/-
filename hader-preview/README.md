@@ -1,0 +1,3 @@
+# HADER training preview
+Source: c0dd5c1a7e755655e47855cce1f495a71a02c605
+This is an additive static preview, not a production deployment of Django. It uses the existing training project only. The existing bookingApiUrl remains configured; current server reachability and revision are not verified. The new service and home gateway flags are not enabled. Independent auth/storage prototype is local-only and not included. No SQL, private data, or backend secret is copied. Use synthetic accounts only. Existing production and training files are not modified. Preview service worker has its own cache namespace and scope. Email redirect is scoped to preview; provider allowlist has not been verified.
