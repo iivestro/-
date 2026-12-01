@@ -15,7 +15,7 @@ async function loadDoctors(){
   const result=await db.from("profiles").select("id,full_name").in("id",ids);
   if(result.error){setText("manageDoctorsError",result.error.message);return;}
   profiles=result.data||[];
-  const phoneResult=await db.rpc("admin_get_profile_phones",{p_profile_ids:ids});
+  const phoneResult=await haderServiceRpc(db,"admin_get_profile_phones",{p_profile_ids:ids});
   if(phoneResult.error){setText("manageDoctorsError","تعذر تحميل أرقام هواتف الأطباء: "+phoneResult.error.message);return;}
   const phoneMap=new Map((phoneResult.data||[]).map(x=>[x.profile_id,x.phone]));
   profiles=profiles.map(p=>({...p,phone:phoneMap.get(p.id)||""}));
@@ -82,7 +82,7 @@ async function editDoctor(id){
  if(!Number.isInteger(exp)||exp<0||exp>70||!Number.isFinite(fee)||fee<0){alert("تحقق من سنوات الخبرة وأجرة الكشف.");return;}
  const {error:pe}=await db.from("profiles").update({full_name:name.trim(),updated_at:new Date().toISOString()}).eq("id",d.profile_id).eq("role","doctor");
  if(pe){setText("manageDoctorsError","تعذر تحديث حساب الطبيب: "+pe.message);return;}
- const phoneResult=await db.rpc("admin_update_profile_phone",{p_profile_id:d.profile_id,p_phone:phone.trim()});
+ const phoneResult=await haderServiceRpc(db,"admin_update_profile_phone",{p_profile_id:d.profile_id,p_phone:phone.trim()});
  if(phoneResult.error){setText("manageDoctorsError","تم تحديث الاسم، لكن تعذر تحديث رقم الهاتف: "+phoneResult.error.message);return;}
  const {error:de}=await db.from("doctors").update({qualification:qualification.trim(),experience_years:exp,consultation_fee:fee,bio:bio.trim(),photo_url:photo.trim()}).eq("id",id);
  if(de){setText("manageDoctorsError","تعذر تحديث بيانات الطبيب: "+de.message);return;}
@@ -108,7 +108,7 @@ async function renewDoctorSubscription(id){
  const d=managedDoctors.find(x=>x.id===id);
  if(!d)return;
  if(!confirm("تأكيد تجديد اشتراك الطبيب "+(d.profile.full_name||"")+" لمدة 30 يوماً؟"))return;
- const {data:expiry,error}=await db.rpc("admin_renew_clinical_subscription",{p_kind:"doctor",p_id:id});
+ const {data:expiry,error}=await haderServiceRpc(db,"admin_renew_clinical_subscription",{p_kind:"doctor",p_id:id});
  if(error){setText("manageDoctorsError","تعذر تجديد الاشتراك: "+error.message);return;}
  const next=new Date(expiry);
  setText("manageDoctorsMessage","تم تجديد الاشتراك حتى "+next.toLocaleDateString("ar-IQ")+". إذا كان الطبيب موقوفاً إدارياً فسيبقى موقوفاً.");

@@ -343,10 +343,7 @@ async function bookCenterAppointment(){
  const {data:{user},error:authError}=await db.auth.getUser();
  if(authError||!user){el("bookingMessage").textContent="انتهت جلسة الدخول. سجل الدخول مجدداً.";return;}
  const button=el("bookButton");button.disabled=true;el("bookingMessage").textContent="جارٍ إرسال طلب الحجز...";
- const {error}=await db.from("center_appointments").insert({
-  patient_id:user.id,center_id:selectedCenterDoctor.center_id,center_doctor_id:selectedCenterDoctor.id,
-  requested_date:date,appointment_at:null,status:"pending",notes:notes||null
- });
+ const {error}=await haderCreateBooking(db,"center",user.id,selectedCenterDoctor.id,selectedCenterDoctor.center_id,date,notes);
  button.disabled=false;
  if(error){el("bookingMessage").textContent="تعذر إرسال الطلب: "+error.message;return;}
  el("bookingMessage").textContent="تم إرسال طلبك. سيحدد الطبيب أو المركز ساعة الحضور عند الموافقة.";
@@ -438,7 +435,7 @@ async function bookAppointment(){
  const {data:{user},error:authError}=await db.auth.getUser();
  if(authError||!user){el("bookingMessage").textContent="انتهت جلسة الدخول. سجل الدخول مجدداً.";return;}
  const button=el("bookButton");button.disabled=true;el("bookingMessage").textContent="جارٍ إرسال طلب الحجز...";
- const {data,error}=await db.rpc("patient_request_doctor_appointment",{p_doctor_id:selectedDoctor.id,p_requested_date:date,p_notes:notes||null});
+ const {data,error}=await haderCreateBooking(db,"doctor",user.id,selectedDoctor.id,null,date,notes);
  button.disabled=false;
  if(error||!data?.success){el("bookingMessage").textContent="تعذر إرسال طلب الحجز: "+(error?.message||"تعذر التحقق من السعة اليومية");return;}
  el("bookingMessage").textContent="تم إرسال طلبك. سيحدد الطبيب ساعة الحضور عند الموافقة.";
@@ -462,8 +459,8 @@ async function loadMyAppointments(){
   if(homeRows.length){
    const needsHomeQueue=homeRows.some(r=>["confirmed","en_route","arrived"].includes(r.status));
    const [providerResult,homeQueueResult]=await Promise.all([
-    db.rpc("home_service_directory"),
-    needsHomeQueue?db.rpc("home_service_patient_queue_positions"):Promise.resolve({data:[],error:null})
+    haderServiceRpc(db,"home_service_directory"),
+    needsHomeQueue?haderServiceRpc(db,"home_service_patient_queue_positions"):Promise.resolve({data:[],error:null})
    ]);
    homeProviders=new Map((providerResult.data||[]).map(p=>[p.id,p]));
    homeQueueMap=new Map((homeQueueResult.data||[]).map(q=>[q.request_id,q]));

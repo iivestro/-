@@ -53,7 +53,7 @@ async function loadRepresentatives(){
  reps=data||[];
  const ids=reps.map(r=>r.profile_id);
  if(ids.length){
-  const result=await db.rpc("admin_get_profile_phones",{p_profile_ids:ids});
+  const result=await haderServiceRpc(db,"admin_get_profile_phones",{p_profile_ids:ids});
   if(result.error){
    $("error").textContent="تم تحميل المندوبين، لكن تعذر تحميل أرقام الهواتف: "+result.error.message;
   }else{
@@ -113,7 +113,7 @@ async function changeStatus(id,status,button){
  $("message").textContent="جارٍ تحديث حالة المندوب...";
  $("error").textContent="";
  try{
-  const {data,error}=await db.rpc("admin_set_representative_status",{
+  const {data,error}=await haderServiceRpc(db,"admin_set_representative_status",{
    p_profile_id:id,p_status:status
   });
   if(error)throw error;

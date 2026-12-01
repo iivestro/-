@@ -6,9 +6,7 @@ async function loadMedicalHistory(){
  messageBox.textContent="جاري تحميل السجل الصحي...";
  const {data:{user},error:authError}=await db.auth.getUser();
  if(authError||!user){messageBox.textContent="انتهت الجلسة. سجّل الدخول مجدداً.";return;}
- const {data,error}=await db.from("patient_medical_history")
-  .select("chronic_conditions,current_complaints,updated_at")
-  .eq("patient_id",user.id).maybeSingle();
+ const {data,error}=await haderMedicalHistory(db,"read",user.id);
  if(error){messageBox.textContent="تعذر تحميل السجل الصحي. حاول تحديث الصفحة.";return;}
  chronicInput.value=data?.chronic_conditions||"";
  complaintsInput.value=data?.current_complaints||"";
@@ -28,12 +26,7 @@ async function saveMedicalHistory(){
  button.disabled=true;
  messageBox.textContent="جاري حفظ معلوماتك الصحية...";
  try{
-  const {error}=await db.from("patient_medical_history").upsert({
-   patient_id:user.id,
-   chronic_conditions:chronic,
-   current_complaints:complaints,
-   updated_at:new Date().toISOString()
-  },{onConflict:"patient_id"});
+  const {error}=await haderMedicalHistory(db,"save",user.id,chronic,complaints);
   if(error)throw error;
   messageBox.textContent="تم حفظ معلوماتك في سجلك الطبي.";
  }catch(error){
@@ -102,14 +95,14 @@ async function deleteMedicalRecord(record,button){
 async function cancelIndependentAppointment(id,button){
  if(!confirm("هل تريد إلغاء طلب الموعد؟"))return;
  button.disabled=true;
- const {data,error}=await db.rpc("doctor_decide_appointment",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
+ const {data,error}=await haderDecideBooking(db,"doctor",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
  if(error||!data?.success){button.disabled=false;alert("تعذر إلغاء الطلب: "+(error?.message||"لم يتم التأكيد"));return;}
  await loadMyAppointments();
 }
 async function cancelCenterAppointment(id,button){
  if(!confirm("هل تريد إلغاء هذا الطلب؟"))return;
  button.disabled=true;
- const {data,error}=await db.rpc("center_decide_appointment",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
+ const {data,error}=await haderDecideBooking(db,"center",{p_appointment_id:id,p_action:"cancel",p_appointment_at:null,p_rejection_reason:null});
  if(error||!data?.success){button.disabled=false;alert("تعذر إلغاء الطلب: "+(error?.message||"لم يتم التأكيد"));return;}
  await loadMyAppointments();
 }

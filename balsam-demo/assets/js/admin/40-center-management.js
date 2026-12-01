@@ -538,7 +538,7 @@
  message("mcPaymentMessage","جارٍ تجديد الاشتراك...");
  try{
   await getAdminSession();
-  const {data,error}=await db.rpc("admin_renew_clinical_subscription",{p_kind:"medical_center",p_id:centerId});
+  const {data,error}=await haderServiceRpc(db,"admin_renew_clinical_subscription",{p_kind:"medical_center",p_id:centerId});
   if(error)throw error;
   if(!data)throw new Error("لم يتم تحديث المركز. تحقق من صلاحيات قاعدة البيانات.");
   await loadMedicalCenters();

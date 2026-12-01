@@ -18,7 +18,7 @@ async function loadBalsams(){
  const ids=patientList.map(p=>p.id).filter(Boolean);
 
  if(ids.length){
-  const result=await db.rpc("admin_get_profile_phones",{p_profile_ids:ids});
+  const result=await haderServiceRpc(db,"admin_get_profile_phones",{p_profile_ids:ids});
   if(result.error){
    setText("errorBalsams","تعذر تحميل أرقام الهواتف: "+result.error.message);
    patientList=patientList.map(p=>({...p,phone:""}));
@@ -76,7 +76,7 @@ async function loadAppointments(){
  appointmentList=[...(independent.data||[]),...mappedCenter];
  const allIds=[...new Set(appointmentList.map(a=>a.patient_id).filter(Boolean))];
  if(allIds.length){
-  const result=await db.rpc("admin_get_profile_phones",{p_profile_ids:allIds});
+  const result=await haderServiceRpc(db,"admin_get_profile_phones",{p_profile_ids:allIds});
   if(result.error){setText("appointmentsError","تعذر تحميل أرقام هواتف المراجعين: "+result.error.message);}
   else{
    const phones=new Map((result.data||[]).map(x=>[x.profile_id,x.phone]));
@@ -166,7 +166,7 @@ async function editBalsam(id){
  if(age!==null&&(!Number.isInteger(age)||age<1||age>120)){alert("العمر يجب أن يكون بين 1 و120.");return;}
  const {error}=await db.from("profiles").update({full_name:full_name.trim(),age,governorate:governorate.trim(),approval_status:approval_status.trim(),updated_at:new Date().toISOString()}).eq("id",id).eq("role","patient");
  if(error){setText("errorBalsams","تعذر تعديل بيانات المراجع: "+error.message);return;}
- const phoneResult=await db.rpc("admin_update_profile_phone",{p_profile_id:id,p_phone:phone.trim()});
+ const phoneResult=await haderServiceRpc(db,"admin_update_profile_phone",{p_profile_id:id,p_phone:phone.trim()});
  if(phoneResult.error){setText("errorBalsams","تم تعديل البيانات، لكن تعذر تحديث رقم الهاتف: "+phoneResult.error.message);await loadBalsams();return;}
  setText("message","تم تحديث بيانات المراجع ورقم هاتفه بنجاح.");
  await Promise.all([loadBalsams(),refreshDashboard()]);

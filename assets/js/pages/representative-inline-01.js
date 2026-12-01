@@ -301,7 +301,7 @@ async function bookSlot(slotId,notes){
  buttons.forEach(b=>b.disabled=true);
 
  try{
-  const {data,error}=await db.rpc("book_rep_visit",{
+  const {data,error}=await haderServiceRpc(db,"book_rep_visit",{
    p_slot_id:slotId,
    p_notes:notes.trim()||null
   });
