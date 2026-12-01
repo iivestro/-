@@ -49,3 +49,7 @@ if os.environ.get("HADER_TEST_POSTGRES") == "1":
         "NAME": "hader_independent_ci", "USER": "hader_ci", "PASSWORD": "synthetic-ci-db-only",
         "HOST": "127.0.0.1", "PORT": "5432",
         "TEST": {"NAME": "test_hader_independent_ci"}}}
+
+# Required by Django's local live-server static/media handlers; no private root exposed.
+STATIC_URL = "/unused-static/"
+MEDIA_URL = "/unused-media/"
