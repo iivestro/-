@@ -1,0 +1,2 @@
+
+*{box-sizing:border-box}body{margin:0;background:#f5fbfc;color:#173e48;font:16px/1.6 system-ui}main{max-width:44rem;margin:auto;padding:1.2rem}a{color:#086e72}button{font:inherit;color:white;background:#087578;border:0;border-radius:.6rem;padding:.5rem .9rem;cursor:pointer}button:disabled{opacity:.55}article{padding:1rem;border:1px solid #cde4e4;border-radius:.8rem;margin:.7rem 0;background:white}article p{margin:.4rem 0}time{font-size:.85rem}button[hidden]{display:none}

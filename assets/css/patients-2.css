@@ -1,0 +1,27 @@
+
+html[data-balsam=care] body.hader-patient.hader-approved {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+.hader-approved > .topbar {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.hader-patient.hader-approved > main {
+  grid-row: 2;
+  min-height: 0;
+  width: 100%;
+  margin: 0 auto;
+  padding-bottom: 16px !important;
+}
+.hader-approved > #haderBottom {
+  grid-row: 3;
+  position: static;
+  transform: none;
+  width: min(100%, 900px);
+  margin-inline: auto;
+  border-radius: 18px 18px 0 0;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(6px, env(safe-area-inset-left, 0px));
+  padding-right: max(6px, env(safe-area-inset-right, 0px));
+}
