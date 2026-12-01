@@ -87,3 +87,47 @@ function haderRenderAdminAppointmentTable(container: HTMLElement, rows: HaderAdm
     const h = React.createElement;
     haderRenderAppointmentRoot(container, h(React.Fragment, null, rows.length ? rows.map(row => h("tr", { key: row.id }, h("td", null, row.patient), h("td", null, row.phone), h("td", null, row.doctor), h("td", null, row.specialty), h("td", null, row.dateLabel), h("td", null, h("span", { className: "booking-status " + (["pending", "approved", "confirmed", "completed", "cancelled", "rejected"].includes(row.status) ? row.status : "") }, row.statusLabel)))) : h("tr", null, h("td", { colSpan: 6, className: "empty-state" }, "لا توجد حجوزات مطابقة للبحث."))));
 }
+interface HaderPatientBookingRow {
+    key: string;
+    id: string;
+    kind: "doctor" | "center" | "home";
+    title: string;
+    dateLabel: string;
+    statusLabel: string;
+    statusClass?: string;
+    description?: string;
+    queue?: string;
+    rejection?: string;
+    price?: string;
+    offer?: string;
+    canCancel: boolean;
+}
+type HaderPatientCancel = (row: HaderPatientBookingRow, button: HTMLButtonElement) => Promise<void>;
+function HaderPatientBookingCard({ row, cancel }: { row: HaderPatientBookingRow; cancel: HaderPatientCancel }) {
+    const h = React.createElement;
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState("");
+    async function run(event: React.MouseEvent<HTMLButtonElement>) {
+        if (haderAppointmentLocks.has(row.key))
+            return;
+        haderAppointmentLocks.add(row.key);
+        setBusy(true);
+        setError("");
+        const button = event.currentTarget;
+        try {
+            await cancel(row, button);
+        }
+        catch {
+            setError("تعذر تأكيد الإلغاء. حدّث حجوزاتك قبل المحاولة.");
+        }
+        finally {
+            haderAppointmentLocks.delete(row.key);
+            setBusy(false);
+        }
+    }
+    return h("article", { className: "doctor" }, h("strong", null, row.title), row.description && h("p", null, row.description), h("p", null, row.dateLabel), h("p", { className: row.statusClass }, row.statusLabel), row.queue && h("p", { className: "status-box status-pending" }, row.queue), row.rejection && h("p", { className: "status-box status-rejected" }, "سبب الرفض: " + row.rejection), row.price && h("p", null, row.price), row.offer && h("p", { className: "muted" }, row.offer), row.canCancel && h("button", { type: "button", className: "secondary", disabled: busy, onClick: run }, "إلغاء الطلب"), error && h("p", { role: "alert" }, error));
+}
+function haderRenderPatientBookings(container: HTMLElement, rows: HaderPatientBookingRow[], warning: string, cancel: HaderPatientCancel) {
+    const h = React.createElement;
+    haderRenderAppointmentRoot(container, h(React.Fragment, null, warning && h("p", { className: "status-box status-pending" }, warning), rows.length ? rows.map(row => h(HaderPatientBookingCard, { key: row.key, row, cancel })) : h("p", null, warning ? "لا توجد حجوزات أخرى متاحة للعرض." : "ليس لديك حجوزات أو طلبات حالياً.")));
+}

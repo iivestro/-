@@ -29,6 +29,13 @@ const path=require("node:path");
   });
   await page.getByRole("button",{name:"تسجيل الزيارة مكتملة"}).click();
   assert.deepEqual((await page.evaluate(()=>window.calls)).at(-1),["booking-test","complete"]);
+  await page.evaluate(()=>{
+   haderRenderPatientBookings(document.getElementById("cards"),[{key:"doctor:one",id:"one",kind:"doctor",title:"طبيب",dateLabel:"غداً",statusLabel:"قيد الانتظار",queue:"دورك رقم 2",canCancel:true},{key:"home:one",id:"one",kind:"home",title:"مختبر منزلي",dateLabel:"غداً",statusLabel:"مؤكد",canCancel:false}],"",async(row)=>{window.calls.push([row.kind,row.id]);});
+  });
+  await page.getByRole("button",{name:"إلغاء الطلب"}).click();
+  assert.deepEqual((await page.evaluate(()=>window.calls)).at(-1),["doctor","one"]);
+  assert.match(await page.locator("#cards").innerText(),/دورك رقم 2/);
+  assert.match(await page.locator("#cards").innerText(),/مختبر منزلي/);
   await page.evaluate(()=>haderClearAppointmentRoots(document.body));
   assert.equal(await page.locator("#cards .appointment,#admin tr").count(),0);
   console.log("PASS: clinician and admin appointment components in Chromium, safe text rendering and decision callbacks");

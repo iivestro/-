@@ -209,6 +209,10 @@ async function refreshPortal(){
 }
 
 async function logout(){
+ haderPatientBookingVersion++;
+ if(typeof haderClearAppointmentRoots==="function")haderClearAppointmentRoots(el("myAppointmentsList"));
+ el("myAppointmentsList").textContent="";
+ closeHaderBooking();
  await db.auth.signOut();
  location.reload();
 }
