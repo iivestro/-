@@ -1,0 +1,22 @@
+name: HADER enterprise stage zero
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/enterprise/**'
+      - 'docs/architecture/ENTERPRISE_STAGE_ZERO_AR.md'
+      - '.github/workflows/hader-enterprise-stage-zero.yml'
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Ensure no runtime or design changes
+        run: python3 tests/enterprise/verify_stage_zero.py
