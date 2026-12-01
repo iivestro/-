@@ -1,8 +1,9 @@
-from django.urls import path
+from django.urls import include, path
 from . import views, booking_views, portal_views, operation_views
 
 urlpatterns = [
-    path("v1/services", operation_views.service),
+    path("v1/services", operation_views.service),  # Compatibility during migration
+    path("v1/", include("independent.api.service_urls")),
     path("", portal_views.portal),
     path("local-assets/<str:name>", portal_views.asset),
     path("v1/bookings/directory", portal_views.directory),

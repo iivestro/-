@@ -34,10 +34,10 @@ class OperationsTests(TestCase):
     def call(self,actor,action,**data):
         return dispatch(actor,{"action":action,"data":data})
 
-    def denied(self,actor,action,status,**data):
+    def denied(self,actor,action,expected_status,**data):
         with self.assertRaises(BookingError) as e:
             self.call(actor,action,**data)
-        self.assertEqual(e.exception.status,status)
+        self.assertEqual(e.exception.status,expected_status)
 
     def test_home_workflow_and_ownership(self):
         row=self.call(self.patient,"home_create",provider_id=str(self.home.pk),description="synthetic",address="synthetic address",phone="07000000000",latitude=None,longitude=None)
@@ -60,7 +60,7 @@ class OperationsTests(TestCase):
     def test_rep_daily_unique_and_capacity(self):
         from unittest.mock import patch
         now=datetime.combine(timezone.localdate(),time(8),BAGHDAD)
-        with patch("independent.operations.timezone.localtime",return_value=now):
+        with patch("independent.domains.representatives.timezone.localtime",return_value=now):
             s=self.call(self.doctor,"rep_slot",starts="09:00",ends="10:00",capacity=1)
             row=self.call(self.rep,"rep_book",slot_id=s["id"],notes="")
             self.denied(self.rep,"rep_book",409,slot_id=s["id"],notes="")

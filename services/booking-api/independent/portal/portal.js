@@ -114,7 +114,9 @@
     el("service-panel").hidden=false;
     await mountIndependentServices(el("service-panel"),actor.role,async(action,data)=>{
      if(stamp!==generation)throw Error("session_changed");
-     const result=await request("/v1/services",{action,data});
+     const path=INDEPENDENT_SERVICE_ROUTES[action];
+     if(!Object.hasOwn(INDEPENDENT_SERVICE_ROUTES,action))throw Error("unknown_service");
+     const result=await request(path,data);
      if(stamp!==generation)throw Error("session_changed");
      return result.data;
     },()=>stamp===generation);

@@ -1,4 +1,23 @@
 "use strict";
+const INDEPENDENT_SERVICE_ROUTES=Object.freeze({
+  "rep_slot": "/v1/representatives/slots/create",
+  "rep_directory": "/v1/representatives/slots/list",
+  "rep_book": "/v1/representatives/visits/create",
+  "rep_list": "/v1/representatives/visits/list",
+  "rep_decide": "/v1/representatives/visits/decision",
+  "home_directory": "/v1/home-services/directory",
+  "home_create": "/v1/home-services/requests/create",
+  "home_list": "/v1/home-services/requests/list",
+  "home_decide": "/v1/home-services/requests/decision",
+  "chat_create": "/v1/emergency/chats/create",
+  "chat_list": "/v1/emergency/chats/list",
+  "chat_claim": "/v1/emergency/chats/claim",
+  "chat_send": "/v1/emergency/messages/send",
+  "chat_read": "/v1/emergency/messages/list",
+  "chat_close": "/v1/emergency/chats/close",
+  "admin_list": "/v1/admin/accounts/list",
+  "admin_approve": "/v1/admin/accounts/approval"
+});
 // Local synthetic UI; every operation is authorized again in Django.
 async function mountIndependentServices(root,role,call,current) {
  const statusLabels={pending:"قيد الانتظار",quoted:"حدد مقدم الخدمة الموعد",confirmed:"مؤكد",approved:"مقبول",rejected:"مرفوض",en_route:"في الطريق",arrived:"وصل",completed:"مكتمل",cancelled:"ملغي",suspended:"موقوف"};
@@ -39,75 +58,10 @@ async function mountIndependentServices(root,role,call,current) {
  async function render(){
   if(!current())return;
   const next=node("div");
-  if(role==="doctor"||role==="representative"){
-   next.append(node("h4","زيارات المندوبين"));
-   if(role==="doctor"){
-    form(next,"إضافة ساعات استقبال اليوم",f=>({start:input(f,"البداية","time"),end:input(f,"النهاية","time"),capacity:input(f,"السعة","number")}),v=>call("rep_slot",{starts:v.start.value,ends:v.end.value,capacity:Number(v.capacity.value)}));
-   }else{
-    const directory=await call("rep_directory",{page:0});
-    for(const slot of directory.rows){
-     const box=row(next,slot.doctor+" — "+slot.starts+" إلى "+slot.ends);
-     action(box,"حجز زيارة",()=>call("rep_book",{slot_id:slot.id,notes:""}));
-    }
-   }
-   const visits=await call("rep_list",{page:0});
-   for(const visit of visits.rows){
-    const box=row(next,(role==="doctor"?visit.representative:visit.doctor)+" — "+visit.date+" — "+(statusLabels[visit.status]||visit.status));
-    if(visit.arrival)box.append(node("p",visit.arrival));
-    if(role==="doctor"&&visit.status==="pending"){
-     form(box,"تحديد موعد الزيارة",f=>input(f,"الساعة والتاريخ بتوقيت بغداد","datetime-local"),v=>call("rep_decide",{id:visit.id,status:"approved",arrival:when(v)}));
-     action(box,"رفض الزيارة",()=>call("rep_decide",{id:visit.id,status:"rejected",arrival:null}));
-    }
-    if(role==="doctor"&&visit.status==="approved"&&new Date(visit.arrival)<=new Date())action(box,"إكمال الزيارة",()=>call("rep_decide",{id:visit.id,status:"completed",arrival:null}));
-   }
-  }
-  if(role==="patient"||role==="home_service_provider"){
-   next.append(node("h4","الرعاية المنزلية"));
-   if(role==="patient"){
-    const directory=await call("home_directory",{page:0});
-    if(directory.rows.length)form(next,"طلب تمريض أو مختبر",f=>({provider:selection(f,directory.rows.map(x=>({id:x.id,name:x.name+" — "+x.kind})),"مقدم الخدمة"),description:input(f,"الطلب"),address:input(f,"العنوان"),phone:input(f,"رقم هاتف عراقي","tel")}),v=>call("home_create",{provider_id:v.provider.value,description:v.description.value,address:v.address.value,phone:v.phone.value,latitude:null,longitude:null}));
-   }
-   const requests=await call("home_list",{page:0});
-   for(const item of requests.rows){
-    const box=row(next,(role==="patient"?item.provider:item.patient)+" — "+item.description+" — "+(statusLabels[item.status]||item.status));
-    if(item.arrival)box.append(node("p",item.arrival));
-    if(role==="home_service_provider"){
-     box.append(node("p",item.address+" — "+item.phone));
-     if(item.status==="pending")form(box,"تحديد الوصول",f=>input(f,"موعد الوصول بتوقيت بغداد","datetime-local"),v=>call("home_decide",{id:item.id,status:"quoted",arrival:when(v)}));
-     const transitions={confirmed:["en_route","في الطريق"],en_route:["arrived","تم الوصول"],arrived:["completed","إكمال الطلب"]};
-     if(transitions[item.status])action(box,transitions[item.status][1],()=>call("home_decide",{id:item.id,status:transitions[item.status][0],arrival:null}));
-    }else{
-     if(item.status==="quoted")action(box,"تأكيد الموعد",()=>call("home_decide",{id:item.id,status:"confirmed",arrival:null}));
-     if(["pending","quoted","confirmed"].includes(item.status))action(box,"إلغاء الطلب",()=>call("home_decide",{id:item.id,status:"cancelled",arrival:null}));
-    }
-   }
-  }
-  if(role==="patient"||role==="emergency_doctor"){
-   next.append(node("h4","محادثات الطوارئ النصية"));
-   if(role==="patient")action(next,"بدء محادثة",()=>call("chat_create",{}));
-   const chats=await call("chat_list",{page:0});
-   for(const chat of chats.rows){
-    const box=row(next,chat.assigned?"محادثة معيّنة":"بانتظار طبيب");
-    if(role==="emergency_doctor"&&!chat.assigned){
-     action(box,"استلام المحادثة",()=>call("chat_claim",{id:chat.id}));continue;
-    }
-    const messages=await call("chat_read",{id:chat.id,page:0});
-    for(const item of messages.rows)box.append(node("p",(item.role==="patient"?"المراجع: ":"الطبيب: ")+item.text));
-    if(messages.hasMore)box.append(node("p","تظهر أول 50 رسالة في هذه التجربة."));
-    form(box,"إرسال رسالة",f=>input(f,"الرسالة"),v=>call("chat_send",{id:chat.id,text:v.value}));
-    if(role==="emergency_doctor")action(box,"إنهاء المحادثة التجريبية",()=>call("chat_close",{id:chat.id}));
-   }
-  }
-  if(role==="admin"){
-   next.append(node("h4","موافقات الحسابات"));
-   const accounts=await call("admin_list",{page:0});
-   for(const item of accounts.rows){
-    const box=row(next,item.name+" — "+item.role+" — "+(statusLabels[item.approval_status]||item.approval_status));
-    for(const [status,title] of [["approved","اعتماد"],["rejected","رفض"],["suspended","إيقاف"]]){
-     if(status!==item.approval_status)action(box,title,()=>call("admin_approve",{id:item.id,status}));
-    }
-   }
-  }
+  await renderIndependentRepresentatives(next,role,call,{statusLabels,node,action,form,input,row,when,selection});
+  await renderIndependentHome(next,role,call,{statusLabels,node,action,form,input,row,when,selection});
+  await renderIndependentEmergency(next,role,call,{statusLabels,node,action,form,input,row,when,selection});
+  await renderIndependentAdministration(next,role,call,{statusLabels,node,action,form,input,row,when,selection});
   if(current())panel.replaceChildren(next);
  }
  refresh.onclick=()=>run(refresh,async()=>{});

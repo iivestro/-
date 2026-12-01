@@ -81,7 +81,7 @@ class IndependentCoreTests(TestCase):
         r = self.client.get("/v1/private/reports/"+str(self.record_id), secure=True)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(b"".join(r.streaming_content), self.content)
-        r.close()
+        # Django test client closes the streaming response after iteration.
         self.assertEqual(r["Cache-Control"], "no-store, private")
         self.assertIn("attachment",r["Content-Disposition"])
         rows = self.client.get("/v1/private/reports",secure=True).json()["rows"]
