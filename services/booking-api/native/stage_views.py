@@ -9,6 +9,7 @@ def portal(request, name):
     files = {
         "patients.html": ("patients.html", "text/html; charset=utf-8"),
         "doctor.html": ("doctor.html", "text/html; charset=utf-8"),
+        "native-session.js": ("native-session.js", "text/javascript; charset=utf-8"),
         "portals.js": ("portals.js", "text/javascript; charset=utf-8"),
         "portals.css": ("portals.css", "text/css; charset=utf-8"),
     }
