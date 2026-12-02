@@ -176,7 +176,7 @@
           <label>كلمة المرور الأولية *</label>
           <input id="mcDoctorPassword" type="password" required minlength="10">
         </div>
-        
+
          <div>
           <label>التخصص *</label>
           <input id="mcDoctorSpecialty" required maxlength="150" placeholder="مثلاً: طب الأسنان">
