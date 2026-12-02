@@ -122,7 +122,8 @@ class Visits(APIView):
 class Providers(APIView):
     def get(self, request):
         require(request, "patient")
-        rows = HomeProvider.objects.filter(account__is_active=True, account__role="home_service_provider")
+        from .directory import available
+        rows = HomeProvider.objects.filter(available("account__"), account__role="home_service_provider")
         pages = Pages()
         pages.ordering = "account_id"
         rows = rows.values("account_id", "kind", "account__full_name", "account__governorate")
@@ -154,13 +155,18 @@ class Home(APIView):
     def get(self, request):
         require(request, "patient", "home_service_provider")
         criteria = {"patient": request.user} if request.user.role == "patient" else {"provider_id": request.user.pk}
-        return listing(request, HomeRequest.objects.filter(**criteria), "id", "patient_id", "provider_id",
-                       "description", "latitude", "longitude", "status", "arrival", "result", "quoted_price", "contact_phone", "address")
+        rows = HomeRequest.objects.filter(**criteria).annotate(
+            patient_name=F("patient__full_name"), provider_name=F("provider__account__full_name"),
+            provider_kind=F("provider__kind"))
+        return listing(request, rows, "id", "patient_id", "provider_id", "patient_name", "provider_name",
+                       "provider_kind", "description", "latitude", "longitude", "status", "arrival",
+                       "result", "quoted_price", "contact_phone", "address")
 
     def post(self, request):
         require(request, "patient")
         data = read(HomeForm, request)
-        provider = one(HomeProvider.objects, pk=data.pop("provider"), account__is_active=True,
+        from .directory import available
+        provider = one(HomeProvider.objects.filter(available("account__")), pk=data.pop("provider"),
                        account__role="home_service_provider")
         row = HomeRequest.objects.create(patient=request.user, provider=provider, **data)
         return Response({"id": row.pk}, 201)
