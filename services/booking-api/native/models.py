@@ -51,3 +51,69 @@ class Appointment(models.Model):
                    models.Index(fields=["patient", "-requested_date"])]
         constraints = [models.UniqueConstraint(fields=["patient", "clinic", "requested_date"],
             condition=models.Q(status__in=["pending", "confirmed"]), name="native_one_active_booking")]
+
+
+class RepSlot(models.Model):
+    doctor = models.ForeignKey(Account, on_delete=models.PROTECT)
+    day = models.DateField()
+    starts = models.TimeField()
+    ends = models.TimeField()
+    capacity = models.PositiveSmallIntegerField()
+
+    class Meta:
+        indexes = [models.Index(fields=["doctor", "day"])]
+
+
+class RepVisit(models.Model):
+    representative = models.ForeignKey(Account, on_delete=models.PROTECT)
+    doctor = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="visits")
+    slot = models.ForeignKey(RepSlot, on_delete=models.PROTECT)
+    day = models.DateField()
+    status = models.CharField(max_length=16, default="pending")
+    entry_time = models.TimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["representative", "doctor", "day"],
+                                               name="native_one_daily_rep_visit")]
+
+
+class HomeProvider(models.Model):
+    account = models.OneToOneField(Account, primary_key=True, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=16, choices=[(v, v) for v in ("lab", "nurse_male", "nurse_female")])
+
+
+class HomeRequest(models.Model):
+    patient = models.ForeignKey(Account, on_delete=models.PROTECT)
+    provider = models.ForeignKey(HomeProvider, on_delete=models.PROTECT)
+    description = models.TextField()
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    status = models.CharField(max_length=16, default="pending")
+    arrival = models.DateTimeField(null=True)
+    result = models.TextField(blank=True)
+
+
+class EmergencyChat(models.Model):
+    patient = models.ForeignKey(Account, on_delete=models.CASCADE)
+    doctor = models.ForeignKey(Account, on_delete=models.PROTECT, null=True, related_name="emergency_chats")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ChatMessage(models.Model):
+    chat = models.ForeignKey(EmergencyChat, on_delete=models.CASCADE)
+    author = models.ForeignKey(Account, on_delete=models.PROTECT)
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Offer(models.Model):
+    audience = models.CharField(max_length=16, choices=[("doctor", "doctor"), ("center", "center")])
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Ticket(models.Model):
+    owner = models.ForeignKey(Account, on_delete=models.PROTECT)
+    subject = models.CharField(max_length=120)
+    body = models.TextField()
+    reply = models.TextField(blank=True)

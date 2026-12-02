@@ -12,6 +12,7 @@ export S3_PASSWORD=$(openssl rand -hex 32)
 export CERT_DIR="$scratch/certs"
 mkdir "$CERT_DIR"
 cleanup() {
+  if [[ $? != 0 ]]; then docker compose logs --tail 40 api init objects; fi
   docker compose down --volumes --remove-orphans
   rm -rf "$scratch"
 }

@@ -89,3 +89,66 @@ class NativeIntegrationTests(TestCase):
         self.assertEqual(self.client.post("/v2/bookings/decision", decision, "application/json").status_code, 200)
         self.assertEqual(self.client.post("/v2/bookings/decision", decision, "application/json").status_code, 409)
         self.assertEqual(self.post("/v2/bookings", payload).status_code, 201)
+
+
+class CareIntegrationTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.patient = Account.objects.create_user("patient")
+        self.admin = Account.objects.create_user("operator", role="admin")
+
+    def call(self, user, method, path, data=None):
+        self.client.force_login(user)
+        return getattr(self.client, method)("/v2/" + path, data or {}, content_type="application/json")
+
+    def test_representative_visit(self):
+        doctor = Account.objects.create_user("d", role="doctor")
+        rep = Account.objects.create_user("r", role="representative")
+        root = "representatives/"
+        slot = self.call(doctor, "post", root + "slots", {"starts": "09:00", "ends": "12:00", "capacity": 3})
+        self.assertEqual(slot.status_code, 201)
+        book = {"slot": slot.json()["id"]}
+        visit = self.call(rep, "post", root + "visits", book)
+        self.assertEqual(visit.status_code, 201)
+        self.assertEqual(self.call(rep, "post", root + "visits", book).status_code, 409)
+        decision = {"status": "approved", "entry_time": "10:00"}
+        url = root + "visits/" + str(visit.json()["id"])
+        self.assertEqual(self.call(doctor, "patch", url, decision).status_code, 204)
+        self.assertEqual(self.call(rep, "get", root + "visits").json()["results"][0]["entry_time"], "10:00:00")
+
+    def test_home_lab_delivery(self):
+        from .models import HomeProvider
+        lab = Account.objects.create_user("lab", role="home_service_provider")
+        HomeProvider.objects.create(account=lab, kind="lab")
+        self.assertEqual(len(self.call(self.patient, "get", "home/providers").json()["results"]), 1)
+        row = self.call(self.patient, "post", "home/requests", {"provider": str(lab.pk),
+                        "description": "sample", "latitude": 32, "longitude": 44})
+        self.assertEqual(row.status_code, 201)
+        url = "home/requests/" + str(row.json()["id"])
+        self.assertEqual(self.call(lab, "patch", url, {"status": "accepted",
+                         "arrival": "2027-01-01T09:00:00+03:00"}).status_code, 204)
+        self.assertEqual(self.call(lab, "patch", url, {"status": "completed", "result": "fixture"}).status_code, 204)
+        self.assertEqual(self.call(self.patient, "get", "home/requests").json()["results"][0]["result"], "fixture")
+
+    def test_emergency_closure(self):
+        from .models import ChatMessage
+        doctor = Account.objects.create_user("responder", role="emergency_doctor")
+        row = self.call(self.patient, "post", "emergency/chats")
+        url = f"emergency/chats/{row.json()['id']}/messages"
+        self.assertEqual(self.call(self.patient, "post", url, {"body": "sample"}).status_code, 201)
+        self.assertEqual(self.call(doctor, "put", url).status_code, 204)
+        self.assertEqual(self.call(doctor, "post", url, {"body": "reply"}).status_code, 201)
+        other = Account.objects.create_user("other")
+        self.assertEqual(self.call(other, "get", url).status_code, 404)
+        self.assertEqual(self.call(doctor, "delete", url).status_code, 204)
+        self.assertFalse(ChatMessage.objects.exists())
+
+    def test_offers_and_support(self):
+        offer = {"audience": "doctor", "body": "sample"}
+        self.assertEqual(self.call(self.patient, "post", "offers", offer).status_code, 403)
+        self.assertEqual(self.call(self.admin, "post", "offers", offer).status_code, 201)
+        self.assertEqual(self.call(self.patient, "get", "offers").json()["results"][0]["body"], "sample")
+        ticket = self.call(self.patient, "post", "support", {"subject": "help", "body": "sample"})
+        url = "support/" + str(ticket.json()["id"])
+        self.assertEqual(self.call(self.admin, "patch", url, {"body": "reply"}).status_code, 204)
+        self.assertEqual(self.call(self.patient, "get", "support").json()["results"][0]["reply"], "reply")

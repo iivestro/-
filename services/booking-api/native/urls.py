@@ -13,3 +13,19 @@ urlpatterns = [
     path("v2/medical/records", PatientRecords.as_view()),
     path("v2/medical/records/<uuid:pk>", Download.as_view()),
 ]
+
+from . import care
+
+urlpatterns += [
+    path("v2/representatives/slots", care.Slots.as_view()),
+    path("v2/representatives/visits", care.Visits.as_view(http_method_names=["get", "post"])),
+    path("v2/representatives/visits/<int:pk>", care.Visits.as_view(http_method_names=["patch"])),
+    path("v2/home/providers", care.Providers.as_view()),
+    path("v2/home/requests", care.Home.as_view(http_method_names=["get", "post"])),
+    path("v2/home/requests/<int:pk>", care.Home.as_view(http_method_names=["patch"])),
+    path("v2/emergency/chats", care.Chats.as_view()),
+    path("v2/emergency/chats/<int:pk>/messages", care.Messages.as_view()),
+    path("v2/offers", care.Offers.as_view()),
+    path("v2/support", care.Tickets.as_view(http_method_names=["get", "post"])),
+    path("v2/support/<int:pk>", care.Tickets.as_view(http_method_names=["patch"])),
+]
