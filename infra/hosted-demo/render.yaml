@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: hader-booking-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: services/booking-api
+    dockerfilePath: ./Dockerfile.native
+    dockerCommand: sh native/start_render_demo.sh
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: HADER_HOSTED_DEMO
+        value: "1"
+      - key: HADER_STAGE_PORTALS
+        value: "1"
+      - key: DJANGO_SETTINGS_MODULE
+        value: native.render_demo_settings
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: HADER_DEMO_GATE
+        sync: false
+      - key: HADER_DEMO_CLINICIAN_PASSWORD
+        sync: false
+      - key: DEMO_DATABASE_URL
+        fromDatabase:
+          name: hader-demo-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: hader-demo-cache
+          property: connectionString
+  - type: keyvalue
+    name: hader-demo-cache
+    plan: free
+    region: frankfurt
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
+databases:
+  - name: hader-demo-postgres
+    databaseName: hader_demo
+    user: hader_demo
+    plan: free
+    region: frankfurt
+    ipAllowList: []
