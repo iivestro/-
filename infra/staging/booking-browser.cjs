@@ -1,4 +1,7 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname, "../..");
 const { chromium } = require("../../web/portals/node_modules/playwright-core");
 
 // Never run this fixture against an external host or a production deployment.
@@ -95,6 +98,43 @@ async function main() {
     assert(calls.some(([m,p,s])=>m==="POST"&&p==="/v2/bookings"&&s===201));
     assert(calls.some(([m,p,s])=>m==="POST"&&p==="/v2/bookings/decision"&&s===200));
     assert(calls.some(([m,p,s])=>m==="GET"&&p==="/v2/queue"&&s===200));
+    // Reuse the authenticated native patient context and load the original inbox.
+    const inbox = await patients[0].context().newPage();
+    const errors = [];
+    inbox.on("pageerror", error => errors.push(error.message));
+    inbox.on("response", r => {
+      const url = new URL(r.url());
+      if (url.pathname.startsWith("/v2/") && r.status() >= 400)
+        console.error("Original page API failure:", r.request().method(), url.pathname, r.status());
+    });
+    await inbox.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) return route.abort();
+      if (url.pathname.startsWith("/v2/")) return route.continue();
+      if (url.pathname === "/assets/js/supabase-config.js")
+        return route.fulfill({contentType:"application/javascript",
+          body:'window.HADER_SUPABASE_CONFIG={url:"https://legacy.invalid",publishableKey:"synthetic",nativeNotifications:true};'});
+      const file = path.resolve(root, "." + url.pathname);
+      if (file.startsWith(root + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile())
+        return route.fulfill({path:file});
+      return route.abort();
+    });
+    await inbox.goto(origin + "/notifications.html");
+    const notice = inbox.locator("#list article").filter({hasText:"حان دورك"});
+    await notice.getByRole("button",{name:"تحديد كمقروء"}).waitFor();
+    const updated = inbox.waitForResponse(r=>r.request().method()==="PUT" && /\/v2\/notifications\/\d+\/read$/.test(new URL(r.url()).pathname));
+    await notice.getByRole("button",{name:"تحديد كمقروء"}).click();
+    assert.equal((await updated).status(),204);
+    await notice.getByRole("button",{name:"تحديد كمقروء"}).waitFor({state:"detached"});
+    // Let the previous refresh complete and avoid a shared reverse-proxy login burst.
+    await inbox.waitForTimeout(1500);
+    const reloaded = inbox.waitForResponse(r=>r.request().method()==="GET" && new URL(r.url()).pathname==="/v2/notifications");
+    await inbox.reload();
+    assert.equal((await reloaded).status(),200);
+    await notice.getByText("حان دورك",{exact:true}).waitFor();
+    assert.equal(await notice.getByRole("button",{name:"تحديد كمقروء"}).count(),0);
+    assert.deepEqual(errors,[]);
+    await inbox.close();
     assert(calls.every(([, ,status])=>status<400),JSON.stringify(calls));
     console.log("PASS: two patient browsers booked against Django; doctor confirmed, checked in, called and completed; ahead changed from 1 to 0.");
   } finally { await browser.close(); }
