@@ -146,6 +146,50 @@ async function main() {
     await inbox.locator("#results").getByText("عنوان الطلب: عنوان اختبار الدعم",{exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     await inbox.close();
+    // Stop prior polling contexts before testing another role.
+    await doctor.context().close();
+    for (const patient of patients) await patient.context().close();
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    const emergencyContext = await browser.newContext({ignoreHTTPSErrors:true});
+    const emergency = await emergencyContext.newPage();
+    const emergencyErrors = [];
+    emergency.on("pageerror", error=>emergencyErrors.push(error.message));
+    await emergency.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) return route.abort();
+      if (url.pathname.startsWith("/v2/")) return route.continue();
+      if (url.pathname === "/assets/js/supabase-config.js")
+        return route.fulfill({contentType:"application/javascript",
+          body:'window.HADER_SUPABASE_CONFIG={url:"https://legacy.invalid",publishableKey:"synthetic",nativeEmergencyDoctor:true};'});
+      const file = path.resolve(root, "." + url.pathname);
+      if (file.startsWith(root + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile())
+        return route.fulfill({path:file});
+      return route.abort();
+    });
+    await emergency.goto(origin+"/emergency.html");
+    await emergency.locator("#email").fill("emergency-browser@staging.invalid");
+    await emergency.locator("#password").fill("Synthetic-Stage-Emergency-724!");
+    await emergency.locator("#loginBtn").click();
+    await emergency.locator("#doctorName").getByText("طبيب الطوارئ التجريبي",{exact:true}).waitFor();
+    const fixtureChat = emergency.locator("#chatList .chat-item").filter({hasText:"محادثة طوارئ اصطناعية"});
+    const claimed = emergency.waitForResponse(r=>r.request().method()==="PUT" && /\/v2\/emergency\/chats\/\d+\/messages$/.test(new URL(r.url()).pathname));
+    await fixtureChat.click();
+    assert.equal((await claimed).status(),204);
+    await emergency.locator("#messages").getByText("رسالة طوارئ اصطناعية",{exact:true}).waitFor();
+    const picture = emergency.locator("#messages img");
+    await picture.waitFor();
+    await picture.evaluate(img=>img.decode());
+    assert.equal(await picture.evaluate(img=>img.naturalWidth),2);
+    await emergency.locator("#messageInput").fill("رد الطبيب الاصطناعي");
+    await emergency.locator("#sendBtn").click();
+    await emergency.locator("#messages").getByText("رد الطبيب الاصطناعي",{exact:true}).waitFor();
+    emergency.once("dialog", dialog=>dialog.accept());
+    const closed = emergency.waitForResponse(r=>r.request().method()==="DELETE" && /\/v2\/emergency\/chats\/\d+\/messages$/.test(new URL(r.url()).pathname));
+    await emergency.getByRole("button",{name:"إنهاء المحادثة وحذفها",exact:true}).click();
+    assert.equal((await closed).status(),204);
+    await fixtureChat.waitFor({state:"detached"});
+    assert.deepEqual(emergencyErrors,[]);
+    await emergencyContext.close();
     assert(calls.every(([, ,status])=>status<400),JSON.stringify(calls));
     console.log("PASS: two patient browsers booked against Django; doctor confirmed, checked in, called and completed; ahead changed from 1 to 0.");
   } finally { await browser.close(); }
