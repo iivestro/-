@@ -31,6 +31,11 @@ headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: applicat
 "${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
 node browser.cjs
 docker compose exec -T api python manage.py shell < booking_browser_fixture.py
+# The authenticated booking-browser suite starts with fresh anonymous sessions.
+# All browser contexts and curl share the same forwarded runner IP behind Nginx.
+# Let the anonymous one-minute DRF budget from smoke and guest checks expire;
+# keep the same throttle settings used by the deployed service.
+sleep 61
 node booking-browser.cjs
 docker compose exec -T api python manage.py makemigrations --check --dry-run
 docker compose exec -T api python manage.py test native

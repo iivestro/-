@@ -31,7 +31,12 @@ async function main() {
     await context.route("**/*",route=>new URL(route.request().url()).origin===origin ? route.continue() : route.abort());
     current.on("response",r=>{
       const url=new URL(r.url());
-      if(url.pathname.startsWith("/v2/")) calls.push([r.request().method(),url.pathname,r.status()]);
+      if(url.pathname.startsWith("/v2/")) {
+        const hit = [r.request().method(), url.pathname, r.status()];
+        calls.push(hit);
+        if(r.status() >= 400) console.error("Django browser request failed:", ...hit,
+          "retry-after:", r.headers()["retry-after"] || "-");
+      }
     });
     await Promise.all([current.waitForResponse(r=>r.url()===origin+"/v2/session"),
       current.goto(origin+"/stage/"+path+".html")]);
