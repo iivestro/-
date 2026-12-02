@@ -5,7 +5,9 @@ function portalErrorMessage(reason) {
         : "";
 }
 "use strict";
-const db = supabase.createClient(HADER_SUPABASE_CONFIG.url, HADER_SUPABASE_CONFIG.publishableKey);
+const nativeHome = HADER_SUPABASE_CONFIG.nativeHome === true
+    ? new HaderNativeHome("patient") : undefined;
+const db = nativeHome ? undefined : supabase.createClient(HADER_SUPABASE_CONFIG.url, HADER_SUPABASE_CONFIG.publishableKey);
 const el = (id) => document.getElementById(id);
 let providers = [];
 const mode = new URLSearchParams(location.search).get("kind") ?? "";
@@ -82,6 +84,10 @@ function filter() {
     el("send").disabled = !el("provider").value;
 }
 async function documents(container, id, folder, upload, publish = false) {
+    if (nativeHome)
+        return nativeHome.docs(container, id, folder, upload, publish, load, say);
+    if (!db)
+        return;
     const bucket = db.storage.from("home-service-documents");
     const prefix = id + "/" + folder;
     const { data, error } = await bucket.list(prefix);
@@ -191,6 +197,60 @@ function serviceDay(value) {
             : "";
 }
 async function load() {
+    if (nativeHome) {
+        try {
+            await nativeHome.verify();
+            const rows = await nativeHome.list("/v2/home/requests");
+            const fragment = document.createDocumentFragment();
+            for (const r of rows) {
+                const card = document.createElement("section");
+                const summary = document.createElement("p");
+                summary.textContent = r.description + " — " + (labels[r.status] || r.status);
+                card.append(summary);
+                const detail = document.createElement("p");
+                detail.textContent = r.provider_name + (r.arrival ? " — الوصول " + new Date(r.arrival).toLocaleString("ar-IQ", { timeZone: "Asia/Baghdad" }) : "") +
+                    (r.quoted_price !== null ? " — " + r.quoted_price.toLocaleString("ar-IQ") + " د.ع" : "");
+                card.append(detail);
+                if (r.status === "quoted") {
+                    const b = document.createElement("button");
+                    b.textContent = "قبول العرض";
+                    b.onclick = async () => {
+                        if (!confirm("هل توافق على السعر ووقت الوصول؟"))
+                            return;
+                        b.disabled = true;
+                        try {
+                            await nativeHome.verify();
+                            await nativeHome.transport.request(nativeHome.path(String(r.id)) + "/decision", "POST", { status: "confirmed" });
+                            await load();
+                            say("تم تأكيد الحجز");
+                        }
+                        catch {
+                            say("تعذر تأكيد الحجز.");
+                        }
+                        finally {
+                            b.disabled = false;
+                        }
+                    };
+                    card.append(b);
+                }
+                if (r.provider_kind === "lab") {
+                    await documents(card, String(r.id), "prescription", r.status === "pending");
+                    if (r.status === "results_ready")
+                        await documents(card, String(r.id), "result", false);
+                }
+                fragment.append(card);
+            }
+            await nativeHome.verify();
+            el("requests").replaceChildren(fragment);
+        }
+        catch {
+            el("requests").replaceChildren();
+            say("تعذر تحميل الطلبات أو انتهت جلسة الدخول.");
+        }
+        return;
+    }
+    if (!db)
+        return;
     const { data, error } = await db
         .from("home_service_requests")
         .select("id,description,status,quoted_price,arrival_date,arrival_time,scheduled_at")
@@ -303,6 +363,34 @@ el("send").onclick = async () => {
     }
     el("send").disabled = true;
     try {
+        if (nativeHome) {
+            await nativeHome.verify();
+            const created = await nativeHome.transport.request("/v2/home/requests", "POST", {
+                provider: el("provider").value, description: d || "التحاليل حسب الوصفة المرفقة",
+                address, contact_phone: contactPhone,
+                ...(coords ? { latitude: Number(coords.latitude.toFixed(6)), longitude: Number(coords.longitude.toFixed(6)) } : {})
+            });
+            el("description").value = "";
+            el("address").value = "";
+            el("prescription").value = "";
+            coords = null;
+            el("locationStatus").textContent = "لم يتم تحديد الموقع بعد";
+            if (f) {
+                try {
+                    await nativeHome.upload(String(created.id), f);
+                }
+                catch {
+                    say("تم إرسال الطلب لكن تعذر رفع الوصفة؛ أعد رفعها من طلباتي");
+                    await load();
+                    return;
+                }
+            }
+            say("تم إرسال الطلب؛ سيظهر اسمك ورقم التواصل وموقعك لمقدم الخدمة الذي اخترته.");
+            await load();
+            return;
+        }
+        if (!db)
+            throw Error("Legacy session unavailable");
         const { data: id, error } = await haderServiceRpc(db, "home_service_book_location", {
             p_provider: el("provider").value,
             p_description: d || "التحاليل حسب الوصفة المرفقة",
@@ -346,6 +434,31 @@ el("send").onclick = async () => {
     }
 };
 (async () => {
+    if (nativeHome) {
+        try {
+            await nativeHome.bind();
+            const phone = await nativeHome.transport.request("/v2/profile/phone");
+            if (phone.phone)
+                el("contactPhone").value = normalizeIraqiPhone(phone.phone);
+            const rows = await nativeHome.list("/v2/home/providers");
+            await nativeHome.verify();
+            providers = rows.map(row => ({
+                id: row.account_id, kind: row.kind === "lab" ? "laboratory" : "nurse",
+                gender: row.kind === "lab" ? null : row.kind === "nurse_male" ? "male" : "female",
+                display_name: row.account__full_name, governorate: row.account__governorate
+            }));
+            el("booking").hidden = false;
+            el("history").hidden = false;
+            filter();
+            await load();
+        }
+        catch {
+            say("سجل الدخول من بوابة المراجع أولاً.");
+        }
+        return;
+    }
+    if (!db)
+        return;
     const { data: { session }, } = await db.auth.getSession();
     if (!session) {
         say("سجل الدخول من بوابة المراجع أولاً");

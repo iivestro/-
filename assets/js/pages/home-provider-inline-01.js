@@ -5,7 +5,9 @@ function portalErrorMessage(reason) {
         : "";
 }
 "use strict";
-const db = supabase.createClient(HADER_SUPABASE_CONFIG.url, HADER_SUPABASE_CONFIG.publishableKey);
+const nativeHome = HADER_SUPABASE_CONFIG.nativeHome === true
+    ? new HaderNativeHome("home_service_provider") : undefined;
+const db = nativeHome ? undefined : supabase.createClient(HADER_SUPABASE_CONFIG.url, HADER_SUPABASE_CONFIG.publishableKey);
 const el = (id) => document.getElementById(id);
 const say = (t) => (el("notice").textContent = t);
 let provider = null;
@@ -39,6 +41,22 @@ async function action(id, status, price = null, time = null, day = null) {
     let scheduledTime = time;
     if (time && day)
         scheduledTime = new Date(day + "T" + time + ":00+03:00").toISOString();
+    if (nativeHome) {
+        try {
+            await nativeHome.verify();
+            await nativeHome.transport.request(nativeHome.path(id), "PATCH", { status,
+                ...(price !== null ? { quoted_price: price } : {}),
+                ...(scheduledTime ? { arrival: scheduledTime } : {}) });
+            await load();
+            say("تم تحديث الطلب");
+        }
+        catch {
+            say("تعذر تحديث الطلب.");
+        }
+        return;
+    }
+    if (!db)
+        return;
     const { error } = await haderServiceRpc(db, "home_service_progress", {
         p_request: id,
         p_status: status,
@@ -49,6 +67,10 @@ async function action(id, status, price = null, time = null, day = null) {
     await load();
 }
 async function documents(container, id, folder, upload, publish = false) {
+    if (nativeHome)
+        return nativeHome.docs(container, id, folder, upload, publish, load, say);
+    if (!db)
+        return;
     const bucket = db.storage.from("home-service-documents");
     const prefix = id + "/" + folder;
     const { data, error } = await bucket.list(prefix);
@@ -124,12 +146,37 @@ async function documents(container, id, folder, upload, publish = false) {
 async function load() {
     if (!provider)
         return;
-    const { data: requests, error } = await haderServiceRpc(db, "home_service_provider_requests_v2");
-    if (error) {
-        say(error.message);
+    let requests;
+    try {
+        if (nativeHome) {
+            await nativeHome.verify();
+            const rows = await nativeHome.list("/v2/home/requests");
+            requests = rows.map(r => ({
+                id: String(r.id), description: r.description, status: r.status, patient_name: r.patient_name,
+                patient_phone: r.contact_phone, visit_address: r.address,
+                latitude: r.latitude === null ? null : Number(r.latitude),
+                longitude: r.longitude === null ? null : Number(r.longitude),
+                quoted_price: r.quoted_price,
+                arrival_time: r.arrival ? new Date(r.arrival).toLocaleTimeString("en-GB", { timeZone: "Asia/Baghdad", hour: "2-digit", minute: "2-digit" }) : null,
+                arrival_date: r.arrival ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(r.arrival)) : null
+            }));
+            await nativeHome.verify();
+        }
+        else {
+            if (!db)
+                return;
+            const result = await haderServiceRpc(db, "home_service_provider_requests_v2");
+            if (result.error)
+                throw result.error;
+            requests = result.data || [];
+        }
+    }
+    catch (error) {
+        el("requests").replaceChildren();
+        say(portalErrorMessage(error) || "تعذر تحميل الطلبات.");
         return;
     }
-    el("requests").replaceChildren();
+    const fragment = document.createDocumentFragment();
     for (const r of requests || []) {
         const card = document.createElement("article");
         const summary = document.createElement("p");
@@ -268,10 +315,37 @@ async function load() {
         if (provider.kind === "laboratory" &&
             ["completed", "results_ready"].includes(r.status))
             await documents(card, r.id, "result", r.status === "completed", r.status === "completed");
-        el("requests").append(card);
+        fragment.append(card);
+    }
+    try {
+        if (nativeHome)
+            await nativeHome.verify();
+        el("requests").replaceChildren(fragment);
+    }
+    catch {
+        el("requests").replaceChildren();
+        say("انتهت جلسة الدخول.");
     }
 }
 async function boot() {
+    if (nativeHome) {
+        try {
+            const account = await nativeHome.bind();
+            if (!account.provider)
+                throw Error("Provider unavailable");
+            provider = { kind: account.provider.kind === "lab" ? "laboratory" : "nurse" };
+            el("login").hidden = true;
+            el("dashboard").hidden = false;
+            el("name").textContent = account.full_name;
+            await load();
+        }
+        catch {
+            say("الحساب غير معتمد كمقدم خدمة");
+        }
+        return;
+    }
+    if (!db)
+        return;
     const { data: { session }, } = await db.auth.getSession();
     if (!session)
         return;
@@ -295,6 +369,20 @@ async function boot() {
 }
 el("form").onsubmit = async (e) => {
     e.preventDefault();
+    if (nativeHome) {
+        try {
+            await nativeHome.session();
+            await nativeHome.transport.request("/v2/session", "POST", { identifier: el("email").value.trim().toLowerCase(), password: el("password").value });
+            el("password").value = "";
+            await boot();
+        }
+        catch {
+            say("تعذر تسجيل الدخول");
+        }
+        return;
+    }
+    if (!db)
+        return;
     const { error } = await db.auth.signInWithPassword({
         email: el("email").value,
         password: el("password").value,
@@ -306,7 +394,11 @@ el("form").onsubmit = async (e) => {
 };
 el("refresh").onclick = load;
 el("logout").onclick = async () => {
-    await db.auth.signOut();
+    el("requests").replaceChildren();
+    if (nativeHome)
+        await nativeHome.logout();
+    else
+        await db?.auth.signOut();
     location.reload();
 };
 boot();
