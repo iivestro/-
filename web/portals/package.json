@@ -1,0 +1,13 @@
+{
+  "name": "hader-portals",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs --write",
+    "test": "node build.cjs"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.119.2",
+    "playwright-core": "1.56.1",
+    "typescript": "5.9.3"
+  }
+}

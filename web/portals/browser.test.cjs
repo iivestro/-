@@ -1,0 +1,396 @@
+const { after, before, test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright-core");
+const root = path.resolve(__dirname, "../..");
+const origin = "https://hader.test";
+const config = fs.readFileSync(
+  path.join(root, "assets/js/supabase-config.js"),
+  "utf8",
+);
+const database = new URL(config.match(/url:\s*"([^"]+)"/)[1]);
+const sdk = path.join(
+  __dirname,
+  "node_modules/@supabase/supabase-js/dist/umd/supabase.js",
+);
+const mime = {
+  ".html": "text/html",
+  ".js": "application/javascript",
+  ".css": "text/css",
+  ".webp": "image/webp",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".webmanifest": "application/manifest+json",
+};
+let browser;
+before(async () => {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+  });
+});
+after(async () => {
+  await browser?.close();
+});
+
+async function fixture(t, { role, respond } = {}) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: "block",
+  });
+  const page = await context.newPage();
+  const errors = [],
+    requests = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const user = {
+    id: "00000000-0000-4000-8000-000000000001",
+    aud: "authenticated",
+    role: "authenticated",
+    email: "fixture@example.invalid",
+    app_metadata: {},
+    user_metadata: {},
+  };
+  if (role) {
+    const now = Math.floor(Date.now() / 1000);
+    const encode = (object) =>
+      Buffer.from(JSON.stringify(object)).toString("base64url");
+    const jwt = [
+      encode({ alg: "HS256", typ: "JWT" }),
+      encode({
+        sub: user.id,
+        role: "authenticated",
+        aud: "authenticated",
+        iat: now,
+        exp: now + 3600,
+      }),
+      "Zml4dHVyZQ",
+    ].join(".");
+    await context.addInitScript(
+      ({ key, session }) => localStorage.setItem(key, JSON.stringify(session)),
+      {
+        key: "sb-" + database.hostname.split(".")[0] + "-auth-token",
+        session: {
+          access_token: jwt,
+          token_type: "bearer",
+          refresh_token: "local-fixture",
+          expires_in: 3600,
+          expires_at: now + 3600,
+          user,
+        },
+      },
+    );
+  }
+  await context.routeWebSocket("**/*", (ws) => ws.close());
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (
+      url.hostname === "cdn.jsdelivr.net" &&
+      url.pathname.includes("@supabase/supabase-js@")
+    ) {
+      return route.fulfill({
+        path: sdk,
+        contentType: "application/javascript",
+      });
+    }
+    if (url.origin === origin) {
+      const file = path.resolve(root, "." + url.pathname);
+      if (
+        !file.startsWith(root + path.sep) ||
+        !fs.existsSync(file) ||
+        !fs.statSync(file).isFile()
+      ) {
+        errors.push("Missing local asset " + url.pathname);
+        return route.fulfill({ status: 404, body: "" });
+      }
+      return route.fulfill({
+        path: file,
+        contentType: mime[path.extname(file)] || "application/octet-stream",
+      });
+    }
+    if (url.origin === database.origin) {
+      const req = route.request();
+      const entry = {
+        path: url.pathname,
+        method: req.method(),
+        body: req.postDataJSON(),
+      };
+      requests.push(entry);
+      let data = respond?.(entry, url);
+      if (data === undefined) {
+        if (url.pathname === "/auth/v1/user") data = user;
+        else if (url.pathname === "/rest/v1/profiles" && role)
+          data = [
+            {
+              id: user.id,
+              full_name: "حساب تجريبي",
+              role,
+              approval_status: "approved",
+            },
+          ];
+        else if (url.pathname === "/rest/v1/rpc/is_admin")
+          data = role === "admin";
+        else data = [];
+      }
+      if (
+        req.headers().accept?.includes("vnd.pgrst.object") &&
+        Array.isArray(data)
+      )
+        data = data[0] || null;
+      return route.fulfill({
+        status: 200,
+        json: data,
+        headers: { "content-range": "0-0/1" },
+      });
+    }
+    // All requests are intercepted, including fonts and third-party images.
+    return route.abort();
+  });
+  page.setDefaultTimeout(7000);
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(errors, []);
+  });
+  return { page, requests, open: (name) => page.goto(origin + "/" + name) };
+}
+
+for (const file of fs
+  .readdirSync(root)
+  .filter((name) => name.endsWith(".html"))) {
+  test("loads signed-out portal " + file, async (t) => {
+    const { page, open } = await fixture(t);
+    await open(file);
+    assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+    await page.waitForLoadState("networkidle");
+    assert.ok(await page.title());
+  });
+}
+
+test("patient opens offers and submits one independent booking through the existing RPC", async (t) => {
+  const { page, requests, open } = await fixture(t, {
+    role: "patient",
+    respond: (req) => {
+      if (req.path === "/rest/v1/doctors")
+        return [
+          {
+            id: "doctor-fixture",
+            profiles: {
+              role: "doctor",
+              approval_status: "approved",
+              full_name: "طبيب تجريبي",
+            },
+            specialties: { name_ar: "عام" },
+            clinics: null,
+          },
+        ];
+      if (req.path === "/rest/v1/portal_offers")
+        return [{ body: "عرض تجريبي", published_at: "2026-01-01" }];
+      if (req.path === "/rest/v1/rpc/patient_request_doctor_appointment")
+        return { success: true };
+    },
+  });
+  await open("patients.html");
+  await page.locator("[onclick=\"haderGo('doctors')\"]").first().click();
+  await page.locator("#patientDoctorOffers").click();
+  await page.getByText("عرض تجريبي", { exact: true }).waitFor();
+  await page.locator("dialog[open] button").getByText("إغلاق").click();
+  await page.locator("#doctorList .doctor-toggle").click();
+  await page.locator("#doctorList .doctor-details button").click();
+  await page.locator("#bookButton").click();
+  await page.waitForFunction(() =>
+    document.getElementById("bookingMessage")?.textContent.includes("تم إرسال"),
+  );
+  assert.equal(
+    requests.filter((r) =>
+      r.path.endsWith("/patient_request_doctor_appointment"),
+    ).length,
+    1,
+  );
+});
+
+test("public emergency chat creates, sends and restores a conversation", async (t) => {
+  let text = "";
+  const { page, open } = await fixture(t, {
+    respond: (req) => {
+      if (req.path !== "/functions/v1/emergency-chat") return;
+      if (req.body.action === "create_chat")
+        return {
+          access_token: "local-chat",
+          chat: { id: "chat", visitor_name: "مراجع تجريبي" },
+        };
+      if (req.body.action === "visitor_send") {
+        text = req.body.message;
+        return { success: true };
+      }
+      return {
+        messages: text
+          ? [
+              {
+                id: "1",
+                sender_type: "visitor",
+                message: text,
+                created_at: "2026-01-01T12:00:00Z",
+              },
+            ]
+          : [],
+      };
+    },
+  });
+  await open("emergency-chat.html");
+  await page.locator("#visitorName").fill("مراجع تجريبي");
+  await page.locator("#startButton").click();
+  await page.locator("#messageInput").fill("رسالة اختبار");
+  await page.locator("#sendButton").click();
+  await page.locator("#messages").getByText("رسالة اختبار").waitFor();
+  await page.reload();
+  await page.locator("#messages").getByText("رسالة اختبار").waitFor();
+});
+
+test("approved representative switches between visits and bookings", async (t) => {
+  const { page, open } = await fixture(t, {
+    role: "representative",
+    respond: (req) => {
+      if (req.path === "/rest/v1/rep_accounts")
+        return [{ status: "approved", employer_name: "شركة تجريبية" }];
+    },
+  });
+  await open("representative.html");
+  await page.locator("#app").waitFor();
+  await page.locator("button[onclick*=\"showSection('bookings'\"]").click();
+  assert.ok(await page.locator("#bookingsSection").isVisible());
+});
+
+test("center sees its doctor and seven schedule rows", async (t) => {
+  const { page, open } = await fixture(t, {
+    role: "medical_center",
+    respond: (req) => {
+      if (req.path === "/rest/v1/medical_centers")
+        return [{ id: "c1", name: "مركز تجريبي", is_active: true }];
+      if (req.path === "/rest/v1/center_doctors")
+        return [
+          {
+            id: "d1",
+            center_id: "c1",
+            full_name: "طبيب تجريبي",
+            is_active: true,
+          },
+        ];
+    },
+  });
+  await open("medical-center.html");
+  await page.locator("#doctorsContainer .schedule-row").last().waitFor();
+  assert.equal(
+    await page.locator("#doctorsContainer .schedule-row").count(),
+    7,
+  );
+  assert.equal(await page.locator("#doctorsCount").textContent(), "1");
+});
+
+test("independent doctor sees a pending booking and opens the time picker", async (t) => {
+  const { page, open } = await fixture(t, {
+    role: "doctor",
+    respond: (req) => {
+      if (req.path === "/rest/v1/doctors")
+        return [{ id: "d1", is_active: true, consultation_fee: 100 }];
+      if (req.path.endsWith("/independent_doctor_appointment_dashboard_data"))
+        return [
+          {
+            appointment_id: "a1",
+            appointment_status: "pending",
+            patient_id: "p1",
+            patient_name: "مراجع تجريبي",
+            requested_date: "2026-12-02",
+          },
+        ];
+    },
+  });
+  await open("doctor.html");
+  await page
+    .locator("#appointmentsList button")
+    .getByText("تأكيد وتحديد الساعة")
+    .click();
+  await page.locator("#appointmentPickerTime").waitFor();
+  await page.locator(".picker-cancel").click();
+  assert.equal(await page.locator(".appointment-picker-overlay").count(), 0);
+});
+
+test("home provider quotes one request with Baghdad arrival time", async (t) => {
+  const { page, open, requests } = await fixture(t, {
+    role: "home_provider",
+    respond: (req) => {
+      if (req.path === "/rest/v1/home_service_providers")
+        return [
+          {
+            id: "provider",
+            approved: true,
+            display_name: "مختبر تجريبي",
+            kind: "laboratory",
+            subscription_expires_at: "2099-01-01",
+          },
+        ];
+      if (req.path.endsWith("/home_service_provider_requests_v2"))
+        return [
+          {
+            id: "r1",
+            description: "طلب تجريبي",
+            patient_name: "مراجع تجريبي",
+            status: "pending",
+            latitude: null,
+            longitude: null,
+            quoted_price: null,
+          },
+        ];
+    },
+  });
+  await open("home-provider.html");
+  const form = page.locator("#requests form");
+  await form.locator("[type=number]").fill("1000");
+  await form.locator("[type=time]").fill("10:30");
+  const date = await form.locator("select").inputValue();
+  await form.locator("button").click();
+  await page.waitForFunction(() =>
+    document.getElementById("notice").textContent.includes("تم تحديث"),
+  );
+  const writes = requests.filter((r) =>
+    r.path.endsWith("/home_service_progress"),
+  );
+  assert.equal(writes.length, 1);
+  assert.equal(
+    writes[0].body.p_time,
+    new Date(date + "T10:30:00+03:00").toISOString(),
+  );
+});
+
+test("administrator searches a representative and refreshes the centers section", async (t) => {
+  const { page, open } = await fixture(t, {
+    role: "admin",
+    respond: (req, url) => {
+      if (req.path === "/rest/v1/rep_accounts")
+        return [
+          {
+            profile_id: "r1",
+            status: "approved",
+            profiles: { full_name: "مندوب تجريبي" },
+            created_at: "2026-01-01",
+            subscription_expires_at: "2099-01-01",
+          },
+        ];
+      if (req.path === "/rest/v1/medical_centers")
+        return [{ id: "c1", name: "مركز تجريبي", is_active: true }];
+    },
+  });
+  await open("admin.html");
+  await page.locator("#dashboard").waitFor();
+  // Invoke the same global handlers used by the sidebar and responsive menu.
+  await page.evaluate(() => showSection("representativesSection"));
+  await page
+    .locator("#representativesTable")
+    .getByText("مندوب تجريبي", { exact: true })
+    .waitFor();
+  await page.locator("#representativeSearch").fill("مندوب");
+  await page.evaluate(() => showSection("medicalCentersAdminSection"));
+  await page.waitForFunction(
+    () => document.getElementById("mcTotal").textContent === "1",
+  );
+  await page.evaluate(() => refreshAll());
+  assert.equal(await page.locator("#mcTotal").textContent(), "1");
+});

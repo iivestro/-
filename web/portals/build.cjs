@@ -1,0 +1,169 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const ts = require("typescript");
+const root = path.resolve(__dirname, "../..");
+const options = {
+  strict: true,
+  noUncheckedIndexedAccess: true,
+  target: ts.ScriptTarget.ES2022,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  types: [],
+  skipLibCheck: true,
+  noEmitOnError: true,
+  lib: ["lib.dom.d.ts", "lib.dom.iterable.d.ts", "lib.es2022.d.ts"],
+};
+const groups = fs.readdirSync(root).filter((name) => name.endsWith(".html"));
+const jobs = [];
+for (const page of groups) {
+  const html = fs.readFileSync(path.join(root, page), "utf8");
+  const scripts = [
+    ...html.matchAll(
+      /<script\b[^>]* src="\.\/assets\/js\/((?:pages|admin|patient|medical-center|doctor)\/[^"?]+)"/g,
+    ),
+  ].map((m) => m[1]);
+  if (!scripts.length) continue;
+  const sources = scripts.map((s) =>
+    path.join(__dirname, s.replace(/\.js$/, ".ts")),
+  );
+  jobs.push({
+    html,
+    sources,
+    outputs: scripts.map((s) => path.join(root, "assets/js", s)),
+  });
+}
+for (const [name, dest, page] of [
+  ["bell", "bell.js"],
+  ["inbox", "inbox.js", "notifications.html"],
+  ["nav", "visual/hader-role-nav.js"],
+  ["offers", "visual/portal-offers.js"],
+  ...["booking-read", "booking-write", "service-gateway"].map((name) => [
+    name,
+    "assets/js/api/" + name + ".js",
+  ]),
+  ["push", "push-worker.js"],
+]) {
+  jobs.push({
+    html: page ? fs.readFileSync(path.join(root, page), "utf8") : "",
+    sources: [path.join(__dirname, "browser", name + ".ts")],
+    outputs: [path.join(root, dest)],
+    worker: name === "push",
+  });
+}
+// Every local script loaded by a production page must have a strict compilation job.
+const covered = new Set(jobs.flatMap((job) => job.outputs));
+covered.add(path.join(root, "assets/js/supabase-config.js"));
+for (const file of groups) {
+  const html = fs.readFileSync(path.join(root, file), "utf8");
+  for (const [, attrs, body] of html.matchAll(
+    /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,
+  )) {
+    const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1];
+    if (!src) {
+      if (
+        body.trim() &&
+        !/type=["']application\/(?:ld\+)?json["']/i.test(attrs)
+      )
+        throw new Error("Inline script needs a TypeScript entry in " + file);
+      continue;
+    }
+    const url = new URL(src, "https://portal.invalid/" + file);
+    if (
+      url.origin === "https://portal.invalid" &&
+      !covered.has(path.join(root, url.pathname))
+    )
+      throw new Error("Missing TypeScript entry for " + file + " -> " + src);
+  }
+}
+for (const { html, sources, outputs, worker } of jobs) {
+  const ids = [...html.matchAll(/<([\w-]+)\b[^<>]*?\sid="([^"]+)"/gi)].map(
+    (m) => [m[2], m[1].toLowerCase()],
+  );
+  for (const source of sources) {
+    const code = fs.readFileSync(source, "utf8");
+    for (const m of code.matchAll(
+      /<([a-z0-9]+)\b[^<>]*?\sid="([a-zA-Z][\w-]*)"/gi,
+    ))
+      ids.push([m[2], m[1].toLowerCase()]);
+    for (const m of code.matchAll(
+      /(?:const|let) (\w+)\s*=\s*document\.createElement\("([a-z0-9]+)"\);\s*\1\.id\s*=\s*"([\w-]+)"/g,
+    ))
+      ids.push([m[3], m[2]]);
+  }
+  const virtual = path.join(__dirname, "page-elements.d.ts");
+  const map = Object.entries(Object.fromEntries(ids))
+    .map(
+      ([id, tag]) =>
+        JSON.stringify(id) +
+        ": HTMLElementTagNameMap[" +
+        JSON.stringify(tag) +
+        "];",
+    )
+    .join("\n");
+  const dom =
+    "interface PageElements {\n" +
+    map +
+    "\n}\ninterface Document {getElementById<K extends keyof PageElements>(id: K): PageElements[K]}";
+  const settings = worker
+    ? { ...options, lib: ["lib.webworker.d.ts", "lib.es2022.d.ts"] }
+    : options;
+  const host = ts.createCompilerHost(settings);
+  const original = host.readFile;
+  host.readFile = (file) => (file === virtual ? dom : original(file));
+  const shared = path.join(__dirname, "shared.ts");
+  const program = ts.createProgram(
+    worker
+      ? sources
+      : [
+          shared,
+          ...sources,
+          path.join(__dirname, "browser.d.ts"),
+          ...(outputs[0].includes("/js/api/")
+            ? []
+            : [path.join(__dirname, "gateway-globals.d.ts")]),
+          virtual,
+        ],
+    settings,
+    host,
+  );
+  const issues = ts.getPreEmitDiagnostics(program);
+  if (issues.length) {
+    process.stderr.write(
+      ts.formatDiagnostics(issues, {
+        getCurrentDirectory: () => root,
+        getCanonicalFileName: (s) => s,
+        getNewLine: () => "\n",
+      }),
+    );
+    process.exitCode = 1;
+    continue;
+  }
+  let helpers = "";
+  if (!worker)
+    program.emit(
+      program.getSourceFile(shared),
+      (_file, code) => (helpers = code),
+    );
+  for (const [index, source] of sources.entries()) {
+    const dest = outputs[index];
+    program.emit(program.getSourceFile(source), (_file, code) => {
+      if (
+        index === 0 &&
+        sources.some((file) =>
+          fs.readFileSync(file, "utf8").includes("portalErrorMessage("),
+        )
+      )
+        code = helpers + code;
+      const targets = dest.includes("/assets/js/admin/")
+        ? [dest, path.join(root, "balsam-demo", path.relative(root, dest))]
+        : [dest];
+      for (const dest of targets) {
+        if (process.argv.includes("--write")) fs.writeFileSync(dest, code);
+        else if (fs.readFileSync(dest, "utf8") !== code) {
+          console.error("Rebuild " + dest);
+          process.exitCode = 1;
+        }
+      }
+    });
+  }
+}

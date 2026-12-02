@@ -14,3 +14,17 @@
 لا تُنشر تغييرات البنية مباشرة إلى الإنتاج. تُنفذ على فرع تطوير، وتُراجع، وتُختبر على بيئة التدريب قبل دمجها أو نشرها. لا تُستخدم بيانات المرضى الحقيقية للاختبارات.
 
 توجد شيفرات البوابات المنقولة ضمن `assets/js/`، مع الحفاظ على فصل ملفات التدريب عن الإنتاج.
+
+### تطوير بوابات الويب
+
+مصادر TypeScript للبوابات في `web/portals/`. تُبنى كل بوابة مع ملفاتها بالترتيب الذي تستخدمه صفحة HTML، وتُحفظ مخرجات JavaScript في المسارات التي يحمّلها المتصفح. بعد تعديل المصادر شغّل من جذر المشروع:
+
+```sh
+npm ci --prefix web/portals
+npm run build --prefix web/portals
+npm test --prefix web/portals
+web/portals/node_modules/.bin/playwright-core install --only-shell chromium
+node --test web/portals/browser.test.cjs
+```
+
+تستخدم اختبارات المتصفح جلسات وطلبات محلية محاكية. يُفحص ملف إعداد الاتصال المستقل عن عملية البناء بواسطة `python3 tests/validate_package.py`.

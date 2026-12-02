@@ -1,261 +1,214 @@
-
 "use strict";
-
-const SUPABASE_URL=HADER_SUPABASE_CONFIG.url;
-const SUPABASE_KEY=HADER_SUPABASE_CONFIG.publishableKey;
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-
-const el=id=>document.getElementById(id);
-
-function setMessage(text){
- el("message").textContent=text;
+function portalErrorMessage(reason) {
+    return typeof reason === "object" && reason !== null && "message" in reason
+        ? String(reason.message)
+        : "";
 }
-
-function showTab(tab){
- const isSignup=tab==="signup";
-
- el("signupPanel").classList.toggle("hidden",!isSignup);
- el("loginPanel").classList.toggle("hidden",isSignup);
-
- el("signupTab").classList.toggle("secondary",!isSignup);
- el("loginTab").classList.toggle("secondary",isSignup);
-
- setMessage("");
+"use strict";
+const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
+const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const el = (id) => document.getElementById(id);
+function setMessage(text) {
+    el("message").textContent = text;
 }
-
-function setBusy(buttonId,busy,text){
- const button=el(buttonId);
- button.disabled=busy;
- if(busy){
-  button.dataset.oldText=button.textContent;
-  button.textContent=text;
- }else{
-  button.textContent=button.dataset.oldText||button.textContent;
- }
+function showTab(tab) {
+    const isSignup = tab === "signup";
+    el("signupPanel").classList.toggle("hidden", !isSignup);
+    el("loginPanel").classList.toggle("hidden", isSignup);
+    el("signupTab").classList.toggle("secondary", !isSignup);
+    el("loginTab").classList.toggle("secondary", isSignup);
+    setMessage("");
 }
-
-function validIraqiPhone(phone){
- return /^07[0-9]{9}$/.test(phone);
-}
-
-function escapeHTML(value){
- return String(value??"").replace(/[&<>"']/g,char=>({
-  "&":"&amp;",
-  "<":"&lt;",
-  ">":"&gt;",
-  '"':"&quot;",
-  "'":"&#39;"
- }[char]));
-}
-
-async function signup(){
- const full_name=el("fullName").value.trim().replace(/\s+/g," ");
- const phone=el("phone").value.trim();
- const governorate=el("governorate").value;
- const employer_type=el("employerType").value;
- const employer_name=el("employerName").value.trim();
- const email=el("signupEmail").value.trim();
- const password=el("signupPassword").value;
-
- const words=full_name.split(" ").filter(Boolean);
-
- if(words.length<3){
-  setMessage("يرجى إدخال الاسم الثلاثي كاملاً.");
-  return;
- }
-
- if(!validIraqiPhone(phone)){
-  setMessage("رقم الهاتف يجب أن يتكون من 11 رقماً ويبدأ بـ 07.");
-  return;
- }
-
- if(!governorate||!employer_type||employer_name.length<2){
-  setMessage("أكمل المحافظة ونوع جهة العمل واسمها.");
-  return;
- }
-
- if(!email||!el("signupEmail").checkValidity()){
-  setMessage("أدخل بريداً إلكترونياً صحيحاً.");
-  return;
- }
-
- if(password.length<8){
-  setMessage("كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.");
-  return;
- }
-
- setBusy("signupButton",true,"جارٍ إرسال طلب التسجيل...");
- setMessage("يتم إنشاء الحساب...");
-
- try{
-  const {data,error}=await db.auth.signUp({
-   email,
-   password,
-   options:{
-    emailRedirectTo:"https://iivestro.github.io/-/",
-    data:{
-     account_type:"representative",
-     full_name,
-     phone,
-     governorate,
-     employer_type,
-     employer_name
+function setBusy(buttonId, busy, text = "") {
+    const button = el(buttonId);
+    button.disabled = busy;
+    if (busy) {
+        button.dataset.oldText = button.textContent;
+        button.textContent = text;
     }
-   }
-  });
-
-  if(error)throw error;
-
-  if(data?.session){
-   await checkAccount();
-  }else{
-   setMessage("تم إرسال طلب إنشاء الحساب. إذا طُلب منك تأكيد البريد الإلكتروني، افتح رسالة التأكيد، ثم سجل الدخول. سيبقى الحساب بانتظار موافقة الإدارة.");
-  }
-
- }catch(error){
-  console.error("Representative signup error:",error);
-  setMessage("تعذر إنشاء الحساب: "+(error.message||"حدث خطأ غير متوقع."));
- }finally{
-  setBusy("signupButton",false);
- }
+    else {
+        button.textContent = button.dataset.oldText || button.textContent;
+    }
 }
-
-async function login(){
- const email=el("loginEmail").value.trim();
- const password=el("loginPassword").value;
-
- if(!email||!password){
-  setMessage("أدخل البريد الإلكتروني وكلمة المرور.");
-  return;
- }
-
- setBusy("loginButton",true,"جارٍ تسجيل الدخول...");
-
- try{
-  const {error}=await db.auth.signInWithPassword({email,password});
-  if(error)throw error;
-
-  await checkAccount();
-
- }catch(error){
-  console.error("Representative login error:",error);
-  setMessage("تعذر تسجيل الدخول: "+(error.message||"تحقق من بيانات الدخول."));
- }finally{
-  setBusy("loginButton",false);
- }
+function validIraqiPhone(phone) {
+    return /^07[0-9]{9}$/.test(phone);
 }
-
-async function checkAccount(){
- const {data:{user},error:authError}=await db.auth.getUser();
-
- if(authError||!user){
-  setMessage("تعذر التحقق من جلسة الدخول. حاول مجدداً.");
-  return;
- }
-
- const {data:profile,error:profileError}=await db
-  .from("profiles")
-  .select("id,full_name,role,approval_status")
-  .eq("id",user.id)
-  .maybeSingle();
-
- if(profileError){
-  setMessage("تعذر قراءة بيانات الحساب: "+profileError.message);
-  return;
- }
-
- if(!profile){
-  setMessage("لم يتم العثور على ملف الحساب. يرجى مراجعة الإدارة.");
-  return;
- }
-
- if(profile.role!=="representative"){
-  await db.auth.signOut();
-  setMessage("هذا الحساب ليس حساب مندوب. استخدم بوابة الحساب المناسبة.");
-  return;
- }
-
- const {data:rep,error:repError}=await db
-  .from("rep_accounts")
-  .select("status,employer_type,employer_name")
-  .eq("profile_id",user.id)
-  .maybeSingle();
-
- if(repError){
-  setMessage("تعذر التحقق من بيانات المندوب: "+repError.message);
-  return;
- }
-
- if(!rep){
-  showStatus(
-   "تعذر العثور على بيانات جهة العمل المرتبطة بحسابك. يرجى التواصل مع الإدارة.",
-   "rejected"
-  );
-  return;
- }
-
- if(profile.approval_status==="rejected"||rep.status==="rejected"){
-  showStatus(
-   "تم رفض طلب إنشاء الحساب. يرجى التواصل مع إدارة حاضر لمعرفة التفاصيل.",
-   "rejected"
-  );
-  return;
- }
-
- if(profile.approval_status!=="approved"||rep.status!=="approved"){
-  showStatus(
-   "مرحباً "+(profile.full_name||"بك")+
-   "، طلبك قيد مراجعة الإدارة. ستتمكن من استخدام خدمات المندوبين بعد اعتماد الحساب.",
-   "pending"
-  );
-  return;
- }
-
- if(rep.status==="suspended"){
-  showStatus(
-   "حسابك موقوف حالياً من الإدارة. يرجى التواصل مع الإدارة.",
-   "rejected"
-  );
-  return;
- }
-
- showStatus(
-  "تم اعتماد حسابك بنجاح. سيتم فتح لوحة المندوب عند اكتمال تجهيزها.",
-  "approved"
- );
-
- setTimeout(()=>{
-  window.location.href="representative.html";
- },1800);
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+    })[char] ?? char);
 }
-
-function showStatus(message,status){
- el("authCard").classList.add("hidden");
- el("accountStatus").classList.remove("hidden");
-
- const box=document.createElement("div");
- box.className="status-box";
- if(["pending","approved","rejected","suspended"].includes(status))box.classList.add(status);
- box.textContent=String(message??"");
- el("statusContent").replaceChildren(box);
+async function signup() {
+    const full_name = el("fullName").value.trim().replace(/\s+/g, " ");
+    const phone = el("phone").value.trim();
+    const governorate = el("governorate").value;
+    const employer_type = el("employerType").value;
+    const employer_name = el("employerName").value.trim();
+    const email = el("signupEmail").value.trim();
+    const password = el("signupPassword").value;
+    const words = full_name.split(" ").filter(Boolean);
+    if (words.length < 3) {
+        setMessage("يرجى إدخال الاسم الثلاثي كاملاً.");
+        return;
+    }
+    if (!validIraqiPhone(phone)) {
+        setMessage("رقم الهاتف يجب أن يتكون من 11 رقماً ويبدأ بـ 07.");
+        return;
+    }
+    if (!governorate || !employer_type || employer_name.length < 2) {
+        setMessage("أكمل المحافظة ونوع جهة العمل واسمها.");
+        return;
+    }
+    if (!email || !el("signupEmail").checkValidity()) {
+        setMessage("أدخل بريداً إلكترونياً صحيحاً.");
+        return;
+    }
+    if (password.length < 8) {
+        setMessage("كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.");
+        return;
+    }
+    setBusy("signupButton", true, "جارٍ إرسال طلب التسجيل...");
+    setMessage("يتم إنشاء الحساب...");
+    try {
+        const { data, error } = await db.auth.signUp({
+            email,
+            password,
+            options: {
+                emailRedirectTo: "https://iivestro.github.io/-/",
+                data: {
+                    account_type: "representative",
+                    full_name,
+                    phone,
+                    governorate,
+                    employer_type,
+                    employer_name,
+                },
+            },
+        });
+        if (error)
+            throw error;
+        if (data?.session) {
+            await checkAccount();
+        }
+        else {
+            setMessage("تم إرسال طلب إنشاء الحساب. إذا طُلب منك تأكيد البريد الإلكتروني، افتح رسالة التأكيد، ثم سجل الدخول. سيبقى الحساب بانتظار موافقة الإدارة.");
+        }
+    }
+    catch (error) {
+        console.error("Representative signup error:", error);
+        setMessage("تعذر إنشاء الحساب: " +
+            (portalErrorMessage(error) || "حدث خطأ غير متوقع."));
+    }
+    finally {
+        setBusy("signupButton", false);
+    }
 }
-
-async function logout(){
- await db.auth.signOut();
- window.location.reload();
+async function login() {
+    const email = el("loginEmail").value.trim();
+    const password = el("loginPassword").value;
+    if (!email || !password) {
+        setMessage("أدخل البريد الإلكتروني وكلمة المرور.");
+        return;
+    }
+    setBusy("loginButton", true, "جارٍ تسجيل الدخول...");
+    try {
+        const { error } = await db.auth.signInWithPassword({ email, password });
+        if (error)
+            throw error;
+        await checkAccount();
+    }
+    catch (error) {
+        console.error("Representative login error:", error);
+        setMessage("تعذر تسجيل الدخول: " +
+            (portalErrorMessage(error) || "تحقق من بيانات الدخول."));
+    }
+    finally {
+        setBusy("loginButton", false);
+    }
 }
-
-async function initialize(){
- const {data:{session},error}=await db.auth.getSession();
-
- if(error){
-  setMessage("تعذر التحقق من جلسة الدخول.");
-  return;
- }
-
- if(session){
-  await checkAccount();
- }
+async function checkAccount() {
+    const { data: { user }, error: authError, } = await db.auth.getUser();
+    if (authError || !user) {
+        setMessage("تعذر التحقق من جلسة الدخول. حاول مجدداً.");
+        return;
+    }
+    const { data: profile, error: profileError } = await db
+        .from("profiles")
+        .select("id,full_name,role,approval_status")
+        .eq("id", user.id)
+        .maybeSingle();
+    if (profileError) {
+        setMessage("تعذر قراءة بيانات الحساب: " + profileError.message);
+        return;
+    }
+    if (!profile) {
+        setMessage("لم يتم العثور على ملف الحساب. يرجى مراجعة الإدارة.");
+        return;
+    }
+    if (profile.role !== "representative") {
+        await db.auth.signOut();
+        setMessage("هذا الحساب ليس حساب مندوب. استخدم بوابة الحساب المناسبة.");
+        return;
+    }
+    const { data: rep, error: repError } = await db
+        .from("rep_accounts")
+        .select("status,employer_type,employer_name")
+        .eq("profile_id", user.id)
+        .maybeSingle();
+    if (repError) {
+        setMessage("تعذر التحقق من بيانات المندوب: " + repError.message);
+        return;
+    }
+    if (!rep) {
+        showStatus("تعذر العثور على بيانات جهة العمل المرتبطة بحسابك. يرجى التواصل مع الإدارة.", "rejected");
+        return;
+    }
+    if (profile.approval_status === "rejected" || rep.status === "rejected") {
+        showStatus("تم رفض طلب إنشاء الحساب. يرجى التواصل مع إدارة حاضر لمعرفة التفاصيل.", "rejected");
+        return;
+    }
+    if (profile.approval_status !== "approved" || rep.status !== "approved") {
+        showStatus("مرحباً " +
+            (profile.full_name || "بك") +
+            "، طلبك قيد مراجعة الإدارة. ستتمكن من استخدام خدمات المندوبين بعد اعتماد الحساب.", "pending");
+        return;
+    }
+    if (rep.status === "suspended") {
+        showStatus("حسابك موقوف حالياً من الإدارة. يرجى التواصل مع الإدارة.", "rejected");
+        return;
+    }
+    showStatus("تم اعتماد حسابك بنجاح. سيتم فتح لوحة المندوب عند اكتمال تجهيزها.", "approved");
+    setTimeout(() => {
+        window.location.href = "representative.html";
+    }, 1800);
 }
-
+function showStatus(message, status) {
+    el("authCard").classList.add("hidden");
+    el("accountStatus").classList.remove("hidden");
+    const box = document.createElement("div");
+    box.className = "status-box";
+    if (["pending", "approved", "rejected", "suspended"].includes(status))
+        box.classList.add(status);
+    box.textContent = String(message ?? "");
+    el("statusContent").replaceChildren(box);
+}
+async function logout() {
+    await db.auth.signOut();
+    window.location.reload();
+}
+async function initialize() {
+    const { data: { session }, error, } = await db.auth.getSession();
+    if (error) {
+        setMessage("تعذر التحقق من جلسة الدخول.");
+        return;
+    }
+    if (session) {
+        await checkAccount();
+    }
+}
 initialize();
