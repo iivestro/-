@@ -7,7 +7,9 @@ function portalErrorMessage(reason) {
 "use strict";
 const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const nativeRep = HADER_SUPABASE_CONFIG.nativeRepresentative === true
+    ? new HaderNativeTransport(location.origin) : undefined;
+const db = nativeRep ? undefined : window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentUser = null;
 let currentRep = null;
 let doctorMap = {};
@@ -27,6 +29,8 @@ function showRepresentativeNotification(item) {
     box.classList.add("visible");
 }
 async function loadLatestRepresentativeNotification() {
+    if (!db)
+        return;
     if (!currentUser)
         return;
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -46,6 +50,8 @@ async function loadLatestRepresentativeNotification() {
         showRepresentativeNotification(data[0]);
 }
 function subscribeToRepresentativeUpdates() {
+    if (!db)
+        return;
     if (!currentUser)
         return;
     repRealtimeChannel = db
@@ -132,7 +138,130 @@ function formatDate(date) {
 function formatTime(time) {
     return time ? String(time).slice(0, 5) : "";
 }
+let nativeOwner = "";
+let nativeRefreshBusy = false;
+async function nativeRepIdentity() {
+    if (!nativeRep)
+        throw Error("Native session unavailable");
+    const session = await nativeRep.request("/v2/session");
+    if (session.role !== "representative" || session.account?.representative?.status !== "approved" ||
+        (nativeOwner && session.account.id !== nativeOwner))
+        throw Error("يرجى تسجيل الدخول بحساب مندوب معتمد.");
+    return session.account;
+}
+async function nativeRepList(path) {
+    if (!nativeRep)
+        throw Error("Native session unavailable");
+    const result = [];
+    let next = path;
+    const seen = new Set();
+    while (next) {
+        if (seen.has(next) || seen.size >= 20)
+            throw Error("Pagination limit");
+        seen.add(next);
+        const page = await nativeRep.request(next);
+        result.push(...page.results);
+        next = page.next;
+    }
+    return result;
+}
+async function nativeRepRefresh() {
+    if (nativeRefreshBusy || !nativeOwner || !nativeRep)
+        return;
+    nativeRefreshBusy = true;
+    try {
+        await nativeRepIdentity();
+        const [slots, visits, notices] = await Promise.all([
+            nativeRepList("/v2/representatives/slots"),
+            nativeRepList("/v2/representatives/visits"),
+            nativeRepList("/v2/notifications")
+        ]);
+        await nativeRepIdentity();
+        const list = el("doctorsList");
+        list.replaceChildren();
+        el("availableCount").textContent = String(slots.length);
+        for (const slot of slots) {
+            const card = document.createElement("article");
+            card.className = "doctor-card";
+            card.innerHTML = `<h3>${escapeHTML(slot.doctor_name)}</h3><p>${escapeHTML(slot.specialty || "اختصاص غير محدد")}</p><p>${escapeHTML(slot.qualification || "")}</p><div class="badge">مواعيد استقبال المندوبين</div><div class="slot"><div class="slot-top"><strong>استقبال اليوم</strong><span class="badge">متاح</span></div><p>من ${escapeHTML(formatTime(slot.starts))} إلى ${escapeHTML(formatTime(slot.ends))}</p><label>ملاحظة للطبيب (اختياري)</label><textarea maxlength="500" placeholder="اكتب سبب الزيارة أو الملاحظة..."></textarea><button type="button" class="book-button">حجز موعد الزيارة</button></div>`;
+            const button = card.querySelector("button");
+            button.onclick = async () => {
+                if (button.disabled || !confirm("هل تريد إرسال طلب حجز هذا الموعد؟"))
+                    return;
+                button.disabled = true;
+                try {
+                    await nativeRepIdentity();
+                    await nativeRep.request("/v2/representatives/visits", "POST", { slot: slot.id, notes: card.querySelector("textarea").value.trim() });
+                    await nativeRepRefresh();
+                    showSection("bookings");
+                    message("تم إرسال طلب الزيارة بنجاح.");
+                }
+                catch {
+                    message("تعذر الحجز. تحقق من الموعد وحجوزات اليوم قبل إعادة المحاولة.");
+                }
+                finally {
+                    button.disabled = false;
+                }
+            };
+            list.append(card);
+        }
+        if (!slots.length)
+            list.textContent = "لا توجد مواعيد متاحة حالياً.";
+        const bookings = el("bookingsList");
+        bookings.replaceChildren();
+        el("bookingCount").textContent = String(visits.length);
+        el("completedCount").textContent = String(visits.filter(v => v.status === "completed").length);
+        for (const visit of visits) {
+            const row = document.createElement("div");
+            row.className = "slot";
+            row.innerHTML = `<div class="slot-top"><strong>${escapeHTML(visit.doctor_name)}</strong><span class="badge ${statusClass(visit.status)}">${escapeHTML(statusText(visit.status))}</span></div><p>التاريخ: ${escapeHTML(formatDate(visit.day))}</p><p>وقت الدخول: ${escapeHTML(visit.entry_time ? formatTime(visit.entry_time) : "بانتظار تحديد الطبيب (" + formatTime(visit.starts) + " - " + formatTime(visit.ends) + ")")}</p><p>ملاحظتك: ${escapeHTML(visit.notes || "لا توجد ملاحظات")}</p>`;
+            bookings.append(row);
+        }
+        if (!visits.length)
+            bookings.textContent = "لا توجد حجوزات حتى الآن.";
+        const notice = notices.find(n => n.title === "موعد زيارة المندوب" && Date.parse(n.created_at) >= Date.now() - 7 * 86400000);
+        if (notice)
+            showRepresentativeNotification({ title: notice.title, message: notice.body });
+        else
+            el("repAppointmentNotice").hidden = true;
+        message("تم تحديث البيانات.");
+    }
+    catch (error) {
+        el("doctorsList").replaceChildren();
+        el("bookingsList").replaceChildren();
+        el("repAppointmentNotice").hidden = true;
+        message("تعذر تحديث البيانات أو انتهت صلاحية الحساب.");
+    }
+    finally {
+        nativeRefreshBusy = false;
+    }
+}
+async function initializeNativeRepresentative() {
+    try {
+        const account = await nativeRepIdentity();
+        nativeOwner = account.id;
+        el("welcomeName").textContent = account.full_name || "مندوبنا";
+        el("repName").textContent = account.full_name || "—";
+        el("repEmployer").textContent = account.representative?.employer_name || "—";
+        el("repType").textContent = account.representative?.employer_type === "scientific_office" ? "مكتب علمي" : "شركة";
+        el("repGovernorate").textContent = account.governorate || "—";
+        el("repStatus").textContent = "حساب معتمد";
+        el("loading").classList.add("hidden");
+        el("blocked").classList.add("hidden");
+        el("app").classList.remove("hidden");
+        await nativeRepRefresh();
+        refreshTimer = setInterval(() => { if (!document.hidden)
+            void nativeRepRefresh(); }, 30000);
+    }
+    catch (error) {
+        showBlocked(portalErrorMessage(error) || "يرجى تسجيل الدخول بحساب مندوب معتمد.");
+    }
+}
 async function initialize() {
+    if (nativeRep)
+        return initializeNativeRepresentative();
+    if (!db)
+        return;
     try {
         // The protected profile query below validates this cached session through RLS.
         const { data: { session }, error, } = await db.auth.getSession();
@@ -204,6 +333,8 @@ async function initialize() {
     }
 }
 async function loadDoctorsAndSlots() {
+    if (!db)
+        return;
     const list = el("doctorsList");
     list.innerHTML = '<div class="empty">جارٍ تحميل المواعيد...</div>';
     const today = new Intl.DateTimeFormat("en-CA", {
@@ -317,6 +448,8 @@ async function loadDoctorsAndSlots() {
     });
 }
 async function bookSlot(slotId, notes) {
+    if (!db)
+        return;
     if (!confirm("هل تريد إرسال طلب حجز هذا الموعد؟"))
         return;
     message("جارٍ إرسال طلب الحجز...");
@@ -342,6 +475,8 @@ async function bookSlot(slotId, notes) {
     }
 }
 async function loadBookings() {
+    if (!db)
+        return;
     if (loadingBookings || !currentUser)
         return;
     loadingBookings = true;
@@ -389,6 +524,8 @@ async function loadBookings() {
     }
 }
 async function refreshAll() {
+    if (nativeRep)
+        return nativeRepRefresh();
     if (!currentUser)
         return;
     try {
@@ -408,9 +545,18 @@ async function refreshAll() {
 async function logout() {
     if (refreshTimer)
         clearInterval(refreshTimer);
-    if (repRealtimeChannel)
-        await db.removeChannel(repRealtimeChannel);
-    await db.auth.signOut();
+    if (nativeRep) {
+        nativeOwner = "";
+        el("doctorsList").replaceChildren();
+        el("bookingsList").replaceChildren();
+        await nativeRep.request("/v2/session");
+        await nativeRep.request("/v2/session", "DELETE");
+    }
+    else if (db) {
+        if (repRealtimeChannel)
+            await db.removeChannel(repRealtimeChannel);
+        await db.auth.signOut();
+    }
     window.location.href = "representatives.html";
 }
 initialize();
