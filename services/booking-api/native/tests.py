@@ -152,3 +152,40 @@ class CareIntegrationTests(TestCase):
         url = "support/" + str(ticket.json()["id"])
         self.assertEqual(self.call(self.admin, "patch", url, {"body": "reply"}).status_code, 204)
         self.assertEqual(self.call(self.patient, "get", "support").json()["results"][0]["reply"], "reply")
+
+    def test_invitation_verification_subscription_and_notifications(self):
+        from django.core import mail
+        invitation = {"email": "doctor@example.invalid", "role": "doctor", "full_name": "Fixture Doctor",
+                      "governorate": "Najaf", "daily_limit": 5}
+        with self.captureOnCommitCallbacks(execute=True):
+            issued = self.call(self.admin, "post", "admin/invitations", invitation)
+        self.assertEqual(issued.status_code, 201)
+        doctor = Account.objects.get(pk=issued.json()["id"])
+        self.assertFalse(doctor.is_active)
+        self.assertEqual(mail.outbox[-1].to, [invitation["email"]])
+        activation = {"account_id": str(doctor.pk), "token": mail.outbox[-1].body.split()[-1].rstrip("."),
+                      "password": "Strong-staging-passphrase-218"}
+        self.assertEqual(self.client.post("/v2/activate", activation, "application/json").status_code, 204)
+        self.assertEqual(self.client.post("/v2/activate", activation, "application/json").status_code, 400)
+        dates = {"starts": "2000-01-01", "ends": "2001-01-01"}
+        self.assertEqual(self.call(self.admin, "put", "admin/subscriptions/" + str(doctor.pk), dates).status_code, 204)
+        doctor.refresh_from_db()
+        self.assertEqual(self.call(doctor, "get", "bookings").status_code, 403)
+        self.call(self.admin, "post", "offers", {"body": "new offer", "audience": "center"})
+        self.assertEqual(self.call(self.patient, "get", "notifications").json()["results"][0]["body"], "new offer")
+
+    def test_queue_and_patient_notice(self):
+        from django.utils.timezone import localdate
+        from .models import Appointment, Clinic
+        doctor = Account.objects.create_user("queue-doctor", role="doctor")
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=3)
+        booking = Appointment.objects.create(patient=self.patient, clinic=clinic,
+                    requested_date=localdate(), status="confirmed")
+        url = "queue/checkin/" + str(booking.pk)
+        issued = self.call(doctor, "post", url)
+        self.assertEqual(issued.status_code, 201)
+        self.assertEqual(self.call(doctor, "post", url).status_code, 409)
+        self.assertEqual(self.call(self.patient, "get", "queue").json()["results"][0]["number"], 1)
+        self.assertEqual(self.call(doctor, "patch", "queue/" + str(issued.json()["id"]),
+                                  {"status": "called"}).status_code, 204)
+        self.assertEqual(self.call(self.patient, "get", "notifications").json()["results"][0]["body"], "حان دورك")

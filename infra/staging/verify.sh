@@ -27,11 +27,10 @@ docker compose exec -T -e DJANGO_SETTINGS_MODULE=booking.settings api python man
 docker compose exec -T db psql -U hader -d hader_stage < capacity.sql
 # Seed an actual object and row, restore into an empty database AND a separate bucket.
 docker compose exec -T api python manage.py shell < recovery_fixture.py
-docker compose exec -T db pg_dump -U hader -Fc hader_stage > "$scratch/database.dump"
-docker compose exec -T api python -m native.archive backup /tmp/records.tar
-docker compose cp api:/tmp/records.tar "$scratch/records.tar"
-(cd "$scratch" && sha256sum database.dump records.tar > SHA256SUMS && sha256sum --check SHA256SUMS)
+snapshot=$(BACKUP_DIRECTORY="$scratch/backups" bash backup.sh)
+(cd "$snapshot" && sha256sum --check SHA256SUMS)
+docker compose exec -T api sh -c 'cat > /tmp/restore.tar' < "$snapshot/records.tar"
 docker compose exec -T db createdb -U hader hader_restore
-docker compose exec -T db pg_restore -U hader --exit-on-error --single-transaction -d hader_restore < "$scratch/database.dump"
-docker compose exec -T -e RESTORE_BUCKET=hader-stage-restore-ci api python -m native.archive restore /tmp/records.tar
+docker compose exec -T db pg_restore -U hader --exit-on-error --single-transaction -d hader_restore < "$snapshot/database.dump"
+docker compose exec -T -e RESTORE_BUCKET=hader-stage-restore-ci api python -m native.archive restore /tmp/restore.tar
 docker compose exec -T -e PGDATABASE=hader_restore -e S3_BUCKET=hader-stage-restore-ci -e VERIFY_RESTORE=1 api python manage.py shell < recovery_fixture.py

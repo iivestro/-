@@ -29,3 +29,15 @@ urlpatterns += [
     path("v2/support", care.Tickets.as_view(http_method_names=["get", "post"])),
     path("v2/support/<int:pk>", care.Tickets.as_view(http_method_names=["patch"])),
 ]
+
+from . import operations
+
+urlpatterns += [
+    path("v2/admin/invitations", operations.Invite.as_view()),
+    path("v2/activate", operations.Activate.as_view()),
+    path("v2/admin/subscriptions/<uuid:pk>", operations.Subscriptions.as_view()),
+    path("v2/notifications", operations.Inbox.as_view()),
+    path("v2/queue", operations.Queue.as_view(http_method_names=["get"])),
+    path("v2/queue/checkin/<uuid:pk>", operations.Queue.as_view(http_method_names=["post"])),
+    path("v2/queue/<int:pk>", operations.Queue.as_view(http_method_names=["patch"])),
+]

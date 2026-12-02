@@ -7,7 +7,7 @@ from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD
-from .models import ChatMessage, EmergencyChat, HomeProvider, HomeRequest, Offer, RepSlot, RepVisit, Ticket
+from .models import ChatMessage, EmergencyChat, HomeProvider, HomeRequest, Notice, Offer, RepSlot, RepVisit, Ticket
 
 
 def require(request, *roles):
@@ -234,9 +234,11 @@ class Offers(APIView):
             rows = rows.filter(audience=request.query_params["audience"])
         return listing(request, rows, "id", "body", "audience", "created_at")
 
+    @transaction.atomic
     def post(self, request):
         require(request, "admin")
         row = Offer.objects.create(**read(OfferForm, request))
+        Notice.objects.create(audience="patient", body=row.body)
         return Response({"id": row.pk}, 201)
 
 

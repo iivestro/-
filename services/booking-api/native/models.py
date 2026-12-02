@@ -117,3 +117,35 @@ class Ticket(models.Model):
     subject = models.CharField(max_length=120)
     body = models.TextField()
     reply = models.TextField(blank=True)
+
+
+class Membership(models.Model):
+    account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
+    starts = models.DateField()
+    ends = models.DateField()
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(ends__gte=models.F("starts")),
+                                              name="native_membership_dates")]
+
+
+class Notice(models.Model):
+    recipient = models.ForeignKey(Account, null=True, on_delete=models.CASCADE)
+    audience = models.CharField(max_length=16, default="")
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["recipient", "-id"]), models.Index(fields=["audience", "-id"])]
+
+
+class QueueEntry(models.Model):
+    appointment = models.OneToOneField(Appointment, on_delete=models.PROTECT)
+    clinic = models.ForeignKey(Clinic, on_delete=models.PROTECT)
+    day = models.DateField()
+    number = models.PositiveIntegerField()
+    status = models.CharField(max_length=16, default="waiting")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["clinic", "day", "number"], name="native_queue_number")]
+        indexes = [models.Index(fields=["clinic", "day", "status", "number"])]
