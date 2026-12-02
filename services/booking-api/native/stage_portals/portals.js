@@ -2,7 +2,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const role = document.body.dataset.role;
-  let token = "";
+  const transport = new HaderNativeTransport(location.origin);
   let catalog = new Map();
   const tz = "Asia/Baghdad";
   const states = {pending:"قيد المراجعة", confirmed:"مؤكد", rejected:"مرفوض", completed:"مكتمل", cancelled:"ملغى",
@@ -16,21 +16,8 @@
   const say = (text) => { $("message").textContent = text; };
   const text = (tag, value) => Object.assign(document.createElement(tag), {textContent:value});
   const formValues = (form) => Object.fromEntries(new FormData(form));
-  class ResponseError extends Error {
-    constructor(status) { super("HTTP " + status); this.status = status; }
-  }
-  async function api(path, method="GET", data) {
-    const url = new URL(path, location.origin);
-    if (url.origin !== location.origin || !url.pathname.startsWith("/v2/")) throw new Error("Invalid API route");
-    const headers = {"Accept":"application/json"};
-    if (method !== "GET") headers["X-CSRFToken"] = token;
-    if (data !== undefined) headers["Content-Type"]="application/json";
-    const r = await fetch(url, {method, headers, credentials:"same-origin", cache:"no-store", redirect:"error",
-                                  body:data === undefined ? undefined : JSON.stringify(data)});
-    if (!r.ok) throw new ResponseError(r.status);
-    const body = await r.text();
-    return body ? JSON.parse(body) : null;
-  }
+  const ResponseError = HaderNativeHttpError;
+  const api = (path, method, data) => transport.request(path, method, data);
   async function list(path) {
     const rows = [];
     const seen = new Set();
@@ -126,7 +113,6 @@
     },"لا يوجد دور مسجّل اليوم.");
   }
   async function view(session) {
-    token=session.csrfToken;
     const ok=session.role===role;
     $("auth").hidden=ok;
     $("workspace").hidden=!ok;
