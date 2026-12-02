@@ -1,6 +1,4 @@
 "use strict";
-// Django v2 transport: same HTTPS origin, cookie session, no Supabase fallback.
-// This is deliberately independent of the legacy v1 JWT gateway.
 class HaderNativeHttpError extends Error {
     status;
     constructor(status) {
