@@ -1,0 +1,38 @@
+"""Independent deployment. Only native.urls is mounted in this process."""
+import os
+from booking.settings import *  # noqa: F403
+
+ROOT_URLCONF = "native.urls"
+INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
+                  "rest_framework", "native"]
+MIDDLEWARE += ["django.contrib.sessions.middleware.SessionMiddleware",
+               "django.middleware.csrf.CsrfViewMiddleware",
+               "django.contrib.auth.middleware.AuthenticationMiddleware"]
+AUTH_USER_MODEL = "native.Account"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql",
+    "NAME": os.environ["PGDATABASE"], "USER": os.environ["PGUSER"],
+    "PASSWORD": os.environ["PGPASSWORD"], "HOST": os.environ["PGHOST"],
+    "PORT": os.getenv("PGPORT", "5432"), "CONN_MAX_AGE": 30, "CONN_HEALTH_CHECKS": True}}
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache",
+                     "LOCATION": os.environ["REDIS_URL"]}}
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_THROTTLE_RATES": {"anon": "12/min", "user": "240/min"},
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle",
+                                 "rest_framework.throttling.UserRateThrottle"],
+    "NUM_PROXIES": 1,
+}
+SESSION_COOKIE_NAME = "hader_native_session"
+SESSION_COOKIE_SAMESITE = "Strict"
+CSRF_COOKIE_SAMESITE = "Strict"
+AUTH_PASSWORD_VALIDATORS = [{"NAME": "django.contrib.auth.password_validation." + name}
+    for name in ("MinimumLengthValidator", "CommonPasswordValidator", "NumericPasswordValidator",
+                 "UserAttributeSimilarityValidator")]
+S3_BUCKET = os.environ["S3_BUCKET"]
+S3_ENDPOINT = os.environ.get("S3_ENDPOINT")
+# API has no published port. The staging proxy overwrites this header.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
