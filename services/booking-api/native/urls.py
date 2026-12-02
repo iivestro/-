@@ -64,3 +64,10 @@ urlpatterns = [
     path("v2/queue/checkin/<uuid:pk>", operations.Queue.as_view(http_method_names=["post"])),
     path("v2/queue/<int:pk>", operations.Queue.as_view(http_method_names=["patch"])),
 ]
+
+
+from django.conf import settings
+
+if settings.HADER_STAGE_PORTALS:
+    from .stage_views import portal
+    urlpatterns += [path("stage/<str:name>", portal)]

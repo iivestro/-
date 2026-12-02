@@ -55,3 +55,5 @@ EXPO_ACCESS_TOKEN = os.environ.get("EXPO_ACCESS_TOKEN", "")
 AUTHENTICATION_BACKENDS = ["native.authentication.PortalBackend"]
 from django.conf.global_settings import PASSWORD_HASHERS as DJANGO_HASHERS
 PASSWORD_HASHERS = [*DJANGO_HASHERS, "native.authentication.LegacyBCrypt"]
+
+HADER_STAGE_PORTALS = os.environ.get("HADER_STAGE_PORTALS") == "1"
