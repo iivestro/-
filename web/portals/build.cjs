@@ -45,8 +45,12 @@ for (const [name, dest, page] of [
 ]) {
   jobs.push({
     html: page ? fs.readFileSync(path.join(root, page), "utf8") : "",
-    sources: [path.join(__dirname, "browser", name + ".ts")],
-    outputs: [path.join(root, dest)],
+    sources: name === "inbox"
+      ? [path.join(root, "src/shared/api/native-session.ts"), path.join(__dirname, "browser", name + ".ts")]
+      : [path.join(__dirname, "browser", name + ".ts")],
+    outputs: name === "inbox"
+      ? [path.join(root, "assets/js/api/native-session.js"), path.join(root, dest)]
+      : [path.join(root, dest)],
     worker: name === "push",
   });
 }
