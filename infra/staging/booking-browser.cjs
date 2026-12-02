@@ -102,6 +102,11 @@ async function main() {
     const inbox = await patients[0].context().newPage();
     const errors = [];
     inbox.on("pageerror", error => errors.push(error.message));
+    inbox.on("response", r => {
+      const url = new URL(r.url());
+      if (url.pathname.startsWith("/v2/") && r.status() >= 400)
+        console.error("Original page API failure:", r.request().method(), url.pathname, r.status());
+    });
     await inbox.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
@@ -121,7 +126,11 @@ async function main() {
     await notice.getByRole("button",{name:"تحديد كمقروء"}).click();
     assert.equal((await updated).status(),204);
     await notice.getByRole("button",{name:"تحديد كمقروء"}).waitFor({state:"detached"});
+    // Let the previous refresh complete and avoid a shared reverse-proxy login burst.
+    await inbox.waitForTimeout(1500);
+    const reloaded = inbox.waitForResponse(r=>r.request().method()==="GET" && new URL(r.url()).pathname==="/v2/notifications");
     await inbox.reload();
+    assert.equal((await reloaded).status(),200);
     await notice.getByText("حان دورك",{exact:true}).waitFor();
     assert.equal(await notice.getByRole("button",{name:"تحديد كمقروء"}).count(),0);
     assert.deepEqual(errors,[]);
