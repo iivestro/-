@@ -1,3 +1,4 @@
+from .push import enqueue
 from datetime import datetime
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -48,7 +49,7 @@ class SlotForm(serializers.Serializer):
 class Slots(APIView):
     def get(self, request):
         require(request, "doctor", "representative")
-        rows = RepSlot.objects.filter(day=datetime.now(BAGHDAD).date(), doctor__is_active=True)
+        rows = RepSlot.objects.filter(is_open=True, day=datetime.now(BAGHDAD).date(), doctor__is_active=True)
         if request.user.role == "doctor":
             rows = rows.filter(doctor=request.user)
         return listing(request, rows, "id", "doctor_id", "day", "starts", "ends", "capacity")
@@ -82,7 +83,7 @@ class Visits(APIView):
     def post(self, request):
         require(request, "representative")
         data = read(VisitForm, request)
-        slot = one(RepSlot.objects.select_for_update(of=("self",)), pk=data["slot"],
+        slot = one(RepSlot.objects.select_for_update(of=("self",)), pk=data["slot"], is_open=True,
                    day=datetime.now(BAGHDAD).date(), doctor__is_active=True)
         if slot.repvisit_set.exclude(status="rejected").count() >= slot.capacity:
             return Response({"detail": "Slot full."}, 409)
@@ -121,14 +122,22 @@ class Providers(APIView):
 
 class HomeForm(serializers.Serializer):
     provider = serializers.UUIDField()
-    description = serializers.CharField(max_length=2000)
-    latitude = serializers.DecimalField(9, 6, min_value=-90, max_value=90)
-    longitude = serializers.DecimalField(9, 6, min_value=-180, max_value=180)
+    contact_phone = serializers.CharField(max_length=32, required=False)
+    address = serializers.CharField(max_length=500, required=False)
+    description = serializers.CharField(max_length=4000)
+    latitude = serializers.DecimalField(9, 6, min_value=-90, max_value=90, required=False)
+    longitude = serializers.DecimalField(9, 6, min_value=-180, max_value=180, required=False)
+
+    def validate(self, data):
+        if ("latitude" in data) != ("longitude" in data) or ("latitude" not in data and not data.get("address")):
+            raise ValidationError("A location or address is required.")
+        return data
 
 
 class ProgressForm(serializers.Serializer):
-    status = serializers.ChoiceField(choices=["accepted", "rejected", "completed"])
+    status = serializers.ChoiceField(choices=["accepted", "rejected", "quoted", "en_route", "arrived", "completed", "results_ready"])
     arrival = serializers.DateTimeField(required=False)
+    quoted_price = serializers.IntegerField(min_value=0, required=False)
     result = serializers.CharField(max_length=8000, required=False)
 
 
@@ -137,7 +146,7 @@ class Home(APIView):
         require(request, "patient", "home_service_provider")
         criteria = {"patient": request.user} if request.user.role == "patient" else {"provider_id": request.user.pk}
         return listing(request, HomeRequest.objects.filter(**criteria), "id", "patient_id", "provider_id",
-                       "description", "latitude", "longitude", "status", "arrival", "result")
+                       "description", "latitude", "longitude", "status", "arrival", "result", "quoted_price", "contact_phone", "address")
 
     def post(self, request):
         require(request, "patient")
@@ -153,18 +162,26 @@ class Home(APIView):
         data = read(ProgressForm, request)
         row = one(HomeRequest.objects.select_for_update(), pk=pk, provider_id=request.user.pk)
         next_state = data["status"]
-        if next_state not in {"pending": ["accepted", "rejected"], "accepted": ["completed"]}.get(row.status, []):
+        if next_state not in {"pending": ["accepted", "rejected", "quoted"], "accepted": ["completed"],
+                              "confirmed": ["en_route"], "en_route": ["arrived"], "arrived": ["completed"],
+                              "completed": ["results_ready"]}.get(row.status, []):
             return Response(status=409)
-        if next_state == "accepted":
+        if next_state == "quoted":
+            if "quoted_price" not in data:
+                raise ValidationError("Quote required.")
+            row.quoted_price = data["quoted_price"]
+        if next_state in ("accepted", "quoted"):
             if not data.get("arrival"):
                 raise ValidationError("Arrival time required.")
             row.arrival = data["arrival"]
-        if next_state == "completed" and row.provider.kind == "lab":
-            if not data.get("result"):
+        if next_state == "results_ready" and row.provider.kind != "lab":
+            raise ValidationError("Lab provider required.")
+        if next_state == "results_ready" or (next_state == "completed" and row.status == "accepted" and row.provider.kind == "lab"):
+            if not data.get("result") and not row.homedocument_set.filter(kind="result").exists():
                 raise ValidationError("Lab result required.")
-            row.result = data["result"]
+            row.result = data.get("result", "")
         row.status = next_state
-        row.save(update_fields=["status", "arrival", "result"])
+        row.save(update_fields=["status", "arrival", "result", "quoted_price"])
         return Response(status=204)
 
 
@@ -173,7 +190,7 @@ class Chats(APIView):
         require(request, "patient", "emergency_doctor")
         rows = EmergencyChat.objects.filter(patient=request.user) if request.user.role == "patient" else (
             EmergencyChat.objects.filter(Q(doctor__isnull=True) | Q(doctor=request.user)))
-        return listing(request, rows, "id", "created_at", "doctor_id")
+        return listing(request, rows, "id", "created_at", "doctor_id", "visitor_name")
 
     def post(self, request):
         require(request, "patient")
@@ -206,7 +223,9 @@ class Messages(APIView):
 
     def get(self, request, pk):
         row = self.scoped(request, pk)
-        return listing(request, ChatMessage.objects.filter(chat=row), "id", "author_id", "body", "created_at")
+        from django.db.models import F
+        rows = ChatMessage.objects.filter(chat=row).annotate(attachment_mime=F("image__mime"))
+        return listing(request, rows, "id", "author_id", "sender_name", "sender_type", "body", "created_at", "attachment_mime")
 
     @transaction.atomic
     def post(self, request, pk):
@@ -223,13 +242,16 @@ class Messages(APIView):
 
 
 class OfferForm(TextForm):
+    body = serializers.CharField(max_length=4000)
     audience = serializers.ChoiceField(choices=["doctor", "center"])
 
 
 class Offers(APIView):
     def get(self, request):
-        require(request, "patient", "admin")
+        require(request, "patient", "admin", "doctor", "medical_center")
         rows = Offer.objects.all()
+        if request.user.role in ("doctor", "medical_center"):
+            rows = rows.filter(audience="doctor" if request.user.role == "doctor" else "center")
         if "audience" in request.query_params:
             rows = rows.filter(audience=request.query_params["audience"])
         return listing(request, rows, "id", "body", "audience", "created_at")
@@ -238,7 +260,7 @@ class Offers(APIView):
     def post(self, request):
         require(request, "admin")
         row = Offer.objects.create(**read(OfferForm, request))
-        Notice.objects.create(audience="patient", body=row.body)
+        enqueue(Notice.objects.create(audience="patient", body=row.body))
         return Response({"id": row.pk}, 201)
 
 
@@ -260,4 +282,19 @@ class Tickets(APIView):
         row = one(Ticket.objects, pk=pk)
         row.reply = read(TextForm, request)["body"]
         row.save(update_fields=["reply"])
+        return Response(status=204)
+
+class HomeDecision(APIView):
+    @transaction.atomic
+    def post(self, request, pk):
+        require(request, "patient")
+        row = one(HomeRequest.objects.select_for_update(), pk=pk, patient=request.user)
+        state = request.data.get("status")
+        if state == "confirmed" and row.status == "quoted":
+            if not row.address and (row.latitude is None or row.longitude is None):
+                raise ValidationError("Visit location required.")
+        elif state != "cancelled" or row.status not in ("pending", "quoted", "confirmed"):
+            return Response(status=409)
+        row.status = state
+        row.save(update_fields=["status"])
         return Response(status=204)

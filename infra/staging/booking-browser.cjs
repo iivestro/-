@@ -1,0 +1,102 @@
+const assert = require("node:assert/strict");
+const { chromium } = require("../../web/portals/node_modules/playwright-core");
+
+// Never run this fixture against an external host or a production deployment.
+const origin = "https://localhost:18443";
+const local = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Baghdad", year:"numeric",month:"2-digit",
+  day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+function parts(time) {
+  return Object.fromEntries(local.formatToParts(time).map(({type,value})=>[type,value]));
+}
+function appointmentTime() {
+  const p = parts(Date.now() + 90_000);
+  return p.year+"-"+p.month+"-"+p.day+"T"+p.hour+":"+p.minute;
+}
+async function sameDay() {
+  let p=parts(new Date());
+  while (p.hour==="23" && Number(p.minute)>=57) {
+    await new Promise(resolve=>setTimeout(resolve,5_000));
+    p=parts(new Date());
+  }
+}
+
+async function main() {
+  await sameDay();
+  const browser=await chromium.launch();
+  const calls=[];
+  async function page(path) {
+    const context=await browser.newContext({ignoreHTTPSErrors:true});
+    const current=await context.newPage();
+    // No stubbing: same-origin requests go directly to the running Django service.
+    await context.route("**/*",route=>new URL(route.request().url()).origin===origin ? route.continue() : route.abort());
+    current.on("response",r=>{
+      const url=new URL(r.url());
+      if(url.pathname.startsWith("/v2/")) {
+        const hit = [r.request().method(), url.pathname, r.status()];
+        calls.push(hit);
+        if(r.status() >= 400) console.error("Django browser request failed:", ...hit,
+          "retry-after:", r.headers()["retry-after"] || "-");
+      }
+    });
+    await Promise.all([current.waitForResponse(r=>r.url()===origin+"/v2/session"),
+      current.goto(origin+"/stage/"+path+".html")]);
+    return current;
+  }
+  const doctor=await page("doctor"), patients=[];
+  try {
+    await doctor.locator('#login [name="identifier"]').fill("booking-browser@staging.invalid");
+    await doctor.locator('#login [name="password"]').fill("Synthetic-Stage-Clinician-724!");
+    await doctor.getByRole("button",{name:"دخول الطبيب"}).click();
+    await doctor.locator("#bookings").getByText("لا توجد حجوزات.").waitFor();
+    for (const number of [1,2]) {
+      const patient=await page("patients");
+      patients.push(patient);
+      await patient.getByText("إنشاء حساب تجريبي",{exact:true}).click();
+      await patient.locator('#register [name="full_name"]').fill("مراجع تجريبي "+number);
+      await patient.locator('#register [name="governorate"]').fill("النجف");
+      await patient.locator('#register [name="age"]').fill("28");
+      await patient.locator('#register [name="phone"]').fill("0770000012"+number);
+      await patient.locator('#register [name="password"]').fill("Synthetic-Stage-Patient-908!");
+      await patient.getByRole("button",{name:"إنشاء حساب",exact:true}).click();
+      await patient.getByText("تم إنشاء الحساب. سجّل الدخول بالهاتف.",{exact:true}).waitFor();
+      await patient.locator('#login [name="password"]').fill("Synthetic-Stage-Patient-908!");
+      await patient.getByRole("button",{name:"دخول المراجع"}).click();
+      await patient.locator("#doctors option").filter({hasText:"طبيب الحجز التجريبي"}).waitFor({state:"attached"});
+      await patient.locator("#doctors").selectOption({label:"طبيب الحجز التجريبي"});
+      await patient.getByRole("button",{name:"إرسال الحجز"}).click();
+      await patient.locator("#bookings").getByText("قيد المراجعة",{exact:false}).waitFor();
+      await doctor.getByRole("button",{name:"تحديث البيانات"}).click();
+      const pending=doctor.locator("#bookings article").filter({hasText:"قيد المراجعة"});
+      const slot=appointmentTime();
+      await pending.locator('input[type="datetime-local"]').fill(slot);
+      await pending.getByRole("button",{name:"قبول وتحديد الموعد"}).click();
+      await doctor.getByText("تم تأكيد الحجز.",{exact:true}).waitFor();
+      await patient.getByRole("button",{name:"تحديث البيانات"}).click();
+      const expected=new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Baghdad"})
+        .format(new Date(slot+":00+03:00"));
+      await patient.locator("#bookings").getByText("مؤكد • "+expected,{exact:true}).waitFor();
+      await patient.locator("#inbox").getByText("تم تأكيد موعدك",{exact:true}).waitFor();
+      await doctor.getByRole("button",{name:"تسجيل الحضور"}).click();
+      await doctor.locator("#queue").getByText("رقم الدور: "+number,{exact:true}).waitFor();
+      await patient.getByRole("button",{name:"تحديث البيانات"}).click();
+      await patient.locator("#queue").getByText("رقم الدور: "+number,{exact:true}).waitFor();
+      await patient.locator("#queue").getByText("أمامك: "+(number-1),{exact:true}).waitFor();
+      assert.equal(await patient.locator("#queue article").count(),1);
+    }
+    const first=doctor.locator("#queue article").filter({hasText:"رقم الدور: 1"});
+    await first.getByRole("button",{name:"نادِ المراجع"}).click();
+    await first.getByRole("button",{name:"إنهاء الدور"}).waitFor();
+    await patients[0].getByRole("button",{name:"تحديث البيانات"}).click();
+    await patients[0].locator("#inbox").getByText("حان دورك",{exact:true}).waitFor();
+    await first.getByRole("button",{name:"إنهاء الدور"}).click();
+    await first.getByText("مكتمل",{exact:true}).waitFor();
+    await patients[1].getByRole("button",{name:"تحديث البيانات"}).click();
+    await patients[1].locator("#queue").getByText("أمامك: 0",{exact:true}).waitFor();
+    assert(calls.some(([m,p,s])=>m==="POST"&&p==="/v2/bookings"&&s===201));
+    assert(calls.some(([m,p,s])=>m==="POST"&&p==="/v2/bookings/decision"&&s===200));
+    assert(calls.some(([m,p,s])=>m==="GET"&&p==="/v2/queue"&&s===200));
+    assert(calls.every(([, ,status])=>status<400),JSON.stringify(calls));
+    console.log("PASS: two patient browsers booked against Django; doctor confirmed, checked in, called and completed; ahead changed from 1 to 0.");
+  } finally { await browser.close(); }
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

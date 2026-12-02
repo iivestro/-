@@ -1,3 +1,4 @@
+from .push import enqueue
 from datetime import datetime
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
@@ -5,7 +6,8 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Case, Count, Exists, IntegerField, Max, OuterRef, Q, Subquery, Value, When
+from django.db.models.functions import Coalesce
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import serializers
@@ -15,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD
 from .care import listing, one, read, require
-from .models import Account, Appointment, Clinic, HomeProvider, Membership, Notice, QueueEntry
+from .models import Account, Appointment, Clinic, HomeProvider, Membership, Notice, NoticeRead, QueueEntry
 
 
 class InviteData(serializers.Serializer):
@@ -103,9 +105,18 @@ class Subscriptions(APIView):
 
 
 class Inbox(APIView):
+    def visible(self, request):
+        return Notice.objects.filter(Q(recipient=request.user) | Q(recipient__isnull=True, audience=request.user.role))
+
     def get(self, request):
-        rows = Notice.objects.filter(Q(recipient=request.user) | Q(recipient__isnull=True, audience=request.user.role))
-        return listing(request, rows, "id", "body", "created_at")
+        rows = self.visible(request).annotate(is_read=Exists(NoticeRead.objects.filter(
+            account=request.user, notice_id=OuterRef("pk"))))
+        return listing(request, rows, "id", "title", "body", "created_at", "is_read")
+
+    def put(self, request, pk):
+        row = one(self.visible(request), pk=pk)
+        NoticeRead.objects.get_or_create(notice=row, account=request.user)
+        return Response(status=204)
 
 
 class Queue(APIView):
@@ -117,7 +128,12 @@ class Queue(APIView):
         else:
             require(request, "doctor", "center_doctor", "medical_center")
             rows = rows.filter(Q(clinic__doctor=request.user) | Q(clinic__center=request.user))
-        return listing(request, rows, "id", "number", "status", "day", "appointment_id")
+        active_ahead = (QueueEntry.objects.filter(day=OuterRef("day"), clinic_id=OuterRef("clinic_id"),
+            number__lt=OuterRef("number"), status__in=["waiting", "called"]).order_by().values("clinic_id")
+            .annotate(total=Count("pk")).values("total"))
+        rows = rows.annotate(ahead=Case(When(status="waiting", then=Coalesce(Subquery(active_ahead), Value(0))),
+                                        default=Value(0), output_field=IntegerField()))
+        return listing(request, rows, "id", "number", "status", "day", "appointment_id", "ahead")
 
     @transaction.atomic
     def post(self, request, pk):
@@ -142,8 +158,13 @@ class Queue(APIView):
             raise ValidationError("Invalid status.")
         if state not in {"waiting": ["called", "cancelled"], "called": ["completed", "cancelled"]}.get(entry.status, []):
             return Response(status=409)
+        if state == "called":
+            Clinic.objects.select_for_update().get(pk=entry.clinic_id)
+            if entry.appointment.status != "confirmed" or QueueEntry.objects.filter(
+                    clinic_id=entry.clinic_id, day=entry.day, status="called").exclude(pk=pk).exists():
+                return Response(status=409)
         entry.status = state
         entry.save(update_fields=["status"])
         if state == "called":
-            Notice.objects.create(recipient_id=entry.appointment.patient_id, body="حان دورك")
+            enqueue(Notice.objects.create(recipient_id=entry.appointment.patient_id, body="حان دورك"))
         return Response(status=204)

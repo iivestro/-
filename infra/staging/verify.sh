@@ -19,7 +19,7 @@ cleanup() {
 trap cleanup EXIT
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
   -addext 'subjectAltName=DNS:localhost' -keyout "$CERT_DIR/tls.key" -out "$CERT_DIR/tls.crt"
-docker compose up --build --detach proxy
+docker compose up --build --detach proxy worker mail
 curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/ready
 # Exercise the public TLS origin, secure cookies, CSRF rotation and the database-backed session.
 origin=https://localhost:18443
@@ -29,8 +29,17 @@ headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: applicat
 "${client[@]}" "${headers[@]}" -d '{"phone":"07700000002","password":"staging-fixture-A21","age":24,"full_name":"Synthetic Patient","governorate":"Najaf"}' "$origin/v2/patients"
 "${client[@]}" "${headers[@]}" -d '{"identifier":"07700000002","password":"staging-fixture-A21"}' "$origin/v2/session" | jq -e '.role == "patient"'
 "${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
+node browser.cjs
+docker compose exec -T api python manage.py shell < booking_browser_fixture.py
+# The authenticated booking-browser suite starts with fresh anonymous sessions.
+# All browser contexts and curl share the same forwarded runner IP behind Nginx.
+# Let the anonymous one-minute DRF budget from smoke and guest checks expire;
+# keep the same throttle settings used by the deployed service.
+sleep 61
+node booking-browser.cjs
 docker compose exec -T api python manage.py makemigrations --check --dry-run
 docker compose exec -T api python manage.py test native
+docker compose exec -T api python manage.py shell < smtp_check.py
 docker compose exec -T -e DJANGO_SETTINGS_MODULE=booking.settings api python manage.py test booking
 docker compose exec -T db psql -U hader -d hader_stage < capacity.sql
 # Seed an actual object and row, restore into an empty database AND a separate bucket.

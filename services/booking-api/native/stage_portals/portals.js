@@ -1,0 +1,172 @@
+"use strict";
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const role = document.body.dataset.role;
+  let token = "";
+  let catalog = new Map();
+  const tz = "Asia/Baghdad";
+  const states = {pending:"قيد المراجعة", confirmed:"مؤكد", rejected:"مرفوض", completed:"مكتمل", cancelled:"ملغى",
+                  waiting:"بالانتظار", called:"حان دورك"};
+  const dateTime = new Intl.DateTimeFormat("ar-IQ", {dateStyle:"medium", timeStyle:"short", timeZone:tz});
+  const local = new Intl.DateTimeFormat("en-CA", {year:"numeric",month:"2-digit",day:"2-digit",timeZone:tz});
+  const today = () => {
+    const p = Object.fromEntries(local.formatToParts(new Date()).map(({type,value})=>[type,value]));
+    return [p.year,p.month,p.day].join("-");
+  };
+  const say = (text) => { $("message").textContent = text; };
+  const text = (tag, value) => Object.assign(document.createElement(tag), {textContent:value});
+  const formValues = (form) => Object.fromEntries(new FormData(form));
+  class ResponseError extends Error {
+    constructor(status) { super("HTTP " + status); this.status = status; }
+  }
+  async function api(path, method="GET", data) {
+    const url = new URL(path, location.origin);
+    if (url.origin !== location.origin || !url.pathname.startsWith("/v2/")) throw new Error("Invalid API route");
+    const headers = {"Accept":"application/json"};
+    if (method !== "GET") headers["X-CSRFToken"] = token;
+    if (data !== undefined) headers["Content-Type"]="application/json";
+    const r = await fetch(url, {method, headers, credentials:"same-origin", cache:"no-store", redirect:"error",
+                                  body:data === undefined ? undefined : JSON.stringify(data)});
+    if (!r.ok) throw new ResponseError(r.status);
+    const body = await r.text();
+    return body ? JSON.parse(body) : null;
+  }
+  async function list(path) {
+    const rows = [];
+    const seen = new Set();
+    while (path && !seen.has(path) && seen.size < 20) {
+      seen.add(path);
+      const page = await api(path);
+      rows.push(...page.results);
+      path = page.next;
+    }
+    return rows;
+  }
+  function failure(error) {
+    if (error instanceof ResponseError) {
+      say(({400:"البيانات غير صالحة. راجع الحقول والوقت وحاول مرة أخرى.",
+            403:"الطلب غير متاح لهذا الحساب. تأكد من بيانات الدخول والصلاحية.",
+            404:"العنصر غير موجود أو لا يتبع حسابك.",
+            409:"العملية غير متاحة في الحالة الحالية أو الموعد ممتلئ.",
+            429:"محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى."})[error.status] || "تعذّر إكمال العملية.");
+      return;
+    }
+    say("تعذّر الاتصال ببيئة التجربة.");
+  }
+  function bind(element, event, run) {
+    if (!element) return;
+    element.addEventListener(event, async (e) => {
+      e.preventDefault();
+      const button = event === "submit" ? e.submitter : element;
+      if (button?.disabled) return;
+      if (button) button.disabled = true;
+      say("");
+      try { await run(e); } catch (error) { failure(error); }
+      finally { if (button) button.disabled=false; }
+    });
+  }
+  function render(id, rows, card, empty) {
+    $(id).replaceChildren(...(rows.length ? rows.map(card) : [text("p",empty)]));
+  }
+  function action(label, run) {
+    const button = text("button",label);
+    button.type="button";
+    bind(button,"click",run);
+    return button;
+  }
+  async function refresh() {
+    const requests = [list("/v2/bookings"),list("/v2/queue")];
+    if (role === "patient") requests.push(list("/v2/notifications"),list("/v2/catalog/doctors"));
+    const [bookings,queue,inbox,doctors] = await Promise.all(requests);
+    if (role === "patient") {
+      catalog = new Map(doctors.filter(d=>!d.center_id).map(d=>[d.doctor_id,d]));
+      const select = $("doctors"), selected=select.value;
+      select.replaceChildren(...[...catalog].map(([id,d])=>Object.assign(text("option",d.doctor__full_name || "طبيب التجربة"),{value:id})));
+      if (catalog.has(selected)) select.value=selected;
+      select.required=true;
+      $("booking").querySelector("button").disabled = !catalog.size;
+      render("inbox",inbox,n=>text("p",n.body || n.title),"لا توجد إشعارات.");
+    }
+    render("bookings",bookings,b=>{
+      const card = document.createElement("article");
+      card.dataset.booking = b.id;
+      const name = catalog.get(b.clinic_id)?.doctor__full_name;
+      card.append(text("h3", name || (role==="doctor" ? "طلب مراجع" : "موعد طبي")),
+                  text("p", (states[b.status] || b.status) + " • " + (b.appointment_at ? dateTime.format(new Date(b.appointment_at)) : b.requested_date)));
+      if (role==="doctor" && b.status==="pending") {
+        const form = document.createElement("form"), label=text("label","وقت الموعد بتوقيت بغداد"), input=document.createElement("input");
+        input.type="datetime-local"; input.name="appointment_at"; input.required=true;
+        label.append(input); form.append(label,text("button","قبول وتحديد الموعد"));
+        bind(form,"submit",async()=>{
+          const stamp = input.value + ":00+03:00";
+          await api("/v2/bookings/decision","POST",{kind:"doctor",action:"confirm",appointment_id:b.id,appointment_at:stamp});
+          await refresh(); say("تم تأكيد الحجز.");
+        });
+        card.append(form);
+      }
+      if (role==="doctor" && b.status==="confirmed" && b.requested_date===today() && !queue.some(q=>q.appointment_id===b.id)) {
+        card.append(action("تسجيل الحضور",async()=>{
+          await api("/v2/queue/checkin/"+b.id,"POST"); await refresh(); say("تم تسجيل الحضور.");
+        }));
+      }
+      return card;
+    },"لا توجد حجوزات.");
+    render("queue",[...queue].sort((a,b)=>a.number-b.number),q=>{
+      const card=document.createElement("article");
+      card.dataset.queue = q.id;
+      card.append(text("h3","رقم الدور: " + q.number),text("p",states[q.status] || q.status));
+      if (role==="patient" && q.status==="waiting") card.append(text("p","أمامك: "+q.ahead));
+      if (role==="doctor" && q.status==="waiting") card.append(action("نادِ المراجع",async()=>{
+        await api("/v2/queue/"+q.id,"PATCH",{status:"called"});await refresh();say("تم نداء المراجع.");
+      }));
+      if (role==="doctor" && q.status==="called") card.append(action("إنهاء الدور",async()=>{
+        await api("/v2/queue/"+q.id,"PATCH",{status:"completed"});await refresh();say("تم إنهاء الدور.");
+      }));
+      return card;
+    },"لا يوجد دور مسجّل اليوم.");
+  }
+  async function view(session) {
+    token=session.csrfToken;
+    const ok=session.role===role;
+    $("auth").hidden=ok;
+    $("workspace").hidden=!ok;
+    if (!ok && session.role) {
+      say("أنت داخل بدور مختلف. سجّل الخروج للمتابعة.");
+      const prior=$("otherLogout");
+      if (!prior) {
+        const switchRole=action("الخروج من الحساب الآخر",logout);
+        switchRole.id="otherLogout"; $("auth").prepend(switchRole);
+      }
+    } else $("otherLogout")?.remove();
+    if (ok) await refresh();
+  }
+  async function logout() {
+    await api("/v2/session","DELETE");
+    for(const id of ["bookings","queue","inbox","doctors"]) $(id)?.replaceChildren();
+    await view(await api("/v2/session"));
+    say("تم تسجيل الخروج.");
+  }
+  bind($("login"),"submit",async(e)=>{
+    const form=e.currentTarget;
+    const session=await api("/v2/session","POST",formValues(form));
+    form.reset();
+    await view(session);
+  });
+  bind($("register"),"submit",async(e)=>{
+    const form=e.currentTarget;
+    const values=formValues(form);
+    await api("/v2/patients","POST",{...values,age:Number(values.age)});
+    $("login").elements.namedItem("identifier").value=values.phone;
+    form.reset(); form.closest("details").open=false; say("تم إنشاء الحساب. سجّل الدخول بالهاتف.");
+  });
+  bind($("booking"),"submit",async(e)=>{
+    const {doctor,date}=formValues(e.currentTarget);
+    if (!catalog.has(doctor)) return;
+    await api("/v2/bookings","POST",{kind:"doctor",doctor_id:doctor,requested_date:date});
+    await refresh(); say("تم إرسال طلب الحجز.");
+  });
+  bind($("reload"),"click",refresh);
+  bind($("logout"),"click",logout);
+  if ($("booking")) $("booking").elements.namedItem("date").value=today();
+  api("/v2/session").then(view).catch(failure);
+})();

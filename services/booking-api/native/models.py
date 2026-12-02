@@ -23,7 +23,11 @@ class History(models.Model):
 class Record(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     patient = models.ForeignKey(Account, on_delete=models.CASCADE)
-    title = models.CharField(max_length=160)
+    title = models.CharField(max_length=180)
+    record_date = models.DateField(null=True)
+    file_name = models.CharField(max_length=255, blank=True)
+    mime_type = models.CharField(max_length=80, blank=True)
+    file_size = models.PositiveIntegerField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -31,6 +35,15 @@ class Record(models.Model):
 
 
 class Clinic(models.Model):
+    specialty = models.ForeignKey("Specialty", null=True, on_delete=models.PROTECT)
+    practice = models.ForeignKey("Practice", null=True, on_delete=models.PROTECT)
+    specialty_name = models.CharField(max_length=180, blank=True)
+    qualification = models.TextField(blank=True)
+    bio = models.TextField(blank=True)
+    photo_url = models.TextField(blank=True)
+    experience_years = models.PositiveIntegerField(null=True)
+    consultation_fee = models.DecimalField(null=True, max_digits=14, decimal_places=2)
+    legacy_id = models.UUIDField(null=True, unique=True)
     doctor = models.OneToOneField(Account, primary_key=True, on_delete=models.PROTECT)
     center = models.ForeignKey(Account, null=True, on_delete=models.PROTECT, related_name="clinics")
     daily_limit = models.PositiveIntegerField()
@@ -54,6 +67,8 @@ class Appointment(models.Model):
 
 
 class RepSlot(models.Model):
+    is_open = models.BooleanField(default=True)
+    legacy_id = models.UUIDField(null=True, unique=True)
     doctor = models.ForeignKey(Account, on_delete=models.PROTECT)
     day = models.DateField()
     starts = models.TimeField()
@@ -65,11 +80,13 @@ class RepSlot(models.Model):
 
 
 class RepVisit(models.Model):
+    legacy_id = models.UUIDField(null=True, unique=True)
     representative = models.ForeignKey(Account, on_delete=models.PROTECT)
     doctor = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="visits")
     slot = models.ForeignKey(RepSlot, on_delete=models.PROTECT)
     day = models.DateField()
     status = models.CharField(max_length=16, default="pending")
+    notes = models.TextField(blank=True)
     entry_time = models.TimeField(null=True)
 
     class Meta:
@@ -78,35 +95,47 @@ class RepVisit(models.Model):
 
 
 class HomeProvider(models.Model):
+    legacy_id = models.UUIDField(null=True, unique=True)
     account = models.OneToOneField(Account, primary_key=True, on_delete=models.PROTECT)
     kind = models.CharField(max_length=16, choices=[(v, v) for v in ("lab", "nurse_male", "nurse_female")])
 
 
 class HomeRequest(models.Model):
+    legacy_id = models.UUIDField(null=True, unique=True)
     patient = models.ForeignKey(Account, on_delete=models.PROTECT)
     provider = models.ForeignKey(HomeProvider, on_delete=models.PROTECT)
+    quoted_price = models.PositiveIntegerField(null=True)
+    contact_phone = models.CharField(max_length=32, blank=True)
+    address = models.TextField(blank=True)
     description = models.TextField()
-    latitude = models.DecimalField(max_digits=9, decimal_places=6)
-    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True)
     status = models.CharField(max_length=16, default="pending")
     arrival = models.DateTimeField(null=True)
     result = models.TextField(blank=True)
 
 
 class EmergencyChat(models.Model):
-    patient = models.ForeignKey(Account, on_delete=models.CASCADE)
+    legacy_id = models.UUIDField(null=True, unique=True)
+    patient = models.ForeignKey(Account, null=True, on_delete=models.CASCADE)
+    visitor_name = models.CharField(max_length=150, blank=True)
+    visitor_digest = models.CharField(max_length=64, blank=True)
     doctor = models.ForeignKey(Account, on_delete=models.PROTECT, null=True, related_name="emergency_chats")
     created_at = models.DateTimeField(auto_now_add=True)
 
 
 class ChatMessage(models.Model):
+    sender_name = models.CharField(max_length=150, blank=True)
+    sender_type = models.CharField(max_length=16, blank=True)
+    legacy_id = models.UUIDField(null=True, unique=True)
     chat = models.ForeignKey(EmergencyChat, on_delete=models.CASCADE)
-    author = models.ForeignKey(Account, on_delete=models.PROTECT)
+    author = models.ForeignKey(Account, null=True, on_delete=models.PROTECT)
     body = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 
 
 class Offer(models.Model):
+    legacy_id = models.UUIDField(null=True, unique=True)
     audience = models.CharField(max_length=16, choices=[("doctor", "doctor"), ("center", "center")])
     body = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
@@ -130,6 +159,8 @@ class Membership(models.Model):
 
 
 class Notice(models.Model):
+    legacy_id = models.UUIDField(null=True, unique=True)
+    title = models.CharField(max_length=255, blank=True)
     recipient = models.ForeignKey(Account, null=True, on_delete=models.CASCADE)
     audience = models.CharField(max_length=16, default="")
     body = models.TextField()
@@ -152,6 +183,9 @@ class QueueEntry(models.Model):
 
 
 class Shift(models.Model):
+    is_available = models.BooleanField(default=True)
+    daily_limit = models.PositiveIntegerField(null=True)
+    legacy_id = models.UUIDField(null=True, unique=True)
     clinic = models.ForeignKey(Clinic, on_delete=models.CASCADE)
     weekday = models.PositiveSmallIntegerField()
     starts = models.TimeField()
@@ -161,3 +195,125 @@ class Shift(models.Model):
         indexes = [models.Index(fields=["clinic", "weekday", "starts"])]
         constraints = [models.CheckConstraint(condition=models.Q(ends__gt=models.F("starts")),
                                               name="native_valid_shift")]
+
+
+class ChatImage(models.Model):
+    message = models.OneToOneField(ChatMessage, primary_key=True, on_delete=models.CASCADE, related_name="image")
+    mime = models.CharField(max_length=32)
+    content = models.BinaryField()
+
+
+class Device(models.Model):
+    account = models.ForeignKey(Account, on_delete=models.CASCADE)
+    identity = models.CharField(max_length=64, unique=True)
+    subscription = models.JSONField()
+    session = models.ForeignKey("sessions.Session", on_delete=models.CASCADE)
+    registered = models.DateTimeField(auto_now_add=True)
+
+
+class Delivery(models.Model):
+    device = models.ForeignKey(Device, on_delete=models.CASCADE)
+    notice = models.ForeignKey(Notice, on_delete=models.CASCADE)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_try = models.DateTimeField()
+    ticket = models.CharField(max_length=128, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["device", "notice"], name="device_notice_once")]
+        indexes = [models.Index(fields=["next_try", "id"])]
+
+
+class NoticeRead(models.Model):
+    notice = models.ForeignKey(Notice, on_delete=models.CASCADE)
+    account = models.ForeignKey(Account, on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["notice", "account"], name="native_one_read_receipt")]
+
+
+class ProviderLocation(models.Model):
+    account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
+    latitude = models.FloatField(db_index=True)
+    longitude = models.FloatField()
+
+
+class Contact(models.Model):
+    account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
+    phone = models.CharField(max_length=32)
+
+
+class RepresentativeProfile(models.Model):
+    account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
+    employer_type = models.CharField(max_length=24)
+    employer_name = models.CharField(max_length=180)
+    status = models.CharField(max_length=16)
+
+
+class HomeDocument(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    request = models.ForeignKey(HomeRequest, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=16)
+    name = models.CharField(max_length=255)
+    mime = models.CharField(max_length=80)
+    size = models.PositiveIntegerField()
+
+
+class Specialty(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    name_ar = models.CharField(max_length=180)
+    name_en = models.CharField(max_length=180, blank=True)
+    is_active = models.BooleanField(default=True)
+
+
+class Practice(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    name = models.CharField(max_length=180)
+    address = models.TextField(blank=True)
+    phone = models.CharField(max_length=32, blank=True)
+    city = models.CharField(max_length=120, blank=True)
+    maps_url = models.TextField(blank=True)
+    latitude = models.FloatField(null=True)
+    longitude = models.FloatField(null=True)
+    is_active = models.BooleanField(default=True)
+
+
+class CenterAffiliation(models.Model):
+    legacy_id = models.UUIDField(null=True, unique=True)
+    center = models.ForeignKey(Account, on_delete=models.CASCADE)
+    doctor = models.ForeignKey(Clinic, on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["center","doctor"], name="native_center_affiliation")]
+
+
+class Consent(models.Model):
+    legacy_id = models.UUIDField(null=True, unique=True)
+    account = models.ForeignKey(Account, on_delete=models.CASCADE)
+    document = models.TextField()
+    version = models.TextField()
+    accepted_at = models.DateTimeField()
+
+
+class ServicePrice(models.Model):
+    service = models.CharField(max_length=64, primary_key=True)
+    monthly_fee = models.DecimalField(max_digits=14, decimal_places=2)
+    duration_days = models.PositiveIntegerField()
+
+
+class RepPayment(models.Model):
+    legacy_id = models.UUIDField(null=True, unique=True)
+    representative = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+")
+    recorded_by = models.ForeignKey(Account, on_delete=models.PROTECT, null=True, related_name="+")
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    period_days = models.PositiveIntegerField()
+    paid_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+
+class CenterProfile(models.Model):
+    account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
+    legacy_id = models.UUIDField(null=True, unique=True)
+    name = models.CharField(max_length=180)
+    address = models.TextField(blank=True)
+    city = models.CharField(max_length=120, blank=True)
+    maps_url = models.TextField(blank=True)
+    image_url = models.TextField(blank=True)

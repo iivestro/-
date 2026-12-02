@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Min, Q
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.pagination import CursorPagination
@@ -7,7 +7,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD, BookingDecision, BookingRequest
 from datetime import datetime, timedelta
-from .models import Appointment, Clinic
+from .push import enqueue
+from .models import Appointment, Clinic, Notice
 from .views import PatientOnly
 
 
@@ -28,6 +29,11 @@ def parse(contract, data):
         return contract.parse(data)
     except (ValueError, TypeError, KeyError):
         raise serializers.ValidationError("Invalid booking details.")
+
+
+def daily_capacity(clinic, day):
+    cap = clinic.shift_set.filter(is_available=True, weekday=day.isoweekday() % 7).aggregate(cap=Min("daily_limit"))["cap"]
+    return clinic.daily_limit if cap is None else cap
 
 
 class Bookings(APIView):
@@ -58,14 +64,17 @@ class Bookings(APIView):
         clinic = clinic.first()
         if not clinic:
             raise NotFound()
-        if not clinic.shift_set.filter(weekday=item.day.isoweekday() % 7).exists():
+        if not clinic.shift_set.filter(is_available=True, weekday=item.day.isoweekday() % 7).exists():
             return Response({"detail": "Clinic closed."}, status.HTTP_409_CONFLICT)
         active = Appointment.objects.filter(clinic=clinic, requested_date=item.day,
                                             status__in=["pending", "confirmed"])
-        if active.filter(patient=request.user).exists() or active.count() >= clinic.daily_limit:
+        occupied = Appointment.objects.filter(clinic=clinic, requested_date=item.day, status__in=["pending","confirmed","completed"])
+        if active.filter(patient=request.user).exists() or occupied.count() >= daily_capacity(clinic, item.day):
             return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
         row = Appointment.objects.create(patient=request.user, clinic=clinic, requested_date=item.day,
                                          notes=item.notes)
+        for uid in {clinic.doctor_id, clinic.center_id} - {None}:
+            enqueue(Notice.objects.create(recipient_id=uid, body="طلب حجز جديد"))
         return Response(BookingData(row).data, status.HTTP_201_CREATED)
 
 
@@ -100,10 +109,10 @@ class Decide(APIView):
             today = datetime.now(BAGHDAD).date()
             clinic = Clinic.objects.select_for_update().get(pk=row.clinic_id)
             if local.date() not in (today, today + timedelta(days=1)) or not clinic.shift_set.filter(
-                    weekday=local.isoweekday() % 7, starts__lte=local.time(), ends__gt=local.time()).exists():
+                    is_available=True, weekday=local.isoweekday() % 7, starts__lte=local.time(), ends__gt=local.time()).exists():
                 return Response({"detail": "Time outside clinic hours."}, status.HTTP_409_CONFLICT)
             others = Appointment.objects.filter(clinic=clinic, requested_date=local.date()).exclude(pk=row.pk)
-            if others.filter(status__in=["confirmed", "completed"]).count() >= clinic.daily_limit or (
+            if others.filter(status__in=["confirmed", "completed"]).count() >= daily_capacity(clinic, local.date()) or (
                     others.filter(patient=row.patient, status__in=["pending", "confirmed"]).exists()):
                 return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
             row.requested_date = local.date()
@@ -111,10 +120,14 @@ class Decide(APIView):
         row.status = target
         row.rejection_reason = item.rejection_reason
         row.save(update_fields=["status", "appointment_at", "requested_date", "rejection_reason"])
+        if item.action in ("confirm", "reschedule"):
+            enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم تأكيد موعدك"))
         return Response(BookingData(row).data)
 
 
 class ShiftData(serializers.Serializer):
+    daily_limit = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    is_available = serializers.BooleanField(required=False)
     weekday = serializers.IntegerField(min_value=0, max_value=6)
     starts = serializers.TimeField()
     ends = serializers.TimeField()

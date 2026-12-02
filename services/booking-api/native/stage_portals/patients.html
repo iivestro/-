@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حاضر | بوابة المراجع التجريبية</title>
+<link rel="stylesheet" href="/stage/portals.css">
+<script defer src="/stage/portals.js"></script>
+<body data-role="patient">
+<header><strong>حاضر | HADER</strong><span>بيئة معزولة · بيانات وهمية فقط</span></header>
+<main>
+<h1>بوابة المراجع</h1>
+<p id="message" role="status" aria-live="polite"></p>
+<section id="auth">
+  <h2>تسجيل الدخول</h2>
+  <form id="login"><label>رقم الهاتف<input name="identifier" inputmode="tel" autocomplete="username" required></label><label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label><button>دخول المراجع</button></form>
+  <details><summary>إنشاء حساب تجريبي</summary>
+  <form id="register"><label>الاسم الكامل<input name="full_name" maxlength="150" required></label><label>المحافظة<input name="governorate" maxlength="80" required></label><label>العمر<input name="age" type="number" min="0" max="125" required></label><label>الهاتف<input name="phone" inputmode="tel" required></label><label>كلمة مرور جديدة<input name="password" type="password" minlength="8" autocomplete="new-password" required></label><button>إنشاء حساب</button></form></details>
+</section>
+<div id="workspace" hidden>
+  <nav><button id="reload">تحديث البيانات</button><button id="logout">تسجيل الخروج</button></nav>
+  <section><h2>احجز لدى طبيب</h2><form id="booking">
+  <label>الطبيب<select name="doctor" id="doctors" required></select></label><label>تاريخ الطلب<input type="date" name="date" required></label><button>إرسال الحجز</button></form></section>
+  <section><h2>حجوزاتي</h2><div id="bookings"></div></section>
+  <section><h2>دوري اليوم</h2><div id="queue"></div></section>
+  <section><h2>الإشعارات داخل حاضر</h2><div id="inbox"></div></section>
+</div>
+</main></body></html>

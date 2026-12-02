@@ -4,7 +4,13 @@ x-api: &api
     context: ../../services/booking-api
     dockerfile: Dockerfile.native
   environment:
+    HADER_STAGE_PORTALS: "1"
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+    SMTP_HOST: mail
+    SMTP_PORT: "1025"
+    SMTP_STARTTLS: "0"
+    SMTP_FROM: hader@staging.invalid
+    VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
     PGHOST: db
     PGDATABASE: hader_stage
     PGUSER: hader
@@ -55,6 +61,13 @@ services:
     command: ["sh", "-ec", "python manage.py migrate --noinput && python -m native.init_bucket"]
   api:
     <<: *api
+    depends_on:
+      init: {condition: service_completed_successfully}
+  mail:
+    image: axllent/mailpit:v1.27.8
+  worker:
+    <<: *api
+    command: ["python", "manage.py", "deliver_push", "--watch"]
     depends_on:
       init: {condition: service_completed_successfully}
   proxy:

@@ -1,10 +1,37 @@
+from .home_files import HomeFiles
+from . import directory
+from . import guest
+from .push import Devices
+from .chat_images import Images
 from .appointments import Bookings, Decide, Schedules
 from django.urls import path
 from .http import health, ready
 from . import care, operations
-from .views import Download, PatientHistory, PatientRecords, Register, Session
+from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
+    path("functions/v1/emergency-chat", guest.PublicChatContract.as_view()),
+    path("v2/catalog/<str:kind>", directory.Catalog.as_view()),
+    path("v2/admin/representatives/<uuid:pk>/status", directory.RepresentativeStatus.as_view()),
+    path("v2/emergency/guest/resume/<uuid:legacy_id>", guest.ResumeGuest.as_view()),
+    path("v2/home/requests/<int:pk>/files", HomeFiles.as_view()),
+    path("v2/home/requests/<int:pk>/files/<uuid:document>", HomeFiles.as_view(http_method_names=["get"])),
+    path("v2/home/requests/<int:pk>/decision", care.HomeDecision.as_view()),
+    path("v2/clinical/patients/<uuid:patient_id>/records", ClinicalRecords.as_view()),
+    path("v2/clinical/patients/<uuid:patient_id>/records/<uuid:pk>", Download.as_view()),
+    path("v2/providers/nearby", directory.Nearby.as_view()),
+    path("v2/admin/locations", directory.Locations.as_view(http_method_names=["get"])),
+    path("v2/admin/locations/<uuid:pk>", directory.Locations.as_view(http_method_names=["put"])),
+    path("v2/profile/phone", directory.Phones.as_view(http_method_names=["get"])),
+    path("v2/admin/profiles/<uuid:pk>/phone", directory.Phones.as_view()),
+    path("v2/bookings/reminders", directory.Reminders.as_view()),
+    path("v2/emergency/guest", guest.Guests.as_view()),
+    path("v2/emergency/guest/<int:pk>/messages", guest.GuestMessages.as_view(http_method_names=["get", "post"])),
+    path("v2/emergency/guest/<int:pk>/images", guest.GuestImages.as_view(http_method_names=["post"])),
+    path("v2/emergency/guest/<int:pk>/images/<int:message>", guest.GuestImages.as_view(http_method_names=["get"])),
+    path("v2/notifications/devices", Devices.as_view()),
+    path("v2/emergency/chats/<int:pk>/images", Images.as_view(http_method_names=["post"])),
+    path("v2/emergency/chats/<int:pk>/images/<int:message>", Images.as_view(http_method_names=["get"])),
     path("v2/clinics/<uuid:pk>/schedule", Schedules.as_view()),
     path("v2/bookings", Bookings.as_view()),
     path("v2/bookings/decision", Decide.as_view()),
@@ -31,8 +58,16 @@ urlpatterns = [
     path("v2/admin/invitations", operations.Invite.as_view()),
     path("v2/activate", operations.Activate.as_view()),
     path("v2/admin/subscriptions/<uuid:pk>", operations.Subscriptions.as_view()),
-    path("v2/notifications", operations.Inbox.as_view()),
+    path("v2/notifications", operations.Inbox.as_view(http_method_names=["get"])),
+    path("v2/notifications/<int:pk>/read", operations.Inbox.as_view(http_method_names=["put"])),
     path("v2/queue", operations.Queue.as_view(http_method_names=["get"])),
     path("v2/queue/checkin/<uuid:pk>", operations.Queue.as_view(http_method_names=["post"])),
     path("v2/queue/<int:pk>", operations.Queue.as_view(http_method_names=["patch"])),
 ]
+
+
+from django.conf import settings
+
+if settings.HADER_STAGE_PORTALS:
+    from .stage_views import portal
+    urlpatterns += [path("stage/<str:name>", portal)]
