@@ -1,22 +1,21 @@
-from .appointments import Bookings, Decide
+from .appointments import Bookings, Decide, Schedules
 from django.urls import path
-from booking.views import health
+from .http import health, ready
+from . import care, operations
 from .views import Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
+    path("v2/clinics/<uuid:pk>/schedule", Schedules.as_view()),
     path("v2/bookings", Bookings.as_view()),
     path("v2/bookings/decision", Decide.as_view()),
     path("health", health),
+    path("ready", ready),
     path("v2/session", Session.as_view()),
     path("v2/patients", Register.as_view()),
     path("v2/medical/history", PatientHistory.as_view()),
     path("v2/medical/records", PatientRecords.as_view()),
     path("v2/medical/records/<uuid:pk>", Download.as_view()),
-]
 
-from . import care
-
-urlpatterns += [
     path("v2/representatives/slots", care.Slots.as_view()),
     path("v2/representatives/visits", care.Visits.as_view(http_method_names=["get", "post"])),
     path("v2/representatives/visits/<int:pk>", care.Visits.as_view(http_method_names=["patch"])),
@@ -28,11 +27,7 @@ urlpatterns += [
     path("v2/offers", care.Offers.as_view()),
     path("v2/support", care.Tickets.as_view(http_method_names=["get", "post"])),
     path("v2/support/<int:pk>", care.Tickets.as_view(http_method_names=["patch"])),
-]
 
-from . import operations
-
-urlpatterns += [
     path("v2/admin/invitations", operations.Invite.as_view()),
     path("v2/activate", operations.Activate.as_view()),
     path("v2/admin/subscriptions/<uuid:pk>", operations.Subscriptions.as_view()),

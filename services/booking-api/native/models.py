@@ -149,3 +149,15 @@ class QueueEntry(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["clinic", "day", "number"], name="native_queue_number")]
         indexes = [models.Index(fields=["clinic", "day", "status", "number"])]
+
+
+class Shift(models.Model):
+    clinic = models.ForeignKey(Clinic, on_delete=models.CASCADE)
+    weekday = models.PositiveSmallIntegerField()
+    starts = models.TimeField()
+    ends = models.TimeField()
+
+    class Meta:
+        indexes = [models.Index(fields=["clinic", "weekday", "starts"])]
+        constraints = [models.CheckConstraint(condition=models.Q(ends__gt=models.F("starts")),
+                                              name="native_valid_shift")]

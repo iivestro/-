@@ -20,7 +20,15 @@ trap cleanup EXIT
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
   -addext 'subjectAltName=DNS:localhost' -keyout "$CERT_DIR/tls.key" -out "$CERT_DIR/tls.crt"
 docker compose up --build --detach proxy
-curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/health
+curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/ready
+# Exercise the public TLS origin, secure cookies, CSRF rotation and the database-backed session.
+origin=https://localhost:18443
+client=(curl -fsS --cacert "$CERT_DIR/tls.crt" -b "$scratch/cookies" -c "$scratch/cookies")
+csrf=$("${client[@]}" "$origin/v2/session" | jq -er .csrfToken)
+headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: application/json')
+"${client[@]}" "${headers[@]}" -d '{"phone":"07700000002","password":"staging-fixture-A21","age":24,"full_name":"Synthetic Patient","governorate":"Najaf"}' "$origin/v2/patients"
+"${client[@]}" "${headers[@]}" -d '{"identifier":"07700000002","password":"staging-fixture-A21"}' "$origin/v2/session" | jq -e '.role == "patient"'
+"${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
 docker compose exec -T api python manage.py makemigrations --check --dry-run
 docker compose exec -T api python manage.py test native
 docker compose exec -T -e DJANGO_SETTINGS_MODULE=booking.settings api python manage.py test booking
@@ -29,8 +37,7 @@ docker compose exec -T db psql -U hader -d hader_stage < capacity.sql
 docker compose exec -T api python manage.py shell < recovery_fixture.py
 snapshot=$(BACKUP_DIRECTORY="$scratch/backups" bash backup.sh)
 (cd "$snapshot" && sha256sum --check SHA256SUMS)
-docker compose exec -T api sh -c 'cat > /tmp/restore.tar' < "$snapshot/records.tar"
 docker compose exec -T db createdb -U hader hader_restore
 docker compose exec -T db pg_restore -U hader --exit-on-error --single-transaction -d hader_restore < "$snapshot/database.dump"
-docker compose exec -T -e RESTORE_BUCKET=hader-stage-restore-ci api python -m native.archive restore /tmp/restore.tar
+docker compose exec -T -e RESTORE_BUCKET=hader-stage-restore-ci api python -m native.archive restore - < "$snapshot/records.tar"
 docker compose exec -T -e PGDATABASE=hader_restore -e S3_BUCKET=hader-stage-restore-ci -e VERIFY_RESTORE=1 api python manage.py shell < recovery_fixture.py

@@ -6,7 +6,7 @@ from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD, BookingDecision, BookingRequest
-from datetime import datetime
+from datetime import datetime, timedelta
 from .models import Appointment, Clinic
 from .views import PatientOnly
 
@@ -58,6 +58,8 @@ class Bookings(APIView):
         clinic = clinic.first()
         if not clinic:
             raise NotFound()
+        if not clinic.shift_set.filter(weekday=item.day.isoweekday() % 7).exists():
+            return Response({"detail": "Clinic closed."}, status.HTTP_409_CONFLICT)
         active = Appointment.objects.filter(clinic=clinic, requested_date=item.day,
                                             status__in=["pending", "confirmed"])
         if active.filter(patient=request.user).exists() or active.count() >= clinic.daily_limit:
@@ -90,12 +92,69 @@ class Decide(APIView):
         allowed, target = transitions[item.action]
         if row.status not in allowed:
             return Response({"detail": "Invalid transition."}, status.HTTP_409_CONFLICT)
+        if item.action == "complete" and (row.appointment_at is None or row.appointment_at > datetime.now(BAGHDAD)):
+            return Response({"detail": "Appointment has not occurred."}, status.HTTP_409_CONFLICT)
         if item.appointment_at:
             stamp = datetime.fromisoformat(item.appointment_at)
-            if stamp.astimezone(BAGHDAD).date() != row.requested_date:
-                return Response({"detail": "Time outside booked day."}, status.HTTP_409_CONFLICT)
+            local = stamp.astimezone(BAGHDAD)
+            today = datetime.now(BAGHDAD).date()
+            clinic = Clinic.objects.select_for_update().get(pk=row.clinic_id)
+            if local.date() not in (today, today + timedelta(days=1)) or not clinic.shift_set.filter(
+                    weekday=local.isoweekday() % 7, starts__lte=local.time(), ends__gt=local.time()).exists():
+                return Response({"detail": "Time outside clinic hours."}, status.HTTP_409_CONFLICT)
+            others = Appointment.objects.filter(clinic=clinic, requested_date=local.date()).exclude(pk=row.pk)
+            if others.filter(status__in=["confirmed", "completed"]).count() >= clinic.daily_limit or (
+                    others.filter(patient=row.patient, status__in=["pending", "confirmed"]).exists()):
+                return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
+            row.requested_date = local.date()
             row.appointment_at = stamp
         row.status = target
         row.rejection_reason = item.rejection_reason
-        row.save(update_fields=["status", "appointment_at", "rejection_reason"])
+        row.save(update_fields=["status", "appointment_at", "requested_date", "rejection_reason"])
         return Response(BookingData(row).data)
+
+
+class ShiftData(serializers.Serializer):
+    weekday = serializers.IntegerField(min_value=0, max_value=6)
+    starts = serializers.TimeField()
+    ends = serializers.TimeField()
+
+
+class Schedules(APIView):
+    def get(self, request, pk):
+        clinic = Clinic.objects.filter(pk=pk, doctor__is_active=True).first()
+        if not clinic:
+            raise NotFound()
+        return Response({"daily_limit": clinic.daily_limit,
+                         "shifts": ShiftData(clinic.shift_set.order_by("weekday", "starts"), many=True).data})
+
+    @transaction.atomic
+    def put(self, request, pk):
+        from .models import Shift
+        clinic = Clinic.objects.select_for_update().filter(pk=pk).first()
+        if not clinic:
+            raise NotFound()
+        if not ((request.user.pk == clinic.doctor_id and request.user.role in ("doctor", "center_doctor"))
+                or (request.user.pk == clinic.center_id and request.user.role == "medical_center")):
+            raise PermissionDenied()
+        data = request.data
+        if not isinstance(data, dict) or not isinstance(data.get("shifts"), list) or len(data["shifts"]) > 70:
+            raise serializers.ValidationError("Invalid weekly schedule.")
+        limit = data.get("daily_limit")
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise serializers.ValidationError("Invalid daily limit.")
+        form = ShiftData(data=data["shifts"], many=True)
+        form.is_valid(raise_exception=True)
+        end_by_day = {}
+        rows = []
+        for shift in sorted(form.validated_data, key=lambda s: (s["weekday"], s["starts"])):
+            day, start, end = shift["weekday"], shift["starts"], shift["ends"]
+            if start >= end or (day in end_by_day and start < end_by_day[day]):
+                raise serializers.ValidationError("Invalid or overlapping shift.")
+            end_by_day[day] = end
+            rows.append(Shift(clinic=clinic, **shift))
+        clinic.daily_limit = limit
+        clinic.save(update_fields=["daily_limit"])
+        clinic.shift_set.all().delete()
+        Shift.objects.bulk_create(rows)
+        return Response(status=204)

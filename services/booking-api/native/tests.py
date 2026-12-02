@@ -78,6 +78,11 @@ class NativeIntegrationTests(TestCase):
         Clinic.objects.create(doctor=doctor, daily_limit=1)
         payload = {"kind": "doctor", "doctor_id": str(doctor.pk),
                    "requested_date": timezone.localdate(timezone=BAGHDAD).isoformat()}
+        self.assertEqual(self.post("/v2/bookings", payload).status_code, 409)
+        self.client.force_login(doctor)
+        schedule = {"daily_limit": 1, "shifts": [{"weekday": timezone.localdate(timezone=BAGHDAD).isoweekday() % 7,
+                                                   "starts": "00:00", "ends": "23:59"}]}
+        self.assertEqual(self.client.put(f"/v2/clinics/{doctor.pk}/schedule", schedule, "application/json").status_code, 204)
         row = self.post("/v2/bookings", payload)
         self.assertEqual(row.status_code, 201)
         self.assertEqual(self.post("/v2/bookings", payload).status_code, 409)
@@ -189,3 +194,34 @@ class CareIntegrationTests(TestCase):
         self.assertEqual(self.call(doctor, "patch", "queue/" + str(issued.json()["id"]),
                                   {"status": "called"}).status_code, 204)
         self.assertEqual(self.call(self.patient, "get", "notifications").json()["results"][0]["body"], "حان دورك")
+
+
+from django.test import TransactionTestCase
+
+
+class ContendedBookingTests(TransactionTestCase):
+    def test_two_patients_compete_for_the_last_slot(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections
+        from django.utils.timezone import localdate
+        from .models import Clinic, Shift, Appointment
+
+        cache.clear()
+        today = localdate()
+        clinic = Clinic.objects.create(doctor=Account.objects.create_user("doctor", role="doctor"), daily_limit=1)
+        Shift.objects.create(clinic=clinic, weekday=today.isoweekday() % 7, starts="00:00", ends="23:59")
+        patients = [Account.objects.create_user("patient-a"), Account.objects.create_user("patient-b")]
+        gate = Barrier(2)
+        def request_booking(patient):
+            try:
+                browser = Client()
+                browser.force_login(patient)
+                gate.wait(timeout=10)
+                return browser.post("/v2/bookings", {"kind": "doctor", "doctor_id": str(clinic.pk),
+                                    "requested_date": today.isoformat()}, "application/json").status_code
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(request_booking, patients)), [201, 409])
+        self.assertEqual(Appointment.objects.count(), 1)
