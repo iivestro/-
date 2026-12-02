@@ -1,5 +1,7 @@
 "use strict";
-const db = window.supabase.createClient(HADER_SUPABASE_CONFIG.url, HADER_SUPABASE_CONFIG.publishableKey);
+const native = HADER_SUPABASE_CONFIG.nativeVisitServices === true
+    ? new HaderNativeTransport(location.origin) : undefined;
+const db = native ? undefined : window.supabase.createClient(HADER_SUPABASE_CONFIG.url, HADER_SUPABASE_CONFIG.publishableKey);
 const $ = (id) => document.getElementById(id), node = (tag, t) => {
     const e = document.createElement(tag);
     if (t !== undefined)
@@ -108,6 +110,90 @@ function format(k, v) {
     }
     return states[String(v)] ?? String(v);
 }
+async function nativeSessionIdentity() {
+    if (!native)
+        throw Error("Native session unavailable");
+    const session = await native.request("/v2/session");
+    return session;
+}
+function visitNumericId(value) {
+    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1)
+        throw Error("Invalid native ID");
+    return String(value);
+}
+function visitUuid(value) {
+    if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))
+        throw Error("Invalid native UUID");
+    return value;
+}
+async function nativeVisitAction(action, data) {
+    if (!native || !userId || (await nativeSessionIdentity()).account?.id !== userId)
+        throw Error("Session changed");
+    const api = native;
+    async function list(route) {
+        const rows = [];
+        let next = route;
+        const seen = new Set();
+        while (next) {
+            if (seen.has(next) || seen.size >= 20)
+                throw Error("Pagination limit");
+            seen.add(next);
+            const page = await api.request(next);
+            rows.push(...page.results);
+            next = page.next;
+        }
+        return rows;
+    }
+    switch (action) {
+        case "support_list":
+            return (await list("/v2/support")).map(r => ({ ...r, status: r.reply ? "answered" : "open" }));
+        case "support_create":
+            await api.request("/v2/support", "POST", { subject: data.subject, body: data.body });
+            return null;
+        case "support_reply":
+            await api.request("/v2/support/" + visitNumericId(data.id), "PATCH", { body: data.reply });
+            return null;
+        case "visit_notifications":
+            return (await list("/v2/notifications")).map(r => ({ ...r, message: r.body ?? null, body: null }));
+        case "queue_my":
+        case "queue_provider":
+            return (await list("/v2/queue")).map(r => ({ ...r, queue_number: r.number ?? null, state: r.status ?? null, status: null, service_date: r.day ?? null }));
+        case "queue_bookings": {
+            const [bookings, queue] = await Promise.all([list("/v2/bookings"), list("/v2/queue")]);
+            const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+            return bookings.filter(r => r.status === "confirmed" && r.requested_date === today &&
+                !queue.some(q => q.appointment_id === r.id)).map(r => ({ ...r, service_date: r.requested_date ?? null }));
+        }
+        case "queue_checkin":
+            await api.request("/v2/queue/checkin/" + visitUuid(data.booking_id), "POST");
+            return null;
+        case "queue_update":
+            await api.request("/v2/queue/" + visitNumericId(data.id), "PATCH", { status: data.state });
+            return null;
+        case "nearby":
+            return (await api.request("/v2/providers/nearby", "POST", { latitude: data.latitude, longitude: data.longitude }))
+                .map(r => ({ ...r, provider_name: r.account__full_name ?? null, kind: r.account__role === "medical_center" ? "center" : "doctor" }));
+        case "visit_reminders":
+            return (await api.request("/v2/bookings/reminders"))
+                .map(r => ({ ...r, provider_name: r.clinic__doctor__full_name ?? null }));
+        case "geo_providers":
+            return (await api.request("/v2/admin/locations"))
+                .map(r => ({ ...r, provider_id: r.id ?? null, provider_name: r.full_name ?? null, kind: r.role === "medical_center" ? "center" : "doctor",
+                latitude: r.providerlocation__latitude ?? null, longitude: r.providerlocation__longitude ?? null }));
+        case "geo_set":
+            await api.request("/v2/admin/locations/" + visitUuid(data.provider_id), "PUT", { latitude: data.latitude, longitude: data.longitude });
+            return null;
+        default:
+            throw Error("Unsupported native visit action");
+    }
+}
+async function callVisit(action, data) {
+    if (native)
+        return { data: await nativeVisitAction(action, data), error: null };
+    if (!db)
+        throw Error("Legacy session unavailable");
+    return haderServiceRpc(db, "patient_visit_action", { p_action: action, p_data: data });
+}
 async function run(action, data = {}, next = action) {
     if (busy)
         return;
@@ -115,18 +201,12 @@ async function run(action, data = {}, next = action) {
     document.querySelectorAll("button").forEach((b) => (b.disabled = true));
     say("جارٍ التنفيذ…");
     try {
-        const r = await haderServiceRpc(db, "patient_visit_action", {
-            p_action: action,
-            p_data: data,
-        });
+        const r = await callVisit(action, data);
         if (r.error)
             throw r.error;
         let rows = r.data;
         if (next !== action) {
-            const rr = await haderServiceRpc(db, "patient_visit_action", {
-                p_action: next,
-                p_data: {},
-            });
+            const rr = await callVisit(next, {});
             if (rr.error) {
                 say("تم تنفيذ الطلب. حدّث القائمة لعرض النتائج.");
                 return;
@@ -273,18 +353,29 @@ function render(rows) {
 }
 async function start() {
     try {
-        const { data, error } = await db.auth.getUser();
-        if (error || !data.user)
-            throw Error();
-        userId = data.user.id;
-        const r = await db
-            .from("profiles")
-            .select("role,approval_status")
-            .eq("id", userId)
-            .maybeSingle();
-        if (r.error || r.data?.approval_status !== "approved")
-            throw Error();
-        role = r.data.role;
+        if (native) {
+            const session = await nativeSessionIdentity();
+            if (!session.account || !session.role)
+                throw Error();
+            userId = session.account.id;
+            role = session.role === "center_doctor" ? "doctor" : session.role === "home_service_provider" ? "home_provider" : session.role;
+        }
+        else {
+            if (!db)
+                throw Error();
+            const { data, error } = await db.auth.getUser();
+            if (error || !data.user)
+                throw Error();
+            userId = data.user.id;
+            const r = await db
+                .from("profiles")
+                .select("role,approval_status")
+                .eq("id", userId)
+                .maybeSingle();
+            if (r.error || r.data?.approval_status !== "approved")
+                throw Error();
+            role = r.data.role;
+        }
         const links = {
             patient: "patients.html",
             doctor: "doctor.html",
@@ -309,7 +400,7 @@ async function start() {
         $("account").textContent = "يرجى تسجيل الدخول إلى بوابتك بحساب فعال أولاً.";
     }
 }
-db.auth.onAuthStateChange((event, session) => {
+db?.auth.onAuthStateChange((event, session) => {
     if (userId && (!session || session.user.id !== userId)) {
         location.reload();
     }
