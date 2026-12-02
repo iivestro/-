@@ -1,8 +1,17 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+import fs from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+
+const __dirname = import.meta.dirname;
+interface PortalBuild {
+  html: string;
+  sources: string[];
+  outputs: string[];
+  worker?: boolean;
+  variant?: string;
+}
 const root = path.resolve(__dirname, "../..");
-const options = {
+const options: ts.CompilerOptions = {
   strict: true,
   noUncheckedIndexedAccess: true,
   target: ts.ScriptTarget.ES2022,
@@ -14,14 +23,14 @@ const options = {
   lib: ["lib.dom.d.ts", "lib.dom.iterable.d.ts", "lib.es2022.d.ts"],
 };
 const groups = fs.readdirSync(root).filter((name) => name.endsWith(".html"));
-const jobs = [];
+const jobs: PortalBuild[] = [];
 for (const page of groups) {
   const html = fs.readFileSync(path.join(root, page), "utf8");
   const scripts = [
     ...html.matchAll(
       /<script\b[^>]* src="\.\/assets\/js\/((?:pages|admin|patient|medical-center|doctor)\/[^"?]+)"/g,
     ),
-  ].map((m) => m[1]);
+  ].map((m) => m[1]!);
   if (!scripts.length) continue;
   const sources = scripts.map((s) =>
     path.join(__dirname, s.replace(/\.js$/, ".ts")),
@@ -50,8 +59,8 @@ for (const [name, dest, page] of [
       ? [path.join(root, "src/shared/api/native-session.ts"), path.join(__dirname, "browser", name + ".ts")]
       : [path.join(__dirname, "browser", name + ".ts")],
     outputs: name === "inbox"
-      ? [path.join(root, "assets/js/api/native-session.js"), path.join(root, dest)]
-      : [path.join(root, dest)],
+      ? [path.join(root, "assets/js/api/native-session.js"), path.join(root, dest!)]
+      : [path.join(root, dest!)],
     worker: name === "push",
   });
 }
@@ -64,7 +73,7 @@ for (const variant of ["balsam-demo", "hader-preview"]) {
         /<script\b[^>]*\bsrc="\.\/assets\/js\/([^"?]+)(?:\?[^"]*)?"/gi,
       ),
     ]
-      .map((match) => match[1])
+      .map((match) => match[1]!)
       .filter((name) => name !== "supabase-config.js");
     if (!scripts.length) continue;
     const sources = scripts.map((name) => {
@@ -99,25 +108,30 @@ for (const variant of ["balsam-demo", "hader-preview"]) {
   });
 }
 // Every local script loaded by a production page must have a strict compilation job.
-const covered = new Set(jobs.flatMap((job) => job.outputs));
-const pages = [];
+
+const pages: string[] = [];
 for (const variant of ["", "balsam-demo", "hader-preview"]) {
-  covered.add(path.join(root, variant, "assets/js/supabase-config.js"));
+  jobs.push({
+    html: "",
+    sources: [path.join(__dirname, "config", (variant || "production") + ".ts")],
+    outputs: [path.join(root, variant, "assets/js/supabase-config.js")],
+  });
   for (const name of fs
     .readdirSync(path.join(root, variant))
     .filter((name) => name.endsWith(".html")))
     pages.push(path.join(variant, name));
 }
+const covered = new Set(jobs.flatMap((job) => job.outputs));
 for (const file of pages) {
   const html = fs.readFileSync(path.join(root, file), "utf8");
   for (const [, attrs, body] of html.matchAll(
     /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,
   )) {
-    const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1];
+    const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(attrs!)?.[1];
     if (!src) {
       if (
-        body.trim() &&
-        !/type=["']application\/(?:ld\+)?json["']/i.test(attrs)
+        body!.trim() &&
+        !/type=["']application\/(?:ld\+)?json["']/i.test(attrs!)
       )
         throw new Error("Inline script needs a TypeScript entry in " + file);
       continue;
@@ -132,18 +146,18 @@ for (const file of pages) {
 }
 for (const { html, sources, outputs, worker, variant } of jobs) {
   const ids = [...html.matchAll(/<([\w-]+)\b[^<>]*?\sid="([^"]+)"/gi)].map(
-    (m) => [m[2], m[1].toLowerCase()],
+    (m) => [m[2]!, m[1]!.toLowerCase()],
   );
   for (const source of sources) {
     const code = fs.readFileSync(source, "utf8");
     for (const m of code.matchAll(
       /<([a-z0-9]+)\b[^<>]*?\sid="([a-zA-Z][\w-]*)"/gi,
     ))
-      ids.push([m[2], m[1].toLowerCase()]);
+      ids.push([m[2]!, m[1]!.toLowerCase()]);
     for (const m of code.matchAll(
       /(?:const|let) (\w+)\s*=\s*document\.createElement\("([a-z0-9]+)"\);\s*\1\.id\s*=\s*"([\w-]+)"/g,
     ))
-      ids.push([m[3], m[2]]);
+      ids.push([m[3]!, m[2]!]);
   }
   const virtual = path.join(__dirname, "page-elements.d.ts");
   const map = Object.entries(Object.fromEntries(ids))
@@ -187,7 +201,7 @@ for (const { html, sources, outputs, worker, variant } of jobs) {
             ? [path.join(__dirname, "browser/native-home.ts")]
             : []),
           path.join(__dirname, "browser.d.ts"),
-          ...(variant === "hader-preview" || outputs[0].includes("/js/api/")
+          ...(variant === "hader-preview" || outputs[0]!.includes("/js/api/")
             ? []
             : [path.join(__dirname, "gateway-globals.d.ts")]),
           virtual,
@@ -214,7 +228,7 @@ for (const { html, sources, outputs, worker, variant } of jobs) {
       (_file, code) => (helpers = code),
     );
   for (const [index, source] of sources.entries()) {
-    const dest = outputs[index];
+    const dest = outputs[index]!;
     program.emit(program.getSourceFile(source), (_file, code) => {
       if (
         variant && !dest.includes("/assets/js/admin/")
