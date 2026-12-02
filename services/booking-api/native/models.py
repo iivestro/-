@@ -231,3 +231,12 @@ class RepresentativeProfile(models.Model):
     employer_type = models.CharField(max_length=24)
     employer_name = models.CharField(max_length=180)
     status = models.CharField(max_length=16)
+
+
+class HomeDocument(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    request = models.ForeignKey(HomeRequest, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=16)
+    name = models.CharField(max_length=255)
+    mime = models.CharField(max_length=80)
+    size = models.PositiveIntegerField()

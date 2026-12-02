@@ -1,3 +1,4 @@
+from .home_files import HomeFiles
 from . import directory
 from . import guest
 from .push import Devices
@@ -9,6 +10,8 @@ from . import care, operations
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
+    path("v2/home/requests/<int:pk>/files", HomeFiles.as_view()),
+    path("v2/home/requests/<int:pk>/files/<uuid:document>", HomeFiles.as_view(http_method_names=["get"])),
     path("v2/home/requests/<int:pk>/decision", care.HomeDecision.as_view()),
     path("v2/clinical/patients/<uuid:patient_id>/records", ClinicalRecords.as_view()),
     path("v2/clinical/patients/<uuid:patient_id>/records/<uuid:pk>", Download.as_view()),

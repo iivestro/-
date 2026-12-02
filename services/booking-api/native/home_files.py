@@ -1,0 +1,48 @@
+from django.conf import settings
+from django.db import transaction
+from django.http import FileResponse
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.parsers import MultiPartParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from .care import one, require
+from .models import HomeDocument, HomeRequest
+from .views import storage
+
+
+class HomeFiles(APIView):
+    parser_classes = [MultiPartParser]
+
+    def visit(self, request, pk, lock=False):
+        require(request, "patient", "home_service_provider")
+        rows = HomeRequest.objects.select_for_update() if lock else HomeRequest.objects
+        scope = {"patient": request.user} if request.user.role == "patient" else {"provider_id":request.user.pk}
+        return one(rows, pk=pk, **scope)
+
+    def get(self, request, pk, document=None):
+        visit = self.visit(request, pk)
+        files = HomeDocument.objects.filter(request=visit)
+        if request.user.role == "patient" and visit.status != "results_ready":
+            files = files.exclude(kind="result")
+        if document is None:
+            return Response(list(files.order_by("id").values("id","kind","name","mime","size")[:100]))
+        row = one(files, pk=document)
+        obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{visit.patient_id}/{row.pk}")
+        return FileResponse(obj["Body"], as_attachment=True, filename=row.name, content_type="application/octet-stream")
+
+    @transaction.atomic
+    def post(self, request, pk):
+        visit = self.visit(request, pk, lock=True)
+        kind = "prescription" if request.user.role == "patient" else "result"
+        if visit.provider.kind != "lab" or visit.status not in (
+                ["pending","quoted","confirmed"] if kind == "prescription" else ["completed"]):
+            return Response(status=409)
+        file = request.FILES.get("file")
+        if not file or not 0 < file.size <= 10 * 1024**2 or file.content_type not in ("application/pdf","image/png","image/jpeg"):
+            raise ValidationError("Select a PDF, PNG or JPEG up to 10 MiB.")
+        if HomeDocument.objects.filter(request=visit).count() >= 100:
+            raise ValidationError("Too many documents.")
+        row = HomeDocument(request=visit, kind=kind, name=file.name, size=file.size, mime=file.content_type)
+        storage().upload_fileobj(file, settings.S3_BUCKET, f"{visit.patient_id}/{row.pk}")
+        row.save(force_insert=True)
+        return Response({"id":row.pk}, 201)

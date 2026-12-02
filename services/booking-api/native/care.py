@@ -125,8 +125,13 @@ class HomeForm(serializers.Serializer):
     contact_phone = serializers.CharField(max_length=32, required=False)
     address = serializers.CharField(max_length=500, required=False)
     description = serializers.CharField(max_length=4000)
-    latitude = serializers.DecimalField(9, 6, min_value=-90, max_value=90)
-    longitude = serializers.DecimalField(9, 6, min_value=-180, max_value=180)
+    latitude = serializers.DecimalField(9, 6, min_value=-90, max_value=90, required=False)
+    longitude = serializers.DecimalField(9, 6, min_value=-180, max_value=180, required=False)
+
+    def validate(self, data):
+        if ("latitude" in data) != ("longitude" in data) or ("latitude" not in data and not data.get("address")):
+            raise ValidationError("A location or address is required.")
+        return data
 
 
 class ProgressForm(serializers.Serializer):
@@ -172,9 +177,9 @@ class Home(APIView):
         if next_state == "results_ready" and row.provider.kind != "lab":
             raise ValidationError("Lab provider required.")
         if next_state == "results_ready" or (next_state == "completed" and row.status == "accepted" and row.provider.kind == "lab"):
-            if not data.get("result"):
+            if not data.get("result") and not row.homedocument_set.filter(kind="result").exists():
                 raise ValidationError("Lab result required.")
-            row.result = data["result"]
+            row.result = data.get("result", "")
         row.status = next_state
         row.save(update_fields=["status", "arrival", "result", "quoted_price"])
         return Response(status=204)
@@ -286,7 +291,7 @@ class HomeDecision(APIView):
         row = one(HomeRequest.objects.select_for_update(), pk=pk, patient=request.user)
         state = request.data.get("status")
         if state == "confirmed" and row.status == "quoted":
-            if row.latitude is None or row.longitude is None:
+            if not row.address and (row.latitude is None or row.longitude is None):
                 raise ValidationError("Visit location required.")
         elif state != "cancelled" or row.status not in ("pending", "quoted", "confirmed"):
             return Response(status=409)
