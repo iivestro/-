@@ -19,7 +19,7 @@ class Command(BaseCommand):
             raise CommandError("An empty staging database is required.")
         with open(snapshot, encoding="utf8") as file:
             source = json.load(file)
-        with rehearsal_bucket() if source.get("patient_medical_records") else nullcontext(), transaction.atomic():
+        with rehearsal_bucket() if source.get("patient_medical_records") or source.get("home_document_objects") else nullcontext(), transaction.atomic():
             import_snapshot(source, options.get("files"))
             connection.check_constraints()
             self.stdout.write(f"Validated {Account.objects.count()} accounts, {Appointment.objects.count()} bookings, "

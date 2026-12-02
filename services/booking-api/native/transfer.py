@@ -20,7 +20,7 @@ def import_snapshot(source, files=None):
     optional = {"patient_medical_records", "notifications", "portal_offers", "rep_accounts", "rep_visit_slots",
                 "rep_appointments", "home_service_providers", "home_service_requests", "home_service_locations", "specialties", "clinics", "medical_center_doctors",
                 "emergency_chats", "emergency_chat_messages", "emergency_doctor_accounts", "user_consents",
-                "service_subscription_prices", "rep_subscription_payments"}
+                "service_subscription_prices", "rep_subscription_payments", "home_document_objects"}
     if not expected <= set(source) or set(source) - expected - optional:
         raise ValueError("Unmapped or missing tables")
     if Account.objects.exists():
@@ -183,3 +183,5 @@ def import_snapshot(source, files=None):
     if locations:
         raise ValueError("Orphan service location")
     import_related(source, centers, files)
+    from .record_transfer import import_home_documents
+    import_home_documents(source.get("home_document_objects", []), files)

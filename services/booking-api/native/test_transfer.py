@@ -109,6 +109,10 @@ class TransferTests(TestCase):
                                     "created_at":now,"is_read":True}]
         source["portal_offers"] = [{"id":str(uuid4()),"audience":"medical_center","body":"Sample","published_at":now}]
         data = b"%PDF-1.4\nsynthetic report\n%%EOF"
+        historic_file = str(uuid4())
+        home_path = f"{request_id}/prescription/original.pdf"
+        source["home_document_objects"] = [{"id":historic_file,"bucket_id":"home-service-documents","name":home_path,
+            "metadata":{"size":len(data),"mimetype":"application/pdf"},"sha256":sha256(data).hexdigest()}]
         key = f"{patient}/original.pdf"
         source["patient_medical_records"] = [{"id":record, "patient_id":patient, "title":"Fixture", "file_name":"report.pdf",
             "file_path":key, "file_size":len(data), "mime_type":"application/pdf", "record_date":"2026-12-01",
@@ -117,6 +121,9 @@ class TransferTests(TestCase):
             path = Path(tmp)/key
             path.parent.mkdir()
             path.write_bytes(data)
+            home_path_on_disk = Path(tmp)/"home-service-documents"/home_path
+            home_path_on_disk.parent.mkdir(parents=True)
+            home_path_on_disk.write_bytes(data)
             import_snapshot(source, tmp)
             self.assertEqual(str(HomeRequest.objects.get().provider_id), lab)
             self.assertEqual(RepVisit.objects.get().entry_time.isoformat(), "09:30:00")
@@ -124,6 +131,9 @@ class TransferTests(TestCase):
             self.assertEqual(Offer.objects.get().audience, "center")
             self.assertFalse(Delivery.objects.exists())
             client = Client()
+            client.force_login(Account.objects.get(pk=lab))
+            copied = client.get(f"/v2/home/requests/{HomeRequest.objects.get().pk}/files/{historic_file}")
+            self.assertEqual(b"".join(copied.streaming_content),data)
             for uid in [doctor, assigned]:
                 client.force_login(Account.objects.get(pk=uid))
                 path = f"/v2/clinical/patients/{patient}/records"

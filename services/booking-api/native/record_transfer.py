@@ -56,3 +56,37 @@ def import_record(row, root):
     with s3.get_object(Bucket=settings.S3_BUCKET, Key=key)["Body"] as body:
         if hashlib.sha256(body.read()).hexdigest() != expected:
             raise ValueError("Restored medical file digest mismatch")
+
+
+def import_home_documents(rows, root):
+    from .models import HomeDocument, HomeRequest
+    from uuid import UUID
+    if not rows:
+        return
+    if root is None or not settings.S3_BUCKET.startswith("hader-stage-transfer-"):
+        raise ValueError("Staging file export required")
+    folder = (Path(root) / "home-service-documents").resolve(strict=True)
+    for row in rows:
+        if row["bucket_id"] != "home-service-documents":
+            raise ValueError("Unsupported file manifest bucket")
+        parts = row["name"].split("/")
+        if len(parts) != 3 or parts[1] not in ("prescription","result") or parts[-1] in ("",".",".."):
+            raise ValueError("Invalid home document path")
+        visit = HomeRequest.objects.get(legacy_id=UUID(parts[0]), provider__kind="lab")
+        path = folder.joinpath(*parts).resolve(strict=True)
+        if not path.is_relative_to(folder / parts[0] / parts[1]) or not path.is_file():
+            raise ValueError("Invalid home document")
+        size, mime = row["metadata"]["size"], row["metadata"]["mimetype"]
+        if not 0 < size <= 10 * 1024**2 or size != path.stat().st_size or mime not in (
+                "application/pdf","image/png","image/jpeg"):
+            raise ValueError("Invalid home document metadata")
+        obj = HomeDocument.objects.create(pk=row["id"], request=visit, kind=parts[1], name=parts[-1], size=size, mime=mime)
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if row.get("sha256",digest) != digest:
+            raise ValueError("Home document digest mismatch")
+        key = f"{visit.patient_id}/{obj.pk}"
+        storage().put_object(Bucket=settings.S3_BUCKET,Key=key,Body=data,ContentType=mime)
+        with storage().get_object(Bucket=settings.S3_BUCKET,Key=key)["Body"] as body:
+            if hashlib.sha256(body.read()).hexdigest() != digest:
+                raise ValueError("Home document verification failed")
