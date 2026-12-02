@@ -1,4 +1,94 @@
 (() => {
+  if (HADER_SUPABASE_CONFIG.nativeNotifications === true) {
+    const el = <K extends keyof PageElements>(id: K) => document.getElementById(id);
+    const transport = new HaderNativeTransport(location.origin);
+    let owner = "";
+    let epoch = 0;
+    let next: string | null = null;
+    type Notice = { id: number; title: string; body: string; created_at: string; is_read: boolean };
+    type Page = { results: Notice[]; next: string | null };
+    async function identity() {
+      const session = await transport.request("/v2/session") as { account: { id: string } | null };
+      return session.account?.id || "";
+    }
+    async function load(append = false) {
+      const current = ++epoch;
+      const id = await identity();
+      if (current !== epoch) return;
+      if (id !== owner) {
+        owner = id;
+        next = null;
+        el("list").replaceChildren();
+        append = false;
+      }
+      el("account").hidden = !owner;
+      el("more").hidden = true;
+      if (!owner) {
+        el("list").replaceChildren();
+        el("status").textContent = "سجّل الدخول من بوابتك لعرض تنبيهاتك.";
+        return;
+      }
+      el("phone").disabled = true;
+      el("device").textContent = "تفعيل إشعارات الجهاز المستقلة يحتاج اختبار التسليم على الهاتف.";
+      if (append && !next) return;
+      const page = await transport.request(append && next ? next : "/v2/notifications") as Page;
+      if (current !== epoch) return;
+      if (await identity() !== id || current !== epoch) {
+        el("list").replaceChildren();
+        owner = "";
+        next = null;
+        return;
+      }
+      next = page.next;
+      if (!append) el("list").replaceChildren();
+      for (const item of page.results) {
+        const row = document.createElement("article");
+        for (const [tag, value] of [["strong", item.title], ["p", item.body],
+          ["time", new Date(item.created_at).toLocaleString("ar-IQ")]] as const) {
+          const node = document.createElement(tag);
+          node.textContent = value;
+          row.append(node);
+        }
+        if (!item.is_read) {
+          const button = document.createElement("button");
+          button.textContent = "تحديد كمقروء";
+          button.onclick = async () => {
+            button.disabled = true;
+            try {
+              if (await identity() !== id || owner !== id) throw new Error("Session changed");
+              if (!Number.isSafeInteger(item.id) || item.id < 1) throw new Error("Invalid notice");
+              await transport.request("/v2/notifications/" + item.id + "/read", "PUT");
+              await load();
+            } catch {
+              button.disabled = false;
+              el("status").textContent = "تعذر تحديث التنبيه.";
+            }
+          };
+          row.append(document.createElement("br"), button);
+        }
+        el("list").append(row);
+      }
+      el("status").textContent = el("list").childElementCount ? "" : "ليس لديك تنبيهات حتى الآن.";
+      el("more").hidden = !next;
+    }
+    const refresh = (append = false) => load(append).catch(() => {
+      ++epoch;
+      owner = "";
+      next = null;
+      el("list").replaceChildren();
+      el("account").hidden = true;
+      el("more").hidden = true;
+      el("status").textContent = "تعذر تحميل التنبيهات. حاول تحديث الصفحة.";
+    });
+    el("more").onclick = () => { void refresh(true); };
+    window.addEventListener("pageshow", () => { void refresh(); });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) void refresh();
+    });
+    setInterval(() => { if (!document.hidden) void refresh(); }, 30000);
+    void refresh();
+    return;
+  }
   const db = window.supabase.createClient(
     HADER_SUPABASE_CONFIG.url,
     HADER_SUPABASE_CONFIG.publishableKey,
