@@ -10,6 +10,7 @@ from . import care, operations
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
+    path("functions/v1/emergency-chat", guest.PublicChatContract.as_view()),
     path("v2/catalog/<str:kind>", directory.Catalog.as_view()),
     path("v2/admin/representatives/<uuid:pk>/status", directory.RepresentativeStatus.as_view()),
     path("v2/emergency/guest/resume/<uuid:legacy_id>", guest.ResumeGuest.as_view()),

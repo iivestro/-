@@ -21,6 +21,7 @@ class Command(BaseCommand):
             source = json.load(file)
         with rehearsal_bucket() if source.get("patient_medical_records") else nullcontext(), transaction.atomic():
             import_snapshot(source, options.get("files"))
+            connection.check_constraints()
             self.stdout.write(f"Validated {Account.objects.count()} accounts, {Appointment.objects.count()} bookings, "
                               f"{History.objects.count()} histories. Rolling back.")
             transaction.set_rollback(True)

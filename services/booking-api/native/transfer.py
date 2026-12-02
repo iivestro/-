@@ -31,6 +31,9 @@ def import_snapshot(source, files=None):
     centers = {key: row["profile_id"] for key, row in indexed(source["medical_centers"]).items()}
     affiliated = {row["profile_id"] for row in source["center_doctors"]}
     roles = {key for key, _ in Account._meta.get_field("role").choices}
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+    approved_home = {row["account_id"] for row in source.get("home_service_providers", []) if row["approved"]}
     for uid, profile in profiles.items():
         user = users[uid]
         role = profile["role"]
@@ -48,8 +51,11 @@ def import_snapshot(source, files=None):
         account = Account(id=uid, username=name, email="" if role == "patient" else name,
             full_name=profile["full_name"], age=profile.get("age"), governorate=profile.get("governorate", ""),
             password="bcrypt$" + password, role="center_doctor" if role == "doctor" and uid in affiliated else role,
-            is_active=profile["approval_status"] == "approved" and bool(user.get("email_confirmed_at"))
-                      and not user.get("banned_until") and not user.get("deleted_at"))
+            is_active=(profile["approval_status"] == "approved" or (role == "home_service_provider"
+                       and profile["approval_status"] == "pending" and uid in approved_home))
+                      and bool(user.get("email_confirmed_at") or user.get("phone_confirmed_at"))
+                      and (not user.get("banned_until") or parse_datetime(user["banned_until"]) <= timezone.now())
+                      and not user.get("deleted_at"))
         account.full_clean(exclude=["age"] if account.age is None else [])
         account.save(force_insert=True)
     from .legacy_catalog import import_catalog, import_related

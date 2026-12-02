@@ -62,3 +62,44 @@ class ResumeGuest(APIView):
             raise NotFound()
         chat = one(EmergencyChat.objects, legacy_id=legacy_id, visitor_digest=digest(token), patient__isnull=True)
         return Response({"chat_id":chat.pk})
+
+
+class PublicChatContract(APIView):
+    """Public landing page contract, backed by the independent chat tables."""
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    @transaction.atomic
+    def post(self, request):
+        action = request.data.get("action")
+        if action == "create_chat":
+            name = GuestData(data={"full_name":request.data.get("name")})
+            name.is_valid(raise_exception=True)
+            token = secrets.token_urlsafe(32)
+            chat = EmergencyChat.objects.create(visitor_name=name.validated_data["full_name"],visitor_digest=digest(token))
+            return Response({"chat":{"id":str(chat.pk),"visitor_name":chat.visitor_name,"status":"open"},"access_token":token})
+        if action not in ("visitor_send","visitor_get"):
+            raise serializers.ValidationError("Unknown chat operation.")
+        token = request.data.get("access_token")
+        key = str(request.data.get("chat_id",""))
+        if not isinstance(token,str) or len(token) not in (43,72):
+            raise NotFound()
+        from uuid import UUID
+        if key.isascii() and key.isdigit() and len(key) <= 18:
+            selector = {"pk":int(key)}
+        else:
+            try:
+                selector = {"legacy_id":UUID(key)}
+            except ValueError:
+                raise NotFound()
+        chat = one(EmergencyChat.objects.select_for_update(), **selector, patient__isnull=True,visitor_digest=digest(token))
+        if action == "visitor_send":
+            form = TextForm(data={"body":request.data.get("message")})
+            form.is_valid(raise_exception=True)
+            ChatMessage.objects.create(chat=chat, sender_name=chat.visitor_name,sender_type="visitor",**form.validated_data)
+            return Response({"success":True})
+        rows = ChatMessage.objects.filter(chat=chat).order_by("-id").values("id","body","author_id","sender_type","created_at")[:100]
+        return Response({"chat":{"id":str(chat.pk),"visitor_name":chat.visitor_name,"status":"open"},
+            "messages":[{"id":str(row["id"]),"message":row["body"],"created_at":row["created_at"],
+                         "sender_type":row["sender_type"] or ("doctor" if row["author_id"] else "visitor")}
+                        for row in reversed(list(rows))]})
