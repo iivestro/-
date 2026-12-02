@@ -6,6 +6,7 @@ declare var HADER_SUPABASE_CONFIG: Readonly<{
   servicesApiUrl?: string;
   adminApiUrl?: string;
   homeApiUrl?: string;
+  nativeNotifications?: boolean;
 }>;
 declare var supabase: Pick<
   typeof import("@supabase/supabase-js"),
