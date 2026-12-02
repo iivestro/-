@@ -33,7 +33,9 @@
       if (append && !next) return;
       const page = await transport.request(append && next ? next : "/v2/notifications") as Page;
       if (current !== epoch) return;
-      if (await identity() !== id || current !== epoch) {
+      const confirmed = await identity();
+      if (current !== epoch) return;
+      if (confirmed !== id) {
         el("list").replaceChildren();
         owner = "";
         next = null;
@@ -81,7 +83,7 @@
       el("status").textContent = "تعذر تحميل التنبيهات. حاول تحديث الصفحة.";
     });
     el("more").onclick = () => { void refresh(true); };
-    window.addEventListener("pageshow", () => { void refresh(); });
+    window.addEventListener("pageshow", (event) => { if (event.persisted) void refresh(); });
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) void refresh();
     });
