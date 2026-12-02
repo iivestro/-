@@ -113,7 +113,7 @@ async function main() {
       if (url.pathname.startsWith("/v2/")) return route.continue();
       if (url.pathname === "/assets/js/supabase-config.js")
         return route.fulfill({contentType:"application/javascript",
-          body:'window.HADER_SUPABASE_CONFIG={url:"https://legacy.invalid",publishableKey:"synthetic",nativeNotifications:true};'});
+          body:'window.HADER_SUPABASE_CONFIG={url:"https://legacy.invalid",publishableKey:"synthetic",nativeNotifications:true,nativeVisitServices:true};'});
       const file = path.resolve(root, "." + url.pathname);
       if (file.startsWith(root + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile())
         return route.fulfill({path:file});
@@ -133,6 +133,17 @@ async function main() {
     assert.equal((await reloaded).status(),200);
     await notice.getByText("حان دورك",{exact:true}).waitFor();
     assert.equal(await notice.getByRole("button",{name:"تحديد كمقروء"}).count(),0);
+    assert.deepEqual(errors,[]);
+    await inbox.goto(origin + "/visit-services.html");
+    await inbox.getByRole("button",{name:"دوري الإلكتروني",exact:true}).click();
+    await inbox.locator("#results").getByText("رقم الدور: 1",{exact:true}).waitFor();
+    await inbox.getByRole("button",{name:"إرسال طلب دعم فني",exact:true}).click();
+    await inbox.getByLabel("عنوان المشكلة").fill("عنوان اختبار الدعم");
+    await inbox.getByLabel("تفاصيل المشكلة").fill("تذكرة اصطناعية");
+    const support = inbox.waitForResponse(r=>r.request().method()==="POST" && new URL(r.url()).pathname==="/v2/support");
+    await inbox.getByRole("button",{name:"إرسال طلب الدعم",exact:true}).click();
+    assert.equal((await support).status(),201);
+    await inbox.locator("#results").getByText("عنوان الطلب: عنوان اختبار الدعم",{exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     await inbox.close();
     assert(calls.every(([, ,status])=>status<400),JSON.stringify(calls));

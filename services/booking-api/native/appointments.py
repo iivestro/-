@@ -13,10 +13,11 @@ from .views import PatientOnly
 
 
 class BookingData(serializers.ModelSerializer):
+    patient_name = serializers.CharField(source="patient.full_name", read_only=True)
     class Meta:
         model = Appointment
         fields = ["id", "clinic_id", "patient_id", "requested_date", "appointment_at", "status",
-                  "notes", "rejection_reason"]
+                  "notes", "rejection_reason", "patient_name"]
 
 
 class BookingPages(CursorPagination):
@@ -48,7 +49,7 @@ class Bookings(APIView):
         else:
             raise PermissionDenied()
         pages = BookingPages()
-        rows = pages.paginate_queryset(Appointment.objects.filter(scope), request)
+        rows = pages.paginate_queryset(Appointment.objects.filter(scope).select_related("patient"), request)
         return pages.get_paginated_response(BookingData(rows, many=True).data)
 
     @transaction.atomic
