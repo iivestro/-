@@ -190,7 +190,9 @@ class Chats(APIView):
         require(request, "patient", "emergency_doctor")
         rows = EmergencyChat.objects.filter(patient=request.user) if request.user.role == "patient" else (
             EmergencyChat.objects.filter(Q(doctor__isnull=True) | Q(doctor=request.user)))
-        return listing(request, rows, "id", "created_at", "doctor_id", "visitor_name")
+        from django.db.models import F
+        rows = rows.annotate(patient_name=F("patient__full_name"))
+        return listing(request, rows, "id", "created_at", "doctor_id", "visitor_name", "patient_name")
 
     def post(self, request):
         require(request, "patient")
