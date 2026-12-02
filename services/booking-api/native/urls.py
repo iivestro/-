@@ -12,6 +12,7 @@ from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Re
 urlpatterns = [
     path("functions/v1/emergency-chat", guest.PublicChatContract.as_view()),
     path("v2/catalog/<str:kind>", directory.Catalog.as_view()),
+    path("v2/admin/representatives", directory.RepresentativeDirectory.as_view()),
     path("v2/admin/representatives/<uuid:pk>/status", directory.RepresentativeStatus.as_view()),
     path("v2/emergency/guest/resume/<uuid:legacy_id>", guest.ResumeGuest.as_view()),
     path("v2/home/requests/<int:pk>/files", HomeFiles.as_view()),

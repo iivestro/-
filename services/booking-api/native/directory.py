@@ -139,3 +139,21 @@ class RepresentativeStatus(APIView):
         profile.status = status
         profile.save(update_fields=["status"])
         return Response(status=204)
+
+
+class RepresentativeDirectory(APIView):
+    def get(self, request):
+        from .models import RepresentativeProfile
+        from rest_framework.pagination import CursorPagination
+        require(request, "admin")
+        class DirectoryPages(CursorPagination):
+            page_size = 50
+            ordering = "-account_id"
+        rows = RepresentativeProfile.objects.annotate(
+            profile_id=F("account_id"), full_name=F("account__full_name"),
+            governorate=F("account__governorate"), phone=F("account__contact__phone"),
+            created_at=F("account__date_joined")).values(
+                "account_id", "profile_id", "full_name", "governorate", "phone",
+                "created_at", "status", "employer_type", "employer_name")
+        pages = DirectoryPages()
+        return pages.get_paginated_response(pages.paginate_queryset(rows, request))

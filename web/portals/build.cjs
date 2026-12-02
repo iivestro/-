@@ -121,7 +121,7 @@ for (const { html, sources, outputs, worker } of jobs) {
       : [
           shared,
           ...sources,
-          ...(sources.some((source) => /\/(visit-services|emergency|representatives?)-inline-01\.ts$/.test(source))
+          ...(sources.some((source) => /\/(visit-services|emergency|representatives?|admin-representatives)-inline-01\.ts$/.test(source))
             ? [path.join(root, "src/shared/api/native-session.ts")]
             : []),
           path.join(__dirname, "browser.d.ts"),
