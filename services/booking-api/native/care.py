@@ -52,7 +52,10 @@ class Slots(APIView):
         rows = RepSlot.objects.filter(is_open=True, day=datetime.now(BAGHDAD).date(), doctor__is_active=True)
         if request.user.role == "doctor":
             rows = rows.filter(doctor=request.user)
-        return listing(request, rows, "id", "doctor_id", "day", "starts", "ends", "capacity")
+        rows = rows.annotate(doctor_name=F("doctor__full_name"), specialty=F("doctor__clinic__specialty_name"),
+                             qualification=F("doctor__clinic__qualification"))
+        return listing(request, rows, "id", "doctor_id", "day", "starts", "ends", "capacity",
+                       "doctor_name", "specialty", "qualification")
 
     def post(self, request):
         require(request, "doctor")
@@ -65,6 +68,7 @@ class Slots(APIView):
 
 class VisitForm(serializers.Serializer):
     slot = serializers.IntegerField(min_value=1)
+    notes = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
 
 class VisitDecision(serializers.Serializer):
@@ -77,7 +81,9 @@ class Visits(APIView):
         require(request, "doctor", "representative")
         rows = RepVisit.objects.filter(doctor=request.user) if request.user.role == "doctor" else (
             RepVisit.objects.filter(representative=request.user))
-        return listing(request, rows, "id", "slot_id", "doctor_id", "representative_id", "day", "status", "entry_time")
+        rows = rows.annotate(doctor_name=F("doctor__full_name"), starts=F("slot__starts"), ends=F("slot__ends"))
+        return listing(request, rows, "id", "slot_id", "doctor_id", "representative_id", "day", "status",
+                       "entry_time", "notes", "doctor_name", "starts", "ends")
 
     @transaction.atomic
     def post(self, request):
@@ -89,7 +95,7 @@ class Visits(APIView):
             return Response({"detail": "Slot full."}, 409)
         try:
             with transaction.atomic():
-                row = RepVisit.objects.create(representative=request.user, day=slot.day, doctor_id=slot.doctor_id, slot=slot)
+                row = RepVisit.objects.create(representative=request.user, day=slot.day, doctor_id=slot.doctor_id, slot=slot, notes=data.get("notes", ""))
         except IntegrityError:
             return Response({"detail": "Already booked today."}, 409)
         return Response({"id": row.pk}, 201)
@@ -107,6 +113,9 @@ class Visits(APIView):
         row.entry_time = entry if data["status"] == "approved" else None
         row.status = data["status"]
         row.save(update_fields=["entry_time", "status"])
+        if row.status == "approved":
+            enqueue(Notice.objects.create(recipient_id=row.representative_id, title="موعد زيارة المندوب",
+                                          body=f"تم تحديد وقت دخول زيارتك: {row.entry_time:%H:%M}"))
         return Response(status=204)
 
 

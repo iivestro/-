@@ -122,7 +122,7 @@ for (const { html, sources, outputs, worker } of jobs) {
       : [
           shared,
           ...sources,
-          ...(sources.some((source) => /\/(visit-services|emergency|home-services|home-provider)-inline-01\.ts$/.test(source) || source.endsWith("/browser/native-home.ts"))
+          ...(sources.some((source) => /\/(visit-services|emergency|home-services|home-provider|representatives?|admin-representatives)-inline-01\.ts$/.test(source) || /\/browser\/(offers|native-home)\.ts$/.test(source))
             ? [path.join(root, "src/shared/api/native-session.ts")]
             : []),
           ...(sources.some((source) => /\/home-(services|provider)-inline-01\.ts$/.test(source))
