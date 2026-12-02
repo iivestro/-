@@ -10,7 +10,10 @@ interface RepresentativeAccount {
 
 const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const db = window.supabase.createClient(SUPABASE_URL, KEY);
+const nativeRep = HADER_SUPABASE_CONFIG.nativeRepresentative === true
+  ? new HaderNativeTransport(location.origin) : undefined;
+const db = nativeRep ? undefined : window.supabase.createClient(SUPABASE_URL, KEY);
+let nativeAdminId = "";
 let reps: RepresentativeAccount[] = [];
 
 const $ = <K extends keyof PageElements>(id: K) => document.getElementById(id);
@@ -32,6 +35,7 @@ function label(s: string) {
     (
       {
         pending: "بانتظار الموافقة",
+        pending_email: "بانتظار تأكيد البريد",
         approved: "معتمد",
         rejected: "مرفوض",
         suspended: "موقوف",
@@ -40,6 +44,7 @@ function label(s: string) {
   );
 }
 async function isAdmin(user: User) {
+  if (!db) return false;
   const { data, error } = await db
     .from("profiles")
     .select("role,approval_status")
@@ -53,6 +58,15 @@ async function login() {
   $("loginError").textContent = "";
   $("loginBtn").disabled = true;
   try {
+    if (nativeRep) {
+      await nativeRep.request("/v2/session");
+      await nativeRep.request("/v2/session", "POST", {identifier:$("email").value.trim().toLowerCase(),password:$("password").value});
+      $("password").value = "";
+      await nativeAdmin();
+      await openPanel();
+      return;
+    }
+    if (!db) throw Error();
     const { data, error } = await db.auth.signInWithPassword({
       email: $("email").value.trim(),
       password: $("password").value,
@@ -74,7 +88,41 @@ async function openPanel() {
   $("panel").classList.remove("hidden");
   await loadRepresentatives();
 }
+async function nativeAdmin() {
+  if (!nativeRep) throw Error("Native session unavailable");
+  const session = await nativeRep.request("/v2/session") as {role:string|null;account:{id:string}|null};
+  if (session.role !== "admin" || !session.account?.id ||
+      (nativeAdminId && session.account.id !== nativeAdminId)) throw Error("صلاحية المدير مطلوبة.");
+  nativeAdminId = session.account.id;
+}
 async function loadRepresentatives() {
+  if (nativeRep) {
+    try {
+      await nativeAdmin();
+      const rows: RepresentativeAccount[] = [];
+      const seen = new Set<string>();
+      let next:string|null = "/v2/admin/representatives";
+      while (next) {
+        if (seen.has(next) || seen.size >= 20) throw Error("Pagination limit");
+        seen.add(next);
+        const result = await nativeRep.request(next) as {
+          results: (Omit<RepresentativeAccount,"profiles"> & {full_name:string;governorate:string})[];next:string|null
+        };
+        rows.push(...result.results.map(r => ({...r,profiles:{full_name:r.full_name,governorate:r.governorate}})));
+        next = result.next;
+      }
+      await nativeAdmin();
+      reps = rows;
+      $("error").textContent = "";
+      render();
+    } catch (error) {
+      reps = [];
+      $("list").replaceChildren();
+      $("error").textContent = portalErrorMessage(error) || "تعذر تحميل القائمة.";
+    }
+    return;
+  }
+  if (!db) return;
   $("error").textContent = "";
   $("list").innerHTML = "<p>جارٍ تحميل المندوبين...</p>";
   const { data, error } = await db
@@ -131,7 +179,9 @@ function render() {
       const status = r.status || "pending";
       const kind = r.employer_type === "company" ? "شركة" : "مكتب علمي";
       let actions = "";
-      if (status === "pending") {
+      if (status === "pending_email") {
+        actions = "";
+      } else if (status === "pending") {
         actions = `<button onclick="changeStatus('${r.profile_id}','approved',this)">قبول المندوب</button>
    <button class="reject" onclick="changeStatus('${r.profile_id}','rejected',this)">رفض الحساب</button>`;
       } else if (status === "approved") {
@@ -172,6 +222,15 @@ async function changeStatus(
   $("message").textContent = "جارٍ تحديث حالة المندوب...";
   $("error").textContent = "";
   try {
+    if (nativeRep) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw Error("Invalid account");
+      await nativeAdmin();
+      await nativeRep.request("/v2/admin/representatives/" + id + "/status", "PUT", {status});
+      $("message").textContent = "تم تحديث حالة المندوب بنجاح.";
+      await loadRepresentatives();
+      return;
+    }
+    if (!db) throw Error();
     const { data, error } = await haderServiceRpc(
       db,
       "admin_set_representative_status",
@@ -190,7 +249,8 @@ async function changeStatus(
     button.disabled = false;
   }
 }
-db.auth.getSession().then(async ({ data }) => {
+if (nativeRep) nativeAdmin().then(openPanel).catch(() => {});
+else db?.auth.getSession().then(async ({ data }) => {
   const user = data.session?.user;
   if (user && (await isAdmin(user))) await openPanel();
 });

@@ -4,7 +4,9 @@ const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
 
-const API = SUPABASE_URL + "/functions/v1/emergency-chat";
+const NATIVE_EMERGENCY = HADER_SUPABASE_CONFIG.nativeEmergency === true;
+const API = (NATIVE_EMERGENCY ? location.origin : SUPABASE_URL) + "/functions/v1/emergency-chat";
+const CHAT_STORAGE_KEY = NATIVE_EMERGENCY ? "hader_native_guest_chat" : "patient_emergency_chat";
 
 const $ = <K extends keyof PageElements>(id: K) => document.getElementById(id);
 
@@ -49,13 +51,21 @@ function api(payload: {
   message: string;
 }): Promise<unknown>;
 async function api(payload: Record<string, unknown>): Promise<unknown> {
+  if (NATIVE_EMERGENCY && location.protocol !== "https:")
+    throw new Error("الاتصال الآمن مطلوب.");
   const response = await fetch(API, {
     method: "POST",
 
+    cache: "no-store",
+    credentials: "omit",
+    redirect: "error",
+    signal: AbortSignal.timeout(30000),
     headers: {
       "Content-Type": "application/json",
-      apikey: SUPABASE_KEY,
-      Authorization: "Bearer " + SUPABASE_KEY,
+      ...(NATIVE_EMERGENCY ? {} : {
+        apikey: SUPABASE_KEY,
+        Authorization: "Bearer " + SUPABASE_KEY,
+      }),
     },
 
     body: JSON.stringify(payload),
@@ -202,7 +212,7 @@ $("startForm").addEventListener("submit", async function (event) {
     // الاحتفاظ بالمحادثة في الجلسة الحالية
 
     sessionStorage.setItem(
-      "patient_emergency_chat",
+      CHAT_STORAGE_KEY,
       JSON.stringify({
         chat_id: chatId,
 
@@ -265,7 +275,7 @@ $("sendForm").addEventListener("submit", async function (event) {
 $("newChatButton").addEventListener("click", function () {
   stopPolling();
 
-  sessionStorage.removeItem("patient_emergency_chat");
+  sessionStorage.removeItem(CHAT_STORAGE_KEY);
 
   chatId = null;
 
@@ -287,7 +297,7 @@ $("newChatButton").addEventListener("click", function () {
 function resumeSaved() {
   try {
     const saved = JSON.parse(
-      sessionStorage.getItem("patient_emergency_chat") || "null",
+      sessionStorage.getItem(CHAT_STORAGE_KEY) || "null",
     );
 
     if (saved && saved.chat_id && saved.access_token) {

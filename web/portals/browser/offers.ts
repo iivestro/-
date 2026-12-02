@@ -3,6 +3,23 @@ export function createOffersDialog(
   canPublish: boolean,
   fixedAudience = "",
 ) {
+  const native = Reflect.get(HADER_SUPABASE_CONFIG, "nativeOffers") === true
+    ? new HaderNativeTransport(location.origin) : undefined;
+  let nativeOwner = "";
+  async function verifyNativeOwner() {
+    if (!native) throw Error("Native session unavailable");
+    const session = await native.request("/v2/session") as { role: string | null; account: { id: string } | null };
+    if (!session.account?.id || !session.role ||
+        (canPublish && session.role !== "admin") ||
+        (nativeOwner && session.account.id !== nativeOwner))
+      throw Error("Session changed");
+    nativeOwner = session.account.id;
+  }
+  function nativeAudience(value: string) {
+    if (value === "doctor") return "doctor";
+    if (value === "medical_center") return "center";
+    throw Error("Invalid offer audience");
+  }
   const doctorPortal = location.pathname.endsWith("/doctor.html");
   let audience =
     fixedAudience ||
@@ -57,10 +74,15 @@ export function createOffersDialog(
       if (!body || !audience || button.disabled) return;
       button.disabled = picker.disabled = true;
       try {
-        const { error } = await db
-          .from("portal_offers")
-          .insert({ body, audience });
-        if (error) throw error;
+        if (native) {
+          await verifyNativeOwner();
+          await native.request("/v2/offers", "POST", {body, audience: nativeAudience(audience)});
+        } else {
+          const { error } = await db
+            .from("portal_offers")
+            .insert({ body, audience });
+          if (error) throw error;
+        }
         input.value = "";
         await load("تم نشر العرض.");
       } catch {
@@ -83,14 +105,33 @@ export function createOffersDialog(
     }
     status.textContent = "جاري تحميل العروض…";
     try {
-      const { data, error } = await db
-        .from("portal_offers")
-        .select("body,published_at")
-        .eq("audience", audience)
-        .order("published_at", { ascending: false })
-        .order("id", { ascending: false });
+      let data: {body: string; published_at: string}[];
+      if (native) {
+        await verifyNativeOwner();
+        let next: string | null = "/v2/offers?audience=" + nativeAudience(audience);
+        const seen = new Set<string>();
+        data = [];
+        while (next) {
+          if (seen.has(next) || seen.size >= 20) throw Error("Pagination limit");
+          seen.add(next);
+          const page = await native.request(next) as {
+            results: {body: string; created_at: string}[]; next: string | null
+          };
+          data.push(...page.results.map(row => ({body:row.body,published_at:row.created_at})));
+          next = page.next;
+        }
+        await verifyNativeOwner();
+      } else {
+        const result = await db
+          .from("portal_offers")
+          .select("body,published_at")
+          .eq("audience", audience)
+          .order("published_at", { ascending: false })
+          .order("id", { ascending: false });
+        if (result.error) throw result.error;
+        data = result.data;
+      }
       if (current !== request) return;
-      if (error) throw error;
       for (const offer of data) {
         const article = document.createElement("article");
         const date = document.createElement("small");

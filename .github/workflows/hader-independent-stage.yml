@@ -1,0 +1,28 @@
+name: HADER independent staging
+on:
+  push:
+    branches: ["backend/**"]
+  pull_request:
+    paths:
+      - 'services/booking-api/**'
+      - 'infra/staging/**'
+      - 'web/portals/**/*.ts'
+      - '.github/workflows/hader-independent-stage.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check legacy portal contract inventory
+        run: python infra/staging/contracts.py --check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix web/portals
+      - run: web/portals/node_modules/.bin/playwright-core install --with-deps --only-shell chromium
+      - name: Deploy disposable staging, run integration and restore tests
+        run: bash infra/staging/verify.sh

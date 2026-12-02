@@ -41,12 +41,17 @@ for (const [name, dest, page] of [
     name,
     "assets/js/api/" + name + ".js",
   ]),
+  ["native-home", "assets/js/api/native-home.js"],
   ["push", "push-worker.js"],
 ]) {
   jobs.push({
     html: page ? fs.readFileSync(path.join(root, page), "utf8") : "",
-    sources: [path.join(__dirname, "browser", name + ".ts")],
-    outputs: [path.join(root, dest)],
+    sources: name === "inbox"
+      ? [path.join(root, "src/shared/api/native-session.ts"), path.join(__dirname, "browser", name + ".ts")]
+      : [path.join(__dirname, "browser", name + ".ts")],
+    outputs: name === "inbox"
+      ? [path.join(root, "assets/js/api/native-session.js"), path.join(root, dest)]
+      : [path.join(root, dest)],
     worker: name === "push",
   });
 }
@@ -175,6 +180,12 @@ for (const { html, sources, outputs, worker, variant } of jobs) {
       : [
           shared,
           ...sources,
+          ...(sources.some((source) => /\/(visit-services|emergency|home-services|home-provider|representatives?|admin-representatives)-inline-01\.ts$/.test(source) || /\/browser\/(offers|native-home)\.ts$/.test(source))
+            ? [path.join(root, "src/shared/api/native-session.ts")]
+            : []),
+          ...(sources.some((source) => /\/home-(services|provider)-inline-01\.ts$/.test(source))
+            ? [path.join(__dirname, "browser/native-home.ts")]
+            : []),
           path.join(__dirname, "browser.d.ts"),
           ...(variant === "hader-preview" || outputs[0].includes("/js/api/")
             ? []

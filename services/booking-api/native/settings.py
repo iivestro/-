@@ -1,0 +1,59 @@
+"""Independent deployment. Only native.urls is mounted in this process."""
+import os
+from booking.settings import *  # noqa: F403
+
+ROOT_URLCONF = "native.urls"
+INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
+                  "rest_framework", "native"]
+MIDDLEWARE += ["django.contrib.sessions.middleware.SessionMiddleware",
+               "django.middleware.csrf.CsrfViewMiddleware",
+               "django.contrib.auth.middleware.AuthenticationMiddleware"]
+AUTH_USER_MODEL = "native.Account"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql",
+    "NAME": os.environ["PGDATABASE"], "USER": os.environ["PGUSER"],
+    "PASSWORD": os.environ["PGPASSWORD"], "HOST": os.environ["PGHOST"],
+    "PORT": os.getenv("PGPORT", "5432"), "CONN_MAX_AGE": 30, "CONN_HEALTH_CHECKS": True}}
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache",
+                     "LOCATION": os.environ["REDIS_URL"]}}
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["native.permissions.CurrentMembership"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["native.http.ObjectParser"],
+    "DEFAULT_THROTTLE_RATES": {"anon": "12/min", "user": "240/min"},
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle",
+                                 "rest_framework.throttling.UserRateThrottle"],
+    "NUM_PROXIES": 1,
+}
+SESSION_COOKIE_NAME = "hader_native_session"
+SESSION_COOKIE_SAMESITE = "Strict"
+CSRF_COOKIE_SAMESITE = "Strict"
+AUTH_PASSWORD_VALIDATORS = [{"NAME": "django.contrib.auth.password_validation." + name}
+    for name in ("MinimumLengthValidator", "CommonPasswordValidator", "NumericPasswordValidator",
+                 "UserAttributeSimilarityValidator")]
+S3_BUCKET = os.environ["S3_BUCKET"]
+S3_ENDPOINT = os.environ.get("S3_ENDPOINT")
+# API has no published port. The staging proxy overwrites this header.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Mail remains in memory in disposable staging. Production SMTP is not configured.
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+PASSWORD_RESET_TIMEOUT = 3600
+if os.environ.get("SMTP_HOST"):
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = os.environ["SMTP_HOST"]
+    EMAIL_PORT = int(os.environ.get("SMTP_PORT", "587"))
+    EMAIL_USE_TLS = os.environ.get("SMTP_STARTTLS", "1") == "1"
+    EMAIL_HOST_USER = os.environ.get("SMTP_USERNAME", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+    EMAIL_TIMEOUT = 10
+    DEFAULT_FROM_EMAIL = os.environ["SMTP_FROM"]
+
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:staging@example.invalid")
+EXPO_ACCESS_TOKEN = os.environ.get("EXPO_ACCESS_TOKEN", "")
+AUTHENTICATION_BACKENDS = ["native.authentication.PortalBackend"]
+from django.conf.global_settings import PASSWORD_HASHERS as DJANGO_HASHERS
+PASSWORD_HASHERS = [*DJANGO_HASHERS, "native.authentication.LegacyBCrypt"]
+
+HADER_STAGE_PORTALS = os.environ.get("HADER_STAGE_PORTALS") == "1"
