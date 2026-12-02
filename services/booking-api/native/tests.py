@@ -1,0 +1,227 @@
+import uuid
+from django.conf import settings
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase
+from .models import Account
+from .views import storage
+
+
+class NativeIntegrationTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.browser = Client(enforce_csrf_checks=True)
+        self.password = "Hader-fixture-27-private"
+        self.registration = {"phone": "07700000001", "password": self.password,
+                             "age": 24, "full_name": "Synthetic Patient", "governorate": "Najaf"}
+        self.csrf = self.browser.get("/v2/session").json()["csrfToken"]
+
+    def post(self, url, body):
+        return self.browser.post(url, body, content_type="application/json", HTTP_X_CSRFTOKEN=self.csrf)
+
+    def sign_in(self):
+        self.assertEqual(self.post("/v2/patients", self.registration).status_code, 201)
+        response = self.post("/v2/session", {"identifier": "+9647700000001", "password": self.password})
+        self.assertEqual(response.status_code, 200)
+        self.csrf = response.json()["csrfToken"]
+        return Account.objects.get(username="+9647700000001")
+
+    def test_session_csrf_logout_and_duplicate(self):
+        self.assertEqual(self.browser.post("/v2/patients", self.registration,
+                         content_type="application/json").status_code, 403)
+        self.registration["role"] = "admin"
+        user = self.sign_in()
+        self.assertEqual(user.role, "patient")
+        self.assertNotEqual(user.password, self.password)
+        self.assertEqual(self.post("/v2/patients", self.registration).status_code, 400)
+        self.assertEqual(self.browser.delete("/v2/session", HTTP_X_CSRFTOKEN=self.csrf).status_code, 204)
+        self.assertEqual(self.browser.get("/v2/medical/history").status_code, 403)
+
+    def test_history_owner_and_provider(self):
+        self.sign_in()
+        response = self.browser.put("/v2/medical/history", {"chronic_conditions": "synthetic",
+            "current_complaints": ""}, content_type="application/json", HTTP_X_CSRFTOKEN=self.csrf)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.browser.get("/v2/medical/history").json()["data"]["chronic_conditions"], "synthetic")
+        other = Account.objects.create_user("other")
+        self.client.force_login(other)
+        self.assertIsNone(self.client.get("/v2/medical/history").json()["data"])
+        other.role = "doctor"
+        other.save()
+        self.assertEqual(self.client.get("/v2/medical/history").status_code, 403)
+
+    def test_owned_private_object(self):
+        self.sign_in()
+        response = self.browser.post("/v2/medical/records", {"title": "synthetic",
+            "file": SimpleUploadedFile("report.pdf", b"synthetic report")}, HTTP_X_CSRFTOKEN=self.csrf)
+        self.assertEqual(response.status_code, 201)
+        pk = response.json()["id"]
+        key = f"{Account.objects.get(username='+9647700000001').pk}/{pk}"
+        self.addCleanup(storage().delete_object, Bucket=settings.S3_BUCKET, Key=key)
+        url = "/v2/medical/records/" + pk
+        self.assertEqual(self.browser.get("/v2/medical/records").json()["results"][0]["id"], pk)
+        self.assertEqual(b"".join(self.browser.get(url).streaming_content), b"synthetic report")
+        self.client.force_login(Account.objects.create_user(str(uuid.uuid4())))
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_shared_login_throttle(self):
+        for _ in range(14):
+            response = self.post("/v2/session", {"identifier": "unknown", "password": "invalid"})
+        self.assertEqual(response.status_code, 429)
+
+    def test_booking_capacity_ownership_and_transition(self):
+        from django.utils import timezone
+        from booking.contracts import BAGHDAD
+        from .models import Clinic
+        self.sign_in()
+        doctor = Account.objects.create_user("clinician", role="doctor")
+        Clinic.objects.create(doctor=doctor, daily_limit=1)
+        payload = {"kind": "doctor", "doctor_id": str(doctor.pk),
+                   "requested_date": timezone.localdate(timezone=BAGHDAD).isoformat()}
+        self.assertEqual(self.post("/v2/bookings", payload).status_code, 409)
+        self.client.force_login(doctor)
+        schedule = {"daily_limit": 1, "shifts": [{"weekday": timezone.localdate(timezone=BAGHDAD).isoweekday() % 7,
+                                                   "starts": "00:00", "ends": "23:59"}]}
+        self.assertEqual(self.client.put(f"/v2/clinics/{doctor.pk}/schedule", schedule, "application/json").status_code, 204)
+        row = self.post("/v2/bookings", payload)
+        self.assertEqual(row.status_code, 201)
+        self.assertEqual(self.post("/v2/bookings", payload).status_code, 409)
+        decision = {"kind": "doctor", "action": "reject", "appointment_id": row.json()["id"],
+                    "rejection_reason": "synthetic"}
+        self.client.force_login(Account.objects.create_user("other-doctor", role="doctor"))
+        self.assertEqual(self.client.post("/v2/bookings/decision", decision, "application/json").status_code, 404)
+        self.client.force_login(doctor)
+        self.assertEqual(self.client.post("/v2/bookings/decision", decision, "application/json").status_code, 200)
+        self.assertEqual(self.client.post("/v2/bookings/decision", decision, "application/json").status_code, 409)
+        self.assertEqual(self.post("/v2/bookings", payload).status_code, 201)
+
+
+class CareIntegrationTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.patient = Account.objects.create_user("patient")
+        self.admin = Account.objects.create_user("operator", role="admin")
+
+    def call(self, user, method, path, data=None):
+        self.client.force_login(user)
+        return getattr(self.client, method)("/v2/" + path, data or {}, content_type="application/json")
+
+    def test_representative_visit(self):
+        doctor = Account.objects.create_user("d", role="doctor")
+        rep = Account.objects.create_user("r", role="representative")
+        root = "representatives/"
+        slot = self.call(doctor, "post", root + "slots", {"starts": "09:00", "ends": "12:00", "capacity": 3})
+        self.assertEqual(slot.status_code, 201)
+        book = {"slot": slot.json()["id"]}
+        visit = self.call(rep, "post", root + "visits", book)
+        self.assertEqual(visit.status_code, 201)
+        self.assertEqual(self.call(rep, "post", root + "visits", book).status_code, 409)
+        decision = {"status": "approved", "entry_time": "10:00"}
+        url = root + "visits/" + str(visit.json()["id"])
+        self.assertEqual(self.call(doctor, "patch", url, decision).status_code, 204)
+        self.assertEqual(self.call(rep, "get", root + "visits").json()["results"][0]["entry_time"], "10:00:00")
+
+    def test_home_lab_delivery(self):
+        from .models import HomeProvider
+        lab = Account.objects.create_user("lab", role="home_service_provider")
+        HomeProvider.objects.create(account=lab, kind="lab")
+        self.assertEqual(len(self.call(self.patient, "get", "home/providers").json()["results"]), 1)
+        row = self.call(self.patient, "post", "home/requests", {"provider": str(lab.pk),
+                        "description": "sample", "latitude": 32, "longitude": 44})
+        self.assertEqual(row.status_code, 201)
+        url = "home/requests/" + str(row.json()["id"])
+        self.assertEqual(self.call(lab, "patch", url, {"status": "accepted",
+                         "arrival": "2027-01-01T09:00:00+03:00"}).status_code, 204)
+        self.assertEqual(self.call(lab, "patch", url, {"status": "completed", "result": "fixture"}).status_code, 204)
+        self.assertEqual(self.call(self.patient, "get", "home/requests").json()["results"][0]["result"], "fixture")
+
+    def test_emergency_closure(self):
+        from .models import ChatMessage
+        doctor = Account.objects.create_user("responder", role="emergency_doctor")
+        row = self.call(self.patient, "post", "emergency/chats")
+        url = f"emergency/chats/{row.json()['id']}/messages"
+        self.assertEqual(self.call(self.patient, "post", url, {"body": "sample"}).status_code, 201)
+        self.assertEqual(self.call(doctor, "put", url).status_code, 204)
+        self.assertEqual(self.call(doctor, "post", url, {"body": "reply"}).status_code, 201)
+        other = Account.objects.create_user("other")
+        self.assertEqual(self.call(other, "get", url).status_code, 404)
+        self.assertEqual(self.call(doctor, "delete", url).status_code, 204)
+        self.assertFalse(ChatMessage.objects.exists())
+
+    def test_offers_and_support(self):
+        offer = {"audience": "doctor", "body": "sample"}
+        self.assertEqual(self.call(self.patient, "post", "offers", offer).status_code, 403)
+        self.assertEqual(self.call(self.admin, "post", "offers", offer).status_code, 201)
+        self.assertEqual(self.call(self.patient, "get", "offers").json()["results"][0]["body"], "sample")
+        ticket = self.call(self.patient, "post", "support", {"subject": "help", "body": "sample"})
+        url = "support/" + str(ticket.json()["id"])
+        self.assertEqual(self.call(self.admin, "patch", url, {"body": "reply"}).status_code, 204)
+        self.assertEqual(self.call(self.patient, "get", "support").json()["results"][0]["reply"], "reply")
+
+    def test_invitation_verification_subscription_and_notifications(self):
+        from django.core import mail
+        invitation = {"email": "doctor@example.invalid", "role": "doctor", "full_name": "Fixture Doctor",
+                      "governorate": "Najaf", "daily_limit": 5}
+        with self.captureOnCommitCallbacks(execute=True):
+            issued = self.call(self.admin, "post", "admin/invitations", invitation)
+        self.assertEqual(issued.status_code, 201)
+        doctor = Account.objects.get(pk=issued.json()["id"])
+        self.assertFalse(doctor.is_active)
+        self.assertEqual(mail.outbox[-1].to, [invitation["email"]])
+        activation = {"account_id": str(doctor.pk), "token": mail.outbox[-1].body.split()[-1].rstrip("."),
+                      "password": "Strong-staging-passphrase-218"}
+        self.assertEqual(self.client.post("/v2/activate", activation, "application/json").status_code, 204)
+        self.assertEqual(self.client.post("/v2/activate", activation, "application/json").status_code, 400)
+        dates = {"starts": "2000-01-01", "ends": "2001-01-01"}
+        self.assertEqual(self.call(self.admin, "put", "admin/subscriptions/" + str(doctor.pk), dates).status_code, 204)
+        doctor.refresh_from_db()
+        self.assertEqual(self.call(doctor, "get", "bookings").status_code, 403)
+        self.call(self.admin, "post", "offers", {"body": "new offer", "audience": "center"})
+        self.assertEqual(self.call(self.patient, "get", "notifications").json()["results"][0]["body"], "new offer")
+
+    def test_queue_and_patient_notice(self):
+        from django.utils.timezone import localdate
+        from .models import Appointment, Clinic
+        doctor = Account.objects.create_user("queue-doctor", role="doctor")
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=3)
+        booking = Appointment.objects.create(patient=self.patient, clinic=clinic,
+                    requested_date=localdate(), status="confirmed")
+        url = "queue/checkin/" + str(booking.pk)
+        issued = self.call(doctor, "post", url)
+        self.assertEqual(issued.status_code, 201)
+        self.assertEqual(self.call(doctor, "post", url).status_code, 409)
+        self.assertEqual(self.call(self.patient, "get", "queue").json()["results"][0]["number"], 1)
+        self.assertEqual(self.call(doctor, "patch", "queue/" + str(issued.json()["id"]),
+                                  {"status": "called"}).status_code, 204)
+        self.assertEqual(self.call(self.patient, "get", "notifications").json()["results"][0]["body"], "حان دورك")
+
+
+from django.test import TransactionTestCase
+
+
+class ContendedBookingTests(TransactionTestCase):
+    def test_two_patients_compete_for_the_last_slot(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections
+        from django.utils.timezone import localdate
+        from .models import Clinic, Shift, Appointment
+
+        cache.clear()
+        today = localdate()
+        clinic = Clinic.objects.create(doctor=Account.objects.create_user("doctor", role="doctor"), daily_limit=1)
+        Shift.objects.create(clinic=clinic, weekday=today.isoweekday() % 7, starts="00:00", ends="23:59")
+        patients = [Account.objects.create_user("patient-a"), Account.objects.create_user("patient-b")]
+        gate = Barrier(2)
+        def request_booking(patient):
+            try:
+                browser = Client()
+                browser.force_login(patient)
+                gate.wait(timeout=10)
+                return browser.post("/v2/bookings", {"kind": "doctor", "doctor_id": str(clinic.pk),
+                                    "requested_date": today.isoformat()}, "application/json").status_code
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(request_booking, patients)), [201, 409])
+        self.assertEqual(Appointment.objects.count(), 1)

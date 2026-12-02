@@ -1,0 +1,38 @@
+from .appointments import Bookings, Decide, Schedules
+from django.urls import path
+from .http import health, ready
+from . import care, operations
+from .views import Download, PatientHistory, PatientRecords, Register, Session
+
+urlpatterns = [
+    path("v2/clinics/<uuid:pk>/schedule", Schedules.as_view()),
+    path("v2/bookings", Bookings.as_view()),
+    path("v2/bookings/decision", Decide.as_view()),
+    path("health", health),
+    path("ready", ready),
+    path("v2/session", Session.as_view()),
+    path("v2/patients", Register.as_view()),
+    path("v2/medical/history", PatientHistory.as_view()),
+    path("v2/medical/records", PatientRecords.as_view()),
+    path("v2/medical/records/<uuid:pk>", Download.as_view()),
+
+    path("v2/representatives/slots", care.Slots.as_view()),
+    path("v2/representatives/visits", care.Visits.as_view(http_method_names=["get", "post"])),
+    path("v2/representatives/visits/<int:pk>", care.Visits.as_view(http_method_names=["patch"])),
+    path("v2/home/providers", care.Providers.as_view()),
+    path("v2/home/requests", care.Home.as_view(http_method_names=["get", "post"])),
+    path("v2/home/requests/<int:pk>", care.Home.as_view(http_method_names=["patch"])),
+    path("v2/emergency/chats", care.Chats.as_view()),
+    path("v2/emergency/chats/<int:pk>/messages", care.Messages.as_view()),
+    path("v2/offers", care.Offers.as_view()),
+    path("v2/support", care.Tickets.as_view(http_method_names=["get", "post"])),
+    path("v2/support/<int:pk>", care.Tickets.as_view(http_method_names=["patch"])),
+
+    path("v2/admin/invitations", operations.Invite.as_view()),
+    path("v2/activate", operations.Activate.as_view()),
+    path("v2/admin/subscriptions/<uuid:pk>", operations.Subscriptions.as_view()),
+    path("v2/notifications", operations.Inbox.as_view()),
+    path("v2/queue", operations.Queue.as_view(http_method_names=["get"])),
+    path("v2/queue/checkin/<uuid:pk>", operations.Queue.as_view(http_method_names=["post"])),
+    path("v2/queue/<int:pk>", operations.Queue.as_view(http_method_names=["patch"])),
+]

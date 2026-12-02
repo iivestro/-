@@ -1,0 +1,5 @@
+-r requirements.txt
+djangorestframework==3.18.3
+psycopg[binary]==3.3.9
+redis==8.2.0
+boto3==1.44.17
