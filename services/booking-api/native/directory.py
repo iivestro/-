@@ -131,9 +131,29 @@ class RepresentativeStatus(APIView):
         profile = one(RepresentativeProfile.objects.select_for_update(), account_id=pk)
         status = serializers.ChoiceField(choices=["pending","approved","rejected","suspended"]).run_validation(
             request.data.get("status"))
+        if profile.status == "pending_email":
+            return Response({"detail": "Email verification required."}, status=409)
         # Activation of an outstanding mail invitation still requires mailbox verification.
         profile.account.is_active = status == "approved" and profile.account.has_usable_password()
         profile.account.save(update_fields=["is_active"])
         profile.status = status
         profile.save(update_fields=["status"])
         return Response(status=204)
+
+
+class RepresentativeDirectory(APIView):
+    def get(self, request):
+        from .models import RepresentativeProfile
+        from rest_framework.pagination import CursorPagination
+        require(request, "admin")
+        class DirectoryPages(CursorPagination):
+            page_size = 50
+            ordering = "-account_id"
+        rows = RepresentativeProfile.objects.annotate(
+            profile_id=F("account_id"), full_name=F("account__full_name"),
+            governorate=F("account__governorate"), phone=F("account__contact__phone"),
+            created_at=F("account__date_joined")).values(
+                "account_id", "profile_id", "full_name", "governorate", "phone",
+                "created_at", "status", "employer_type", "employer_name")
+        pages = DirectoryPages()
+        return pages.get_paginated_response(pages.paginate_queryset(rows, request))
