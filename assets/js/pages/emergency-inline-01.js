@@ -8,7 +8,9 @@ function portalErrorMessage(reason) {
 const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
 const FUNCTION_URL = SUPABASE_URL + "/functions/v1/emergency-chat";
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const native = HADER_SUPABASE_CONFIG.nativeEmergencyDoctor === true
+    ? new HaderNativeTransport(location.origin) : undefined;
+const db = native ? undefined : window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 let currentSession = null;
 let selectedChatId = null;
@@ -49,8 +51,87 @@ function formatDate(value) {
         minute: "2-digit",
     });
 }
+let nativeDoctor = null;
+async function emergencyIdentity() {
+    if (!native)
+        throw Error("Native session unavailable");
+    return await native.request("/v2/session");
+}
+function nativeChatId(value) {
+    const id = String(value);
+    if (!/^[1-9][0-9]{0,14}$/.test(id))
+        throw Error("Invalid chat ID");
+    return id;
+}
+async function nativeEmergencyApi(action, extra) {
+    const account = nativeDoctor;
+    if (!native || !account)
+        throw Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
+    const session = await emergencyIdentity();
+    if (session.role !== "emergency_doctor" || session.account?.id !== account.id)
+        throw Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
+    const api = native;
+    async function list(path) {
+        const rows = [];
+        let next = path;
+        const seen = new Set();
+        while (next) {
+            if (seen.has(next) || seen.size >= 20)
+                throw Error("Pagination limit");
+            seen.add(next);
+            const page = await api.request(next);
+            rows.push(...page.results);
+            next = page.next;
+        }
+        return rows;
+    }
+    let result;
+    if (action === "doctor_list") {
+        result = {
+            doctor_name: account.full_name,
+            chats: (await list("/v2/emergency/chats")).map(row => ({
+                id: String(row.id), visitor_name: row.patient_name || row.visitor_name || "مراجع",
+                created_at: row.created_at, status: "open"
+            }))
+        };
+    }
+    else {
+        const id = nativeChatId(extra.chat_id);
+        const route = "/v2/emergency/chats/" + id;
+        if (action === "doctor_claim") {
+            await api.request(route + "/messages", "PUT");
+            result = {};
+        }
+        else if (action === "doctor_get") {
+            const chat = chats.find(row => row.id === id);
+            const messages = (await list(route + "/messages")).reverse().map(row => ({
+                id: String(row.id), sender_type: row.author_id === account.id ? "doctor" : "visitor",
+                message: row.body, created_at: row.created_at,
+                attachment_path: row.attachment_mime ? String(row.id) : undefined,
+                attachment_url: row.attachment_mime ? route + "/images/" + nativeChatId(row.id) : undefined
+            }));
+            result = { chat, messages };
+        }
+        else if (action === "doctor_send") {
+            await api.request(route + "/messages", "POST", { body: extra.message });
+            result = {};
+        }
+        else if (action === "doctor_close") {
+            await api.request(route + "/messages", "DELETE");
+            result = {};
+        }
+        else
+            throw Error("Unsupported emergency action");
+    }
+    if (nativeDoctor?.id !== account.id || (await emergencyIdentity()).account?.id !== account.id)
+        throw Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
+    return result;
+}
+
 async function api(action, extra = {}) {
-    if (!currentSession?.access_token) {
+    if (native)
+        return nativeEmergencyApi(action, extra);
+    if (!db || !currentSession?.access_token) {
         throw new Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
     }
     const gateway = await haderServiceRequest(db, "servicesApiUrl", "/v1/emergency/doctor", { action, ...extra });
@@ -110,6 +191,17 @@ async function login(event) {
     try {
         const email = $("email").value.trim();
         const password = $("password").value;
+        if (native) {
+            await emergencyIdentity();
+            const session = await native.request("/v2/session", "POST", { identifier: email, password });
+            if (session.role !== "emergency_doctor" || !session.account)
+                throw Error("هذا الحساب ليس حساب طبيب طوارئ.");
+            nativeDoctor = session.account;
+            await validateAndOpen(null);
+            return;
+        }
+        if (!db)
+            throw Error();
         const { data, error } = await db.auth.signInWithPassword({
             email,
             password,
@@ -122,7 +214,11 @@ async function login(event) {
     }
     catch (error) {
         currentSession = null;
-        await db.auth.signOut();
+        nativeDoctor = null;
+        if (native)
+            await native.request("/v2/session", "DELETE").catch(() => { });
+        else
+            await db?.auth.signOut();
         showError("loginError", portalErrorMessage(error) || "تعذر تسجيل الدخول.");
     }
     finally {
@@ -194,6 +290,15 @@ function showNoSelection() {
     $("messageForm").classList.add("hidden");
 }
 async function selectChat(chatId) {
+    if (native) {
+        try {
+            await api("doctor_claim", { chat_id: chatId });
+        }
+        catch (error) {
+            showError("globalError", portalErrorMessage(error));
+            return;
+        }
+    }
     selectedChatId = chatId;
     renderedChatHeaderState = null;
     renderedMessagesSignature = null;
@@ -383,7 +488,21 @@ async function logout(showLogin = true) {
     selectedChatId = null;
     chats = [];
     currentSession = null;
-    await db.auth.signOut();
+    nativeDoctor = null;
+    showNoSelection();
+    renderChats();
+    $("password").value = "";
+    if (native) {
+        try {
+            await emergencyIdentity();
+            await native.request("/v2/session", "DELETE");
+        }
+        catch {
+            showError("loginError", "تعذر تأكيد تسجيل الخروج. أعد المحاولة.");
+        }
+    }
+    else
+        await db?.auth.signOut();
     $("dashboardSection").classList.add("hidden");
     $("logoutBtn").classList.add("hidden");
     if (showLogin) {
@@ -398,6 +517,16 @@ $("logoutBtn").addEventListener("click", () => logout(true));
 $("refreshBtn").addEventListener("click", loadChats);
 (async function init() {
     try {
+        if (native) {
+            const session = await emergencyIdentity();
+            if (session.role === "emergency_doctor" && session.account) {
+                nativeDoctor = session.account;
+                await validateAndOpen(null);
+            }
+            return;
+        }
+        if (!db)
+            throw Error();
         const { data, error } = await db.auth.getSession();
         if (error)
             throw error;
