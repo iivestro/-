@@ -225,7 +225,7 @@ class Messages(APIView):
         row = self.scoped(request, pk)
         from django.db.models import F
         rows = ChatMessage.objects.filter(chat=row).annotate(attachment_mime=F("image__mime"))
-        return listing(request, rows, "id", "author_id", "body", "created_at", "attachment_mime")
+        return listing(request, rows, "id", "author_id", "sender_name", "sender_type", "body", "created_at", "attachment_mime")
 
     @transaction.atomic
     def post(self, request, pk):

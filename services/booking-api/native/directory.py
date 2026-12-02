@@ -88,3 +88,52 @@ class Phones(APIView):
                 return Response(status=409)
         Contact.objects.update_or_create(account=account, defaults={"phone": phone})
         return Response(status=204)
+
+
+class Catalog(APIView):
+    """Paginated approved providers and centers using public professional fields."""
+    def get(self, request, kind):
+        from .models import Clinic, Specialty, CenterProfile
+        from rest_framework.pagination import CursorPagination
+        class CatalogPages(CursorPagination):
+            page_size = 50
+            ordering = "pk"
+        query = request.query_params.get("q", "")[:150]
+        pages = CatalogPages()
+        if kind == "specialties":
+            rows = Specialty.objects.filter(is_active=True, name_ar__icontains=query)
+            fields = ("id","name_ar","name_en")
+            pages.ordering = "id"
+        elif kind == "centers":
+            rows = CenterProfile.objects.filter(available("account__"), name__icontains=query)
+            fields = ("account_id","name","city","address","maps_url","image_url")
+            pages.ordering = "account_id"
+        elif kind == "doctors":
+            rows = Clinic.objects.filter(available("doctor__"), doctor__full_name__icontains=query)
+            rows = rows.filter(Q(center__isnull=True) | available("center__"))
+            if center := request.query_params.get("center"):
+                rows = rows.filter(center_id=serializers.UUIDField().run_validation(center))
+            fields = ("doctor_id","doctor__full_name","center_id","specialty__name_ar","specialty_name",
+                      "practice__name","practice__address","practice__maps_url","qualification","photo_url",
+                      "bio","experience_years","consultation_fee")
+            pages.ordering = "doctor_id"
+        else:
+            from rest_framework.exceptions import NotFound
+            raise NotFound()
+        return pages.get_paginated_response(pages.paginate_queryset(rows.values(*fields),request))
+
+
+class RepresentativeStatus(APIView):
+    @transaction.atomic
+    def put(self, request, pk):
+        from .models import RepresentativeProfile
+        require(request,"admin")
+        profile = one(RepresentativeProfile.objects.select_for_update(), account_id=pk)
+        status = serializers.ChoiceField(choices=["pending","approved","rejected","suspended"]).run_validation(
+            request.data.get("status"))
+        # Activation of an outstanding mail invitation still requires mailbox verification.
+        profile.account.is_active = status == "approved" and profile.account.has_usable_password()
+        profile.account.save(update_fields=["is_active"])
+        profile.status = status
+        profile.save(update_fields=["status"])
+        return Response(status=204)

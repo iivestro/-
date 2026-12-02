@@ -10,6 +10,9 @@ from . import care, operations
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
+    path("v2/catalog/<str:kind>", directory.Catalog.as_view()),
+    path("v2/admin/representatives/<uuid:pk>/status", directory.RepresentativeStatus.as_view()),
+    path("v2/emergency/guest/resume/<uuid:legacy_id>", guest.ResumeGuest.as_view()),
     path("v2/home/requests/<int:pk>/files", HomeFiles.as_view()),
     path("v2/home/requests/<int:pk>/files/<uuid:document>", HomeFiles.as_view(http_method_names=["get"])),
     path("v2/home/requests/<int:pk>/decision", care.HomeDecision.as_view()),

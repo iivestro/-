@@ -1,5 +1,7 @@
 name: HADER independent staging
 on:
+  push:
+    branches: ["backend/**"]
   pull_request:
     paths:
       - 'services/booking-api/**'

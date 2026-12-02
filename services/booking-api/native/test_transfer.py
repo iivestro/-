@@ -104,7 +104,8 @@ class TransferTests(TestCase):
                              "description":"Fixture test","status":"confirmed","quoted_price":3000}]
         source["home_service_locations"] = [{"request_id":request_id,"latitude":32,"longitude":44,"address":"Fixture"}]
         now = "2026-12-02T08:00:00Z"
-        source["notifications"] = [{"id":123,"user_id":patient,"title":"Fixture","message":"Synthetic",
+        notice_id = str(uuid4())
+        source["notifications"] = [{"id":notice_id,"user_id":patient,"title":"Fixture","message":"Synthetic",
                                     "created_at":now,"is_read":True}]
         source["portal_offers"] = [{"id":str(uuid4()),"audience":"medical_center","body":"Sample","published_at":now}]
         data = b"%PDF-1.4\nsynthetic report\n%%EOF"
@@ -119,7 +120,7 @@ class TransferTests(TestCase):
             import_snapshot(source, tmp)
             self.assertEqual(str(HomeRequest.objects.get().provider_id), lab)
             self.assertEqual(RepVisit.objects.get().entry_time.isoformat(), "09:30:00")
-            self.assertTrue(NoticeRead.objects.filter(notice_id=123, account_id=patient).exists())
+            self.assertTrue(NoticeRead.objects.filter(notice__legacy_id=notice_id, account_id=patient).exists())
             self.assertEqual(Offer.objects.get().audience, "center")
             self.assertFalse(Delivery.objects.exists())
             client = Client()
@@ -150,3 +151,45 @@ class TransferTests(TestCase):
             with self.assertRaisesRegex(ValueError,"digest mismatch"):
                 import_snapshot(source, tmp)
             self.assertFalse(Account.objects.exists())
+
+    def test_catalog_consent_payment_and_emergency_continuity(self):
+        from hashlib import sha256
+        from django.test import Client
+        from .models import ChatMessage, Consent, RepPayment, ServicePrice, CenterAffiliation
+        source = fixture()
+        patient, doctor = [a["id"] for a in source["profiles"]]
+        center, rep, emergency = [str(uuid4()) for _ in range(3)]
+        for uid,role in [(center,"medical_center"),(rep,"representative"),(emergency,"emergency_doctor")]:
+            source["profiles"].append({"id":uid,"role":role,"full_name":"Fixture "+role,"approval_status":"approved"})
+            source["auth.users"].append({**source["auth.users"][1],"id":uid,"email":uid+"@example.invalid"})
+        practice, specialty, center_id, chat, message = [str(uuid4()) for _ in range(5)]
+        when = "2026-12-02T08:00:00Z"
+        token = str(uuid4())+str(uuid4())
+        source["clinics"] = [{"id":practice,"name":"Fixture Clinic","is_active":True,"address":"Fixture Street"}]
+        source["specialties"] = [{"id":specialty,"name_ar":"طب عام","is_active":True}]
+        source["doctors"][0].update(clinic_id=practice,specialty_id=specialty,experience_years=6)
+        source["medical_centers"] = [{"id":center_id,"profile_id":center,"name":"Fixture Center","is_active":True}]
+        source["medical_center_doctors"] = [{"id":str(uuid4()),"center_id":center_id,"doctor_id":source["doctors"][0]["id"]}]
+        source["service_subscription_prices"] = [{"service":"representative","monthly_fee":100,"duration_days":30}]
+        source["rep_subscription_payments"] = [{"id":str(uuid4()),"profile_id":rep,"amount":100,
+                        "period_days":30,"paid_at":when,"expires_at":"2027-01-01T08:00:00Z"}]
+        source["user_consents"] = [{"id":str(uuid4()),"user_id":patient,"document":"terms","version":"1","accepted_at":when}]
+        source["emergency_doctor_accounts"] = [{"profile_id":emergency,"is_active":False}]
+        source["emergency_chats"] = [{"id":chat,"visitor_name":"Test Visitor","access_token_hash":sha256(token.encode()).hexdigest(),
+                                     "status":"open","created_at":when}]
+        source["emergency_chat_messages"] = [{"id":message,"chat_id":chat,"sender_type":"visitor","sender_name":"Test Visitor",
+                                            "message":"old message","created_at":when}]
+        import_snapshot(source)
+        self.assertEqual(CenterAffiliation.objects.get().doctor.practice.name,"Fixture Clinic")
+        self.assertEqual(Consent.objects.get().version,"1")
+        self.assertEqual(RepPayment.objects.get().amount,ServicePrice.objects.get().monthly_fee)
+        self.assertFalse(Account.objects.get(pk=emergency).is_active)
+        client = Client()
+        path = f"/v2/emergency/guest/resume/{chat}"
+        self.assertEqual(client.post(path).status_code,404)
+        resumed = client.post(path,HTTP_X_CHAT_TOKEN=token).json()["chat_id"]
+        result = client.get(f"/v2/emergency/guest/{resumed}/messages",HTTP_X_CHAT_TOKEN=token)
+        self.assertEqual(result.json()["results"][0]["body"],"old message")
+        client.force_login(Account.objects.get(pk=patient))
+        for kind in ["doctors","centers","specialties"]:
+            self.assertEqual(len(client.get(f"/v2/catalog/{kind}").json()["results"]),1)

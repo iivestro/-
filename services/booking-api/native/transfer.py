@@ -18,7 +18,9 @@ def import_snapshot(source, files=None):
     expected = {"auth.users", "profiles", "medical_centers", "doctors", "center_doctors", "appointments",
                 "center_appointments", "doctor_schedules", "center_doctor_schedules", "patient_medical_history"}
     optional = {"patient_medical_records", "notifications", "portal_offers", "rep_accounts", "rep_visit_slots",
-                "rep_appointments", "home_service_providers", "home_service_requests", "home_service_locations"}
+                "rep_appointments", "home_service_providers", "home_service_requests", "home_service_locations", "specialties", "clinics", "medical_center_doctors",
+                "emergency_chats", "emergency_chat_messages", "emergency_doctor_accounts", "user_consents",
+                "service_subscription_prices", "rep_subscription_payments"}
     if not expected <= set(source) or set(source) - expected - optional:
         raise ValueError("Unmapped or missing tables")
     if Account.objects.exists():
@@ -50,6 +52,8 @@ def import_snapshot(source, files=None):
                       and not user.get("banned_until") and not user.get("deleted_at"))
         account.full_clean(exclude=["age"] if account.age is None else [])
         account.save(force_insert=True)
+    from .legacy_catalog import import_catalog, import_related
+    import_catalog(source)
     for kind, doctors, shifts, bookings, field in (
         ("doctor", "doctors", "doctor_schedules", "appointments", "doctor_id"),
         ("center_doctor", "center_doctors", "center_doctor_schedules", "center_appointments", "center_doctor_id"),
@@ -64,15 +68,17 @@ def import_snapshot(source, files=None):
                 raise ValueError("Center account mismatch")
             if doctor.get("is_active") is not True:
                 Account.objects.filter(pk=uid).update(is_active=False)
-            limits = {s.get("max_daily_patients") for s in source[shifts] if
-                      s[field] == key and s["is_available"] and not s["unlimited_daily"]}
-            if len(limits) > 1 or None in limits:
-                raise ValueError("Day-specific capacity requires reconciliation")
-            mapped[key] = Clinic.objects.create(legacy_id=key, doctor_id=uid, center_id=center, daily_limit=next(iter(limits), 2147483647))
+            mapped[key] = Clinic.objects.create(legacy_id=key, doctor_id=uid, center_id=center,
+                daily_limit=2147483647, practice_id=doctor.get("clinic_id"), specialty_id=doctor.get("specialty_id"),
+                specialty_name=doctor.get("specialty") or "", qualification=doctor.get("qualification") or "",
+                bio=doctor.get("bio") or "", photo_url=doctor.get("photo_url") or "",
+                experience_years=doctor.get("experience_years"), consultation_fee=doctor.get("consultation_fee"))
         for row in source[shifts]:
-            clinic = mapped[row[field]]
-            if row["is_available"]:
-                Shift.objects.create(clinic=clinic, weekday=row["day_of_week"], starts=row["start_time"], ends=row["end_time"])
+            if not row["unlimited_daily"] and not row.get("max_daily_patients"):
+                raise ValueError("Missing daily capacity")
+            Shift.objects.create(clinic=mapped[row[field]], legacy_id=row.get("id"), weekday=row["day_of_week"],
+                is_available=row["is_available"], starts=row["start_time"], ends=row["end_time"],
+                daily_limit=None if row["unlimited_daily"] else row["max_daily_patients"])
         for key, row in indexed(source[bookings]).items():
             clinic = mapped[row[field]]
             if kind == "center_doctor" and str(clinic.center_id) != str(centers[row["center_id"]]):
@@ -100,7 +106,7 @@ def import_snapshot(source, files=None):
         import_record(row, files)
     for row in source.get("notifications", []):
         owner = Account.objects.get(pk=row["user_id"])
-        notice = Notice.objects.create(pk=row["id"], recipient=owner, body=row["message"], title=row["title"])
+        notice = Notice.objects.create(legacy_id=row["id"], recipient=owner, body=row["message"], title=row["title"])
         Notice.objects.filter(pk=notice.pk).update(created_at=row["created_at"])
         if row["is_read"]:
             NoticeRead.objects.create(account=owner, notice=notice)
@@ -108,13 +114,6 @@ def import_snapshot(source, files=None):
         audience = {"doctor": "doctor", "medical_center": "center"}[row["audience"]]
         item = Offer.objects.create(legacy_id=row["id"], audience=audience, body=row["body"])
         Offer.objects.filter(pk=item.pk).update(created_at=row["published_at"])
-    if source.get("notifications"):
-        from django.core.management.color import no_style
-        from django.db import connection
-        with connection.cursor() as cursor:
-            for statement in connection.ops.sequence_reset_sql(no_style(), [Notice]):
-                cursor.execute(statement)
-
     from datetime import datetime
     from zoneinfo import ZoneInfo
     from .models import Contact, HomeProvider, HomeRequest, Membership, RepresentativeProfile, RepSlot, RepVisit
@@ -177,3 +176,4 @@ def import_snapshot(source, files=None):
             latitude=loc.get("latitude"), longitude=loc.get("longitude"), address=loc.get("address") or "")
     if locations:
         raise ValueError("Orphan service location")
+    import_related(source, centers, files)
