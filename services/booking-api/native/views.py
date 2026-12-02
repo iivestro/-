@@ -17,7 +17,7 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.pagination import CursorPagination
-from .models import Account, Appointment, History, Record
+from .models import Account, Appointment, Clinic, History, HomeProvider, Membership, Record
 
 
 class Registration(serializers.Serializer):
@@ -32,12 +32,30 @@ def identifier(value):
     return "+964" + value[1:] if re.fullmatch(r"07[0-9]{9}", value) else value
 
 
+def session_response(request, account):
+    # Only the current authenticated identity; never serialize credentials or another account.
+    data = None
+    role = None
+    if account.is_authenticated:
+        role = account.role
+        data = {"id": account.pk, "full_name": account.full_name, "governorate": account.governorate}
+        if role in ("doctor", "center_doctor"):
+            data["clinic"] = Clinic.objects.filter(doctor=account).values(
+                "doctor_id", "legacy_id", "center_id").first()
+        elif role == "home_service_provider":
+            data["provider"] = HomeProvider.objects.filter(account=account).values(
+                "account_id", "legacy_id", "kind").first()
+        if role not in ("patient", "admin"):
+            data["membership"] = Membership.objects.filter(account=account).values("starts", "ends").first()
+    return Response({"csrfToken": get_token(request), "role": role, "account": data},
+                    headers={"Cache-Control": "private, no-store"})
+
+
 class Session(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response({"csrfToken": get_token(request), "role":
-                         request.user.role if request.user.is_authenticated else None})
+        return session_response(request, request.user)
 
     @method_decorator(csrf_protect)
     def post(self, request):
@@ -48,7 +66,7 @@ class Session(APIView):
         if account is None:
             raise AuthenticationFailed()
         login(request, account)
-        return Response({"role": account.role, "csrfToken": get_token(request)})
+        return session_response(request, account)
 
     @method_decorator(csrf_protect)
     def delete(self, request):
