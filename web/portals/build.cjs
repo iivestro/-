@@ -121,6 +121,9 @@ for (const { html, sources, outputs, worker } of jobs) {
       : [
           shared,
           ...sources,
+          ...(sources.some((source) => source.endsWith("/browser/offers.ts"))
+            ? [path.join(root, "src/shared/api/native-session.ts")]
+            : []),
           path.join(__dirname, "browser.d.ts"),
           ...(outputs[0].includes("/js/api/")
             ? []
