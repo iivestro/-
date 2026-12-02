@@ -243,7 +243,7 @@ if (nativeRep)
     nativeAdmin().then(openPanel).catch(() => { });
 else
     db?.auth.getSession().then(async ({ data }) => {
-    const user = data.session?.user;
-    if (user && (await isAdmin(user)))
-        await openPanel();
-});
+        const user = data.session?.user;
+        if (user && (await isAdmin(user)))
+            await openPanel();
+    });
