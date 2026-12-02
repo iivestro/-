@@ -41,6 +41,7 @@ for (const [name, dest, page] of [
     name,
     "assets/js/api/" + name + ".js",
   ]),
+  ["native-home", "assets/js/api/native-home.js"],
   ["push", "push-worker.js"],
 ]) {
   jobs.push({
@@ -121,8 +122,11 @@ for (const { html, sources, outputs, worker } of jobs) {
       : [
           shared,
           ...sources,
-          ...(sources.some((source) => /\/(visit-services|emergency)-inline-01\.ts$/.test(source))
+          ...(sources.some((source) => /\/(visit-services|emergency|home-services|home-provider)-inline-01\.ts$/.test(source) || source.endsWith("/browser/native-home.ts"))
             ? [path.join(root, "src/shared/api/native-session.ts")]
+            : []),
+          ...(sources.some((source) => /\/home-(services|provider)-inline-01\.ts$/.test(source))
+            ? [path.join(__dirname, "browser/native-home.ts")]
             : []),
           path.join(__dirname, "browser.d.ts"),
           ...(outputs[0].includes("/js/api/")

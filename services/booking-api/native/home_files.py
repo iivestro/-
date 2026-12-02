@@ -28,7 +28,10 @@ class HomeFiles(APIView):
             return Response(list(files.order_by("id").values("id","kind","name","mime","size")[:100]))
         row = one(files, pk=document)
         obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{visit.patient_id}/{row.pk}")
-        return FileResponse(obj["Body"], as_attachment=True, filename=row.name, content_type="application/octet-stream")
+        response = FileResponse(obj["Body"], as_attachment=True, filename=row.name, content_type="application/octet-stream")
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
     @transaction.atomic
     def post(self, request, pk):
