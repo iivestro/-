@@ -131,6 +131,8 @@ class RepresentativeStatus(APIView):
         profile = one(RepresentativeProfile.objects.select_for_update(), account_id=pk)
         status = serializers.ChoiceField(choices=["pending","approved","rejected","suspended"]).run_validation(
             request.data.get("status"))
+        if profile.status == "pending_email":
+            return Response({"detail": "Email verification required."}, status=409)
         # Activation of an outstanding mail invitation still requires mailbox verification.
         profile.account.is_active = status == "approved" and profile.account.has_usable_password()
         profile.account.save(update_fields=["is_active"])

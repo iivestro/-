@@ -1,6 +1,6 @@
 from .home_files import HomeFiles
 from . import directory
-from . import guest
+from . import guest, representative_registration
 from .push import Devices
 from .chat_images import Images
 from .appointments import Bookings, Decide, Schedules
@@ -43,6 +43,8 @@ urlpatterns = [
     path("v2/medical/records", PatientRecords.as_view()),
     path("v2/medical/records/<uuid:pk>", Download.as_view()),
 
+    path("v2/representatives/register", representative_registration.RepresentativeRegistration.as_view()),
+    path("v2/representatives/verify", representative_registration.VerifyRepresentative.as_view()),
     path("v2/representatives/slots", care.Slots.as_view()),
     path("v2/representatives/visits", care.Visits.as_view(http_method_names=["get", "post"])),
     path("v2/representatives/visits/<int:pk>", care.Visits.as_view(http_method_names=["patch"])),
