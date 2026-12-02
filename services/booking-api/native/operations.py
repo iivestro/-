@@ -110,7 +110,7 @@ class Inbox(APIView):
     def get(self, request):
         rows = self.visible(request).annotate(is_read=Exists(NoticeRead.objects.filter(
             account=request.user, notice_id=OuterRef("pk"))))
-        return listing(request, rows, "id", "body", "created_at", "is_read")
+        return listing(request, rows, "id", "title", "body", "created_at", "is_read")
 
     def put(self, request, pk):
         row = one(self.visible(request), pk=pk)
@@ -152,6 +152,11 @@ class Queue(APIView):
             raise ValidationError("Invalid status.")
         if state not in {"waiting": ["called", "cancelled"], "called": ["completed", "cancelled"]}.get(entry.status, []):
             return Response(status=409)
+        if state == "called":
+            Clinic.objects.select_for_update().get(pk=entry.clinic_id)
+            if entry.appointment.status != "confirmed" or QueueEntry.objects.filter(
+                    clinic_id=entry.clinic_id, day=entry.day, status="called").exclude(pk=pk).exists():
+                return Response(status=409)
         entry.status = state
         entry.save(update_fields=["status"])
         if state == "called":

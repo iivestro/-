@@ -41,8 +41,8 @@ def run(action, archive):
             if not info.isfile() or len(parts) != 2 or any(str(UUID(p)) != p for p in parts):
                 raise ValueError("invalid object in archive")
             with src.extractfile(info) as stream:
-                # v2 caps each upload at 8 MiB. Read one bounded member for SDK retries.
-                if info.size > 8 * 1024 * 1024:
+                # v2 caps each upload at 10 MiB. Read one bounded member for SDK retries.
+                if info.size > 10 * 1024 * 1024:
                     raise ValueError("oversized record in archive")
                 s3.put_object(Bucket=target, Key=info.name, Body=stream.read())
 

@@ -17,7 +17,7 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.pagination import CursorPagination
-from .models import Account, History, Record
+from .models import Account, Appointment, History, Record
 
 
 class Registration(serializers.Serializer):
@@ -110,14 +110,18 @@ def storage():
 
 
 class RecordForm(serializers.Serializer):
-    title = serializers.CharField(max_length=160)
+    title = serializers.CharField(max_length=180)
     file = serializers.FileField(write_only=True)
+    record_date = serializers.DateField(required=False, allow_null=True)
+    file_name = serializers.CharField(read_only=True)
+    mime_type = serializers.CharField(read_only=True)
+    file_size = serializers.IntegerField(read_only=True)
     id = serializers.UUIDField(read_only=True)
     created_at = serializers.DateTimeField(read_only=True)
 
     def validate_file(self, value):
-        if value.size > 8 * 1024 * 1024:
-            raise serializers.ValidationError("Maximum size is 8 MiB.")
+        if value.size > 10 * 1024 * 1024:
+            raise serializers.ValidationError("Maximum size is 10 MiB.")
         return value
 
 
@@ -138,7 +142,11 @@ class PatientRecords(APIView):
     def post(self, request):
         form = RecordForm(data=request.data)
         form.is_valid(raise_exception=True)
-        row = Record(patient=request.user, title=form.validated_data["title"])
+        upload = form.validated_data["file"]
+        from django.utils.timezone import localdate
+        row = Record(patient=request.user, title=form.validated_data["title"], file_name=upload.name,
+                     file_size=upload.size, mime_type=upload.content_type or "application/octet-stream",
+                     record_date=form.validated_data.get("record_date") or localdate())
         key = f"{row.patient_id}/{row.pk}"
         storage().upload_fileobj(form.validated_data["file"], settings.S3_BUCKET, key)
         # Immutable object first. An interrupted insert can leave an unreferenced object,
@@ -147,15 +155,33 @@ class PatientRecords(APIView):
         return Response(RecordForm(row).data, status=201)
 
 
-class Download(APIView):
-    permission_classes = [PatientOnly]
+def clinical_owner(request, patient_id):
+    if request.user.role not in ("doctor", "center_doctor") or not Appointment.objects.filter(
+            clinic__doctor=request.user, patient_id=patient_id, status__in=["pending","confirmed","completed"]).exists():
+        raise NotFound()
+    return patient_id
 
-    def get(self, request, pk):
-        row = Record.objects.filter(patient=request.user, pk=pk).first()
+
+class ClinicalRecords(APIView):
+    def get(self, request, patient_id):
+        owner = clinical_owner(request, patient_id)
+        pages = RecordPages()
+        records = pages.paginate_queryset(Record.objects.filter(patient_id=owner), request)
+        history = History.objects.filter(patient_id=owner).first()
+        result = pages.get_paginated_response(RecordForm(records, many=True).data)
+        result.data["history"] = HistoryForm(history).data if history else None
+        return result
+
+
+class Download(APIView):
+
+    def get(self, request, pk, patient_id=None):
+        owner = clinical_owner(request, patient_id) if patient_id else request.user.pk
+        row = Record.objects.filter(patient_id=owner, pk=pk).first()
         if row is None:
             raise NotFound()
         obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{row.patient_id}/{pk}")
-        result = FileResponse(obj["Body"], as_attachment=True, filename=str(pk),
+        result = FileResponse(obj["Body"], as_attachment=True, filename=row.file_name or str(pk),
                               content_type="application/octet-stream")
         result["Content-Length"] = obj["ContentLength"]
         return result

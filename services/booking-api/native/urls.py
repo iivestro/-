@@ -1,3 +1,4 @@
+from . import directory
 from . import guest
 from .push import Devices
 from .chat_images import Images
@@ -5,9 +6,18 @@ from .appointments import Bookings, Decide, Schedules
 from django.urls import path
 from .http import health, ready
 from . import care, operations
-from .views import Download, PatientHistory, PatientRecords, Register, Session
+from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
+    path("v2/home/requests/<int:pk>/decision", care.HomeDecision.as_view()),
+    path("v2/clinical/patients/<uuid:patient_id>/records", ClinicalRecords.as_view()),
+    path("v2/clinical/patients/<uuid:patient_id>/records/<uuid:pk>", Download.as_view()),
+    path("v2/providers/nearby", directory.Nearby.as_view()),
+    path("v2/admin/locations", directory.Locations.as_view(http_method_names=["get"])),
+    path("v2/admin/locations/<uuid:pk>", directory.Locations.as_view(http_method_names=["put"])),
+    path("v2/profile/phone", directory.Phones.as_view(http_method_names=["get"])),
+    path("v2/admin/profiles/<uuid:pk>/phone", directory.Phones.as_view()),
+    path("v2/bookings/reminders", directory.Reminders.as_view()),
     path("v2/emergency/guest", guest.Guests.as_view()),
     path("v2/emergency/guest/<int:pk>/messages", guest.GuestMessages.as_view(http_method_names=["get", "post"])),
     path("v2/emergency/guest/<int:pk>/images", guest.GuestImages.as_view(http_method_names=["post"])),

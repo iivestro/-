@@ -72,3 +72,81 @@ class TransferTests(TestCase):
             output.flush()
             call_command("rehearse_transfer", output.name)
         self.assertEqual(Account.objects.count(), 0)
+
+    def test_center_home_rep_notifications_and_medical_file_transfer(self):
+        from hashlib import sha256
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from django.test import Client
+        from .models import Delivery, HomeRequest, NoticeRead, Offer, RepVisit
+        from .record_transfer import rehearsal_bucket
+        source = fixture()
+        patient, doctor = [a["id"] for a in source["profiles"]]
+        def account(role):
+            uid = str(uuid4())
+            source["auth.users"].append({**source["auth.users"][1], "id": uid, "email": f"{uid}@example.invalid"})
+            source["profiles"].append({"id":uid, "role":role, "full_name":"Fixture", "approval_status":"approved"})
+            return uid
+        center, assigned, lab, rep = [account(r) for r in ("medical_center","doctor","home_service_provider","representative")]
+        center_id, clinician, provider, slot, request_id, record = [str(uuid4()) for _ in range(6)]
+        source["medical_centers"] = [{"id":center_id, "profile_id":center, "is_active":True}]
+        source["center_doctors"] = [{"id":clinician, "profile_id":assigned, "center_id":center_id, "is_active":True}]
+        source["center_appointments"] = [{"id":str(uuid4()), "patient_id":patient, "center_id":center_id,
+                  "center_doctor_id":clinician, "requested_date":"2026-12-02", "status":"pending"}]
+        source["rep_accounts"] = [{"profile_id":rep, "employer_type":"company", "employer_name":"Fixture", "status":"approved"}]
+        original_doctor = source["doctors"][0]["id"]
+        source["rep_visit_slots"] = [{"id":slot, "doctor_id":original_doctor, "visit_date":"2026-12-02",
+                        "start_time":"08:00", "end_time":"12:00", "capacity":2, "is_open":False}]
+        source["rep_appointments"] = [{"id":str(uuid4()), "doctor_id":original_doctor, "slot_id":slot,
+                      "rep_profile_id":rep, "status":"approved", "visit_at":"2026-12-02T06:30:00Z"}]
+        source["home_service_providers"] = [{"id":provider, "account_id":lab, "kind":"laboratory", "approved":True}]
+        source["home_service_requests"] = [{"id":request_id,"patient_id":patient,"provider_id":provider,
+                             "description":"Fixture test","status":"confirmed","quoted_price":3000}]
+        source["home_service_locations"] = [{"request_id":request_id,"latitude":32,"longitude":44,"address":"Fixture"}]
+        now = "2026-12-02T08:00:00Z"
+        source["notifications"] = [{"id":123,"user_id":patient,"title":"Fixture","message":"Synthetic",
+                                    "created_at":now,"is_read":True}]
+        source["portal_offers"] = [{"id":str(uuid4()),"audience":"medical_center","body":"Sample","published_at":now}]
+        data = b"%PDF-1.4\nsynthetic report\n%%EOF"
+        key = f"{patient}/original.pdf"
+        source["patient_medical_records"] = [{"id":record, "patient_id":patient, "title":"Fixture", "file_name":"report.pdf",
+            "file_path":key, "file_size":len(data), "mime_type":"application/pdf", "record_date":"2026-12-01",
+            "created_at":now, "sha256":sha256(data).hexdigest()}]
+        with TemporaryDirectory() as tmp, rehearsal_bucket():
+            path = Path(tmp)/key
+            path.parent.mkdir()
+            path.write_bytes(data)
+            import_snapshot(source, tmp)
+            self.assertEqual(str(HomeRequest.objects.get().provider_id), lab)
+            self.assertEqual(RepVisit.objects.get().entry_time.isoformat(), "09:30:00")
+            self.assertTrue(NoticeRead.objects.filter(notice_id=123, account_id=patient).exists())
+            self.assertEqual(Offer.objects.get().audience, "center")
+            self.assertFalse(Delivery.objects.exists())
+            client = Client()
+            for uid in [doctor, assigned]:
+                client.force_login(Account.objects.get(pk=uid))
+                path = f"/v2/clinical/patients/{patient}/records"
+                metadata = client.get(path).json()["results"][0]
+                self.assertEqual(metadata["record_date"], "2026-12-01")
+                self.assertEqual(metadata["file_size"], len(data))
+                self.assertEqual(b"".join(client.get(path+"/"+record).streaming_content), data)
+            client.force_login(Account.objects.get(pk=rep))
+            self.assertEqual(client.get(path+"/"+record).status_code, 404)
+
+    def test_corrupt_record_prevents_import(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from .record_transfer import rehearsal_bucket
+        source = fixture()
+        patient = source["profiles"][0]["id"]
+        row = {"id":str(uuid4()),"patient_id":patient,"file_path":f"{patient}/report.pdf","file_name":"report.pdf",
+               "title":"Fixture","record_date":"2026-12-02","created_at":"2026-12-02T08:00:00Z",
+               "file_size":3,"mime_type":"application/pdf","sha256":"0"*64}
+        source["patient_medical_records"] = [row]
+        with TemporaryDirectory() as tmp, rehearsal_bucket():
+            file = Path(tmp)/row["file_path"]
+            file.parent.mkdir()
+            file.write_bytes(b"pdf")
+            with self.assertRaisesRegex(ValueError,"digest mismatch"):
+                import_snapshot(source, tmp)
+            self.assertFalse(Account.objects.exists())

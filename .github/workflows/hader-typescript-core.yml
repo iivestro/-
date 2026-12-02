@@ -14,6 +14,7 @@ on:
       - '.github/workflows/hader-typescript-core.yml'
   pull_request:
     paths:
+      - 'services/booking-api/**'
       - 'src/**'
       - 'web/portals/**'
       - 'assets/js/**'
