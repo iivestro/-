@@ -8,7 +8,9 @@ function portalErrorMessage(reason) {
 // إعدادات المشروع
 const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const API = SUPABASE_URL + "/functions/v1/emergency-chat";
+const NATIVE_EMERGENCY = HADER_SUPABASE_CONFIG.nativeEmergency === true;
+const API = (NATIVE_EMERGENCY ? location.origin : SUPABASE_URL) + "/functions/v1/emergency-chat";
+const CHAT_STORAGE_KEY = NATIVE_EMERGENCY ? "hader_native_guest_chat" : "patient_emergency_chat";
 const $ = (id) => document.getElementById(id);
 // بيانات المحادثة الحالية
 let chatId = null;
@@ -26,12 +28,20 @@ function clearNotice() {
     $("notice").className = "notice";
 }
 async function api(payload) {
+    if (NATIVE_EMERGENCY && location.protocol !== "https:")
+        throw new Error("الاتصال الآمن مطلوب.");
     const response = await fetch(API, {
         method: "POST",
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        signal: AbortSignal.timeout(30000),
         headers: {
             "Content-Type": "application/json",
-            apikey: SUPABASE_KEY,
-            Authorization: "Bearer " + SUPABASE_KEY,
+            ...(NATIVE_EMERGENCY ? {} : {
+                apikey: SUPABASE_KEY,
+                Authorization: "Bearer " + SUPABASE_KEY,
+            }),
         },
         body: JSON.stringify(payload),
     });
@@ -127,7 +137,7 @@ $("startForm").addEventListener("submit", async function (event) {
         chatId = data.chat.id;
         accessToken = data.access_token;
         // الاحتفاظ بالمحادثة في الجلسة الحالية
-        sessionStorage.setItem("patient_emergency_chat", JSON.stringify({
+        sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify({
             chat_id: chatId,
             access_token: accessToken,
             visitor_name: data.chat.visitor_name,
@@ -172,7 +182,7 @@ $("sendForm").addEventListener("submit", async function (event) {
 // بدء محادثة جديدة
 $("newChatButton").addEventListener("click", function () {
     stopPolling();
-    sessionStorage.removeItem("patient_emergency_chat");
+    sessionStorage.removeItem(CHAT_STORAGE_KEY);
     chatId = null;
     accessToken = null;
     lastRendered = "";
@@ -184,7 +194,7 @@ $("newChatButton").addEventListener("click", function () {
 // استعادة المحادثة عند إعادة تحميل الصفحة
 function resumeSaved() {
     try {
-        const saved = JSON.parse(sessionStorage.getItem("patient_emergency_chat") || "null");
+        const saved = JSON.parse(sessionStorage.getItem(CHAT_STORAGE_KEY) || "null");
         if (saved && saved.chat_id && saved.access_token) {
             chatId = saved.chat_id;
             accessToken = saved.access_token;
