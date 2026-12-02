@@ -6,7 +6,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import Case, Count, Exists, IntegerField, Max, OuterRef, Q, Subquery, Value, When
+from django.db.models import Case, Count, Exists, F, IntegerField, Max, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
@@ -132,8 +132,10 @@ class Queue(APIView):
             number__lt=OuterRef("number"), status__in=["waiting", "called"]).order_by().values("clinic_id")
             .annotate(total=Count("pk")).values("total"))
         rows = rows.annotate(ahead=Case(When(status="waiting", then=Coalesce(Subquery(active_ahead), Value(0))),
-                                        default=Value(0), output_field=IntegerField()))
-        return listing(request, rows, "id", "number", "status", "day", "appointment_id", "ahead")
+                                        default=Value(0), output_field=IntegerField()),
+                             patient_name=F("appointment__patient__full_name"),
+                             provider_name=F("clinic__doctor__full_name"))
+        return listing(request, rows, "id", "number", "status", "day", "appointment_id", "ahead", "patient_name", "provider_name")
 
     @transaction.atomic
     def post(self, request, pk):
