@@ -203,7 +203,15 @@ async function nativeVisitAction(action: string, data: Record<string, unknown>):
   }
 }
 async function callVisit(action: string, data: Record<string, unknown>) {
-  if (native) return {data: await nativeVisitAction(action, data), error: null};
+  if (native) {
+    const rows = await nativeVisitAction(action, data);
+    if ((await nativeSessionIdentity()).account?.id !== userId) {
+      $("results").replaceChildren();
+      location.reload();
+      throw Error("Session changed");
+    }
+    return {data: rows, error: null};
+  }
   if (!db) throw Error("Legacy session unavailable");
   return haderServiceRpc(db, "patient_visit_action", {p_action: action, p_data: data});
 }
