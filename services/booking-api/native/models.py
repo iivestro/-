@@ -94,14 +94,16 @@ class HomeRequest(models.Model):
 
 
 class EmergencyChat(models.Model):
-    patient = models.ForeignKey(Account, on_delete=models.CASCADE)
+    patient = models.ForeignKey(Account, null=True, on_delete=models.CASCADE)
+    visitor_name = models.CharField(max_length=150, blank=True)
+    visitor_digest = models.CharField(max_length=64, blank=True)
     doctor = models.ForeignKey(Account, on_delete=models.PROTECT, null=True, related_name="emergency_chats")
     created_at = models.DateTimeField(auto_now_add=True)
 
 
 class ChatMessage(models.Model):
     chat = models.ForeignKey(EmergencyChat, on_delete=models.CASCADE)
-    author = models.ForeignKey(Account, on_delete=models.PROTECT)
+    author = models.ForeignKey(Account, null=True, on_delete=models.PROTECT)
     body = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -161,3 +163,37 @@ class Shift(models.Model):
         indexes = [models.Index(fields=["clinic", "weekday", "starts"])]
         constraints = [models.CheckConstraint(condition=models.Q(ends__gt=models.F("starts")),
                                               name="native_valid_shift")]
+
+
+class ChatImage(models.Model):
+    message = models.OneToOneField(ChatMessage, primary_key=True, on_delete=models.CASCADE, related_name="image")
+    mime = models.CharField(max_length=32)
+    content = models.BinaryField()
+
+
+class Device(models.Model):
+    account = models.ForeignKey(Account, on_delete=models.CASCADE)
+    identity = models.CharField(max_length=64, unique=True)
+    subscription = models.JSONField()
+    session = models.ForeignKey("sessions.Session", on_delete=models.CASCADE)
+    registered = models.DateTimeField(auto_now_add=True)
+
+
+class Delivery(models.Model):
+    device = models.ForeignKey(Device, on_delete=models.CASCADE)
+    notice = models.ForeignKey(Notice, on_delete=models.CASCADE)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_try = models.DateTimeField()
+    ticket = models.CharField(max_length=128, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["device", "notice"], name="device_notice_once")]
+        indexes = [models.Index(fields=["next_try", "id"])]
+
+
+class NoticeRead(models.Model):
+    notice = models.ForeignKey(Notice, on_delete=models.CASCADE)
+    account = models.ForeignKey(Account, on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["notice", "account"], name="native_one_read_receipt")]

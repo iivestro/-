@@ -1,3 +1,6 @@
+from . import guest
+from .push import Devices
+from .chat_images import Images
 from .appointments import Bookings, Decide, Schedules
 from django.urls import path
 from .http import health, ready
@@ -5,6 +8,13 @@ from . import care, operations
 from .views import Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
+    path("v2/emergency/guest", guest.Guests.as_view()),
+    path("v2/emergency/guest/<int:pk>/messages", guest.GuestMessages.as_view(http_method_names=["get", "post"])),
+    path("v2/emergency/guest/<int:pk>/images", guest.GuestImages.as_view(http_method_names=["post"])),
+    path("v2/emergency/guest/<int:pk>/images/<int:message>", guest.GuestImages.as_view(http_method_names=["get"])),
+    path("v2/notifications/devices", Devices.as_view()),
+    path("v2/emergency/chats/<int:pk>/images", Images.as_view(http_method_names=["post"])),
+    path("v2/emergency/chats/<int:pk>/images/<int:message>", Images.as_view(http_method_names=["get"])),
     path("v2/clinics/<uuid:pk>/schedule", Schedules.as_view()),
     path("v2/bookings", Bookings.as_view()),
     path("v2/bookings/decision", Decide.as_view()),
@@ -31,7 +41,8 @@ urlpatterns = [
     path("v2/admin/invitations", operations.Invite.as_view()),
     path("v2/activate", operations.Activate.as_view()),
     path("v2/admin/subscriptions/<uuid:pk>", operations.Subscriptions.as_view()),
-    path("v2/notifications", operations.Inbox.as_view()),
+    path("v2/notifications", operations.Inbox.as_view(http_method_names=["get"])),
+    path("v2/notifications/<int:pk>/read", operations.Inbox.as_view(http_method_names=["put"])),
     path("v2/queue", operations.Queue.as_view(http_method_names=["get"])),
     path("v2/queue/checkin/<uuid:pk>", operations.Queue.as_view(http_method_names=["post"])),
     path("v2/queue/<int:pk>", operations.Queue.as_view(http_method_names=["patch"])),

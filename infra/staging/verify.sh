@@ -19,7 +19,7 @@ cleanup() {
 trap cleanup EXIT
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
   -addext 'subjectAltName=DNS:localhost' -keyout "$CERT_DIR/tls.key" -out "$CERT_DIR/tls.crt"
-docker compose up --build --detach proxy
+docker compose up --build --detach proxy worker mail
 curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/ready
 # Exercise the public TLS origin, secure cookies, CSRF rotation and the database-backed session.
 origin=https://localhost:18443
@@ -31,6 +31,7 @@ headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: applicat
 "${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
 docker compose exec -T api python manage.py makemigrations --check --dry-run
 docker compose exec -T api python manage.py test native
+docker compose exec -T api python manage.py shell < smtp_check.py
 docker compose exec -T -e DJANGO_SETTINGS_MODULE=booking.settings api python manage.py test booking
 docker compose exec -T db psql -U hader -d hader_stage < capacity.sql
 # Seed an actual object and row, restore into an empty database AND a separate bucket.

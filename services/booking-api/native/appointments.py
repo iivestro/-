@@ -7,7 +7,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD, BookingDecision, BookingRequest
 from datetime import datetime, timedelta
-from .models import Appointment, Clinic
+from .push import enqueue
+from .models import Appointment, Clinic, Notice
 from .views import PatientOnly
 
 
@@ -66,6 +67,8 @@ class Bookings(APIView):
             return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
         row = Appointment.objects.create(patient=request.user, clinic=clinic, requested_date=item.day,
                                          notes=item.notes)
+        for uid in {clinic.doctor_id, clinic.center_id} - {None}:
+            enqueue(Notice.objects.create(recipient_id=uid, body="طلب حجز جديد"))
         return Response(BookingData(row).data, status.HTTP_201_CREATED)
 
 
@@ -111,6 +114,8 @@ class Decide(APIView):
         row.status = target
         row.rejection_reason = item.rejection_reason
         row.save(update_fields=["status", "appointment_at", "requested_date", "rejection_reason"])
+        if item.action in ("confirm", "reschedule"):
+            enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم تأكيد موعدك"))
         return Response(BookingData(row).data)
 
 

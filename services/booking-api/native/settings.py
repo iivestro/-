@@ -39,3 +39,19 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # Mail remains in memory in disposable staging. Production SMTP is not configured.
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 PASSWORD_RESET_TIMEOUT = 3600
+if os.environ.get("SMTP_HOST"):
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = os.environ["SMTP_HOST"]
+    EMAIL_PORT = int(os.environ.get("SMTP_PORT", "587"))
+    EMAIL_USE_TLS = os.environ.get("SMTP_STARTTLS", "1") == "1"
+    EMAIL_HOST_USER = os.environ.get("SMTP_USERNAME", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+    EMAIL_TIMEOUT = 10
+    DEFAULT_FROM_EMAIL = os.environ["SMTP_FROM"]
+
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:staging@example.invalid")
+EXPO_ACCESS_TOKEN = os.environ.get("EXPO_ACCESS_TOKEN", "")
+AUTHENTICATION_BACKENDS = ["native.authentication.PortalBackend"]
+from django.conf.global_settings import PASSWORD_HASHERS as DJANGO_HASHERS
+PASSWORD_HASHERS = [*DJANGO_HASHERS, "native.authentication.LegacyBCrypt"]

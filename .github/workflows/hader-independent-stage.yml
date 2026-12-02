@@ -4,6 +4,7 @@ on:
     paths:
       - 'services/booking-api/**'
       - 'infra/staging/**'
+      - 'web/portals/**/*.ts'
       - '.github/workflows/hader-independent-stage.yml'
   workflow_dispatch:
 permissions:
@@ -14,5 +15,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
+      - name: Check legacy portal contract inventory
+        run: python infra/staging/contracts.py --check
       - name: Deploy disposable staging, run integration and restore tests
         run: bash infra/staging/verify.sh

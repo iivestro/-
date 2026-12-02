@@ -1,3 +1,4 @@
+from .push import enqueue
 from datetime import datetime
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -173,7 +174,7 @@ class Chats(APIView):
         require(request, "patient", "emergency_doctor")
         rows = EmergencyChat.objects.filter(patient=request.user) if request.user.role == "patient" else (
             EmergencyChat.objects.filter(Q(doctor__isnull=True) | Q(doctor=request.user)))
-        return listing(request, rows, "id", "created_at", "doctor_id")
+        return listing(request, rows, "id", "created_at", "doctor_id", "visitor_name")
 
     def post(self, request):
         require(request, "patient")
@@ -206,7 +207,9 @@ class Messages(APIView):
 
     def get(self, request, pk):
         row = self.scoped(request, pk)
-        return listing(request, ChatMessage.objects.filter(chat=row), "id", "author_id", "body", "created_at")
+        from django.db.models import F
+        rows = ChatMessage.objects.filter(chat=row).annotate(attachment_mime=F("image__mime"))
+        return listing(request, rows, "id", "author_id", "body", "created_at", "attachment_mime")
 
     @transaction.atomic
     def post(self, request, pk):
@@ -238,7 +241,7 @@ class Offers(APIView):
     def post(self, request):
         require(request, "admin")
         row = Offer.objects.create(**read(OfferForm, request))
-        Notice.objects.create(audience="patient", body=row.body)
+        enqueue(Notice.objects.create(audience="patient", body=row.body))
         return Response({"id": row.pk}, 201)
 
 
