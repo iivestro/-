@@ -1,6 +1,6 @@
 from .home_files import HomeFiles
 from . import directory
-from . import guest
+from . import guest, representative_registration
 from .push import Devices
 from .chat_images import Images
 from .appointments import Bookings, Decide, Schedules
@@ -12,6 +12,7 @@ from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Re
 urlpatterns = [
     path("functions/v1/emergency-chat", guest.PublicChatContract.as_view()),
     path("v2/catalog/<str:kind>", directory.Catalog.as_view()),
+    path("v2/admin/representatives", directory.RepresentativeDirectory.as_view()),
     path("v2/admin/representatives/<uuid:pk>/status", directory.RepresentativeStatus.as_view()),
     path("v2/emergency/guest/resume/<uuid:legacy_id>", guest.ResumeGuest.as_view()),
     path("v2/home/requests/<int:pk>/files", HomeFiles.as_view()),
@@ -43,6 +44,8 @@ urlpatterns = [
     path("v2/medical/records", PatientRecords.as_view()),
     path("v2/medical/records/<uuid:pk>", Download.as_view()),
 
+    path("v2/representatives/register", representative_registration.RepresentativeRegistration.as_view()),
+    path("v2/representatives/verify", representative_registration.VerifyRepresentative.as_view()),
     path("v2/representatives/slots", care.Slots.as_view()),
     path("v2/representatives/visits", care.Visits.as_view(http_method_names=["get", "post"])),
     path("v2/representatives/visits/<int:pk>", care.Visits.as_view(http_method_names=["patch"])),

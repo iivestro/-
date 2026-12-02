@@ -17,7 +17,7 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.pagination import CursorPagination
-from .models import Account, Appointment, Clinic, History, HomeProvider, Membership, Record
+from .models import Account, Appointment, Clinic, History, HomeProvider, Membership, Record, RepresentativeProfile
 
 
 class Registration(serializers.Serializer):
@@ -45,6 +45,9 @@ def session_response(request, account):
         elif role == "home_service_provider":
             data["provider"] = HomeProvider.objects.filter(account=account).values(
                 "account_id", "legacy_id", "kind").first()
+        if role == "representative":
+            data["representative"] = RepresentativeProfile.objects.filter(account=account).values(
+                "status", "employer_type", "employer_name").first()
         if role not in ("patient", "admin"):
             data["membership"] = Membership.objects.filter(account=account).values("starts", "ends").first()
     return Response({"csrfToken": get_token(request), "role": role, "account": data},

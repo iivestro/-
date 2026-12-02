@@ -2,7 +2,10 @@
 
 const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const nativeRep = HADER_SUPABASE_CONFIG.nativeRepresentative === true
+  ? new HaderNativeTransport(location.origin) : undefined;
+const db = nativeRep ? undefined : window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let verification: { account_id: string; token: string } | null = null;
 
 const el = <K extends keyof PageElements>(id: K) => document.getElementById(id);
 
@@ -95,6 +98,15 @@ async function signup() {
   setMessage("يتم إنشاء الحساب...");
 
   try {
+    if (nativeRep) {
+      await nativeRep.request("/v2/session");
+      await nativeRep.request("/v2/representatives/register", "POST",
+        {full_name, phone, governorate, employer_type, employer_name, email, password});
+      el("signupPassword").value = "";
+      setMessage("إذا أمكن تسجيل الحساب، ستصلك رسالة تأكيد البريد. بعدها انتظر موافقة الإدارة.");
+      return;
+    }
+    if (!db) throw Error();
     const { data, error } = await db.auth.signUp({
       email,
       password,
@@ -143,6 +155,21 @@ async function login() {
   setBusy("loginButton", true, "جارٍ تسجيل الدخول...");
 
   try {
+    if (nativeRep) {
+      await nativeRep.request("/v2/session");
+      if (verification) {
+        await nativeRep.request("/v2/representatives/verify", "POST", {...verification, email, password});
+        verification = null;
+        el("loginPassword").value = "";
+        setMessage("تم تأكيد البريد الإلكتروني. انتظر موافقة الإدارة قبل تسجيل الدخول.");
+        return;
+      }
+      await nativeRep.request("/v2/session", "POST", {identifier:email.toLowerCase(), password});
+      el("loginPassword").value = "";
+      await checkAccount();
+      return;
+    }
+    if (!db) throw Error();
     const { error } = await db.auth.signInWithPassword({ email, password });
     if (error) throw error;
 
@@ -159,6 +186,20 @@ async function login() {
 }
 
 async function checkAccount() {
+  if (nativeRep) {
+    const session = await nativeRep.request("/v2/session") as {
+      role: string | null; account: { representative: {status:string} | null } | null
+    };
+    if (!session.account) return;
+    if (session.role !== "representative" || session.account.representative?.status !== "approved") {
+      await nativeRep.request("/v2/session", "DELETE");
+      setMessage("هذا الحساب غير معتمد كمندوب.");
+      return;
+    }
+    window.location.href = "representative.html";
+    return;
+  }
+  if (!db) return;
   const {
     data: { user },
     error: authError,
@@ -259,11 +300,29 @@ function showStatus(message: string, status: string) {
 }
 
 async function logout() {
-  await db.auth.signOut();
+  if (nativeRep) {
+    await nativeRep.request("/v2/session");
+    await nativeRep.request("/v2/session", "DELETE");
+  } else await db?.auth.signOut();
   window.location.reload();
 }
 
 async function initialize() {
+  if (nativeRep) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const account_id = params.get("verify_account"), token = params.get("verify_token");
+    if (account_id && token) {
+      history.replaceState(null, "", location.pathname + location.search);
+      verification = {account_id, token};
+      showTab("login");
+      setMessage("أدخل بريد التسجيل وكلمة المرور ثم اضغط تسجيل الدخول لتأكيد البريد.");
+      return;
+    }
+    try { await checkAccount(); }
+    catch { setMessage("تعذر التحقق من جلسة الدخول."); }
+    return;
+  }
+  if (!db) return;
   const {
     data: { session },
     error,
