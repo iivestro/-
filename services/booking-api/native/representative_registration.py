@@ -61,7 +61,7 @@ class RepresentativeRegistration(APIView):
             if not account or not account.check_password(data["password"]):
                 return Response(status=202)
         token = default_token_generator.make_token(account)
-        link = request.build_absolute_uri("/representatives.html?" +
+        link = request.build_absolute_uri("/representatives.html#" +
             urlencode({"verify_account": str(account.pk), "verify_token": token}))
         transaction.on_commit(lambda: send_mail("تأكيد البريد الإلكتروني - حاضر",
             "افتح رابط تأكيد بريدك الإلكتروني ثم انتظر موافقة الإدارة:\n" + link,
@@ -79,7 +79,9 @@ class VerifyRepresentative(APIView):
         token = serializers.CharField(max_length=128).run_validation(request.data.get("token"))
         profile = RepresentativeProfile.objects.select_for_update().filter(account_id=account_id,
             account__role="representative", account__is_active=False, status="pending_email").first()
-        if not profile or not default_token_generator.check_token(profile.account, token):
+        password = serializers.CharField(trim_whitespace=False, max_length=128).run_validation(request.data.get("password"))
+        email = serializers.EmailField(max_length=150).run_validation(request.data.get("email")).lower()
+        if not profile or profile.account.email != email or not default_token_generator.check_token(profile.account, token) or not profile.account.check_password(password):
             raise serializers.ValidationError("Invalid verification.")
         profile.status = "pending"
         profile.save(update_fields=["status"])
