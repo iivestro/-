@@ -127,7 +127,6 @@ async function nativeEmergencyApi(action, extra) {
         throw Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
     return result;
 }
-
 async function api(action, extra = {}) {
     if (native)
         return nativeEmergencyApi(action, extra);
