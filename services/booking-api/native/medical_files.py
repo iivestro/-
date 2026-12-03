@@ -20,6 +20,19 @@ class MedicalScannerUnavailable(APIException):
     default_detail = "Medical file scanning is temporarily unavailable."
 
 
+def scanner_ready():
+    host = settings.MEDICAL_CLAMAV_HOST
+    if not host:
+        return True
+    try:
+        with socket.create_connection((host, settings.MEDICAL_CLAMAV_PORT), timeout=2) as daemon:
+            daemon.sendall(b"zPING\x00")
+            with daemon.makefile("rb") as reply:
+                return reply.read(5) == b"PONG\x00"
+    except OSError:
+        return False
+
+
 def scan(content):
     if not settings.MEDICAL_CLAMAV_HOST:
         return
