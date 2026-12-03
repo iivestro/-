@@ -5,6 +5,8 @@
   "exports": {
     "./audience": "./src/audience.ts",
     "./session": "./src/api/session.ts",
-    "./patient": "./src/api/patient.ts"
+    "./patient": "./src/api/patient.ts",
+    "./care": "./src/api/care.ts",
+    "./ui": "./src/ui.tsx"
   }
 }

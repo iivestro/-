@@ -1,3 +1,4 @@
+import {PatientCare} from './care';
 import {useRef,useState} from 'react';
 import {View,Text,Pressable,ScrollView,StyleSheet,TextInput} from 'react-native';
 import {patientApi,type Doctor,type Center,type Booking,type Notice,type Queue} from '@hader/mobile-shared/patient';
@@ -19,7 +20,7 @@ export function PatientDashboard({origin,account,onLogout}:{origin:string;accoun
  function go(next:Tab){setQuery('');void run(()=>load(next))}
  return <View style={s.root}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"><View style={s.hero}><Text style={s.heroTitle}>أهلاً بك، {account.full_name}</Text><Text style={s.heroText}>رعايتك الصحية الشاملة أقرب إليك، دائماً.</Text><Text style={s.heroText}>نسخة اختبار — بيانات وهمية فقط</Text></View>
  <Text style={s.title}>{labels[tab]}</Text>
- {tab==='home'&&<>{(['doctors','centers','bookings','queue','notices'] as const).map(t=><Button key={t} label={labels[t]} disabled={busy} onPress={()=>go(t)}/>)}<Text style={s.muted}>التمريض والمختبرات والسجل الطبي ومحادثة الطوارئ: الربط لم يكتمل بعد.</Text></>}
+ {tab==='home'&&<>{(['doctors','centers','bookings','queue','notices'] as const).map(t=><Button key={t} label={labels[t]} disabled={busy} onPress={()=>go(t)}/>)}<PatientCare origin={origin} accountId={account.id}/></>}
  {(tab==='doctors'||tab==='centers')&&<><TextInput accessibilityLabel="البحث" placeholder="ابحث بالاسم..." style={s.input} value={query} onChangeText={setQuery} maxLength={150} editable={!busy}/><Button label="بحث" disabled={busy} onPress={()=>void run(()=>load(tab,query,center))}/></>}
  {tab!=='home'&&<Button label="تحديث القائمة" disabled={busy} onPress={()=>void run(()=>load(tab,query,center))}/>}
  {data?.kind==='doctors'&&data.items.map(d=><View key={d.id} style={s.card}><Text style={s.title}>{d.name}</Text><Text style={s.muted}>{d.specialty}</Text><Button label="اختيار موعد" disabled={busy} onPress={()=>setDoctor(d)}/></View>)}

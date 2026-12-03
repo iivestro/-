@@ -1,0 +1,7 @@
+# Medical release gates — both apps
+Development-only HTTPS Django connection, synthetic accounts only. No production enablement.
+- Verify device cookie/CSRF/redirect behavior and account isolation on actual iOS and Android, including backgrounding, logout, navigation and interrupted requests. Server authorization remains mandatory.
+- Finish complete cursor pagination, original visual parity, schedule editing, center-doctor booking distinction, medical file upload/download and deletion, guest chat, chat image attachments, home location permission and lab PDF results.
+- Complete account deletion workflow with verified identity, retention obligations, actual server-side execution and confirmation (a support ticket is only a request). Publish real privacy policy, support contact, provider verification and emergency limitations. Do not represent these as approved by either store.
+- Configure APNs/FCM and Expo project credentials, explicit permission, unregister on logout, generic notification content, real device delivery tests.
+- Run native signed builds, review test accounts, privacy labels, store declarations, accessibility and realistic performance/security tests before release. No paid purchases authorized.
