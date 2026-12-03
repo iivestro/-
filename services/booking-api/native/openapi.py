@@ -41,7 +41,8 @@ FORMS = {
 DEVICE = {"oneOf": [obj("expo", expo=TEXT), obj("endpoint keys", endpoint=TEXT,
     keys=obj("p256dh auth", p256dh=TEXT, auth=TEXT))]}
 BODY = {
-    "Session.post": obj("identifier password", identifier=TEXT, password={"type":"string","format":"password"}),
+    "Session.post": obj("identifier password", identifier=TEXT, password={"type":"string","format":"password"},
+        otp={"type":"string","format":"password","pattern":"^[0-9]{6}$"}),
     "HomeFiles.post": obj("file", file=FILE),
     "RepresentativeStatus.put": obj("status", status=choice("approved","pending","rejected","suspended")),
     "VerifyRepresentative.post": obj("account_id email password token", account_id=UUID,email=TEXT,password=TEXT,token=TEXT),

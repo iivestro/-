@@ -6,3 +6,4 @@ boto3==1.44.17
 Pillow==13.0.0
 pywebpush==2.5.0
 bcrypt==5.1.0
+django-otp==1.7.5

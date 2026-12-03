@@ -3,7 +3,8 @@ from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
-from django.contrib.auth import authenticate, login, logout
+from django.conf import settings
+from django.contrib.auth import authenticate, logout
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.test.client import RequestFactory
@@ -14,6 +15,7 @@ from django.views.decorators.http import require_http_methods
 
 from booking.contracts import BAGHDAD
 from . import appointments, care, operations, views
+from .admin_mfa import complete_login
 from .permissions import CurrentMembership
 from .portal_features import FEATURES, MESSAGES, ROLE_LABELS
 from .portrait_portal import AdminLoginThrottle
@@ -65,17 +67,17 @@ def menu(role):
 
 
 def login_page(request, expected=None):
+    admin_mfa = settings.HADER_ADMIN_MFA_REQUIRED and expected in (None, "admin")
     if request.method == "POST":
         if not AdminLoginThrottle().allow_request(request, None):
-            return screen(request, 429, error="محاولات دخول كثيرة. حاول بعد دقيقة.")
+            return screen(request, 429, admin_mfa=admin_mfa, error="محاولات دخول كثيرة. حاول بعد دقيقة.")
         name, password = request.POST.get("identifier", "").strip(), request.POST.get("password", "")
         account = authenticate(request, username=identifier(name), password=password) if (
             0 < len(name) <= 150 and 0 < len(password) <= 128) else None
-        if account and (expected is None or account.role == expected):
-            login(request, account)
+        if account and (expected is None or account.role == expected) and complete_login(request, account, request.POST.get("otp")):
             return redirect("portal-start")
-        return screen(request, 403, error="تعذر الدخول إلى البوابة بهذا الحساب.")
-    return screen(request, title=ROLE_LABELS.get(expected, "بوابات حاضر"))
+        return screen(request, 403, admin_mfa=admin_mfa, error="تعذر الدخول إلى البوابة بهذا الحساب.")
+    return screen(request, title=ROLE_LABELS.get(expected, "بوابات حاضر"), admin_mfa=admin_mfa)
 
 
 def record_id(value, uuid=False):
