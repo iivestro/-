@@ -10,14 +10,33 @@ const origin = "https://localhost:18443";
 const root = path.resolve(import.meta.dirname, "../..");
 const target = fs.mkdtempSync(path.join(os.tmpdir(), "hader-mobile-django-"));
 const realFetch = globalThis.fetch;
+const originalReader = Object.getOwnPropertyDescriptor(globalThis, "FileReader");
+class BrowserlessReader {
+  result: string | null = null;
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  readAsDataURL(blob: Blob) {
+    void blob.arrayBuffer().then(bytes => {
+      this.result = "data:application/octet-stream;base64," + Buffer.from(bytes).toString("base64");
+      this.onload?.();
+    }, () => this.onerror?.());
+  }
+}
+Object.defineProperty(globalThis, "FileReader", {configurable: true, value: BrowserlessReader});
 try {
   execFileSync(process.execPath, [
     path.join(import.meta.dirname, "node_modules/typescript/bin/tsc"),
     "--strict", "--skipLibCheck", "--target", "ES2022", "--module", "commonjs",
     "--outDir", target, path.join(root, "apps/mobile-shared/src/api/session.ts"),
+    path.join(root, "apps/mobile-shared/src/api/care.ts"),
   ]);
   const {stageSession} = createRequire(import.meta.url)(path.join(target, "session.js")) as
     Pick<typeof import("../../apps/mobile-shared/src/api/session.ts"), "stageSession">;
+
+  const {careApi} = createRequire(import.meta.url)(path.join(target, "care.js")) as
+    Pick<typeof import("../../apps/mobile-shared/src/api/care.ts"), "careApi">;
+  let patientId = "";
+  let expectedPdf = "";
 
   async function check(
     role: "patient" | "doctor", identifier: string, password: string, detailRoute: string,
@@ -35,9 +54,17 @@ try {
           ...(typeof init?.body === "string" ? {data: init.body} : {}),
           maxRedirects: 0,
         });
-        return new Response(response.status() === 204 ? null : await response.text(), {
-          status: response.status(),
+        const encoding = response.headers()["content-encoding"];
+        const headers = new Headers(response.headers());
+        if (encoding) {
+          headers.delete("content-encoding");
+          headers.delete("content-length");
+        }
+        const result = new Response(response.status() === 204 ? null : new Uint8Array(await response.body()), {
+          status: response.status(), headers,
         });
+        Object.defineProperty(result, "url", {value: response.url()});
+        return result;
       };
       const api = stageSession(origin, [role]);
       const account = await api.login(identifier, password);
@@ -46,6 +73,21 @@ try {
       assert.equal(await stageSession(origin, [role === "patient" ? "doctor" : "patient"]).restore(), null);
       const detail = await cookies.get(origin + detailRoute);
       assert.equal(detail.status(), 200);
+      const clinical = careApi(origin, account.id, [role]);
+      if (role === "patient") {
+        patientId = account.id;
+        const file = (await clinical.records()).items.find(row => row.title === "Synthetic mobile PDF");
+        assert.ok(file);
+        const pdf = await clinical.recordFile(String(file.id), String(file.mime_type));
+        expectedPdf = pdf.base64;
+        assert.match(Buffer.from(expectedPdf, "base64").toString("ascii", 0, 8), /^%PDF-/);
+      } else {
+        const file = (await clinical.clinicalFiles(patientId)).items.find(row => row.title === "Synthetic mobile PDF");
+        assert.ok(file);
+        const pdf = await clinical.clinicalFile(patientId, String(file.id), String(file.mime_type));
+        assert.equal(pdf.base64, expectedPdf);
+        await assert.rejects(clinical.recordFile(String(file.id), String(file.mime_type)));
+      }
       await api.signOut();
     } finally {
       await cookies.dispose();
@@ -54,8 +96,10 @@ try {
 
   await check("patient", "07700000002", "staging-fixture-A21", "/v2/medical/history");
   await check("doctor", "booking-browser@staging.invalid", "Synthetic-Stage-Clinician-724!", "/v2/bookings");
-  console.log("PASS patient and pro session transport: HTTPS, cookies, CSRF, role, restored session and logout");
+  console.log("PASS patient and pro session transport: HTTPS, cookies, restored session, scoped private PDF and logout");
 } finally {
   globalThis.fetch = realFetch;
+  if (originalReader) Object.defineProperty(globalThis, "FileReader", originalReader);
+  else Reflect.deleteProperty(globalThis, "FileReader");
   fs.rmSync(target, {recursive: true, force: true});
 }

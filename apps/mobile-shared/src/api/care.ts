@@ -1,4 +1,5 @@
 import {createTransport} from './transport';
+import {readPrivateDocument} from './private-document';
 export type Row=Record<string,unknown>;
 export function record(v:unknown):Row{if(!v||typeof v!=='object'||Array.isArray(v))throw new Error('Invalid data');return v as Row}
 export function txt(v:unknown):string{return typeof v==='string'?v:typeof v==='number'?String(v):''}
@@ -25,8 +26,15 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
    await check();return data;
   } finally {clearTimeout(timer)}
  }
+ const document=(path:string,mime:string)=>readPrivateDocument(new URL(path,base),mime,check);
+ const chart=(patient:string)=>'/v2/clinical/patients/'+uuid(patient)+'/records';
  const chat=(id:number)=>'/v2/emergency/chats/'+num(id)+'/messages';
  return {
+ assertSession:async()=>{await check()},
+ recordFile:(id:string,mime:string)=>document('/v2/medical/records/'+uuid(id),mime),
+ clinicalFiles:(patient:string)=>list(chart(patient)),
+ clinicalFile:(patient:string,id:string,mime:string)=>document(chart(patient)+'/'+uuid(id),mime),
+ homeFile:(id:number,file:string,mime:string)=>document('/v2/home/requests/'+num(id)+'/files/'+uuid(file),mime),
  history:async()=>record(await call('/v2/medical/history')).data,
  saveHistory:(chronic_conditions:string,current_complaints:string)=>call('/v2/medical/history','PUT',{chronic_conditions,current_complaints}),
  records:()=>list('/v2/medical/records'),
