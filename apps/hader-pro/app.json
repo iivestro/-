@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "حاضر برو | HADER PRO",
+    "slug": "hader-pro",
+    "scheme": "hader-pro",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#008c9f",
+          "defaultChannel": "hader"
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hader.pro"
+    },
+    "android": {
+      "package": "com.hader.pro"
+    },
+    "userInterfaceStyle": "light"
+  }
+}
