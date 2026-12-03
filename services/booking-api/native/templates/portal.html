@@ -20,7 +20,7 @@
           <dl>{% for label, cell in row.cells %}{% if cell != None and cell != "" %}
             <dt>{{ label }}</dt><dd>{{ cell }}</dd>
           {% endif %}{% endfor %}</dl>
-          {% if row.link %}<a href="{{ row.link }}">عرض التفاصيل</a>{% endif %}
+          {% if row.link %}<a href="{{ row.link }}">{{ link_label }}</a>{% endif %}
           {% for form in row.forms %}{% include "portal_form.html" %}{% endfor %}
         </section>
       {% empty %}<p>لا توجد بيانات للعرض.</p>{% endfor %}
