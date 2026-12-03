@@ -122,6 +122,8 @@ class CareIntegrationTests(TestCase):
         self.assertEqual(self.call(rep, "post", root + "visits", book).status_code, 409)
         decision = {"status": "approved", "entry_time": "10:00"}
         url = root + "visits/" + str(visit.json()["id"])
+        unrelated = Account.objects.create_user("unrelated-clinician", role="doctor")
+        self.assertEqual(self.call(unrelated, "patch", url, decision).status_code, 404)
         self.assertEqual(self.call(doctor, "patch", url, decision).status_code, 204)
         self.assertEqual(self.call(rep, "get", root + "visits").json()["results"][0]["entry_time"], "10:00:00")
 
