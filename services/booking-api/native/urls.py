@@ -5,6 +5,7 @@ from . import directory
 from . import guest, representative_registration
 from .push import Devices
 from .chat_images import Images
+from .account_access import AccountAccess
 from .appointments import Bookings, Decide, Schedules
 from django.urls import path
 from .http import health, ready
@@ -25,6 +26,7 @@ urlpatterns = [
         "visit-services.html": "rep-slots",
     }.items()],
     path("portal/admin/accounts", admin_accounts_portal.accounts, name="portal-accounts"),
+    path("portal/admin/account-access/<uuid:account_id>", admin_accounts_portal.access, name="portal-account-access"),
     path("portal/admin/membership/<uuid:account_id>", admin_accounts_portal.membership, name="portal-membership"),
     path("admin-doctor-photos.html", portrait_portal.doctor_portraits, name="doctor-portrait-admin"),
     path("portal-assets/<str:name>", portrait_portal.asset, name="portrait-asset"),
@@ -81,6 +83,7 @@ urlpatterns = [
     path("v2/support", care.Tickets.as_view(http_method_names=["get", "post"])),
     path("v2/support/<int:pk>", care.Tickets.as_view(http_method_names=["patch"])),
 
+    path("v2/admin/accounts/<uuid:pk>/access", AccountAccess.as_view()),
     path("v2/admin/invitations", operations.Invite.as_view()),
     path("v2/activate", operations.Activate.as_view()),
     path("v2/admin/subscriptions/<uuid:pk>", operations.Subscriptions.as_view()),

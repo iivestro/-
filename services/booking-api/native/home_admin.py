@@ -66,8 +66,7 @@ class ProviderAdmin(APIView):
                       homeprovider__isnull=False)
         if data["approved"] and not account.has_usable_password():
             raise serializers.ValidationError("Complete the invitation first.")
-        account.is_active = data["approved"]
-        account.save(update_fields=["is_active"])
+        account.set_portal_access(data["approved"])
         return Response(status=204)
 
 

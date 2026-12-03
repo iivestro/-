@@ -4,8 +4,9 @@ from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
+from .account_access import AccountAccess, MANAGED_ROLES
 from .models import Account
 from .operations import Activate, Invite, Subscriptions
 from .portal_features import ROLE_LABELS
@@ -37,7 +38,7 @@ def accounts(request):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
     status = 200
-    error = ""
+    error = request.session.pop("portal_access_error", "")
     if request.method == "POST":
         data = payload(request, ("email", "role", "full_name", "governorate", "center", "daily_limit"))
         if data.get("role") not in INVITABLE:
@@ -63,9 +64,24 @@ def accounts(request):
     for account in page.object_list:
         account.portal_role_label = ROLE_LABELS[account.role]
         account.may_edit_membership = account.role not in ("admin", "patient")
+        account.may_toggle_access = account.role in MANAGED_ROLES and account.has_usable_password()
     return admin_template(request, "admin_accounts.html", status=status, page=page, query=q, role=role,
                           roles=ROLE_LABELS.items(), invited=request.session.pop("portal_invitation_sent", False),
                           invite_roles=[(role, ROLE_LABELS[role]) for role in INVITABLE], error=error)
+
+
+@never_cache
+@csrf_protect
+@require_POST
+def access(request, account_id):
+    if not request.user.is_authenticated or request.user.role != "admin":
+        return HttpResponseForbidden()
+    state = request.POST.get("approved")
+    if state not in ("yes", "no"):
+        request.session["portal_access_error"] = "حالة الحساب غير صالحة."
+    elif api_call(request, AccountAccess, "PUT", {"approved":state == "yes"}, pk=account_id).status_code != 204:
+        request.session["portal_access_error"] = "تعذر تعديل حالة الحساب."
+    return redirect("portal-accounts")
 
 
 @never_cache
