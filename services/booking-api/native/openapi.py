@@ -68,7 +68,7 @@ def document():
         shifts={"type":"array","maxItems":70,"items":mapper.map_serializer(appointments.ShiftData())})
     for pattern in get_resolver().url_patterns:
         route = str(pattern.pattern)
-        if route == "openapi.json" or route.startswith("stage/"):
+        if route == "openapi.json" or not route.startswith(("v2/", "functions/", "health", "ready")):
             continue
         path = "/" + re.sub(r"<\w+:(\w+)>", r"{\1}", route)
         callback = pattern.callback

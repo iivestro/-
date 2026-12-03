@@ -322,3 +322,9 @@ class CenterProfile(models.Model):
     city = models.CharField(max_length=120, blank=True)
     maps_url = models.TextField(blank=True)
     image_url = models.TextField(blank=True)
+
+
+class DoctorPortrait(models.Model):
+    clinic = models.OneToOneField(Clinic, primary_key=True, on_delete=models.CASCADE)
+    content = models.BinaryField()
+    mime = models.CharField(max_length=40)

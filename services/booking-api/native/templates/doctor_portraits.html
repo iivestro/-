@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>حاضر | إدارة صور الأطباء</title>
+  <link rel="icon" href="{% url 'portrait-asset' 'hader-logo.webp' %}">
+  <link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
+</head>
+<body>
+<main>
+  <img src="{% url 'portrait-asset' 'hader-logo.webp' %}" width="48" height="48" alt="شعار حاضر">
+  <section class="card">
+    {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
+    {% if admin %}
+      <h1>إدارة صور الأطباء</h1>
+      <form method="get">
+        <label for="q">البحث باسم الطبيب</label>
+        <input id="q" name="q" value="{{ query }}" maxlength="150">
+        <button type="submit" class="secondary">بحث</button>
+      </form>
+      <form method="get">
+        <input type="hidden" name="q" value="{{ query }}">
+        <input type="hidden" name="page" value="{{ doctors.number }}">
+        <label for="doctorSelect">الطبيب</label>
+        <select id="doctorSelect" name="doctor" required>
+          <option value="">اختر الطبيب</option>
+          {% for row in doctors %}
+            <option value="{{ row.pk }}"{% if clinic.pk == row.pk %} selected{% endif %}>{{ row.doctor.full_name|default:"طبيب" }}</option>
+          {% empty %}
+            <option disabled>لا يوجد أطباء مطابقون</option>
+          {% endfor %}
+        </select>
+        <button type="submit">عرض الطبيب</button>
+      </form>
+      {% if doctors.has_previous %}<a href="?q={{ query|urlencode }}&amp;page={{ doctors.previous_page_number }}">السابق</a>{% endif %}
+      {% if doctors.has_next %}<a href="?q={{ query|urlencode }}&amp;page={{ doctors.next_page_number }}">التالي</a>{% endif %}
+      {% if clinic %}
+        <div class="preview">
+          {% if has_portrait %}<img src="{% url 'doctor-portrait' clinic.pk %}" alt="صورة الطبيب">{% endif %}
+          <div><b>{{ clinic.doctor.full_name }}</b>
+          {% if not clinic.photo_url %}<p>لا توجد صورة محفوظة.</p>
+          {% elif not has_portrait %}<p>توجد صورة سابقة. يمكنك استبدالها أو إزالة ارتباطها.</p>{% endif %}</div>
+        </div>
+        <form method="post" enctype="multipart/form-data" action="?doctor={{ clinic.pk }}">
+          {% csrf_token %}
+          <label for="photoFile">اختيار صورة JPG أو PNG أو WebP حتى 5 ميغابايت</label>
+          <input id="photoFile" name="image" type="file" accept="image/jpeg,image/png,image/webp" required>
+          <button name="action" value="save">رفع وحفظ الصورة</button>
+        </form>
+        {% if clinic.photo_url %}
+          <details><summary>حذف صورة الطبيب</summary>
+            <form method="post" action="?doctor={{ clinic.pk }}">
+              {% csrf_token %}
+              <button class="secondary" name="action" value="delete">تأكيد الحذف</button>
+            </form>
+          </details>
+        {% endif %}
+      {% endif %}
+      <form method="post">{% csrf_token %}<button class="secondary" name="action" value="logout">تسجيل الخروج</button></form>
+    {% else %}
+      <h1>دخول الإدارة</h1>
+      <form method="post">
+        {% csrf_token %}
+        <label for="email">البريد الإلكتروني</label>
+        <input id="email" name="email" type="email" autocomplete="username" required>
+        <label for="password">كلمة المرور</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button name="action" value="login">تسجيل الدخول</button>
+      </form>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

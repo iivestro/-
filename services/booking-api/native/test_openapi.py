@@ -8,7 +8,7 @@ class OpenApiTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         spec = response.json()
         routes = spec["paths"]
-        self.assertEqual(len(routes), sum(str(p.pattern) != "openapi.json" and not str(p.pattern).startswith("stage/")
+        self.assertEqual(len(routes), sum(str(p.pattern).startswith(("v2/", "functions/", "health", "ready"))
                                          for p in get_resolver().url_patterns))
         operations = [op["operationId"] for item in routes.values() for op in item.values()]
         self.assertEqual(len(operations), len(set(operations)))
