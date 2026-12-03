@@ -1,9 +1,17 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 
 const originAllowed = "https://iivestro.github.io";
 const BUCKET = "emergency-chat-attachments";
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const MARKER = "[[BALSAM_IMG:";
+
+type ChatMessage = {
+  id: string;
+  sender_type: string;
+  sender_name: string;
+  message: string;
+  created_at: string;
+};
 
 function headers(req: Request) {
   const origin = req.headers.get("origin") || "";
@@ -26,7 +34,7 @@ async function sha256(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function enforceRateLimit(admin: any, key: string, limit: number, seconds: number): Promise<boolean> {
+async function enforceRateLimit(admin: SupabaseClient, key: string, limit: number, seconds: number): Promise<boolean> {
   const { data, error } = await admin.rpc("consume_emergency_chat_rate_limit", {
     p_key_hash: await sha256("emergency-chat:" + key),
     p_limit: limit,
@@ -36,7 +44,7 @@ async function enforceRateLimit(admin: any, key: string, limit: number, seconds:
   return data === true;
 }
 
-async function decodeImage(admin: any, chatId: string, raw: unknown) {
+async function decodeImage(admin: SupabaseClient, chatId: string, raw: unknown) {
   if (!raw || typeof raw !== "object") return null;
   const attachment = raw as Record<string, unknown>;
   const mime = String(attachment.mime_type || "");
@@ -73,7 +81,7 @@ function splitMessage(raw: string, chatId: string) {
   return { text: raw.slice(0, match.index).trim(), path: match[1] };
 }
 
-async function decorateMessages(admin: any, rows: any[], chatId: string) {
+async function decorateMessages(admin: SupabaseClient, rows: ChatMessage[], chatId: string) {
   return await Promise.all(rows.map(async (row) => {
     const parsed = splitMessage(String(row.message || ""), chatId);
     let attachment_url: string | null = null;
@@ -85,7 +93,7 @@ async function decorateMessages(admin: any, rows: any[], chatId: string) {
   }));
 }
 
-async function saveMessage(admin: any, chatId: string, senderType: "visitor" | "doctor", senderName: string, body: Record<string, unknown>) {
+async function saveMessage(admin: SupabaseClient, chatId: string, senderType: "visitor" | "doctor", senderName: string, body: Record<string, unknown>) {
   const text = String(body.message || "").trim();
   if (text.length > 2000) throw new Error("message_size");
   const path = await decodeImage(admin, chatId, body.attachment);
