@@ -28,6 +28,23 @@ for mod, names in {"admin_services": ["FIELDS"], "clinical_services": ["REP_ACTI
         if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and node.targets[0].id in names:
             for key in node.value.keys:
                 references["action/" + key.value].add(str(file.relative_to(ROOT)))
+# Evidence establishes a tested behaviour, not replacement of every operation at a call site.
+evidence_path = DEST.with_name("portal-contract-evidence.json")
+evidence = json.loads(evidence_path.read_text())
+covered = set()
+for row in evidence:
+    if row["scope"] not in {"original_browser", "independent_browser", "independent_api"}:
+        raise SystemExit(f"Unknown portal test scope: {row['scope']}")
+    if not row["paths"] or not all(path.startswith(("/v2/", "/functions/v1/")) for path in row["paths"]):
+        raise SystemExit("Portal evidence must name its independent routes.")
+    filename, _, test = row["test"].partition("::")
+    source = ROOT / filename
+    if not source.is_file() or (test and f"def {test}(" not in source.read_text()):
+        raise SystemExit(f"Missing portal evidence test: {row['test']}")
+    for contract in row["contracts"]:
+        if contract not in references or contract in covered:
+            raise SystemExit(f"Unknown or duplicate portal evidence: {contract}")
+        covered.add(contract)
 result = json.dumps({k: sorted(v) for k,v in sorted(references.items())}, ensure_ascii=False, indent=2) + "\n"
 if "--check" in sys.argv:
     if DEST.read_text() != result:
@@ -35,3 +52,5 @@ if "--check" in sys.argv:
 else:
     DEST.write_text(result)
 print(len(references), "portal dependencies and gateway actions")
+
+print(len(covered), "contracts with scoped test references;", len(references) - len(covered), "without evidence in this register")
