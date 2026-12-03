@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import path from "node:path";
 import { chromium } from "playwright-core";
 
 const origin = "https://localhost:18443";
-const root = path.resolve(import.meta.dirname, "../..");
 const browser = await chromium.launch();
 try {
   const context = await browser.newContext({ignoreHTTPSErrors:true});
@@ -19,18 +16,14 @@ try {
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.route("**/*", async route => {
-    const url = new URL(route.request().url());
-    if (url.origin !== origin) return route.abort();
-    if (url.pathname.startsWith("/v2/")) return route.continue();
-    if (url.pathname === "/assets/js/supabase-config.js")
-      return route.fulfill({contentType:"application/javascript",body:"window.HADER_SUPABASE_CONFIG={nativeHomeAdmin:true};"});
-    const file = path.resolve(root, "." + url.pathname);
-    if (file.startsWith(root + path.sep) && (await fs.stat(file).catch(()=>null))?.isFile())
-      return route.fulfill({path:file});
+  const external: string[] = [];
+  await context.route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.continue();
+    external.push(route.request().url());
     return route.abort();
   });
   await page.goto(origin + "/home-admin.html");
+  assert.equal(await page.locator("html").getAttribute("data-hader-engine"), "django");
   await page.locator("#name").fill("Synthetic Admin Nurse");
   await page.locator("#providerEmail").fill("new-nurse@staging.invalid");
   await page.locator("#providerPassword").fill("Synthetic-Admin-Nurse-782!");
@@ -55,14 +48,6 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS original home admin: create, list, approve, renew, reload");
 
-  // Leave the original home-admin interception behind; the visit page and its assets come from the image.
-  await page.unrouteAll();
-  const external: string[] = [];
-  await context.route("**/*", route => {
-    if (new URL(route.request().url()).origin === origin) return route.continue();
-    external.push(route.request().url());
-    return route.abort();
-  });
   await page.goto(origin + "/visit-services.html");
   assert.equal(await page.locator("html").getAttribute("data-hader-engine"), "django");
   await page.getByRole("button", {name:"تحديد مواقع العيادات والمراكز"}).click();
@@ -94,6 +79,7 @@ try {
   await patient.getByRole("button", {name:"استخدام موقعي والبحث"}).click();
   await patient.locator("#results").getByText(/طبيب الحجز التجريبي/).waitFor();
   assert.equal(await patient.getByRole("button", {name:"تحديد مواقع العيادات والمراكز"}).count(), 0);
+  assert.equal((await patientContext.request.get(origin + "/home-admin.html")).status(),403);
   await patient.getByRole("button", {name:"إرسال طلب دعم فني"}).click();
   await patient.getByLabel("عنوان المشكلة").fill("Synthetic visit support");
   await patient.getByLabel("تفاصيل المشكلة").fill("Safe synthetic support text.");

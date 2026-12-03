@@ -1,9 +1,9 @@
-"""Serve the original visit-services layout with same-origin Django transport."""
+"""Serve original portal layouts with same-origin Django transport."""
 from html import escape
 from pathlib import Path
 import re
 
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.views.decorators.http import require_safe
 
 
@@ -11,6 +11,9 @@ PACKAGED = Path(__file__).with_name("visit_assets")
 CHECKOUT = (Path(__file__).resolve().parent / "../../..").resolve()
 SOURCE_ASSETS = {
     "hader-logo.webp": ("visual/hader-logo.webp", "image/webp"),
+    "home-admin-1.css": ("assets/css/home-admin-1.css", "text/css; charset=utf-8"),
+    "home-admin-2.css": ("assets/css/home-admin-2.css", "text/css; charset=utf-8"),
+    "home-admin-inline-01.js": ("assets/js/pages/home-admin-inline-01.js", "text/javascript; charset=utf-8"),
     "visit-services-1.css": ("assets/css/visit-services-1.css", "text/css; charset=utf-8"),
     "balsam-theme.css": ("balsam-demo/balsam-theme.css", "text/css; charset=utf-8"),
     "atelier.css": ("visual/atelier.css", "text/css; charset=utf-8"),
@@ -28,11 +31,10 @@ def static_file(name, root_path):
     return PACKAGED / name if PACKAGED.is_dir() else CHECKOUT / root_path
 
 
-@require_safe
-def visit_services(request):
-    html = static_file("visit-services.html", "visit-services.html").read_text(encoding="utf8")
+def page_response(filename, entry):
+    html = static_file(filename, filename).read_text(encoding="utf8")
     # Keep the original HTML and CSS, removing the legacy SDK, configuration and global portal scripts.
-    local_scripts = {SOURCE_ASSETS[name][0] for name in ("native-session.js", "visit-services-inline-01.js", "bell.js")}
+    local_scripts = {SOURCE_ASSETS[name][0] for name in ("native-session.js", entry, "bell.js")}
     html = SCRIPT.sub(lambda match: match[0] if match[1].removeprefix("./") in local_scripts else "", html)
     paths = {info[0]: name for name, info in SOURCE_ASSETS.items()}
 
@@ -55,6 +57,18 @@ def visit_services(request):
     response["Referrer-Policy"] = "same-origin"
     response["X-Frame-Options"] = "DENY"
     return response
+
+
+@require_safe
+def visit_services(request):
+    return page_response("visit-services.html", "visit-services-inline-01.js")
+
+
+@require_safe
+def home_admin(request):
+    if not request.user.is_authenticated or request.user.role != "admin":
+        return HttpResponseForbidden()
+    return page_response("home-admin.html", "home-admin-inline-01.js")
 
 
 @require_safe
