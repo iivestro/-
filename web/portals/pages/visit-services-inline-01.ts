@@ -1,5 +1,6 @@
 "use strict";
-const native = HADER_SUPABASE_CONFIG.nativeVisitServices === true
+const independentVisit = document.documentElement.dataset.haderEngine === "django";
+const native = independentVisit || HADER_SUPABASE_CONFIG.nativeVisitServices === true
   ? new HaderNativeTransport(location.origin) : undefined;
 const db = native ? undefined : window.supabase.createClient(
   HADER_SUPABASE_CONFIG.url,
@@ -461,7 +462,7 @@ async function start() {
       representative: "representatives.html",
       home_provider: "home-provider.html",
     };
-    $("back").href = links[role] ?? "index.html";
+    $("back").href = independentVisit ? "/" : links[role] ?? "index.html";
     $("account").textContent = "اختر الخدمة المطلوبة.";
     const actions = ["support_list", "support_create", "visit_notifications"];
     if (role === "patient")

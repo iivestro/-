@@ -30,6 +30,7 @@
     {% else %}
       <nav class="card" aria-label="أقسام البوابة">
         <ul>{% for key, label in menu %}<li><a href="{% url 'portal-section' key %}">{{ label }}</a></li>{% endfor %}
+        <li><a href="{% url 'portal-visit-services' %}">خدمات حاضر</a></li>
         {% if show_clinic_schedule %}<li><a href="{% url 'portal-clinic-schedules' %}">إدارة مواعيد العيادة</a></li>{% endif %}
         {% if admin %}<li><a href="{% url 'portal-admin-metrics' %}">لوحة المؤشرات الرئيسية</a></li><li><a href="{% url 'portal-accounts' %}">الحسابات والاشتراكات</a></li><li><a href="{% url 'doctor-portrait-admin' %}">إدارة صور الأطباء</a></li>{% endif %}</ul>
       </nav>

@@ -7,8 +7,8 @@ x-logging: &logs
 x-backend: &backend
   logging: *logs
   build:
-    context: ../../services/booking-api
-    dockerfile: Dockerfile.native
+    context: ../..
+    dockerfile: services/booking-api/Dockerfile.native
   environment:
     HADER_PRODUCTION: "1"
     HADER_ALLOWED_HOSTS: ${HADER_PUBLIC_HOST:?}

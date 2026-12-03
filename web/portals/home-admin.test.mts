@@ -54,4 +54,53 @@ try {
   assert.doesNotMatch(await card.locator("p").innerText(), /غير محدد/);
   assert.deepEqual(errors, []);
   console.log("PASS original home admin: create, list, approve, renew, reload");
+
+  // Leave the original home-admin interception behind; the visit page and its assets come from the image.
+  await page.unrouteAll();
+  const external: string[] = [];
+  await context.route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.continue();
+    external.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto(origin + "/visit-services.html");
+  assert.equal(await page.locator("html").getAttribute("data-hader-engine"), "django");
+  await page.getByRole("button", {name:"تحديد مواقع العيادات والمراكز"}).click();
+  const clinic = page.locator("#results .item").filter({hasText:"طبيب الحجز التجريبي"});
+  await clinic.getByLabel("خط العرض").fill("32");
+  await clinic.getByLabel("خط الطول").fill("44.3");
+  await clinic.getByRole("button", {name:"حفظ موقع العيادة"}).click();
+  await page.getByText("تم التحديث.", {exact:true}).waitFor();
+  assert.equal(await clinic.getByLabel("خط العرض").inputValue(),"32");
+  assert.equal(await clinic.getByLabel("خط الطول").inputValue(),"44.3");
+
+  const patientContext = await browser.newContext({
+    ignoreHTTPSErrors:true,
+    permissions:["geolocation"],
+    geolocation:{latitude:32,longitude:44.3},
+  });
+  await patientContext.route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.continue();
+    external.push(route.request().url());
+    return route.abort();
+  });
+  const patient = await patientContext.newPage();
+  await patient.goto(origin + "/patients.html");
+  await patient.locator("#identifier").fill("07700000002");
+  await patient.getByLabel("كلمة المرور").fill("staging-fixture-A21");
+  await patient.getByRole("button", {name:"تسجيل الدخول"}).click();
+  await patient.getByRole("link", {name:"خدمات حاضر",exact:true}).click();
+  await patient.getByRole("button", {name:"الأطباء والمراكز بالقرب مني"}).click();
+  await patient.getByRole("button", {name:"استخدام موقعي والبحث"}).click();
+  await patient.locator("#results").getByText(/طبيب الحجز التجريبي/).waitFor();
+  assert.equal(await patient.getByRole("button", {name:"تحديد مواقع العيادات والمراكز"}).count(), 0);
+  await patient.getByRole("button", {name:"إرسال طلب دعم فني"}).click();
+  await patient.getByLabel("عنوان المشكلة").fill("Synthetic visit support");
+  await patient.getByLabel("تفاصيل المشكلة").fill("Safe synthetic support text.");
+  await patient.getByRole("button", {name:"إرسال طلب الدعم"}).click();
+  await patient.locator("#results").getByText(/Synthetic visit support/).waitFor();
+  await patientContext.close();
+  assert.deepEqual(external, []);
+  assert.deepEqual(errors, []);
+  console.log("PASS original visit services from Django: admin saves location, patient finds nearby clinician and files a support ticket, zero external requests");
 } finally { await browser.close(); }

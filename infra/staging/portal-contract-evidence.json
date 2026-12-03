@@ -1,5 +1,12 @@
 [
   {
+    "contracts": ["action/geo_providers", "action/geo_set", "rpc/patient_visit_action"],
+    "scope": "original_browser",
+    "test": "web/portals/home-admin.test.mts",
+    "paths": ["/v2/admin/locations", "/v2/admin/locations/{id}", "/v2/providers/nearby", "/v2/support"],
+    "behaviour": "Django serves the original services layout and assets; an administrator saves a location and a patient finds the nearby clinician and submits a support request with no external requests. Other actions in the legacy dispatcher are not certified by this journey."
+  },
+  {
     "contracts": [
       "action/queue_checkin",
       "action/queue_update",
