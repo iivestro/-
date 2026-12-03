@@ -151,3 +151,30 @@ test('clinical PDF rejects a mismatched signature, excess length and a redirect'
     }
   } finally {globalThis.fetch = original;}
 }));
+
+test('managed clinics follow only local validated cursors', async () => {
+  const rows = [{doctor_id:other,doctor__full_name:'Synthetic clinician'}];
+  await scenario([session('medical_center'),
+    {path:'/v2/clinics/managed',response:{results:rows,next:origin+'/v2/clinics/managed?cursor=fake%3D%3D'}},
+    session('medical_center'),session('medical_center'),
+    {path:'/v2/clinics/managed?cursor=fake%3D%3D',response:{results:[],next:null}},session('medical_center')],
+    async () => {
+      const client = careApi(origin,uid,['medical_center']);
+      const first = await client.managedClinics();
+      assert.deepEqual(first,{items:[{id:other,name:'Synthetic clinician'}],nextCursor:'fake=='});
+      assert.deepEqual(await client.managedClinics(first.nextCursor??undefined),{items:[],nextCursor:null});
+    });
+});
+
+test('HADER Pro reads and updates quota without dropping weekday overrides', async () => {
+  const path = '/v2/clinics/'+other+'/schedule';
+  const payload = {daily_limit:4,shifts:[{weekday:0,starts:'08:00:00',ends:'13:00:00',daily_limit:2,is_available:true}]};
+  await scenario([session('doctor'),{path,response:payload},session('doctor'),session('doctor'),
+    {path,method:'PUT',body:{...payload,daily_limit:6},status:204,response:null},session('doctor')],
+    async () => {
+      const client = careApi(origin,uid,['doctor']);
+      const loaded = await client.clinicSchedule(other);
+      assert.deepEqual(loaded,payload);
+      await client.saveClinicSchedule(other,{...loaded,daily_limit:6});
+    });
+});

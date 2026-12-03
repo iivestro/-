@@ -11,6 +11,7 @@ from .push import enqueue
 from .models import Appointment, Clinic, Notice, QueueEntry
 from .views import PatientOnly
 from .directory import available
+from .care import require
 
 
 class BookingData(serializers.ModelSerializer):
@@ -143,6 +144,26 @@ class ShiftData(serializers.Serializer):
     weekday = serializers.IntegerField(min_value=0, max_value=6)
     starts = serializers.TimeField()
     ends = serializers.TimeField()
+
+
+def owned_clinics(account):
+    owner = {"center": account} if account.role == "medical_center" else {"doctor": account}
+    return Clinic.objects.filter(doctor__is_active=True, **owner)
+
+
+class ManagedClinicPages(CursorPagination):
+    ordering = "doctor_id"
+    page_size = 50
+
+
+class ManagedClinics(APIView):
+    def get(self, request):
+        require(request, "doctor", "center_doctor", "medical_center")
+        pages = ManagedClinicPages()
+        clinics = pages.paginate_queryset(
+            owned_clinics(request.user).values("doctor_id", "doctor__full_name"), request,
+        )
+        return pages.get_paginated_response(clinics)
 
 
 class Schedules(APIView):
