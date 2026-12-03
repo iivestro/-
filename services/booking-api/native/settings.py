@@ -9,8 +9,16 @@ MIDDLEWARE += ["native.http.PrivateAPIResponses",
                "django.contrib.sessions.middleware.SessionMiddleware",
                "django.middleware.csrf.CsrfViewMiddleware",
                "django.contrib.auth.middleware.AuthenticationMiddleware",
+               "native.security_audit.SecurityAudit",
                "native.admin_mfa.RequireAdminMFA"]
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"security_audit": {"class": "logging.StreamHandler", "stream": "ext://sys.stdout"}},
+    "loggers": {"hader.security_audit": {"handlers": ["security_audit"], "level": "INFO", "propagate": False}},
+}
+
 AUTH_USER_MODEL = "native.Account"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql",
