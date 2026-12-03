@@ -1,4 +1,4 @@
-"""Stream immutable staging objects to/from an offline tar. Restore only to a fresh bucket."""
+"""Stream immutable medical objects to an offline tar. Restore only into disposable staging."""
 import argparse
 import os
 import re
@@ -10,13 +10,16 @@ from uuid import UUID
 
 
 def run(action, archive):
-    s3 = boto3.client("s3", endpoint_url=os.environ["S3_ENDPOINT"])
-    source = "hader-stage-medical"
+    s3 = boto3.client("s3", endpoint_url=os.environ.get("S3_ENDPOINT"))
     if action == "backup":
+        source = os.environ["S3_BUCKET"]
         with (tarfile.open(fileobj=sys.stdout.buffer, mode="w|") if archive == "-"
               else tarfile.open(archive, "x")) as out:
             for page in s3.get_paginator("list_objects_v2").paginate(Bucket=source):
                 for item in page.get("Contents", []):
+                    parts = item["Key"].split("/")
+                    if len(parts) != 2 or any(str(UUID(part)) != part for part in parts):
+                        raise ValueError("invalid medical object key")
                     obj = s3.get_object(Bucket=source, Key=item["Key"])
                     info = tarfile.TarInfo(item["Key"])
                     info.size = obj["ContentLength"]
