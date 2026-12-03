@@ -1,0 +1,16 @@
+<form method="post"{% if form.has_file %} enctype="multipart/form-data"{% endif %}>
+  {% csrf_token %}
+  {% for key, value in form.hidden.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+  {% for field in form.fields %}
+    <label>{{ field.label }}
+    {% if field.choices %}
+      <select name="{{ field.name }}">{% for value, label in field.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+    {% elif field.kind == "textarea" %}
+      <textarea name="{{ field.name }}"></textarea>
+    {% else %}
+      <input name="{{ field.name }}" type="{{ field.kind }}">
+    {% endif %}
+    </label>
+  {% endfor %}
+  <button name="operation" value="{{ form.index }}">{{ form.label }}</button>
+</form>
