@@ -1,0 +1,47 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createTransport,ApiError} from '../mobile-shared/src/api/transport';
+import {stageSession} from '../mobile-shared/src/api/session';
+import {patientApi} from '../mobile-shared/src/api/patient';
+import {careApi} from '../mobile-shared/src/api/care';
+import {portalsFor} from '../mobile-shared/src/audience';
+const origin='https://stage.invalid';
+const uid='11111111-1111-4111-8111-111111111111', other='22222222-2222-4222-8222-222222222222';
+const who=(role:string,id=uid)=>({csrfToken:'csrf-verified',role,account:{id,full_name:'Synthetic'}});
+const anonymous={csrfToken:'csrf-anon',role:null,account:null};
+function json(v:unknown,status=200){return status===204?new Response(null,{status}):new Response(JSON.stringify(v),{status,headers:{'Content-Type':'application/json'}})}
+type Step={path:string;method?:string;body?:unknown;response:unknown;status?:number};
+async function scenario(steps:Step[],fn:()=>Promise<unknown>){
+ const original=globalThis.fetch;let index=0;
+ globalThis.fetch=async(input,init)=>{
+  const expected=steps[index++];assert.ok(expected,'unexpected request');
+  const url=new URL(String(input));assert.equal(url.origin,origin);assert.equal(url.pathname+url.search,expected.path);assert.equal(init?.method,expected.method??'GET');assert.equal(init?.credentials,'include');assert.equal(init?.redirect,'error');
+  if(expected.method&&expected.method!=='GET'){assert.ok(new Headers(init?.headers).get('X-CSRFToken'));if(expected.body!==undefined)assert.deepEqual(JSON.parse(String(init?.body)),expected.body)}
+  return json(expected.response,expected.status??200)
+ };
+ try{await fn();assert.equal(index,steps.length,'all expected requests must run')}finally{globalThis.fetch=original}
+}
+const session=(role='patient',id=uid):Step=>({path:'/v2/session',response:who(role,id)});
+const page=(results:unknown[])=>({results,next:null,previous:null});
+test('patient and pro portals are disjoint and complete',()=>{assert.deepEqual(portalsFor('patient').map(p=>p.id),['patient','emergency-chat']);assert.equal(portalsFor('pro').length,5);assert.ok(portalsFor('pro').every(p=>!portalsFor('patient').some(q=>q.id===p.id)))});
+test('transport rejects insecure and malformed origins',()=>{for(const url of ['http://stage.invalid','https://user:pw@stage.invalid','https://stage.invalid/path','https://stage.invalid?x=1'])assert.throws(()=>createTransport(url))});
+test('transport rejects external, non API and encoded paths before fetch',async()=>{await scenario([],async()=>{const request=createTransport(origin);for(const p of ['https://other.invalid/v2/session','/admin','/v2/%2fadmin','/v2/session#secret','https://u:p@stage.invalid/v2/session'])await assert.rejects(request(p,v=>v))})});
+test('write without CSRF fails before network',async()=>scenario([],async()=>{await assert.rejects(createTransport(origin)('/v2/session',v=>v,{method:'POST',body:{}}))}));
+test('HTTP error does not expose response body',async()=>scenario([{path:'/v2/bookings',response:{detail:'private'},status:403}],async()=>{await assert.rejects(createTransport(origin)('/v2/bookings',v=>v),e=>e instanceof ApiError&&e.status===403&&!e.message.includes('private'))}));
+test('patient registration uses real endpoint and exact payload',async()=>{const body={full_name:'Synthetic',phone:'07700000002',age:24,governorate:'Najaf',password:'Synthetic-only-21!'};await scenario([{path:'/v2/session',response:anonymous},{path:'/v2/patients',method:'POST',body,response:null,status:201}],()=>stageSession(origin,['patient']).register(body))});
+test('login verifies cookie-backed identity with second GET',async()=>scenario([{path:'/v2/session',response:anonymous},{path:'/v2/session',response:anonymous},{path:'/v2/session',method:'POST',body:{identifier:'Synthetic',password:'synthetic'},response:who('patient')},session()],async()=>{assert.equal((await stageSession(origin,['patient']).login(' Synthetic ','synthetic')).id,uid)}));
+test('wrong-role login invalidates server session',async()=>scenario([{path:'/v2/session',response:anonymous},{path:'/v2/session',response:anonymous},{path:'/v2/session',method:'POST',response:who('doctor')},session('doctor'),session('doctor'),{path:'/v2/session',method:'DELETE',response:null,status:204},{path:'/v2/session',response:anonymous}],async()=>{await assert.rejects(stageSession(origin,['patient']).login('Synthetic','synthetic'))}));
+test('foreground identity mismatch denied',async()=>scenario([session('patient',other)],async()=>{await assert.rejects(stageSession(origin,['patient']).verify(uid))}));
+test('catalog decoding and encoding Arabic query',async()=>scenario([session(),{path:'/v2/catalog/doctors?q='+encodeURIComponent('طبيب'),response:page([{doctor_id:other,doctor__full_name:'Synthetic Doctor',center_id:null,specialty_name:'General'}])},session()],async()=>{const p=await patientApi(origin,uid).doctors('طبيب');assert.equal(p.items[0]?.id,other);assert.equal(p.more,false)}));
+test('doctor appointment sends doctor identifier',async()=>scenario([session(),{path:'/v2/bookings',method:'POST',body:{kind:'doctor',doctor_id:other,requested_date:'2026-12-03'},response:{id:uid},status:201},session()],async()=>{assert.equal(await patientApi(origin,uid).book({id:other,name:'Synthetic',specialty:'',centerId:null},'2026-12-03'),uid)}));
+test('center appointment sends center identifier',async()=>scenario([session(),{path:'/v2/bookings',method:'POST',body:{kind:'center',doctor_id:other,center_id:uid,requested_date:'2026-12-03'},response:{id:uid},status:201},session()],()=>patientApi(origin,uid).book({id:other,name:'Synthetic',specialty:'',centerId:uid},'2026-12-03')));
+test('wrong account blocks protected reads',async()=>scenario([session('patient',other)],async()=>{await assert.rejects(patientApi(origin,uid).bookings())}));
+test('session changes after response prevent data display',async()=>scenario([session(),{path:'/v2/bookings',response:page([])},session('patient',other)],async()=>{await assert.rejects(patientApi(origin,uid).bookings())}));
+test('malformed list rejected',async()=>scenario([session(),{path:'/v2/bookings',response:{results:'bad'}}],async()=>{await assert.rejects(patientApi(origin,uid).bookings())}));
+test('medical history save uses PUT',async()=>scenario([session(),{path:'/v2/medical/history',method:'PUT',body:{chronic_conditions:'fixture',current_complaints:''},response:{data:{}}},session()],()=>careApi(origin,uid,['patient']).saveHistory('fixture','')));
+test('home request requires provider and address',async()=>scenario([session(),{path:'/v2/home/requests',method:'POST',body:{provider:other,description:'fixture',address:'test address'},response:{id:1},status:201},session()],()=>careApi(origin,uid,['patient']).requestHome(other,'fixture','test address')));
+test('doctor confirms appointment with actual decision contract',async()=>scenario([session('doctor'),{path:'/v2/bookings/decision',method:'POST',body:{appointment_id:other,kind:'doctor',action:'confirm',appointment_at:'2026-12-03T14:00:00+03:00'},response:{}},session('doctor')],()=>careApi(origin,uid,['doctor']).decision(other,'doctor','confirm','2026-12-03T14:00:00+03:00')));
+test('representative visit and provider arrival payloads',async()=>scenario([session('representative'),{path:'/v2/representatives/visits',method:'POST',body:{slot:1},response:{id:2},status:201},session('representative'),session('home_service_provider'),{path:'/v2/home/requests/1',method:'PATCH',body:{status:'accepted',arrival:'2026-12-03T14:00:00+03:00'},response:null,status:204},session('home_service_provider')],async()=>{await careApi(origin,uid,['representative']).visit(1);await careApi(origin,uid,['home_service_provider']).progress(1,{status:'accepted',arrival:'2026-12-03T14:00:00+03:00'})}));
+test('emergency claim, reply, close use correct methods',async()=>scenario([session('emergency_doctor'),{path:'/v2/emergency/chats/2/messages',method:'PUT',response:null,status:204},session('emergency_doctor'),session('emergency_doctor'),{path:'/v2/emergency/chats/2/messages',method:'POST',body:{body:'fixture'},response:{id:1},status:201},session('emergency_doctor'),session('emergency_doctor'),{path:'/v2/emergency/chats/2/messages',method:'DELETE',response:null,status:204},session('emergency_doctor')],async()=>{const a=careApi(origin,uid,['emergency_doctor']);await a.claim(2);await a.send(2,'fixture');await a.close(2)}));
+test('push register and unregister are scoped to authenticated account',async()=>{const expo='ExpoPushToken[synthetic_fixture]';await scenario([session(),{path:'/v2/notifications/devices',method:'PUT',body:{expo},response:null,status:204},session(),session(),{path:'/v2/notifications/devices',method:'DELETE',body:{expo},response:null,status:204},session()],async()=>{const a=careApi(origin,uid,['patient']);await a.registerDevice(expo);await a.unregisterDevice(expo)})});
+test('support deletion request is not represented as account deletion',async()=>scenario([session(),{path:'/v2/support',method:'POST',body:{subject:'طلب حذف الحساب',body:'fixture'},response:{id:1},status:201},session()],()=>careApi(origin,uid,['patient']).ticket('طلب حذف الحساب','fixture')));

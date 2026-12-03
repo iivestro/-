@@ -9,6 +9,7 @@
     "./care": "./src/api/care.ts",
     "./ui": "./src/ui.tsx",
     "./files": "./src/files.ts",
-    "./notifications": "./src/notifications.tsx"
+    "./notifications": "./src/notifications.tsx",
+    "./session-guard": "./src/session-guard.ts"
   }
 }

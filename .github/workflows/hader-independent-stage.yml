@@ -4,6 +4,7 @@ on:
     branches: ["backend/**"]
   pull_request:
     paths:
+      - 'apps/**'
       - 'services/booking-api/**'
       - 'infra/staging/**'
       - 'web/portals/**/*.ts'

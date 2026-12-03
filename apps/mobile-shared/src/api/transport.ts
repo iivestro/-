@@ -8,7 +8,7 @@ export function createTransport(origin: string) {
   }
   return async function request<T>(path: string, decode: (value: unknown) => T, options: {method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'; body?: unknown; csrf?: string} = {}): Promise<T> {
     const url = new URL(path, base);
-    if (url.origin !== base.origin || !url.pathname.startsWith('/v2/')) throw new Error('Invalid API route');
+    if (url.origin !== base.origin || url.username || url.password || url.hash || !url.pathname.startsWith('/v2/') || /%(?:2f|5c|2e)/i.test(url.pathname)) throw new Error('Invalid API route');
     const method = options.method ?? 'GET';
     if (method !== 'GET' && !options.csrf) throw new Error('CSRF required');
     const multipart = options.body instanceof FormData;
@@ -21,8 +21,8 @@ export function createTransport(origin: string) {
         body: options.body === undefined ? undefined : multipart ? options.body as FormData : JSON.stringify(options.body),
         signal: controller.signal
       });
+      if (response.redirected || (response.url && response.url !== url.toString())) throw new Error('Unexpected response URL');
       if (!response.ok) throw new ApiError(response.status);
-      if (response.url && new URL(response.url).origin !== base.origin) throw new Error('Unexpected response origin');
       const raw = await response.text();
       const value: unknown = raw ? JSON.parse(raw) : null;
       return decode(value);

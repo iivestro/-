@@ -31,3 +31,24 @@ jobs:
         working-directory: apps/${{ matrix.app }}
       - run: npx expo export --platform android --output-dir dist/android
         working-directory: apps/${{ matrix.app }}
+  contracts-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run test:contracts
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high --json > audit-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-dependency-audit
+          path: apps/audit-report.json
+          if-no-files-found: ignore
