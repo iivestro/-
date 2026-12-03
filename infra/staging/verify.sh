@@ -42,7 +42,7 @@ node booking-browser.cjs
 docker compose exec -T api python manage.py makemigrations --check --dry-run
 docker compose exec -T api python manage.py test native
 docker compose exec -T api python manage.py shell < home_browser_fixture.py
-node home-browser.cjs
+node ../../web/portals/home-browser.test.mts
 docker compose exec -T api python manage.py shell < offers_browser_fixture.py
 node offers-browser.cjs
 # The browser suites share a loopback IP. Start this additional anonymous login

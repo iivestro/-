@@ -1,7 +1,6 @@
 {
   "infra/staging/booking-browser.cjs": "8878e08231abcd3241603544a103afb6747b4070f1406877bef50f49986c0a51",
   "infra/staging/browser.cjs": "778485de88f8b2f119faec62d2ec54fa36fc1dbd879cb94c8743c8876012e50d",
-  "infra/staging/home-browser.cjs": "37700ce78d7a9efd8e8722d8f2cc867324b81bf7590b5c96837ae4ec0f51252c",
   "infra/staging/offers-browser.cjs": "9c9447894d9e709c322a58d42f4301ced4bd9e454590d60ebb542c960f594608",
   "services/booking-api/native/stage_portals/portals.js": "f665dfe3bf4b2a79b1a8a24e55f63b3738d1df86472292b3c85857bb320889e0",
   "tests/native-portal-services.test.cjs": "6e67e010846a38752f3dfcf42e4598f4b1ea0b4f8ef52880c14929837e49c8a7",

@@ -1,3 +1,4 @@
+from .test_documents_fixture import sample_pdf
 from datetime import timedelta
 from django.core.cache import cache
 from django.test import TestCase
@@ -63,16 +64,16 @@ class PortalCompatibilityTests(TestCase):
             pk = resp.json()["id"]
             self.addCleanup(storage().delete_object, Bucket=settings.S3_BUCKET, Key=f"{row.patient_id}/{pk}")
             return path+"/"+pk
-        prescription = upload(self.patient,b"%PDF prescription")
+        prescription = upload(self.patient,sample_pdf("synthetic prescription"))
         self.client.force_login(self.lab)
-        self.assertEqual(b"".join(self.client.get(prescription).streaming_content),b"%PDF prescription")
+        self.assertEqual(b"".join(self.client.get(prescription).streaming_content),sample_pdf("synthetic prescription"))
         row.status="completed"
         row.save(update_fields=["status"])
-        result = upload(self.lab,b"%PDF lab result")
+        result = upload(self.lab,sample_pdf("synthetic lab result"))
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get(result).status_code,404)
         self.assertEqual(self.call(self.lab,"patch",f"home/requests/{row.pk}",{"status":"results_ready"}).status_code,204)
         self.client.force_login(self.patient)
-        self.assertEqual(b"".join(self.client.get(result).streaming_content),b"%PDF lab result")
+        self.assertEqual(b"".join(self.client.get(result).streaming_content),sample_pdf("synthetic lab result"))
         self.client.force_login(Account.objects.create_user("another"))
         self.assertEqual(self.client.get(result).status_code,404)
