@@ -11,13 +11,14 @@ export function createTransport(origin: string) {
     if (url.origin !== base.origin || !url.pathname.startsWith('/v2/')) throw new Error('Invalid API route');
     const method = options.method ?? 'GET';
     if (method !== 'GET' && !options.csrf) throw new Error('CSRF required');
+    const multipart = options.body instanceof FormData;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    const timer = setTimeout(() => controller.abort(), multipart ? 60000 : 15000);
     try {
       const response = await fetch(url.toString(), {
         method, credentials: 'include', redirect: 'error', cache: 'no-store',
-        headers: {Accept:'application/json', ...(options.body === undefined ? {} : {'Content-Type':'application/json'}), ...(options.csrf ? {'X-CSRFToken':options.csrf} : {})},
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        headers: {Accept:'application/json', ...(options.body === undefined || multipart ? {} : {'Content-Type':'application/json'}), ...(options.csrf ? {'X-CSRFToken':options.csrf} : {})},
+        body: options.body === undefined ? undefined : multipart ? options.body as FormData : JSON.stringify(options.body),
         signal: controller.signal
       });
       if (!response.ok) throw new ApiError(response.status);

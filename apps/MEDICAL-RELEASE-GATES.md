@@ -5,3 +5,5 @@ Development-only HTTPS Django connection, synthetic accounts only. No production
 - Complete account deletion workflow with verified identity, retention obligations, actual server-side execution and confirmation (a support ticket is only a request). Publish real privacy policy, support contact, provider verification and emergency limitations. Do not represent these as approved by either store.
 - Configure APNs/FCM and Expo project credentials, explicit permission, unregister on logout, generic notification content, real device delivery tests.
 - Run native signed builds, review test accounts, privacy labels, store declarations, accessibility and realistic performance/security tests before release. No paid purchases authorized.
+
+Implemented stage upload paths for reports, home prescriptions/results and chat images using a native document picker, size/type checks and cache cleanup. Device tests and private file/image viewing, secure cache recovery after process termination, result publication and server file validation remain release gates. Provider role now distinguishes center doctors for booking decisions. No production enablement.
