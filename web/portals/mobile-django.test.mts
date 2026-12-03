@@ -55,7 +55,13 @@ try {
           maxRedirects: 0,
         });
         const encoding = response.headers()["content-encoding"];
-        const headers = new Headers(response.headers());
+        // Playwright owns the cookie jar. Its headers() representation joins
+        // multiple Set-Cookie values with newlines, which Fetch Headers rejects.
+        // Do not expose cookies to the simulated mobile Fetch response.
+        const headers = new Headers();
+        for (const {name, value} of response.headersArray()) {
+          if (name.toLowerCase() !== "set-cookie") headers.append(name, value);
+        }
         if (encoding) {
           headers.delete("content-encoding");
           headers.delete("content-length");
