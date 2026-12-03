@@ -23,7 +23,9 @@ export async function readPrivateDocument(url: URL, mime: string, assertSession:
       credentials: 'include',
       redirect: 'error',
       cache: 'no-store',
-      headers: {Accept: 'application/octet-stream'},
+      // DRF negotiates a renderer before returning the binary FileResponse.
+      // Accept JSON for negotiation/errors; still require octet-stream below.
+      headers: {Accept: 'application/octet-stream, application/json;q=0.9'},
       signal: controller.signal,
     });
     const length = Number(response.headers.get('content-length'));
