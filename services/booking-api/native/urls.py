@@ -1,3 +1,4 @@
+from .home_admin import ProviderAdmin, Renew
 from .home_files import HomeFiles
 from . import directory
 from . import guest, representative_registration
@@ -10,6 +11,9 @@ from . import care, operations
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
+    path("v2/admin/home/providers", ProviderAdmin.as_view(http_method_names=["get", "post"])),
+    path("v2/admin/home/providers/<uuid:pk>", ProviderAdmin.as_view(http_method_names=["patch"])),
+    path("v2/admin/home/providers/<uuid:pk>/renew", Renew.as_view()),
     path("functions/v1/emergency-chat", guest.PublicChatContract.as_view()),
     path("v2/catalog/<str:kind>", directory.Catalog.as_view()),
     path("v2/admin/representatives", directory.RepresentativeDirectory.as_view()),

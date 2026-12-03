@@ -43,6 +43,7 @@ docker compose exec -T api python manage.py shell < home_browser_fixture.py
 node home-browser.cjs
 docker compose exec -T api python manage.py shell < offers_browser_fixture.py
 node offers-browser.cjs
+node ../../web/portals/home-admin.test.mts
 docker compose exec -T api python manage.py shell < smtp_check.py
 docker compose exec -T -e DJANGO_SETTINGS_MODULE=booking.settings api python manage.py test booking
 docker compose exec -T db psql -U hader -d hader_stage < capacity.sql

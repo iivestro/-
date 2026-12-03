@@ -1,22 +1,43 @@
-const db = supabase.createClient(
+const nativeAdmin = HADER_SUPABASE_CONFIG.nativeHomeAdmin ? new HaderNativeTransport(location.origin) : undefined;
+const db = nativeAdmin ? undefined : supabase.createClient(
   HADER_SUPABASE_CONFIG.url,
   HADER_SUPABASE_CONFIG.publishableKey,
 );
 const el = <K extends keyof PageElements>(id: K) => document.getElementById(id);
 const say = (t: string) => (el("notice").textContent = t);
-async function load() {
+interface ProviderCard {
+  id: string; display_name: string; governorate: string; phone: string | null; approved: boolean;
+  subscription_started_at: string | null; subscription_expires_at: string | null;
+}
+const providerRoute = "/v2/admin/home/providers";
+async function providers(): Promise<ProviderCard[]> {
+  if (nativeAdmin) {
+    const result: ProviderCard[] = [];
+    let next: string | null = providerRoute;
+    while (next) {
+      const page = await nativeAdmin.request(next) as {
+        results: (Omit<ProviderCard, "id"> & {account_id: string})[]; next: string | null
+      };
+      result.push(...page.results.map(row => ({...row, id:row.account_id})));
+      next = page.next;
+    }
+    return result.sort((a,b) => a.display_name.localeCompare(b.display_name, "ar"));
+  }
+  if (!db) throw Error("انتهت الجلسة.");
+
   const { data: providers, error } = await db
     .from("home_service_providers")
     .select(
       "id,kind,display_name,governorate,phone,approved,subscription_started_at,subscription_expires_at",
     )
     .order("display_name");
-  if (error) {
-    say(error.message);
-    return;
-  }
+  if (error) throw error;
+  return providers ?? [];
+}
+async function load() {
+  const rows = await providers();
   el("providers").replaceChildren();
-  for (const p of providers || []) {
+  for (const p of rows) {
     const f = document.createElement("form");
     const h = document.createElement("h3");
     h.textContent =
@@ -34,12 +55,21 @@ async function load() {
     f.onsubmit = async (e) => {
       e.preventDefault();
       b.disabled = true;
-      const { error } = await db
+      try {
+        if (nativeAdmin) await nativeAdmin.request(providerRoute + "/" + p.id, "PATCH", {approved:c.checked});
+        else if (db) {
+          const { error } = await db
         .from("home_service_providers")
         .update({ approved: c.checked })
         .eq("id", p.id);
-      say(error ? error.message : "تم حفظ حالة الاعتماد");
-      b.disabled = false;
+          if (error) throw error;
+        }
+        p.approved = c.checked;
+        say("تم حفظ حالة الاعتماد");
+      } catch (error) {
+        c.checked = p.approved;
+        say(portalErrorMessage(error));
+      } finally { b.disabled = false; }
     };
     const renewal = document.createElement("div");
     const info = document.createElement("p");
@@ -72,12 +102,15 @@ async function load() {
         return;
       renew.disabled = true;
       try {
-        const { error } = await haderServiceRpc(db, "home_service_renew", {
+        if (nativeAdmin) await nativeAdmin.request(providerRoute + "/" + p.id + "/renew", "POST");
+        else if (db) {
+          const { error } = await haderServiceRpc(db, "home_service_renew", {
           p_provider: p.id,
           p_special_fee: null,
           p_trial: false,
         });
         if (error) throw error;
+        }
         say("تم تجديد الاشتراك لمدة 30 يوماً.");
         await load();
       } catch (error) {
@@ -98,27 +131,23 @@ el("add").onsubmit = async (e) => {
   button.disabled = true;
   button.textContent = "جارٍ إنشاء الحساب...";
   try {
-    const { data, error } = await db.functions.invoke(
-      "admin-add-home-service-provider",
-      {
-        body: {
-          display_name: el("name").value.trim(),
-          phone: el("phone").value.trim(),
-          email: el("providerEmail").value.trim(),
-          password: el("providerPassword").value,
-          governorate: el("governorate").value.trim(),
-          kind: el("kind").value,
-        },
-      },
-    );
-    if (error) {
-      let detail = "";
-      try {
-        detail = (await error.context?.json())?.error || "";
-      } catch {}
-      throw new Error(detail || "تعذر إنشاء الحساب.");
+    const body = {
+      display_name: el("name").value.trim(), phone: el("phone").value.trim(),
+      email: el("providerEmail").value.trim(), password: el("providerPassword").value,
+      governorate: el("governorate").value.trim(), kind: el("kind").value,
+    };
+    if (nativeAdmin) {
+      await nativeAdmin.request(providerRoute, "POST", body);
+      say("تم إنشاء الحساب وإرساله للمراجعة.");
+    } else if (db) {
+      const {data,error} = await db.functions.invoke("admin-add-home-service-provider", {body});
+      if (error) {
+        let detail = "";
+        try { detail = (await error.context?.json())?.error || ""; } catch {}
+        throw Error(detail || "تعذر إنشاء الحساب.");
+      }
+      say(data?.message || "تم إنشاء الحساب وإرساله للمراجعة.");
     }
-    say(data?.message || "تم إنشاء الحساب وإرساله للمراجعة.");
     form.reset();
     await load();
   } catch (error) {
@@ -129,11 +158,13 @@ el("add").onsubmit = async (e) => {
   }
 };
 (async () => {
-  const { data, error } = await db.rpc("is_admin");
-  if (error || data !== true) {
+  const authorized = nativeAdmin
+    ? (await nativeAdmin.request("/v2/session") as {role:string|null}).role === "admin"
+    : db && (await db.rpc("is_admin")).data === true;
+  if (!authorized) {
     say("سجل الدخول من لوحة المدير أولاً");
     return;
   }
   el("panel").hidden = false;
   await load();
-})();
+})().catch(error => say(portalErrorMessage(error)));

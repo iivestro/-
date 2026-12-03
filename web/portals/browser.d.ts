@@ -6,6 +6,7 @@ declare var HADER_SUPABASE_CONFIG: Readonly<{
   servicesApiUrl?: string;
   adminApiUrl?: string;
   nativeNotifications?: boolean;
+  nativeHomeAdmin?: boolean;
   nativeHome?: boolean;
   nativeRepresentative?: boolean;
   nativeVisitServices?: boolean;
