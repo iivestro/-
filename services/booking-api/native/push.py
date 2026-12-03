@@ -59,6 +59,9 @@ class Devices(APIView):
 
     @transaction.atomic
     def put(self, request):
+        expected = request.data.get("account_id")
+        if expected is not None and expected != str(request.user.pk):
+            return Response(status=409)
         endpoint, values = subscription(request.data)
         identity = hashlib.sha256(endpoint.encode()).hexdigest()
         device, created = Device.objects.get_or_create(identity=identity, defaults={
@@ -73,6 +76,9 @@ class Devices(APIView):
         return Response(status=204)
 
     def delete(self, request):
+        expected = request.data.get("account_id")
+        if expected is not None and expected != str(request.user.pk):
+            return Response(status=409)
         endpoint, _ = subscription(request.data)
         Device.objects.filter(account=request.user, identity=hashlib.sha256(endpoint.encode()).hexdigest()).delete()
         return Response(status=204)

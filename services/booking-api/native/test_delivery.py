@@ -75,7 +75,12 @@ class DeliveryTests(TestCase):
         self.assertEqual(self.client.put("/v2/notifications/devices", bad, "application/json").status_code, 400)
         with override_settings(VAPID_PRIVATE_KEY=key):
             self.assertEqual(self.client.get("/v2/notifications/devices").json()["publicKey"], public)
+            wrong_account = {**registration, "account_id": str(Account.objects.create_user("other-push").pk)}
+            self.assertEqual(self.client.put("/v2/notifications/devices", wrong_account, "application/json").status_code, 409)
+            self.assertFalse(Device.objects.exists())
             self.assertEqual(self.client.put("/v2/notifications/devices", registration, "application/json").status_code, 204)
+            self.assertEqual(self.client.delete("/v2/notifications/devices", wrong_account, "application/json").status_code, 409)
+            self.assertTrue(Device.objects.exists())
             enqueue(Notice.objects.create(recipient=self.patient, body="sensitive fixture"))
             with patch("requests.sessions.Session.send") as send:
                 send.return_value = Mock(status_code=410, text="", reason="Gone")
