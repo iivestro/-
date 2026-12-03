@@ -68,8 +68,10 @@ def main():
     parser.add_argument("--clients", type=int, nargs="+", default=[8, 16, 32, 64])
     parser.add_argument("--cycles", type=int, choices=range(1, 7), default=3)
     args = parser.parse_args()
-    if args.clients != sorted(set(args.clients)) or not 1 <= min(args.clients) <= max(args.clients) <= 256:
-        parser.error("Client counts must be unique, increasing, and between 1 and 256.")
+    if args.clients != sorted(set(args.clients)) or not 1 <= min(args.clients) <= max(args.clients) <= 512:
+        parser.error("Client counts must be unique, increasing, and between 1 and 512.")
+    if sum(args.clients) > 1024:
+        parser.error("At most 1024 distinct synthetic sessions per run are supported.")
     with args.sessions as file:
         sessions = file.read().splitlines()
     if len(sessions) != sum(args.clients) or len(set(sessions)) != len(sessions):

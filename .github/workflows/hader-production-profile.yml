@@ -45,3 +45,5 @@ jobs:
           docker compose --env-file "$scratch/env" run --rm --no-deps -T proxy nginx -t
           docker compose --env-file "$scratch/env" build api
           docker compose --env-file "$scratch/env" run --rm --no-deps -T api             python manage.py check --deploy --fail-level WARNING
+          docker compose --env-file "$scratch/env" run --rm --no-deps -T api \
+            gunicorn --config python:native.gunicorn_config --check-config booking.wsgi:application
