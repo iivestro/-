@@ -15,6 +15,8 @@
     "build.mts",
     "home-admin.test.mts",
     "../../tests/mobile-navigation.test.mts",
-    "medical-records.test.mts"
+    "../../tests/native-session.test.mts",
+    "medical-records.test.mts",
+    "mobile-django.test.mts"
   ]
 }

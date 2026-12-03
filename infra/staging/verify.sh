@@ -57,6 +57,9 @@ docker compose exec -T db createdb -U hader hader_restore
 docker compose exec -T db pg_restore -U hader --exit-on-error --single-transaction -d hader_restore < "$snapshot/database.dump"
 docker compose exec -T -e RESTORE_BUCKET=hader-stage-restore-ci api python -m native.archive restore - < "$snapshot/records.tar"
 docker compose exec -T -e PGDATABASE=hader_restore -e S3_BUCKET=hader-stage-restore-ci -e VERIFY_RESTORE=1 api python manage.py shell < recovery_fixture.py
+# Start with a fresh anonymous budget for the two complete mobile session flows.
+sleep 61
+node ../../web/portals/mobile-django.test.mts
 # Run last in this disposable Compose project. Committed fixtures are visible to
 # the API's other connections; the EXIT trap removes the project's database volume.
 docker compose exec -T db psql -v ephemeral_load_test=on -U hader -d hader_stage < capacity.sql

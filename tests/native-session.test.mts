@@ -1,12 +1,23 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("../web/portals/node_modules/typescript");
-const source = fs.readFileSync(path.join(__dirname,"../src/shared/api/native-session.ts"),"utf8");
-const runtime = fs.readFileSync(path.join(__dirname,"../services/booking-api/native/stage_portals/native-session.js"),"utf8");
-function tokens(code) {
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import ts from "../web/portals/node_modules/typescript/lib/typescript.js";
+
+type TransportInstance = {
+  request(path: string, method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", body?: unknown): Promise<unknown>;
+};
+type SentRequest = {
+  headers: Record<string, string>;
+  credentials: string;
+  cache: string;
+  redirect: string;
+};
+
+const source = fs.readFileSync(path.join(import.meta.dirname,"../src/shared/api/native-session.ts"),"utf8");
+const runtime = fs.readFileSync(path.join(import.meta.dirname,"../services/booking-api/native/stage_portals/native-session.js"),"utf8");
+function tokens(code: string) {
   const scanner = ts.createScanner(ts.ScriptTarget.ES2022,true,ts.LanguageVariant.Standard,code);
   const result = [];
   while(scanner.scan() !== ts.SyntaxKind.EndOfFileToken) result.push(scanner.getTokenText());
@@ -17,15 +28,18 @@ test("native transport runtime matches strict TypeScript source",()=>{
   assert.deepEqual(tokens(runtime),tokens(compiled));
 });
 function setup() {
-  const calls=[], responses=[];
-  const context=vm.createContext({URL,AbortSignal,fetch:async(url,options)=>{
+  const calls: {url: string; options: SentRequest}[] = [];
+  const responses: [number, unknown][] = [];
+  const context=vm.createContext({URL,AbortSignal,fetch:async(url: URL, options: SentRequest)=>{
     calls.push({url:String(url),options});
-    assert(responses.length,"unexpected network call");
-    const [status,body]=responses.shift();
+    const response = responses.shift();
+    assert.ok(response, "unexpected network call");
+    const [status,body] = response;
     return {ok:status>=200&&status<300,status,text:async()=>body===null?"":JSON.stringify(body)};
   }});
   vm.runInContext(runtime+"\nglobalThis.Transport=HaderNativeTransport;",context);
-  return {client:new context.Transport("https://stage.invalid"),Transport:context.Transport,calls,responses};
+  const Transport = context.Transport as new (origin: string) => TransportInstance;
+  return {client: new Transport("https://stage.invalid"), Transport, calls, responses};
 }
 test("Django CSRF rotates on login and is removed on logout",async()=>{
   const {client,calls,responses}=setup();
@@ -35,6 +49,7 @@ test("Django CSRF rotates on login and is removed on logout",async()=>{
   await client.request("/v2/session","POST",{identifier:"synthetic",password:"test"});
   await client.request("/v2/bookings","POST",{kind:"doctor"});
   await client.request("/v2/session","DELETE");
+  assert.ok(calls[1] && calls[2]);
   assert.equal(calls[1].options.headers["X-CSRFToken"],"before");
   assert.equal(calls[2].options.headers["X-CSRFToken"],"after");
   assert.equal(calls[2].options.credentials,"same-origin");
@@ -55,7 +70,7 @@ test("failed write is surfaced without retry or legacy fallback",async()=>{
   const {client,calls,responses}=setup();
   responses.push([200,{csrfToken:"valid",role:"doctor"}],[409,{detail:"Booking unavailable"}]);
   await client.request("/v2/session");
-  await assert.rejects(client.request("/v2/bookings/decision","POST",{}),error=>error.status===409);
+  await assert.rejects(client.request("/v2/bookings/decision","POST",{}),error=>typeof error === "object" && error !== null && "status" in error && error.status===409);
   assert.equal(calls.length,2);
 });
 test("malformed session does not authorize writes",async()=>{

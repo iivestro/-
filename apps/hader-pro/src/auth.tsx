@@ -3,7 +3,7 @@ import {createProDemo,type ProApi} from './demo';
 import {LinearGradient} from 'expo-linear-gradient';
 import {colors,MedicalIcon,PatientAction,PatientPanel,PatientLine,SectionHeading} from '@hader/mobile-shared/design';
 import {useCallback,useState} from 'react';
-import {useSessionGuard} from '@hader/mobile-shared/session-guard';
+import {useRestoreSession,useSessionGuard} from '@hader/mobile-shared/session-guard';
 import {View,Text,TextInput,ScrollView,StyleSheet} from 'react-native';
 import {stageSession,type Role} from '@hader/mobile-shared/session';
 const roleMap={'doctor':['doctor','center_doctor'],'center':['medical_center'],'representative':['representative'],'home-provider':['home_service_provider'],'emergency':['emergency_doctor']} as const;
@@ -15,10 +15,11 @@ export function ProAuth({portal}:{portal:string}){
  const invalidate=useCallback(()=>{setAccount(null);setPassword('');setMessage('انتهت الجلسة أو تعذر التحقق منها. سجل الدخول مجدداً.')},[]);
  const activeRoles=account&&roles?.some(r=>r===account.role)?[account.role as Role]:undefined;
  const verified=useSessionGuard(origin,account?.id,activeRoles,invalidate);
- async function submit(){if(!origin||!roles||busy)return;setBusy(true);setMessage('');try{const api=stageSession(origin,roles);if(account){await api.signOut();setAccount(null)}else{const a=await api.login(identifier,password);setAccount(a);setMessage('تم التحقق من الجلسة التجريبية.')}}catch{setMessage('تعذر تسجيل الدخول أو التحقق من الصلاحية.')}finally{setBusy(false);setPassword('')}}
+ const restoring=useRestoreSession(origin,roles,setAccount);
+ async function submit(){if(!origin||!roles||busy||restoring)return;setBusy(true);setMessage('');try{const api=stageSession(origin,roles);if(account){await api.signOut();setAccount(null)}else{const a=await api.login(identifier,password);setAccount(a);setMessage('تم التحقق من الجلسة التجريبية.')}}catch{setMessage('تعذر تسجيل الدخول أو التحقق من الصلاحية.')}finally{setBusy(false);setPassword('')}}
  function preview(role:string,kind:'lab'|'nurse_male'|'nurse_female'='lab'){if(!__DEV__||origin||!roles?.some(r=>r===role))return;const name=role==='doctor'?'طبيب تجريبي':role==='center_doctor'?'طبيب مركز تجريبي':role==='medical_center'?'مركز طبي تجريبي':role==='representative'?'مندوب تجريبي':role==='emergency_doctor'?'طبيب طوارئ تجريبي':kind==='lab'?'مختبر تجريبي':kind==='nurse_male'?'ممرض تجريبي':'ممرضة تجريبية';setDemo({api:createProDemo(portal,kind),role,name})}
  if(demo&&__DEV__&&!origin&&roles)return <ProDashboard demo={demo.api} roles={roles} account={{id:'00000000-0000-4000-8000-000000000099',full_name:demo.name,role:demo.role}} portal={portal} onLogout={async()=>setDemo(null)}/>;
- if(account&&origin&&roles&&!verified)return <View style={{flex:1,padding:24}}><Text>جاري التحقق من الجلسة...</Text></View>;
+ if(restoring||account&&origin&&roles&&!verified)return <View style={{flex:1,padding:24}}><Text>جاري التحقق من الجلسة...</Text></View>;
  if(account&&origin&&activeRoles&&verified)return <ProDashboard origin={origin} roles={activeRoles} account={account} portal={portal} onLogout={async()=>{await stageSession(origin,activeRoles).signOut();setAccount(null);setIdentifier('');setPassword('');setMessage('')}}/>;
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}><LinearGradient colors={['#0b737e','#073b4c']} style={s.hero}><View style={{alignSelf:'flex-end',backgroundColor:'#ffffff20',padding:12,borderRadius:16}}><MedicalIcon name="doctors" color="#d1f7ec" size={28}/></View><Text style={s.title}>أهلاً بك في حاضر برو</Text><Text style={s.heroText}>مساحة عمل خاصة بمقدمي الرعاية الصحية.</Text></LinearGradient>
  <PatientPanel><SectionHeading title="تسجيل الدخول"/><PatientLine>{origin?'بيئة اختبار — بيانات وهمية فقط.':'الخادم التجريبي غير مهيأ. لا تدخل بيانات حقيقية.'}</PatientLine><TextInput accessibilityLabel="البريد الإلكتروني أو اسم المستخدم" placeholder="البريد الإلكتروني أو اسم المستخدم" placeholderTextColor="#718b93" value={identifier} onChangeText={setIdentifier} editable={!!origin&&!busy&&!account} autoCapitalize="none" autoCorrect={false} style={s.input}/><TextInput accessibilityLabel="كلمة المرور" placeholder="كلمة المرور" placeholderTextColor="#718b93" value={password} onChangeText={setPassword} editable={!!origin&&!busy&&!account} secureTextEntry style={s.input}/>{!!message&&<PatientLine>{message}</PatientLine>}<PatientAction label={busy?'جاري التحقق...':'تسجيل الدخول'} disabled={!origin||!roles||busy} onPress={()=>void submit()}/></PatientPanel>
