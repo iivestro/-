@@ -30,6 +30,7 @@ class HomeFiles(APIView):
         row = one(files, pk=document)
         obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{visit.patient_id}/{row.pk}")
         response = FileResponse(obj["Body"], as_attachment=True, filename=row.name, content_type="application/octet-stream")
+        response["Content-Length"] = obj["ContentLength"]
         response["Cache-Control"] = "private, no-store"
         response["X-Content-Type-Options"] = "nosniff"
         return response

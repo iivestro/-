@@ -67,3 +67,87 @@ test('restore reads existing Django session and scopes it to the selected portal
   assert.equal(await stageSession(origin,['patient']).restore(),null);
  });
 });
+
+const documentType = 'application/pdf';
+const pdfBytes = '%PDF-1.4\n% synthetic contract fixture';
+function documentResponse(bytes=pdfBytes) {
+  return new Response(bytes, {headers:{'Content-Type':'application/octet-stream',
+    'Content-Length':String(Buffer.byteLength(bytes))}});
+}
+
+async function documentScenario(fn: () => Promise<unknown>) {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'FileReader');
+  class PortableReader {
+    result: string | null = null;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    readAsDataURL(blob: Blob) {
+      void blob.arrayBuffer().then(bytes => {
+        this.result = 'data:application/octet-stream;base64,' + Buffer.from(bytes).toString('base64');
+        this.onload?.();
+      }, () => this.onerror?.());
+    }
+  }
+  Object.defineProperty(globalThis, 'FileReader', {configurable: true, value: PortableReader});
+  try {await fn()} finally {
+    if (saved) Object.defineProperty(globalThis, 'FileReader', saved);
+    else Reflect.deleteProperty(globalThis, 'FileReader');
+  }
+}
+
+test('private record and visit PDF use only scoped same-origin URLs', async () => documentScenario(async () => {
+  const original = globalThis.fetch;
+  const paths: string[] = [];
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin, origin);
+    if (url.pathname === '/v2/session') return json(who('patient'));
+    paths.push(url.pathname);
+    assert.equal(init?.credentials, 'include');
+    assert.equal(init?.cache, 'no-store');
+    assert.equal(init?.redirect, 'error');
+    return documentResponse();
+  };
+  try {
+    const api = careApi(origin, uid, ['patient']);
+    const expected = {mime: documentType, base64: Buffer.from(pdfBytes).toString('base64')};
+    assert.deepEqual(await api.recordFile(other, documentType), expected);
+    assert.deepEqual(await api.homeFile(15, other, documentType), expected);
+    await assert.rejects(async()=>api.recordFile('../../elsewhere', documentType));
+    assert.deepEqual(paths, ['/v2/medical/records/'+other, '/v2/home/requests/15/files/'+other]);
+  } finally {globalThis.fetch = original;}
+}));
+
+test('clinical chart keeps the patient and file scoped and rejects a changed clinician session', async () => documentScenario(async () => {
+  const original = globalThis.fetch;
+  let sessions = 0;
+  let downloaded = false;
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.pathname === '/v2/session') return json(who('doctor', ++sessions >= 4 ? other : uid));
+    if (url.pathname === '/v2/clinical/patients/'+other+'/records') return json(page([{id:uid}]));
+    assert.equal(url.pathname, '/v2/clinical/patients/'+other+'/records/'+uid);
+    downloaded = true;
+    return documentResponse();
+  };
+  try {
+    const api = careApi(origin, uid, ['doctor']);
+    assert.equal((await api.clinicalFiles(other)).items[0]?.id, uid);
+    await assert.rejects(api.clinicalFile(other, uid, documentType), /Session changed/);
+    assert.equal(downloaded, true);
+  } finally {globalThis.fetch = original;}
+}));
+
+test('clinical PDF rejects a mismatched signature, excess length and a redirect', async () => documentScenario(async () => {
+  const original = globalThis.fetch;
+  const oversized = documentResponse();
+  oversized.headers.set('content-length', String(11 * 1024 * 1024));
+  const redirected = documentResponse();
+  Object.defineProperty(redirected, 'url', {value: origin+'/v2/incorrect'});
+  try {
+    for (const reply of [documentResponse('not a pdf'), oversized, redirected, new Response('', {status:404})]) {
+      globalThis.fetch = async input => String(input).endsWith('/v2/session') ? json(who('patient')) : reply;
+      await assert.rejects(careApi(origin, uid, ['patient']).recordFile(other, documentType));
+    }
+  } finally {globalThis.fetch = original;}
+}));

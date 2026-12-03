@@ -2,6 +2,7 @@ import uuid
 from django.contrib.auth.models import AbstractUser
 from django.db import models, transaction
 from django.utils.crypto import salted_hmac
+from django.utils import timezone
 
 
 class Account(AbstractUser):
@@ -80,6 +81,7 @@ class Appointment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     clinic = models.ForeignKey(Clinic, on_delete=models.PROTECT)
     patient = models.ForeignKey(Account, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(null=True, default=timezone.now, db_index=True)
     requested_date = models.DateField()
     appointment_at = models.DateTimeField(null=True)
     status = models.CharField(max_length=16, default="pending")
