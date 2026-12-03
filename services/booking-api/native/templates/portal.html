@@ -28,7 +28,7 @@
     {% else %}
       <nav class="card" aria-label="أقسام البوابة">
         <ul>{% for key, label in menu %}<li><a href="{% url 'portal-section' key %}">{{ label }}</a></li>{% endfor %}
-        {% if admin %}<li><a href="{% url 'doctor-portrait-admin' %}">إدارة صور الأطباء</a></li>{% endif %}</ul>
+        {% if admin %}<li><a href="{% url 'portal-accounts' %}">الحسابات والاشتراكات</a></li><li><a href="{% url 'doctor-portrait-admin' %}">إدارة صور الأطباء</a></li>{% endif %}</ul>
       </nav>
       <form method="post">{% csrf_token %}<button name="operation" value="logout">تسجيل الخروج</button></form>
     {% endif %}

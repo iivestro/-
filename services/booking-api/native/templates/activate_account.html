@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>تفعيل حساب | حاضر</title>
+  <link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
+</head>
+<body><main>
+  <a href="{% url 'portal-start' %}">تسجيل الدخول</a>
+  <h1>تفعيل حساب حاضر</h1>
+  {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
+  <form class="card" method="post">
+    {% csrf_token %}
+    <label for="account_id">معرّف الحساب من رسالة الدعوة</label>
+    <input id="account_id" name="account_id" value="{{ account_id }}" maxlength="36" required>
+    <label for="token">رمز الدعوة</label>
+    <input id="token" name="token" autocomplete="one-time-code" maxlength="128" required>
+    <label for="password">كلمة المرور الجديدة</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" maxlength="128" required>
+    <label for="confirmation">تأكيد كلمة المرور</label>
+    <input id="confirmation" name="confirmation" type="password" autocomplete="new-password" maxlength="128" required>
+    <button type="submit">تفعيل الحساب</button>
+  </form>
+</main></body></html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>إدارة الحسابات والاشتراكات | حاضر</title>
+  <link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
+</head>
+<body><main>
+  <a href="{% url 'portal-start' %}">بوابة الإدارة</a>
+  <h1>إدارة الحسابات والاشتراكات</h1>
+  {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
+  {% if invited %}<p class="msg" role="status">تم تسجيل الدعوة.</p>{% endif %}
+  <form class="card" method="post">
+    {% csrf_token %}
+    <h2>دعوة مقدم رعاية</h2>
+    <label for="invite-name">الاسم الكامل</label>
+    <input id="invite-name" name="full_name" maxlength="150" required>
+    <label for="invite-email">البريد الإلكتروني</label>
+    <input id="invite-email" name="email" type="email" maxlength="150" required>
+    <label for="invite-governorate">المحافظة</label>
+    <input id="invite-governorate" name="governorate" maxlength="80" required>
+    <label for="invite-role">نوع الحساب</label>
+    <select id="invite-role" name="role">{% for value,label in invite_roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+    <label for="invite-center">معرّف المركز عند دعوة طبيب مركز</label>
+    <input id="invite-center" name="center" maxlength="36">
+    <label for="invite-limit">السعة اليومية للطبيب</label>
+    <input id="invite-limit" name="daily_limit" type="number" min="1" max="1000">
+    <button type="submit">إرسال الدعوة</button>
+  </form>
+  <form class="card" method="get">
+    <label for="q">ابحث باسم الحساب أو اسم المستخدم</label>
+    <input id="q" name="q" value="{{ query }}" maxlength="150">
+    <label for="role">نوع الحساب</label>
+    <select id="role" name="role"><option value="">جميع الأدوار</option>{% for value,label in roles %}<option value="{{ value }}"{% if role == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <button type="submit">بحث</button>
+  </form>
+  {% for account in page %}
+    <article class="card">
+      <h2>{{ account.full_name|default:account.username }}</h2>
+      <p>{{ account.portal_role_label }}</p>
+      <p>{% if account.is_active %}فعّال{% elif account.has_usable_password %}موقوف{% else %}بانتظار التفعيل{% endif %}</p>
+      {% if account.role == "medical_center" %}<p>معرّف المركز <code>{{ account.pk }}</code></p>{% endif %}
+      {% if account.may_edit_membership %}
+        {% if account.membership %}<p>ينتهي الاشتراك في {{ account.membership.ends|date:"Y-m-d" }}</p>{% endif %}
+        <a href="{% url 'portal-membership' account.pk %}">تعديل الاشتراك</a>
+      {% endif %}
+    </article>
+  {% empty %}<p>لا توجد حسابات مطابقة.</p>{% endfor %}
+  {% if page.has_previous %}<a href="?q={{ query|urlencode }}&amp;role={{ role|urlencode }}&amp;page={{ page.previous_page_number }}">السابق</a>{% endif %}
+  {% if page.has_next %}<a href="?q={{ query|urlencode }}&amp;role={{ role|urlencode }}&amp;page={{ page.next_page_number }}">التالي</a>{% endif %}
+</main></body></html>

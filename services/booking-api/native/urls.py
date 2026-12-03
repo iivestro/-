@@ -9,10 +9,12 @@ from .appointments import Bookings, Decide, Schedules
 from django.urls import path
 from .http import health, ready
 from . import care, operations, portal_pages, portrait_portal
+from . import admin_accounts_portal
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
     path("", portal_pages.portal, name="portal-start"),
+    path("portal/activate", admin_accounts_portal.activate, name="portal-activate"),
     path("portal/<str:item>", portal_pages.portal, name="portal-section"),
     path("portal/emergency/<int:chat>", portal_pages.portal, name="portal-chat"),
     *[path(alias, portal_pages.portal, {"alias": alias}) for alias in portal_pages.ALIASES],
@@ -21,6 +23,8 @@ urlpatterns = [
         "admin-representatives.html": "rep-admin", "emergency-chat.html": "emergency",
         "visit-services.html": "rep-slots",
     }.items()],
+    path("portal/admin/accounts", admin_accounts_portal.accounts, name="portal-accounts"),
+    path("portal/admin/membership/<uuid:account_id>", admin_accounts_portal.membership, name="portal-membership"),
     path("admin-doctor-photos.html", portrait_portal.doctor_portraits, name="doctor-portrait-admin"),
     path("portal-assets/<str:name>", portrait_portal.asset, name="portrait-asset"),
     path("doctor-portraits/<uuid:pk>", portrait_portal.portrait, name="doctor-portrait"),

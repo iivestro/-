@@ -5,6 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
+from django.urls import reverse
 from django.db import transaction
 from django.db.models import Case, Count, Exists, F, IntegerField, Max, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce
@@ -56,7 +57,8 @@ class Invite(APIView):
         elif account.is_active or account.has_usable_password() or account.role != role:
             return Response(status=409)
         token = default_token_generator.make_token(account)
-        message = f"Activate your HADER staging account with account ID {account.pk} and code {token}."
+        link = request.build_absolute_uri(reverse("portal-activate", query={"account": account.pk}))
+        message = f"فعّل حساب حاضر عبر الرابط التالي:\n{link}\n\nمعرّف الحساب: {account.pk}\nرمز الدعوة: {token}"
         transaction.on_commit(lambda: send_mail("HADER account invitation", message,
                                                 settings.DEFAULT_FROM_EMAIL, [email]))
         return Response({"id": account.pk}, status=201 if created else 200)
