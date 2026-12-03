@@ -11,6 +11,7 @@
     "./files": "./src/files.ts",
     "./notifications": "./src/notifications.tsx",
     "./session-guard": "./src/session-guard.ts",
-    "./design": "./src/design.tsx"
+    "./design": "./src/design.tsx",
+    "./medical-viewer": "./src/medical-viewer.tsx"
   }
 }

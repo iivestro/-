@@ -63,6 +63,7 @@ docker compose exec -T -e RESTORE_BUCKET=hader-stage-restore-ci api python -m na
 docker compose exec -T -e PGDATABASE=hader_restore -e S3_BUCKET=hader-stage-restore-ci -e VERIFY_RESTORE=1 api python manage.py shell < recovery_fixture.py
 # Start with a fresh anonymous budget for the two complete mobile session flows.
 sleep 61
+docker compose exec -T api python manage.py shell < mobile_document_fixture.py
 node ../../web/portals/mobile-django.test.mts
 # Run the production scanner protocol on an internal network with shipped signatures.
 docker compose --profile medical-scan up --detach scanner
