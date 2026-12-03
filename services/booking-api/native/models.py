@@ -13,6 +13,11 @@ class Account(AbstractUser):
     age = models.PositiveSmallIntegerField(null=True)
 
 
+    class Meta(AbstractUser.Meta):
+        indexes = [models.Index(models.functions.Upper("full_name"), name="native_patient_name_ci",
+                                condition=models.Q(role="patient"))]
+
+
 class History(models.Model):
     patient = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
     chronic_conditions = models.TextField(blank=True)

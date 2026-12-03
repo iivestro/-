@@ -54,3 +54,4 @@ docker compose exec -T db createdb -U hader hader_restore
 docker compose exec -T db pg_restore -U hader --exit-on-error --single-transaction -d hader_restore < "$snapshot/database.dump"
 docker compose exec -T -e RESTORE_BUCKET=hader-stage-restore-ci api python -m native.archive restore - < "$snapshot/records.tar"
 docker compose exec -T -e PGDATABASE=hader_restore -e S3_BUCKET=hader-stage-restore-ci -e VERIFY_RESTORE=1 api python manage.py shell < recovery_fixture.py
+python3 read_latency.py --ca "$CERT_DIR/tls.crt"
