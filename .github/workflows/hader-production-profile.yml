@@ -13,6 +13,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
+      - name: Verify encrypted backup integrity and failure handling
+        working-directory: infra/production
+        run: bash check-backup-encryption.sh
       - name: Validate Compose, TLS template and Django production settings
         working-directory: infra/production
         run: |
