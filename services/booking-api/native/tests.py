@@ -64,6 +64,9 @@ class NativeIntegrationTests(TestCase):
         self.assertEqual(b"".join(self.browser.get(url).streaming_content), sample_pdf())
         self.client.force_login(Account.objects.create_user(str(uuid.uuid4())))
         self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get("/v2/medical/records").json()["results"], [])
+        self.assertEqual(self.browser.delete("/v2/session", HTTP_X_CSRFTOKEN=self.csrf).status_code, 204)
+        self.assertEqual(self.browser.get(url).status_code, 403)
 
     def test_shared_login_throttle(self):
         for _ in range(14):
