@@ -1,3 +1,4 @@
+from .openapi import schema_view
 from .home_admin import ProviderAdmin, Renew
 from .home_files import HomeFiles
 from . import directory
@@ -11,6 +12,7 @@ from . import care, operations
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
+    path("openapi.json", schema_view),
     path("v2/admin/home/providers", ProviderAdmin.as_view(http_method_names=["get", "post"])),
     path("v2/admin/home/providers/<uuid:pk>", ProviderAdmin.as_view(http_method_names=["patch"])),
     path("v2/admin/home/providers/<uuid:pk>/renew", Renew.as_view()),
