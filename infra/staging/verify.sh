@@ -9,6 +9,8 @@ export COMPOSE_PROJECT_NAME="$project"
 export DJANGO_SECRET_KEY=$(openssl rand -hex 48)
 export PGPASSWORD=$(openssl rand -hex 32)
 export S3_PASSWORD=$(openssl rand -hex 32)
+# Isolated signing credential for the browser enrollment test.
+export VAPID_PRIVATE_KEY=$(python3 -c 'import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="))')
 export CERT_DIR="$scratch/certs"
 mkdir "$CERT_DIR"
 cleanup() {
@@ -47,6 +49,7 @@ node offers-browser.cjs
 # in a fresh DRF throttle window, preserving the deployed limits.
 sleep 61
 node ../../web/portals/home-admin.test.mts
+node ../../web/portals/native-notifications.test.mts
 docker compose exec -T api python manage.py shell < smtp_check.py
 docker compose exec -T -e DJANGO_SETTINGS_MODULE=booking.settings api python manage.py test booking
 # Seed an actual object and row, restore into an empty database AND a separate bucket.

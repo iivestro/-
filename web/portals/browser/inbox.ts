@@ -5,6 +5,64 @@
     let owner = "";
     let epoch = 0;
     let next: string | null = null;
+    const marker = "hader-native-push-owner";
+    const devicePath = "/v2/notifications/devices";
+    const phone = el("phone");
+    let changingDevice = false;
+
+    function pushSupported() {
+      return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    }
+    function updatePhone(account: string) {
+      phone.disabled = !account || !pushSupported() || changingDevice;
+      phone.textContent = account && localStorage.getItem(marker) === account
+        ? "إيقاف إشعارات هذا الهاتف" : "تفعيل إشعارات الهاتف";
+    }
+    phone.onclick = async () => {
+      const account = owner;
+      if (!account || changingDevice) return;
+      changingDevice = true;
+      updatePhone(account);
+      const wasEnabled = localStorage.getItem(marker) === account;
+      let newSubscription: PushSubscription | null = null;
+      let saved = false;
+      try {
+        if (await identity() !== account) throw new Error("Session changed");
+        if (!wasEnabled && await Notification.requestPermission() !== "granted") {
+          el("device").textContent = "اسمح بإشعارات حاضر من إعدادات الجهاز لتفعيلها.";
+          return;
+        }
+        const registration = await navigator.serviceWorker.register("./push-worker.js");
+        const active = registration.active ? registration : await navigator.serviceWorker.ready;
+        const existing = await active.pushManager.getSubscription();
+        if (wasEnabled && existing) {
+          if (await identity() !== account || owner !== account) throw new Error("Session changed");
+          await transport.request(devicePath, "DELETE", {...existing.toJSON(), account_id: account});
+          if (!await existing.unsubscribe()) throw new Error("Unable to unsubscribe");
+        }
+        if (wasEnabled) {
+          localStorage.removeItem(marker);
+          el("device").textContent = "توقفت إشعارات هذا الهاتف.";
+          return;
+        }
+        const { publicKey } = await transport.request(devicePath) as { publicKey: unknown };
+        if (typeof publicKey !== "string" || !/^[a-zA-Z0-9_-]{87}$/.test(publicKey)) throw new Error("Invalid public key");
+        if (existing && !await existing.unsubscribe()) throw new Error("Unable to reset previous subscription");
+        const key = Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+        newSubscription = await active.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key});
+        if (await identity() !== account || owner !== account) throw new Error("Session changed");
+        await transport.request(devicePath, "PUT", {...newSubscription.toJSON(), account_id: account});
+        saved = true;
+        localStorage.setItem(marker, account);
+        el("device").textContent = "تم تفعيل إشعارات حاضر على هذا الهاتف.";
+      } catch {
+        if (newSubscription && !saved) await newSubscription.unsubscribe().catch(() => false);
+        el("device").textContent = "تعذر تغيير إعداد الإشعارات. حاول مجدداً.";
+      } finally {
+        changingDevice = false;
+        updatePhone(owner);
+      }
+    };
     type Notice = { id: number; title: string; body: string; created_at: string; is_read: boolean };
     type Page = { results: Notice[]; next: string | null };
     async function identity() {
@@ -28,8 +86,10 @@
         el("status").textContent = "سجّل الدخول من بوابتك لعرض تنبيهاتك.";
         return;
       }
-      el("phone").disabled = true;
-      el("device").textContent = "تفعيل إشعارات الجهاز المستقلة يحتاج اختبار التسليم على الهاتف.";
+      updatePhone(owner);
+      if (!pushSupported()) {
+        el("device").textContent = "لتفعيل الإشعارات على الآيفون، افتح حاضر من أيقونته على الشاشة الرئيسية.";
+      }
       if (append && !next) return;
       const page = await transport.request(append && next ? next : "/v2/notifications") as Page;
       if (current !== epoch) return;
