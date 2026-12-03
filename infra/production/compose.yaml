@@ -1,5 +1,11 @@
 name: hader-independent
+x-logging: &logs
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "5"
 x-backend: &backend
+  logging: *logs
   build:
     context: ../../services/booking-api
     dockerfile: Dockerfile.native
@@ -90,6 +96,7 @@ services:
       migrate: {condition: service_completed_successfully}
     networks: [data, exchange]
   proxy:
+    logging: *logs
     image: nginx:stable-alpine
     restart: unless-stopped
     environment:

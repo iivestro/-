@@ -1,4 +1,7 @@
 server_tokens off;
+log_format hader_http escape=json '{"event":"http","method":"$request_method",'
+    '"status":$status,"duration":$request_time,"request_id":"$upstream_http_x_hader_request_id"}';
+access_log /dev/stdout hader_http;
 map $request_method $login_key {
     default $binary_remote_addr;
     GET "";
