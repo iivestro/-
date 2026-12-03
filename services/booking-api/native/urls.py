@@ -8,10 +8,13 @@ from .chat_images import Images
 from .appointments import Bookings, Decide, Schedules
 from django.urls import path
 from .http import health, ready
-from . import care, operations
+from . import care, operations, portrait_portal
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
+    path("admin-doctor-photos.html", portrait_portal.doctor_portraits, name="doctor-portrait-admin"),
+    path("portal-assets/<str:name>", portrait_portal.asset, name="portrait-asset"),
+    path("doctor-portraits/<uuid:pk>", portrait_portal.portrait, name="doctor-portrait"),
     path("openapi.json", schema_view),
     path("v2/admin/home/providers", ProviderAdmin.as_view(http_method_names=["get", "post"])),
     path("v2/admin/home/providers/<uuid:pk>", ProviderAdmin.as_view(http_method_names=["patch"])),
