@@ -2,7 +2,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from django import forms
-from django.contrib.auth import authenticate, login, logout
+from django.conf import settings
+from django.contrib.auth import authenticate, logout
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
@@ -13,6 +14,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods, require_safe
 from rest_framework.throttling import SimpleRateThrottle
 
+from .admin_mfa import complete_login
 from .chat_images import Upload
 from .directory import available
 from .models import Clinic, DoctorPortrait
@@ -64,7 +66,7 @@ def portrait(request, pk):
 
 def page(request, *, error="", status=200):
     admin = request.user.is_authenticated and request.user.role == "admin"
-    context = {"admin": admin, "error": error}
+    context = {"admin": admin, "error": error, "admin_mfa": settings.HADER_ADMIN_MFA_REQUIRED}
     if admin:
         query = request.GET.get("q", "").strip()[:150]
         directory = CLINICS.select_related("doctor").order_by("doctor__full_name", "pk")
@@ -113,8 +115,7 @@ def doctor_portraits(request):
         if credentials.is_valid():
             account = authenticate(request, username=credentials.cleaned_data["email"],
                                    password=credentials.cleaned_data["password"])
-            if account is not None and account.role == "admin":
-                login(request, account)
+            if account is not None and account.role == "admin" and complete_login(request, account, request.POST.get("otp")):
                 return redirect("doctor-portrait-admin")
         return page(request, error="تعذر تسجيل الدخول بحساب مدير.", status=403)
     if action == "logout":

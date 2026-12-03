@@ -2,7 +2,7 @@ import re
 from functools import lru_cache
 import boto3
 from django.conf import settings
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
@@ -17,6 +17,7 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.pagination import CursorPagination
+from .admin_mfa import complete_login
 from .models import Account, Appointment, Clinic, History, HomeProvider, Membership, Record, RepresentativeProfile
 
 
@@ -66,9 +67,8 @@ class Session(APIView):
         if not isinstance(name, str) or not isinstance(password, str) or len(password) > 128:
             raise AuthenticationFailed()
         account = authenticate(request, username=identifier(name), password=password)
-        if account is None:
+        if account is None or not complete_login(request, account, request.data.get("otp")):
             raise AuthenticationFailed()
-        login(request, account)
         return session_response(request, account)
 
     @method_decorator(csrf_protect)

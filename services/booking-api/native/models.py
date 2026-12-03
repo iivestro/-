@@ -328,3 +328,12 @@ class DoctorPortrait(models.Model):
     clinic = models.OneToOneField(Clinic, primary_key=True, on_delete=models.CASCADE)
     content = models.BinaryField()
     mime = models.CharField(max_length=40)
+
+
+class AdminAuthenticator(models.Model):
+    account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
+    encrypted_key = models.BinaryField()
+    revision = models.UUIDField(default=uuid.uuid4)
+    last_step = models.BigIntegerField(default=-1)
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    retry_after = models.DateTimeField(null=True)

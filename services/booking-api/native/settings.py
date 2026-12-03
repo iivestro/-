@@ -8,7 +8,8 @@ INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "django.
 MIDDLEWARE += ["native.http.PrivateAPIResponses",
                "django.contrib.sessions.middleware.SessionMiddleware",
                "django.middleware.csrf.CsrfViewMiddleware",
-               "django.contrib.auth.middleware.AuthenticationMiddleware"]
+               "django.contrib.auth.middleware.AuthenticationMiddleware",
+               "native.admin_mfa.RequireAdminMFA"]
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
 AUTH_USER_MODEL = "native.Account"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -59,3 +60,14 @@ from django.conf.global_settings import PASSWORD_HASHERS as DJANGO_HASHERS
 PASSWORD_HASHERS = [*DJANGO_HASHERS, "native.authentication.LegacyBCrypt"]
 
 HADER_STAGE_PORTALS = os.environ.get("HADER_STAGE_PORTALS") == "1"
+
+
+HADER_ADMIN_MFA_REQUIRED = os.environ.get("HADER_ADMIN_MFA_REQUIRED") == "1"
+HADER_ADMIN_MFA_KEY = os.environ.get("HADER_ADMIN_MFA_KEY", "")
+if HADER_ADMIN_MFA_REQUIRED:
+    from cryptography.fernet import Fernet
+    from django.core.exceptions import ImproperlyConfigured
+    try:
+        Fernet(HADER_ADMIN_MFA_KEY)
+    except (TypeError, ValueError) as exc:
+        raise ImproperlyConfigured("HADER_ADMIN_MFA_KEY is required for admin MFA.") from exc
