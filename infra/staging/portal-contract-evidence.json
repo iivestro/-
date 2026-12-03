@@ -1,5 +1,12 @@
 [
   {
+    "contracts": ["invoke/admin-add-home-service-provider", "action/home_service_renew", "rpc/home_service_renew"],
+    "scope": "original_browser",
+    "test": "web/portals/home-admin.test.mts",
+    "paths": ["/v2/admin/home/providers", "/v2/admin/home/providers/{id}", "/v2/admin/home/providers/{id}/renew"],
+    "behaviour": "The packaged original admin portal creates a provider, approves the account and renews the subscription through Django; a patient is denied the page."
+  },
+  {
     "contracts": ["action/geo_providers", "action/geo_set", "rpc/patient_visit_action"],
     "scope": "original_browser",
     "test": "web/portals/home-admin.test.mts",

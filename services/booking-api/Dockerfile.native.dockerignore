@@ -3,6 +3,10 @@
 !services/booking-api/requirements*.txt
 !services/booking-api/booking/**
 !services/booking-api/native/**
+!home-admin.html
+!assets/css/home-admin-1.css
+!assets/css/home-admin-2.css
+!assets/js/pages/home-admin-inline-01.js
 !visit-services.html
 !bell.js
 !visual/hader-logo.webp

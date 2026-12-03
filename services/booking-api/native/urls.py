@@ -14,7 +14,7 @@ from .http import health, ready
 from . import admin_accounts_portal, care, clinical_portal, operations, portal_pages, portal_registration, portrait_portal
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
-from .visit_portal import visit_asset, visit_services
+from .visit_portal import home_admin as original_home_admin, visit_asset, visit_services
 
 urlpatterns = [
     path("", portal_pages.portal, name="portal-start"),
@@ -29,7 +29,7 @@ urlpatterns = [
     path("portal/charts/<uuid:patient_id>", clinical_portal.patient_chart, name="portal-patient-chart"),
     *[path(alias, portal_pages.portal, {"alias": alias}) for alias in portal_pages.ALIASES],
     *[path(alias, portal_pages.portal, {"item": item}) for alias, item in {
-        "notifications.html": "notifications", "home-admin.html": "home-admin", "home-services.html": "providers",
+        "notifications.html": "notifications", "home-services.html": "providers",
         "admin-representatives.html": "rep-admin", "emergency-chat.html": "emergency",
     }.items()],
     path("portal/admin/metrics", dashboard, name="portal-admin-metrics"),
@@ -40,6 +40,7 @@ urlpatterns = [
     path("admin-doctor-photos.html", portrait_portal.doctor_portraits, name="doctor-portrait-admin"),
     path("portal-assets/<str:name>", portrait_portal.asset, name="portrait-asset"),
     path("doctor-portraits/<uuid:pk>", portrait_portal.portrait, name="doctor-portrait"),
+    path("home-admin.html", original_home_admin, name="portal-original-home-admin"),
     path("visit-services.html", visit_services, name="portal-visit-services"),
     path("visit-assets/<str:name>", visit_asset),
     path("openapi.json", schema_view),

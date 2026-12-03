@@ -5,6 +5,7 @@ RUN pip install --no-cache-dir -r requirements-native.txt && useradd --uid 10001
 COPY services/booking-api/manage.py .
 COPY services/booking-api/booking ./booking
 COPY services/booking-api/native ./native
+COPY home-admin.html assets/css/home-admin-1.css assets/css/home-admin-2.css assets/js/pages/home-admin-inline-01.js ./native/visit_assets/
 COPY visit-services.html bell.js visual/hader-logo.webp assets/css/visit-services-1.css balsam-demo/balsam-theme.css visual/atelier.css visual/hader-unified.css visual/hader-patient.css assets/js/api/native-session.js assets/js/pages/visit-services-inline-01.js ./native/visit_assets/
 ENV DJANGO_SETTINGS_MODULE=native.settings PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENV HOME=/tmp
