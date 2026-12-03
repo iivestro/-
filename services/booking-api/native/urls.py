@@ -8,12 +8,14 @@ from .chat_images import Images
 from .appointments import Bookings, Decide, Schedules
 from django.urls import path
 from .http import health, ready
-from . import admin_accounts_portal, care, clinical_portal, operations, portal_pages, portrait_portal
+from . import admin_accounts_portal, care, clinical_portal, operations, portal_pages, portal_registration, portrait_portal
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
     path("", portal_pages.portal, name="portal-start"),
     path("portal/activate", admin_accounts_portal.activate, name="portal-activate"),
+    path("portal/register/<str:kind>", portal_registration.register, name="portal-register"),
+    path("portal/representative-verify", portal_registration.verify_representative, name="portal-representative-verify"),
     path("portal/<str:item>", portal_pages.portal, name="portal-section"),
     path("portal/emergency/<int:chat>", portal_pages.portal, name="portal-chat"),
     path("portal/home-files/<int:pk>", clinical_portal.visit_files, name="portal-home-files"),

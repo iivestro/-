@@ -22,6 +22,7 @@
     "../../tests/mobile-navigation.test.mts",
     "../../tests/native-session.test.mts",
     "medical-records.test.mts",
-    "mobile-django.test.mts"
+    "mobile-django.test.mts",
+    "public-registration.test.mts"
   ]
 }
