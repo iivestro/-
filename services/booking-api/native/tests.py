@@ -225,3 +225,28 @@ class ContendedBookingTests(TransactionTestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             self.assertEqual(sorted(pool.map(request_booking, patients)), [201, 409])
         self.assertEqual(Appointment.objects.count(), 1)
+
+class MobileCancellationTests(TestCase):
+    def test_patient_cancellation_clears_queue_and_notifies_only_once(self):
+        from django.utils import timezone
+        from .models import Clinic, Appointment, QueueEntry, Notice
+        patient = Account.objects.create_user("cancel-owner")
+        other = Account.objects.create_user("cancel-other")
+        doctor = Account.objects.create_user("cancel-doctor", role="doctor")
+        clinic = Clinic.objects.create(doctor=doctor)
+        day = timezone.localdate()
+        booking = Appointment.objects.create(clinic=clinic, patient=patient, requested_date=day, status="confirmed", appointment_at=timezone.now())
+        entry = QueueEntry.objects.create(clinic=clinic, appointment=booking, day=day, number=1)
+        data = {"kind":"doctor", "appointment_id":str(booking.pk), "action":"cancel"}
+        self.client.force_login(other)
+        self.assertEqual(self.client.post("/v2/bookings/decision", data, "application/json").status_code, 404)
+        self.client.force_login(patient)
+        response = self.client.post("/v2/bookings/decision", data, "application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["kind"], "doctor")
+        self.assertEqual(response.json()["status"], "cancelled")
+        entry.refresh_from_db()
+        self.assertEqual(entry.status, "cancelled")
+        self.assertEqual(Notice.objects.filter(recipient=doctor).count(), 1)
+        self.assertEqual(self.client.post("/v2/bookings/decision", data, "application/json").status_code, 409)
+        self.assertEqual(Notice.objects.filter(recipient=doctor).count(), 1)

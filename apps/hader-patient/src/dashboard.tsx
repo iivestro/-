@@ -4,13 +4,14 @@ import {PatientCare,modeLabels,type CareMode} from './care';
 import type {PatientDemo} from './demo';
 import {colors,MedicalIcon,ServiceCard,SectionHeading,PatientAction,PatientPanel,PatientLine,PatientStatus,ProfileRow,EmptyState,type Glyph} from './design';
 import {LinearGradient} from 'expo-linear-gradient';
-import {useRef,useState} from 'react';
-import {View,Text,Pressable,ScrollView,StyleSheet,TextInput,Image,Modal,ActivityIndicator} from 'react-native';
-import {patientApi,type Doctor,type Center,type Booking,type Notice,type Queue} from '@hader/mobile-shared/patient';
-type DirectoryTab='doctors'|'centers'|'bookings'|'notices'|'queue';
+import {useRef,useState,type ComponentRef} from 'react';
+import * as Location from 'expo-location';
+import {View,Text,Pressable,ScrollView,StyleSheet,TextInput,Image,Modal,ActivityIndicator,Alert} from 'react-native';
+import {patientApi,canCancel,type NearbyDoctor,type Doctor,type Center,type Booking,type Notice,type Queue} from '@hader/mobile-shared/patient';
+type DirectoryTab='nearby'|'doctors'|'centers'|'bookings'|'notices'|'queue';
 type Tab='home'|'more'|DirectoryTab|CareMode;
-type Data={kind:'doctors';items:Doctor[]}|{kind:'centers';items:Center[]}|{kind:'bookings';items:Booking[]}|{kind:'notices';items:Notice[]}|{kind:'queue';items:Queue[]};
-const labels:Record<Tab,string>={home:'الرئيسية',more:'المزيد',doctors:'الأطباء',centers:'المراكز الطبية',bookings:'حجوزاتي',notices:'الإشعارات',queue:'الدور الإلكتروني',...modeLabels};
+type Data={kind:'nearby';items:NearbyDoctor[]}|{kind:'doctors';items:Doctor[]}|{kind:'centers';items:Center[]}|{kind:'bookings';items:Booking[]}|{kind:'notices';items:Notice[]}|{kind:'queue';items:Queue[]};
+const labels:Record<Tab,string>={home:'الرئيسية',more:'المزيد',nearby:'أقرب طبيب إليّ',doctors:'الأطباء',centers:'المراكز الطبية',bookings:'حجوزاتي',notices:'الإشعارات',queue:'الدور الإلكتروني',...modeLabels};
 const services: {id:Tab;description:string;icon:Glyph;urgent?:boolean}[]=[
  {id:'doctors',description:'ابحث عن طبيب واحجز موعدك',icon:'doctors'},
  {id:'centers',description:'استعرض المراكز والأطباء',icon:'centers'},
@@ -27,17 +28,30 @@ type DashboardProps={account:{id:string;full_name:string};onLogout:()=>Promise<v
 export function PatientDashboard({origin,account,onLogout,demo}:DashboardProps){
  const api=demo?demo.patient:patientApi(origin!,account.id);
  const medical=demo?demo.care:careApi(origin!,account.id,['patient']);const lock=useRef(false);
- const scroll=useRef<ScrollView>(null);
+ const scroll=useRef<ComponentRef<typeof ScrollView>>(null);
  const [tab,setTab]=useState<Tab>('home'),[data,setData]=useState<Data|null>(null),[query,setQuery]=useState(''),[more,setMore]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[center,setCenter]=useState<string|undefined>(),[doctor,setDoctor]=useState<Doctor|null>(null);
  async function run(action:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await action()}catch{setData(null);setDoctor(null);setMessage('تعذر إكمال الطلب. حدّث القائمة قبل إعادة أي حجز.')}finally{lock.current=false;setBusy(false)}}
  async function load(next:Tab,search='',centerId?:string){setTab(next);setData(null);setDoctor(null);setMore(false);setCenter(centerId);scroll.current?.scrollTo({y:0,animated:false});
  if(next==='home'||next==='more'||isCare(next))return;
+ if(next==='nearby')return;
  if(next==='doctors'){const p=await api.doctors(search,centerId);setData({kind:next,items:p.items});setMore(p.more)}
  else if(next==='centers'){const p=await api.centers(search);setData({kind:next,items:p.items});setMore(p.more)}
  else if(next==='bookings'){const p=await api.bookings();setData({kind:next,items:p.items});setMore(p.more)}
  else if(next==='notices'){const p=await api.notices();setData({kind:next,items:p.items});setMore(p.more)}
  else if(next==='queue'){const p=await api.queue();setData({kind:next,items:p.items});setMore(p.more)}}
  function go(next:Tab){setQuery('');void run(()=>load(next))}
+ function findNearby(){void run(async()=>{
+  await load('nearby');
+  if(demo){setData({kind:'nearby',items:await api.nearby(0,0)});return}
+  const permission=await Location.requestForegroundPermissionsAsync();
+  if(!permission.granted){setMessage('لم يُمنح إذن الموقع. يمكنك البحث عن الأطباء بالاسم.');return}
+  if(!await Location.hasServicesEnabledAsync()){setMessage('فعّل خدمات الموقع في إعدادات الهاتف.');return}
+  const {coords}=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced});
+  setData({kind:'nearby',items:await api.nearby(coords.latitude,coords.longitude)});
+ })}
+ function cancelBooking(b:Booking){
+  Alert.alert('تأكيد إلغاء الحجز','هل تريد إلغاء موعد '+(b.provider||'الطبيب')+' بتاريخ '+b.day+'؟',[{text:'الاحتفاظ بالحجز',style:'cancel'},{text:'إلغاء الحجز',style:'destructive',onPress:()=>void run(async()=>{await api.cancel(b);await load('bookings');setMessage(demo?'أُلغي الحجز الوهمي.':'تم إلغاء الحجز بنجاح.')})}]);
+ }
  function logout(){void run(async()=>{try{if(!demo&&origin)await removeStagePush(careApi(origin,account.id,['patient']))}finally{await onLogout()}})}
  const directory=tab==='doctors'||tab==='centers';
  return <View style={s.root}>
@@ -45,19 +59,22 @@ export function PatientDashboard({origin,account,onLogout,demo}:DashboardProps){
  {demo&&<View style={s.demo}><Text style={s.demoText}>نسخة معاينة محلية • بيانات وهمية فقط</Text></View>}
  <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
  {tab==='home'&&<><LinearGradient colors={['#0c7e87','#075160','#073b4c']} start={{x:1,y:0}} end={{x:0,y:1}} style={s.hero}><View style={s.heroRing}/><View style={s.heroIcon}><MedicalIcon name="pulse" size={34} color="#c7f6e8"/></View><Text style={s.heroKicker}>أهلاً بك</Text><Text style={s.heroTitle}>{account.full_name}</Text><Text style={s.heroText}>صحتك أولويتنا، اختر الخدمة التي تحتاجها.</Text></LinearGradient>
- <SectionHeading title="الخدمات الطبية" subtitle="احجز موعدك أو اطلب رعاية منزلية"/>{services.slice(0,4).map(t=><ServiceCard key={t.id} title={labels[t.id]} description={t.description} icon={t.icon} disabled={busy} onPress={()=>go(t.id)}/>)}
+ <SectionHeading title="الخدمات الطبية" subtitle="احجز موعدك أو اطلب رعاية منزلية"/><ServiceCard title="أقرب طبيب إليّ" description="اعرض الأطباء حسب المسافة من موقعك" icon="pin" disabled={busy} onPress={()=>go("nearby")}/>{services.slice(0,4).map(t=><ServiceCard key={t.id} title={labels[t.id]} description={t.description} icon={t.icon} disabled={busy} onPress={()=>go(t.id)}/>)}
  <SectionHeading title="رعايتك المستمرة"/>{services.slice(4).map(t=><ServiceCard key={t.id} title={t.id==='chat'?'تحدث مع طبيب طوارئ':labels[t.id]} description={t.description} icon={t.icon} urgent={t.urgent} disabled={busy} onPress={()=>go(t.id)}/>)}</>}
  {tab!=='home'&&<View style={s.sectionTop}><View style={{flex:1}}><SectionHeading title={labels[tab]} subtitle={directory?'اختر من القائمة أو ابحث بالاسم':undefined}/></View><Pressable accessibilityRole="button" accessibilityLabel="العودة إلى الرئيسية" onPress={()=>go('home')} disabled={busy} style={s.topIcon}><MedicalIcon name="arrow" size={22}/></Pressable></View>}
  {tab==='more'&&<><ServiceCard title="السجل الطبي" description="تقاريرك ومعلوماتك الصحية" icon="history" onPress={()=>go('history')}/><ServiceCard title="العروض" description="عروض الأطباء والمراكز" icon="offers" onPress={()=>go('offers')}/><ServiceCard title="الدعم والخصوصية" description="تواصل معنا وراجع طلباتك" icon="support" onPress={()=>go('support')}/><PatientAction label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
  {isCare(tab)&&<PatientCare key={tab} section={tab} api={medical} demo={!!demo}/>}
+ {tab==='doctors'&&!center&&<PatientAction label="أقرب طبيب إليّ" icon="pin" secondary disabled={busy} onPress={()=>go('nearby')}/>}
+ {tab==='nearby'&&<PatientPanel><ProfileRow icon="pin" title="البحث حسب الموقع" subtitle={demo?'مسافات نموذجية — لا يُستخدم موقع الهاتف.':'يُستخدم موقعك بعد موافقتك لحساب المسافة التقريبية، دون تتبع مستمر.'}/><PatientAction label={demo?'عرض أقرب الأطباء (معاينة)':'استخدم موقعي للبحث'} icon="pin" disabled={busy} onPress={findNearby}/><PatientAction label="البحث بالاسم" secondary disabled={busy} onPress={()=>go('doctors')}/><PatientLine>المسافة بخط مستقيم، وليست زمن الوصول. تظهر العيادات المستقلة المسجلة بإحداثيات فقط.</PatientLine></PatientPanel>}
+ {data?.kind==='nearby'&&data.items.map(d=><PatientPanel key={d.id}><ProfileRow title={d.name} subtitle={d.distanceKm<1?Math.round(d.distanceKm*1000)+' متر تقريباً':d.distanceKm.toFixed(1)+' كم تقريباً'} icon="pin"/><PatientAction label="حجز موعد" icon="bookings" disabled={busy} onPress={()=>setDoctor(d)}/></PatientPanel>)}
  {directory&&<View style={s.search}><MedicalIcon name="search" size={21}/><TextInput accessibilityLabel="البحث" placeholder="ابحث بالاسم أو التخصص" placeholderTextColor="#78919a" style={s.input} value={query} onChangeText={setQuery} maxLength={150} editable={!busy} returnKeyType="search" onSubmitEditing={()=>void run(()=>load(tab,query,center))}/><Pressable accessibilityRole="button" accessibilityLabel="تنفيذ البحث" disabled={busy} onPress={()=>void run(()=>load(tab,query,center))} style={s.searchButton}><Text style={{color:'white',fontWeight:'700'}}>بحث</Text></Pressable></View>}
  {center&&tab==='doctors'&&<PatientAction label="العودة إلى المراكز الطبية" secondary onPress={()=>go('centers')} disabled={busy}/>}
- {tab!=='home'&&tab!=='more'&&!isCare(tab)&&<PatientAction label="تحديث القائمة" secondary icon="refresh" disabled={busy} onPress={()=>void run(()=>load(tab,query,center))}/>}
+ {tab!=='home'&&tab!=='more'&&tab!=='nearby'&&!isCare(tab)&&<PatientAction label="تحديث القائمة" secondary icon="refresh" disabled={busy} onPress={()=>void run(()=>load(tab,query,center))}/>}
  {busy&&<ActivityIndicator color={colors.teal}/>}
  {message!==''&&<PatientPanel><PatientLine>{message}</PatientLine></PatientPanel>}
  {data?.kind==='doctors'&&data.items.map(d=><PatientPanel key={d.id}><ProfileRow title={d.name} subtitle={d.specialty||'التخصص غير محدد'}/><PatientAction label="حجز موعد" icon="bookings" disabled={busy} onPress={()=>setDoctor(d)}/></PatientPanel>)}
  {data?.kind==='centers'&&data.items.map(c=><PatientPanel key={c.id}><ProfileRow icon="centers" title={c.name} subtitle={c.address}/><PatientAction label="عرض أطباء المركز" secondary disabled={busy} onPress={()=>{setQuery('');void run(()=>load('doctors','',c.id))}}/></PatientPanel>)}
- {data?.kind==='bookings'&&<><SectionHeading title="مواعيدي الطبية"/>{data.items.map(b=><PatientPanel key={b.id}><ProfileRow icon="bookings" title="موعد طبي" subtitle={b.day}/><PatientStatus status={b.status}/>{!!b.time&&<PatientLine>{new Date(b.time).toLocaleString('ar-IQ',{timeZone:'Asia/Baghdad'})}</PatientLine>}</PatientPanel>)}</>}
+ {data?.kind==='bookings'&&<><SectionHeading title="مواعيدي الطبية"/>{data.items.map(b=><PatientPanel key={b.id}><ProfileRow icon="bookings" title={b.provider||"موعد طبي"} subtitle={b.day}/><PatientStatus status={b.status}/>{!!b.time&&<PatientLine>{new Date(b.time).toLocaleString('ar-IQ',{timeZone:'Asia/Baghdad'})}</PatientLine>}{canCancel(b)&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>cancelBooking(b)} style={{backgroundColor:'#fcebec',padding:13,borderRadius:14,minHeight:48,justifyContent:'center',opacity:busy?.5:1}}><Text style={{color:'#a13b42',fontWeight:'800',textAlign:'center'}}>إلغاء الحجز</Text></Pressable>}</PatientPanel>)}</>}
  {tab==='notices'&&!demo&&origin&&<PatientPanel><StageNotifications origin={origin} accountId={account.id} roles={['patient']} projectId={process.env.EXPO_PUBLIC_HADER_PATIENT_EAS_PROJECT_ID} disabled={busy}/></PatientPanel>}
  {data?.kind==='notices'&&data.items.map(n=><PatientPanel key={n.id}><ProfileRow icon="notices" title={n.title||'إشعار'} subtitle={n.body}/>{!n.read&&<PatientAction label="تحديد كمقروء" icon="check" secondary disabled={busy} onPress={()=>void run(async()=>{await api.markRead(n.id);await load('notices')})}/>}</PatientPanel>)}
  {data?.kind==='queue'&&data.items.map(q=><PatientPanel key={q.id}><ProfileRow icon="queue" title={q.provider||'الدور الإلكتروني'}/><PatientStatus status={q.status}/><View style={s.queueGrid}><View style={s.queueTile}><Text style={s.queueValue}>{q.number}</Text><PatientLine>رقم دورك</PatientLine></View><View style={s.queueTile}><Text style={s.queueValue}>{q.ahead}</Text><PatientLine>أمامك</PatientLine></View></View></PatientPanel>)}

@@ -16,8 +16,8 @@ const providers:Row[]=[{account_id:id(20),account__full_name:'ممرض تجري�
 export function createPatientDemo():PatientDemo{
  let serial=100;const next=()=>++serial;
  let history:Row={chronic_conditions:'',current_complaints:''};
- const bookings:Booking[]=[{id:id(30),day:day(),status:'confirmed',time:day()+'T16:00:00+03:00'}];
- const bookingKeys=new Set<string>();
+ const bookings:Booking[]=[{id:id(30),day:day(),status:'confirmed',time:day()+'T16:00:00+03:00',kind:'doctor',provider:'طبيب تجريبي ١'}];
+ const bookingKeys=new Map<string,string>([[id(30),id(11)+day()]]);
  const notices:Notice[]=[{id:31,title:'مرحباً بك في حاضر',body:'هذا إشعار وهمي لمعاينة التصميم.',read:false},{id:32,title:'موعد تجريبي',body:'تم تأكيد الموعد النموذجي.',read:false}];
  const queue:Queue[]=[{id:33,provider:'طبيب تجريبي ١',number:4,ahead:2,status:'waiting'}];
  const reports:Row[]=[{id:id(40),title:'تقرير طبي تجريبي',created_at:day(),file_name:'sample.pdf'}];
@@ -29,7 +29,9 @@ export function createPatientDemo():PatientDemo{
   async doctors(q='',centerId?:string){return page(doctors.filter(d=>(!centerId||d.centerId===centerId)&&(!q||[d.name,d.specialty].some(v=>v.includes(q)))))},
   async centers(q=''){return page([center].filter(c=>!q||c.name.includes(q)||c.address.includes(q)))},
   async bookings(){return page(bookings)},async notices(){return page(notices)},async queue(){return page(queue)},
-  async book(d:Doctor,date:string){const key=d.id+date;if(bookingKeys.has(key))throw new Error('Duplicate demo booking');bookingKeys.add(key);const pk=id(next());bookings.unshift({id:pk,day:date,status:'pending',time:''});notice('طلب حجز تجريبي','تمت إضافة طلب محلي لدى '+d.name);return pk},
+  async book(d:Doctor,date:string){const key=d.id+date;if([...bookingKeys.values()].includes(key))throw new Error('Duplicate demo booking');const pk=id(next());bookingKeys.set(pk,key);bookings.unshift({id:pk,day:date,status:'pending',time:'',kind:d.centerId?'center':'doctor',provider:d.name});notice('طلب حجز تجريبي','تمت إضافة طلب محلي لدى '+d.name);return pk},
+  async nearby(){return doctors.filter(d=>!d.centerId).map((d,i)=>({...d,distanceKm:[0.8,2.4][i]??3}))},
+  async cancel(b){const r=bookings.find(x=>x.id===b.id);if(!r||!['pending','confirmed'].includes(r.status))throw new Error('Invalid cancellation');r.status='cancelled';bookingKeys.delete(r.id);if(r.id===id(30)){for(const q of queue){q.status='cancelled';q.ahead=0}}notice('إلغاء حجز تجريبي','تم إلغاء الموعد محلياً.');return null},
   async markRead(n:number){const row=notices.find(x=>x.id===n);if(row)row.read=true;return null}
  },care:{
   async history(){return {...history}},

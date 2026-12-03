@@ -8,16 +8,21 @@ from rest_framework.views import APIView
 from booking.contracts import BAGHDAD, BookingDecision, BookingRequest
 from datetime import datetime, timedelta
 from .push import enqueue
-from .models import Appointment, Clinic, Notice
+from .models import Appointment, Clinic, Notice, QueueEntry
 from .views import PatientOnly
 
 
 class BookingData(serializers.ModelSerializer):
     patient_name = serializers.CharField(source="patient.full_name", read_only=True)
+    provider_name = serializers.CharField(source="clinic.doctor.full_name", read_only=True)
+    kind = serializers.SerializerMethodField()
+
+    def get_kind(self, obj):
+        return "center" if obj.clinic.center_id else "doctor"
     class Meta:
         model = Appointment
         fields = ["id", "clinic_id", "patient_id", "requested_date", "appointment_at", "status",
-                  "notes", "rejection_reason", "patient_name"]
+                  "notes", "rejection_reason", "patient_name", "provider_name", "kind"]
 
 
 class BookingPages(CursorPagination):
@@ -49,7 +54,7 @@ class Bookings(APIView):
         else:
             raise PermissionDenied()
         pages = BookingPages()
-        rows = pages.paginate_queryset(Appointment.objects.filter(scope).select_related("patient"), request)
+        rows = pages.paginate_queryset(Appointment.objects.filter(scope).select_related("patient", "clinic__doctor"), request)
         return pages.get_paginated_response(BookingData(rows, many=True).data)
 
     @transaction.atomic
@@ -121,6 +126,11 @@ class Decide(APIView):
         row.status = target
         row.rejection_reason = item.rejection_reason
         row.save(update_fields=["status", "appointment_at", "requested_date", "rejection_reason"])
+        if item.action == "cancel":
+            QueueEntry.objects.filter(appointment=row, status__in=["waiting", "called"]).update(status="cancelled")
+            for uid in {row.clinic.doctor_id, row.clinic.center_id} - {None}:
+                enqueue(Notice.objects.create(recipient_id=uid, body="ألغى المراجع موعد الحجز"))
+            enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم إلغاء موعدك"))
         if item.action in ("confirm", "reschedule"):
             enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم تأكيد موعدك"))
         return Response(BookingData(row).data)
