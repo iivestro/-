@@ -15,7 +15,7 @@ export CERT_DIR="$scratch/certs"
 mkdir "$CERT_DIR"
 cleanup() {
   if [[ $? != 0 ]]; then docker compose logs --tail 40 api init objects; fi
-  docker compose down --volumes --remove-orphans
+  docker compose --profile medical-scan down --volumes --remove-orphans
   rm -rf "$scratch"
 }
 trap cleanup EXIT
@@ -24,6 +24,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
 docker compose up --build --detach proxy worker mail
 curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/ready
 # Exercise the public TLS origin, secure cookies, CSRF rotation and the database-backed session.
+docker compose exec -T api python manage.py shell -c 'from native.models import Account, AdminAuthenticator; assert not Account.objects.exists(); assert not AdminAuthenticator.objects.exists(); print("PASS clean migrations: no accounts or authenticators")'
 origin=https://localhost:18443
 client=(curl -fsS --cacert "$CERT_DIR/tls.crt" -b "$scratch/cookies" -c "$scratch/cookies")
 csrf=$("${client[@]}" "$origin/v2/session" | jq -er .csrfToken)
@@ -63,6 +64,11 @@ docker compose exec -T -e PGDATABASE=hader_restore -e S3_BUCKET=hader-stage-rest
 # Start with a fresh anonymous budget for the two complete mobile session flows.
 sleep 61
 node ../../web/portals/mobile-django.test.mts
+# Run the production scanner protocol on an internal network with shipped signatures.
+docker compose --profile medical-scan up --detach scanner
+docker compose --profile medical-scan run --rm -T --no-deps -e MEDICAL_CLAMAV_HOST=scanner api python manage.py shell < clamav_check.py
+docker compose --profile medical-scan stop scanner
+docker compose --profile medical-scan run --rm -T --no-deps -e MEDICAL_CLAMAV_HOST=scanner -e EXPECT_CLAMAV_OFFLINE=1 api python manage.py shell < clamav_check.py
 # Run last in this disposable Compose project. Committed fixtures are visible to
 # the API's other connections; the EXIT trap removes the project's database volume.
 docker compose exec -T db psql -v ephemeral_load_test=on -U hader -d hader_stage < capacity.sql
