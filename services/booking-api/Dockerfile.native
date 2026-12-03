@@ -10,4 +10,4 @@ COPY visit-services.html bell.js visual/hader-logo.webp assets/css/visit-service
 ENV DJANGO_SETTINGS_MODULE=native.settings PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENV HOME=/tmp
 USER hader
-CMD ["gunicorn","booking.wsgi:application","--bind","0.0.0.0:8000","--workers","2","--threads","4","--timeout","45","--worker-tmp-dir","/tmp"]
+CMD ["gunicorn", "--config", "python:native.gunicorn_config", "booking.wsgi:application"]

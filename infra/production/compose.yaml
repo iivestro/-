@@ -11,6 +11,8 @@ x-backend: &backend
     dockerfile: services/booking-api/Dockerfile.native
   environment:
     HADER_PRODUCTION: "1"
+    HADER_WEB_WORKERS: ${HADER_WEB_WORKERS:-2}
+    HADER_WEB_THREADS: ${HADER_WEB_THREADS:-4}
     HADER_ALLOWED_HOSTS: ${HADER_PUBLIC_HOST:?}
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
     HADER_ADMIN_MFA_REQUIRED: "1"
