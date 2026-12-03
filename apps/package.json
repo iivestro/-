@@ -3,9 +3,10 @@
   "private": true,
   "workspaces": [
     "hader-patient",
-    "hader-pro"
+    "hader-pro",
+    "mobile-shared"
   ],
   "scripts": {
-    "typecheck": "npm run typecheck --workspaces"
+    "typecheck": "npm run typecheck --workspaces --if-present"
   }
 }

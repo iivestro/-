@@ -1,0 +1,9 @@
+{
+  "name": "@hader/mobile-shared",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./audience": "./src/audience.ts",
+    "./session": "./src/api/session.ts"
+  }
+}

@@ -1,2 +1,2 @@
-import { portalsFor } from '../../mobile-shared/src/audience';
-export const portals = portalsFor('patient');
+import {portalsFor} from '@hader/mobile-shared/audience';
+export const portals=portalsFor('patient');

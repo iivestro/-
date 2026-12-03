@@ -21,7 +21,9 @@ export function createTransport(origin: string) {
         signal: controller.signal
       });
       if (!response.ok) throw new ApiError(response.status);
-      const value: unknown = response.status === 204 ? null : await response.json();
+      if (response.url && new URL(response.url).origin !== base.origin) throw new Error('Unexpected response origin');
+      const raw = await response.text();
+      const value: unknown = raw ? JSON.parse(raw) : null;
       return decode(value);
     } finally { clearTimeout(timer); }
   };
