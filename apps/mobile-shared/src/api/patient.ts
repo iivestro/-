@@ -20,7 +20,7 @@ export function patientApi(origin:string,accountId:string){
  return {
  doctors:(query='',centerId?:string)=>page('/v2/catalog/doctors?q='+encodeURIComponent(query)+(centerId?'&center='+encodeURIComponent(uuid(centerId)):''),d=>({id:uuid(d.doctor_id),name:string(d.doctor__full_name),specialty:optional(d.specialty__name_ar)||optional(d.specialty_name),centerId:d.center_id===null?null:uuid(d.center_id)})),
  centers:(query='')=>page('/v2/catalog/centers?q='+encodeURIComponent(query),d=>({id:uuid(d.account_id),name:string(d.name),address:optional(d.address)})),
- bookings:()=>page('/v2/bookings',d=>({id:uuid(d.id),day:string(d.requested_date),status:string(d.status),time:optional(d.appointment_at),kind:d.kind==='doctor'||d.kind==='center'?d.kind:(()=>{throw new Error('Unknown booking kind')})(),provider:optional(d.provider_name)})),
+ bookings:()=>page<Booking>('/v2/bookings',d=>({id:uuid(d.id),day:string(d.requested_date),status:string(d.status),time:optional(d.appointment_at),kind:d.kind==='doctor'||d.kind==='center'?d.kind:(()=>{throw new Error('Unknown booking kind')})(),provider:optional(d.provider_name)})),
  notices:()=>page('/v2/notifications',d=>({id:integer(d.id),title:optional(d.title),body:string(d.body),read:d.is_read===true})),
  queue:()=>page('/v2/queue',d=>({id:integer(d.id),provider:optional(d.provider_name),number:integer(d.number),ahead:integer(d.ahead),status:string(d.status)})),
  book:(doctor:Doctor,day:string)=>scoped('/v2/bookings',v=>uuid(row(v).id),'POST',{kind:doctor.centerId?'center':'doctor',doctor_id:uuid(doctor.id),...(doctor.centerId?{center_id:uuid(doctor.centerId)}:{}),requested_date:day}),
