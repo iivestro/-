@@ -1,17 +1,23 @@
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { chromium } = require("../../web/portals/node_modules/playwright-core");
-const root = path.resolve(__dirname, "../..");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {chromium} from "playwright-core";
+
+declare class HaderNativeTransport {
+  constructor(origin: string);
+  request(path: string, method?: "GET" | "POST", body?: unknown): Promise<unknown>;
+}
+
+const root = path.resolve(import.meta.dirname, "../..");
 const origin = "https://localhost:18443";
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZsAAAAASUVORK5CYII=","base64");
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGBgYGBgYmBgYGBgAAAGKgCE5tEtPAAAAABJRU5ErkJggg==","base64");
 async function main() {
   const browser = await chromium.launch();
   try {
     async function open() {
       const context = await browser.newContext({ignoreHTTPSErrors:true,acceptDownloads:true});
       const page = await context.newPage();
-      const errors = [];
+      const errors: string[] = [];
       page.on("pageerror", error=>errors.push(error.message));
       await page.route("**/*", async route => {
         const url = new URL(route.request().url());

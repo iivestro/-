@@ -5,6 +5,7 @@ from rest_framework import serializers
 from rest_framework.parsers import MultiPartParser
 from .care import Messages, one
 from .models import ChatImage, ChatMessage
+from .medical_files import scan
 from django.db import transaction
 from rest_framework.response import Response
 
@@ -17,6 +18,7 @@ class Upload(serializers.Serializer):
         if value.size > 5 * 1024 * 1024:
             raise serializers.ValidationError("Maximum size is 5 MiB.")
         raw = value.read()
+        scan(raw)
         try:
             with Image.open(BytesIO(raw), formats=["JPEG", "PNG", "WEBP"]) as image:
                 if image.width * image.height > 24000000 or getattr(image, "n_frames", 1) != 1:

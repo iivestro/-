@@ -14,6 +14,7 @@
   "files": [
     "build.mts",
     "home-admin.test.mts",
+    "home-browser.test.mts",
     "native-notifications.test.mts",
     "../../tests/mobile-navigation.test.mts",
     "../../tests/native-session.test.mts",

@@ -4,12 +4,17 @@ import concurrent.futures
 import http.cookiejar
 import json
 import math
+from pathlib import Path
+import sys
 import ssl
 import statistics
 from urllib.error import URLError
 import time
 import urllib.request
 from urllib.error import HTTPError
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "services/booking-api"))
+from native.test_documents_fixture import sample_pdf
 
 ORIGIN = "https://localhost:18443"
 ROUTES = ("catalog/doctors", "bookings", "medical/history", "notifications", "queue")
@@ -72,7 +77,7 @@ def main():
     # The read and write phases together stay inside the normal per-user rate limit.
     # Use only the synthetic patient and the loopback TLS endpoint above.
     mutation_headers = {**headers, "X-CSRFToken": session["csrfToken"], "Origin": ORIGIN}
-    pdf = b"%PDF-1.4\n% synthetic fixture\n" + b"x" * 65536 + b"\n%%EOF"
+    pdf = sample_pdf(padding=65536)
     multipart = (b'--hader-boundary\r\nContent-Disposition: form-data; name="title"\r\n\r\nLoad fixture\r\n'
         b'--hader-boundary\r\nContent-Disposition: form-data; name="file"; filename="fixture.pdf"\r\n'
         b'Content-Type: application/pdf\r\n\r\n' + pdf + b'\r\n--hader-boundary--\r\n')
