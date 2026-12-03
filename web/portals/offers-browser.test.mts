@@ -1,17 +1,22 @@
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { chromium } = require("../../web/portals/node_modules/playwright-core");
-const root = path.resolve(__dirname, "../..");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {chromium} from "playwright-core";
+
+declare class HaderNativeTransport {
+  constructor(origin: string);
+  request(path: string, method?: "GET" | "POST", body?: unknown): Promise<unknown>;
+}
+const root = path.resolve(import.meta.dirname, "../..");
 const origin = "https://localhost:18443";
 
 async function main() {
   const browser = await chromium.launch();
   try {
-    async function open(identifier, password, canPublish, audience) {
+    async function open(identifier: string, password: string, canPublish: boolean, audience: "medical_center") {
       const context = await browser.newContext({ignoreHTTPSErrors:true});
       const page = await context.newPage();
-      const errors = [];
+      const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
       await page.route("**/*", async route => {
         const url = new URL(route.request().url());
@@ -26,14 +31,16 @@ async function main() {
       });
       await page.goto(origin + "/offer-test.html");
       await page.evaluate(async ({identifier,password,canPublish,audience}) => {
-        window.HADER_SUPABASE_CONFIG = {nativeOffers:true};
+        Object.assign(window, {HADER_SUPABASE_CONFIG: {nativeOffers:true}});
         const transport = new HaderNativeTransport(location.origin);
         await transport.request("/v2/session");
         await transport.request("/v2/session","POST",{identifier,password});
-        const {createOffersDialog} = await import("/visual/portal-offers.js");
+        const modulePath: string = "/visual/portal-offers.js";
+        const {createOffersDialog} = await import(modulePath) as {
+          createOffersDialog(client: unknown, publish: boolean, audience: "medical_center"): () => void;
+        };
         const forbidden = new Proxy({}, {get(){throw Error("Legacy access during native offer test");}});
-        window.openOffer = createOffersDialog(forbidden,canPublish,audience);
-        window.openOffer();
+        createOffersDialog(forbidden,canPublish,audience)();
       },{identifier,password,canPublish,audience});
       return {page,context,errors};
     }
@@ -50,7 +57,7 @@ async function main() {
     assert.equal(await patient.page.getByRole("button",{name:"نشر العرض",exact:true}).count(),0);
     const notices = await patient.page.evaluate(async()=> {
       const t = new HaderNativeTransport(location.origin);
-      return await t.request("/v2/notifications");
+      return await t.request("/v2/notifications") as {results: {body: string}[]};
     });
     assert(notices.results.some(n=>n.body==="عرض مركز اصطناعي"));
     assert.deepEqual(patient.errors,[]);

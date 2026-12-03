@@ -31,7 +31,7 @@ headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: applicat
 "${client[@]}" "${headers[@]}" -d '{"phone":"07700000002","password":"staging-fixture-A21","age":24,"full_name":"Synthetic Patient","governorate":"Najaf"}' "$origin/v2/patients"
 "${client[@]}" "${headers[@]}" -d '{"identifier":"07700000002","password":"staging-fixture-A21"}' "$origin/v2/session" | jq -e '.role == "patient"'
 "${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
-node browser.cjs
+node ../../web/portals/emergency-browser.test.mts
 docker compose exec -T api python manage.py shell < booking_browser_fixture.py
 # The authenticated booking-browser suite starts with fresh anonymous sessions.
 # All browser contexts and curl share the same forwarded runner IP behind Nginx.
@@ -44,7 +44,7 @@ docker compose exec -T api python manage.py test native
 docker compose exec -T api python manage.py shell < home_browser_fixture.py
 node ../../web/portals/home-browser.test.mts
 docker compose exec -T api python manage.py shell < offers_browser_fixture.py
-node offers-browser.cjs
+node ../../web/portals/offers-browser.test.mts
 # The browser suites share a loopback IP. Start this additional anonymous login
 # in a fresh DRF throttle window, preserving the deployed limits.
 sleep 61
