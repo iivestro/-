@@ -80,7 +80,17 @@ async function loadMedicalRecords() {
         container.textContent = "لم تضف تقارير إلى سجلك الطبي بعد.";
         return;
     }
-    container.innerHTML = "";
+    const links = new Map();
+    const paths = [...new Set(data.map(record => record.file_path))];
+    for (let index = 0; index < paths.length; index += 100) {
+        const { data: signed } = await db.storage.from("patient-medical-records")
+            .createSignedUrls(paths.slice(index, index + 100), 300);
+        for (const result of signed ?? []) {
+            if (!result.error && result.path && result.signedUrl)
+                links.set(result.path, result.signedUrl);
+        }
+    }
+    const fragment = document.createDocumentFragment();
     for (const record of data) {
         const row = document.createElement("article");
         row.className = "medical-record-item";
@@ -93,12 +103,10 @@ async function loadMedicalRecords() {
             "تاريخ التقرير: " + record.record_date + " · " + record.file_name;
         details.append(title, meta);
         const actions = document.createElement("div");
-        const { data: signed, error: signedError } = await db.storage
-            .from("patient-medical-records")
-            .createSignedUrl(record.file_path, 300);
-        if (!signedError && signed?.signedUrl) {
+        const url = links.get(record.file_path);
+        if (url) {
             const link = document.createElement("a");
-            link.href = signed.signedUrl;
+            link.href = url;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
             link.textContent = "فتح التقرير";
@@ -111,8 +119,9 @@ async function loadMedicalRecords() {
         remove.onclick = () => deleteMedicalRecord(record, remove);
         actions.append(remove);
         row.append(details, actions);
-        container.append(row);
+        fragment.append(row);
     }
+    container.replaceChildren(fragment);
 }
 async function uploadMedicalRecord() {
     const fileInput = el("medicalRecordFile"), file = fileInput.files?.[0];
