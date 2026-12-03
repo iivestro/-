@@ -18,6 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.pagination import CursorPagination
 from .admin_mfa import complete_login
+from .medical_files import validate_upload
 from .models import Account, Appointment, Clinic, History, HomeProvider, Membership, Record, RepresentativeProfile
 
 
@@ -140,11 +141,6 @@ class RecordForm(serializers.Serializer):
     id = serializers.UUIDField(read_only=True)
     created_at = serializers.DateTimeField(read_only=True)
 
-    def validate_file(self, value):
-        if value.size > 10 * 1024 * 1024:
-            raise serializers.ValidationError("Maximum size is 10 MiB.")
-        return value
-
 
 class RecordPages(CursorPagination):
     page_size = 50
@@ -166,7 +162,7 @@ class PatientRecords(APIView):
         upload = form.validated_data["file"]
         from django.utils.timezone import localdate
         row = Record(patient=request.user, title=form.validated_data["title"], file_name=upload.name,
-                     file_size=upload.size, mime_type=upload.content_type or "application/octet-stream",
+                     file_size=upload.size, mime_type=validate_upload(upload),
                      record_date=form.validated_data.get("record_date") or localdate())
         key = f"{row.patient_id}/{row.pk}"
         storage().upload_fileobj(form.validated_data["file"], settings.S3_BUCKET, key)

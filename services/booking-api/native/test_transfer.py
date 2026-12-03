@@ -1,3 +1,4 @@
+from .test_documents_fixture import sample_pdf
 from copy import deepcopy
 import json
 from tempfile import NamedTemporaryFile
@@ -131,7 +132,7 @@ class TransferTests(TestCase):
         source["notifications"] = [{"id":notice_id,"user_id":patient,"title":"Fixture","message":"Synthetic",
                                     "created_at":now,"is_read":True}]
         source["portal_offers"] = [{"id":str(uuid4()),"audience":"medical_center","body":"Sample","published_at":now}]
-        data = b"%PDF-1.4\nsynthetic report\n%%EOF"
+        data = sample_pdf()
         historic_file = str(uuid4())
         home_path = f"{request_id}/prescription/original.pdf"
         source["home_document_objects"] = [{"id":historic_file,"bucket_id":"home-service-documents","name":home_path,

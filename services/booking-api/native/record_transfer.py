@@ -6,6 +6,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.test.utils import override_settings
 from .models import Account, Record
+from .medical_files import document_mime
 from .views import storage
 
 
@@ -41,16 +42,18 @@ def import_record(row, root):
         raise ValueError("Medical file size mismatch")
     if row["mime_type"] not in ("application/pdf", "image/jpeg", "image/png", "image/webp"):
         raise ValueError("Unsupported medical file type")
+    content = path.read_bytes()
+    expected = hashlib.sha256(content).hexdigest()
+    if row.get("sha256", expected) != expected:
+        raise ValueError("Export digest mismatch")
+    if document_mime(content) != row["mime_type"]:
+        raise ValueError("Medical file type mismatch")
     record = Record(id=row["id"], patient=owner, title=row["title"], file_name=row["file_name"],
                     record_date=row["record_date"], mime_type=row["mime_type"], file_size=row["file_size"])
     record.full_clean()
     record.save(force_insert=True)
     Record.objects.filter(pk=record.pk).update(created_at=row["created_at"])
     key = f"{owner.pk}/{record.pk}"
-    content = path.read_bytes()
-    expected = hashlib.sha256(content).hexdigest()
-    if row.get("sha256", expected) != expected:
-        raise ValueError("Export digest mismatch")
     s3 = storage()
     s3.put_object(Bucket=settings.S3_BUCKET, Key=key, Body=content, ContentType=record.mime_type)
     with s3.get_object(Bucket=settings.S3_BUCKET, Key=key)["Body"] as body:
@@ -80,11 +83,14 @@ def import_home_documents(rows, root):
         if not 0 < size <= 10 * 1024**2 or size != path.stat().st_size or mime not in (
                 "application/pdf","image/png","image/jpeg"):
             raise ValueError("Invalid home document metadata")
-        obj = HomeDocument.objects.create(pk=row["id"], request=visit, kind=parts[1], name=parts[-1], size=size, mime=mime)
         data = path.read_bytes()
         digest = hashlib.sha256(data).hexdigest()
         if row.get("sha256",digest) != digest:
             raise ValueError("Home document digest mismatch")
+        if document_mime(data, ("JPEG", "PNG")) != mime:
+            raise ValueError("Home document type mismatch")
+        obj = HomeDocument.objects.create(pk=row["id"], request=visit, kind=parts[1],
+                                          name=parts[-1], size=size, mime=mime)
         key = f"{visit.patient_id}/{obj.pk}"
         storage().put_object(Bucket=settings.S3_BUCKET,Key=key,Body=data,ContentType=mime)
         with storage().get_object(Bucket=settings.S3_BUCKET,Key=key)["Body"] as body:

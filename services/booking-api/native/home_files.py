@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from .care import one, require
 from .models import HomeDocument, HomeRequest
+from .medical_files import validate_upload
 from .views import storage
 
 
@@ -33,19 +34,23 @@ class HomeFiles(APIView):
         response["X-Content-Type-Options"] = "nosniff"
         return response
 
+    @staticmethod
+    def can_upload(visit, role):
+        statuses = ("pending", "quoted", "confirmed") if role == "patient" else ("completed",)
+        return visit.provider.kind == "lab" and visit.status in statuses
+
     @transaction.atomic
     def post(self, request, pk):
         visit = self.visit(request, pk, lock=True)
         kind = "prescription" if request.user.role == "patient" else "result"
-        if visit.provider.kind != "lab" or visit.status not in (
-                ["pending","quoted","confirmed"] if kind == "prescription" else ["completed"]):
+        if not self.can_upload(visit, request.user.role):
             return Response(status=409)
         file = request.FILES.get("file")
-        if not file or not 0 < file.size <= 10 * 1024**2 or file.content_type not in ("application/pdf","image/png","image/jpeg"):
+        if not file:
             raise ValidationError("Select a PDF, PNG or JPEG up to 10 MiB.")
         if HomeDocument.objects.filter(request=visit).count() >= 100:
             raise ValidationError("Too many documents.")
-        row = HomeDocument(request=visit, kind=kind, name=file.name, size=file.size, mime=file.content_type)
+        row = HomeDocument(request=visit, kind=kind, name=file.name, size=file.size, mime=validate_upload(file, ("JPEG", "PNG")))
         storage().upload_fileobj(file, settings.S3_BUCKET, f"{visit.patient_id}/{row.pk}")
         row.save(force_insert=True)
         return Response({"id":row.pk}, 201)

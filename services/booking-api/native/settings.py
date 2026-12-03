@@ -71,3 +71,7 @@ if HADER_ADMIN_MFA_REQUIRED:
         Fernet(HADER_ADMIN_MFA_KEY)
     except (TypeError, ValueError) as exc:
         raise ImproperlyConfigured("HADER_ADMIN_MFA_KEY is required for admin MFA.") from exc
+
+# Use a private scanner socket network. A configured scanner must approve uploads.
+MEDICAL_CLAMAV_HOST = os.environ.get("MEDICAL_CLAMAV_HOST", "")
+MEDICAL_CLAMAV_PORT = int(os.environ.get("MEDICAL_CLAMAV_PORT", "3310"))

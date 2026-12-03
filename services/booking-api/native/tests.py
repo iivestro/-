@@ -1,3 +1,4 @@
+from .test_documents_fixture import sample_pdf
 import uuid
 from django.conf import settings
 from django.core.cache import cache
@@ -53,14 +54,14 @@ class NativeIntegrationTests(TestCase):
     def test_owned_private_object(self):
         self.sign_in()
         response = self.browser.post("/v2/medical/records", {"title": "synthetic",
-            "file": SimpleUploadedFile("report.pdf", b"synthetic report")}, HTTP_X_CSRFTOKEN=self.csrf)
+            "file": SimpleUploadedFile("report.pdf", sample_pdf())}, HTTP_X_CSRFTOKEN=self.csrf)
         self.assertEqual(response.status_code, 201)
         pk = response.json()["id"]
         key = f"{Account.objects.get(username='+9647700000001').pk}/{pk}"
         self.addCleanup(storage().delete_object, Bucket=settings.S3_BUCKET, Key=key)
         url = "/v2/medical/records/" + pk
         self.assertEqual(self.browser.get("/v2/medical/records").json()["results"][0]["id"], pk)
-        self.assertEqual(b"".join(self.browser.get(url).streaming_content), b"synthetic report")
+        self.assertEqual(b"".join(self.browser.get(url).streaming_content), sample_pdf())
         self.client.force_login(Account.objects.create_user(str(uuid.uuid4())))
         self.assertEqual(self.client.get(url).status_code, 404)
 
