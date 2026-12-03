@@ -59,3 +59,37 @@ class AdminAccountsPortalTests(TestCase):
         self.assertEqual(self.post_form(path, starts="2026-12-01", ends="2026-12-20").status_code, 302)
         self.assertEqual(Membership.objects.get(account=self.center).ends.isoformat(), "2026-12-20")
         self.assertEqual(self.client.get(f"/portal/admin/membership/{self.patient.pk}").status_code, 404)
+
+    def test_admin_can_find_and_update_patient_phone_without_exposing_it_to_other_roles(self):
+        from .models import Contact
+
+        patient = Account.objects.create_user("+9647700000004", role="patient", full_name="Synthetic Patient",
+                                              governorate="Najaf", password="Synthetic-phone-update-826!")
+        other_patient = Account.objects.create_user("+9647700000005", role="patient")
+        path = f"/portal/admin/patient-phone/{patient.pk}"
+        self.assertEqual(self.client.get(path, secure=True).status_code, 403)
+        self.client.force_login(other_patient)
+        self.assertEqual(self.client.get(path, secure=True).status_code, 403)
+
+        self.client.force_login(self.admin)
+        for query in ("07700000004", "%2B9647700000004", "Najaf"):
+            self.assertContains(self.client.get(f"/portal/admin/accounts?role=patient&q={query}", secure=True), path)
+        detail = self.client.get(path, secure=True)
+        self.assertContains(detail, "+9647700000004")
+        self.assertIn("no-store", detail["Cache-Control"])
+        self.assertEqual(self.client.post(path, {"phone": "07700000006"}, secure=True).status_code, 403)
+        self.assertEqual(self.post_form(path, phone="invalid").status_code, 400)
+        self.assertEqual(self.post_form(path, phone="07700000005").status_code, 409)
+        patient.refresh_from_db()
+        self.assertEqual(patient.username, "+9647700000004")
+        self.assertFalse(Contact.objects.filter(account=patient).exists())
+        self.assertEqual(self.post_form(path, phone="07700000006").status_code, 302)
+        patient.refresh_from_db()
+        self.assertEqual(patient.username, "+9647700000006")
+        self.assertEqual(Contact.objects.get(account=patient).phone, patient.username)
+        self.assertContains(self.client.get(path, secure=True), "تم حفظ رقم الهاتف.")
+        self.assertEqual(self.client.get(f"/portal/admin/patient-phone/{self.center.pk}").status_code, 404)
+
+        self.client.logout()
+        result = self.post_form("/patients.html", identifier="07700000006", password="Synthetic-phone-update-826!")
+        self.assertEqual(result.status_code, 302)

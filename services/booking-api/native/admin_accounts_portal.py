@@ -1,12 +1,13 @@
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404, HttpResponseForbidden
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .account_access import AccountAccess, MANAGED_ROLES
+from .directory import Phones
 from .models import Account
 from .operations import Activate, Invite, Subscriptions
 from .portal_features import ROLE_LABELS
@@ -57,7 +58,11 @@ def accounts(request):
     q = request.GET.get("q", "").strip()[:150]
     role = request.GET.get("role", "")
     rows = Account.objects.select_related("membership").order_by("full_name", "pk")
-    rows = rows.filter(Q(full_name__icontains=q) | Q(username__icontains=q))
+    if q:
+        search = Q(full_name__icontains=q) | Q(username__icontains=q) | Q(governorate__icontains=q)
+        if q.startswith("07") and q.isascii() and q.isdigit():
+            search |= Q(role="patient", username__startswith="+964" + q[1:])
+        rows = rows.filter(search)
     if role in ROLE_LABELS:
         rows = rows.filter(role=role)
     page = Paginator(rows, 40).get_page(request.GET.get("page"))
@@ -68,6 +73,37 @@ def accounts(request):
     return admin_template(request, "admin_accounts.html", status=status, page=page, query=q, role=role,
                           roles=ROLE_LABELS.items(), invited=request.session.pop("portal_invitation_sent", False),
                           invite_roles=[(role, ROLE_LABELS[role]) for role in INVITABLE], error=error)
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+def patient_phone(request, account_id):
+    if not request.user.is_authenticated or request.user.role != "admin":
+        return HttpResponseForbidden()
+    patient = get_object_or_404(Account, pk=account_id, role="patient")
+    status = 200
+    error = ""
+    if request.method == "POST":
+        phone = request.POST.get("phone", "").strip()
+        status = api_call(request, Phones, "PUT", {"phone": phone}, pk=account_id).status_code
+        if status == 204:
+            request.session["portal_phone_updated"] = str(account_id)
+            return redirect("portal-patient-phone", account_id=account_id)
+        error = {
+            400: "اكتب رقم هاتف عراقي صالحاً.",
+            409: "هذا الرقم مرتبط بحساب آخر.",
+            429: "طلبات كثيرة. حاول مجدداً بعد دقيقة.",
+        }.get(status, "تعذر حفظ رقم الهاتف.")
+    else:
+        detail = api_call(request, Phones, "GET", pk=account_id)
+        status = detail.status_code
+        phone = detail.data.get("phone") if status == 200 else ""
+        if status != 200:
+            error = "تعذر تحميل رقم الهاتف."
+    updated = request.session.pop("portal_phone_updated", None) == str(account_id)
+    return admin_template(request, "admin_patient_phone.html", status=status, patient=patient,
+                          phone=phone, updated=updated, error=error)
 
 
 @never_cache
