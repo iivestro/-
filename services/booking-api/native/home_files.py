@@ -33,12 +33,16 @@ class HomeFiles(APIView):
         response["X-Content-Type-Options"] = "nosniff"
         return response
 
+    @staticmethod
+    def can_upload(visit, role):
+        statuses = ("pending", "quoted", "confirmed") if role == "patient" else ("completed",)
+        return visit.provider.kind == "lab" and visit.status in statuses
+
     @transaction.atomic
     def post(self, request, pk):
         visit = self.visit(request, pk, lock=True)
         kind = "prescription" if request.user.role == "patient" else "result"
-        if visit.provider.kind != "lab" or visit.status not in (
-                ["pending","quoted","confirmed"] if kind == "prescription" else ["completed"]):
+        if not self.can_upload(visit, request.user.role):
             return Response(status=409)
         file = request.FILES.get("file")
         if not file or not 0 < file.size <= 10 * 1024**2 or file.content_type not in ("application/pdf","image/png","image/jpeg"):

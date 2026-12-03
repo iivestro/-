@@ -197,6 +197,11 @@ def portal(request, item=None, alias=None, chat=None):
             link = f"/v2/emergency/chats/{chat}/images/{row['id']}"
         elif item == "centers":
             link = reverse("portal-section", args=["doctors"]) + f"?center={row['account_id']}"
+        elif item == "home-requests" and row.get("provider_kind") == "lab":
+            link = reverse("portal-home-files", args=[row["id"]])
+        elif item == "bookings" and role in ("doctor", "center_doctor") and row["status"] in (
+                "pending", "confirmed", "completed"):
+            link = reverse("portal-patient-chart", args=[row["patient_id"]])
         row_actions = [form for idx, action in enumerate(feature.row_actions, len(feature.actions))
                        if (form := action_for(action, idx, role, row))]
         rows.append({"cells": [(label, row.get(key)) for key, label in feature.columns], "forms": row_actions, "link": link})
@@ -208,6 +213,8 @@ def portal(request, item=None, alias=None, chat=None):
                 query = request.GET.copy()
                 query["cursor"] = cursor[0]
                 pages[direction] = "?" + query.urlencode()
+    context["link_label"] = {"home-requests": "مرفقات الزيارة", "bookings": "السجل الطبي"}.get(
+        item, "عرض التفاصيل")
     context.update(title=feature.label, columns=[label for _, label in feature.columns],
                    rows=rows, pages=pages, in_section=True,
                    forms=[form for idx, action in enumerate(feature.actions)
