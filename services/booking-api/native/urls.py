@@ -3,6 +3,7 @@ from .home_admin import ProviderAdmin, Renew
 from .home_files import HomeFiles
 from . import directory
 from .admin_metrics import AdminMetrics, dashboard
+from .schedule_portal import schedule
 from . import guest, representative_registration
 from .push import Devices
 from .chat_images import Images
@@ -18,6 +19,8 @@ urlpatterns = [
     path("portal/activate", admin_accounts_portal.activate, name="portal-activate"),
     path("portal/register/<str:kind>", portal_registration.register, name="portal-register"),
     path("portal/representative-verify", portal_registration.verify_representative, name="portal-representative-verify"),
+    path("portal/clinic-schedules", schedule, name="portal-clinic-schedules"),
+    path("portal/clinic-schedules/<uuid:clinic_id>", schedule, name="portal-clinic-schedule"),
     path("portal/<str:item>", portal_pages.portal, name="portal-section"),
     path("portal/emergency/<int:chat>", portal_pages.portal, name="portal-chat"),
     path("portal/home-files/<int:pk>", clinical_portal.visit_files, name="portal-home-files"),

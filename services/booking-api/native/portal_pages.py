@@ -17,7 +17,7 @@ from booking.contracts import BAGHDAD
 from . import appointments, care, operations, views
 from .admin_mfa import complete_login
 from .permissions import CurrentMembership
-from .portal_features import FEATURES, MESSAGES, ROLE_LABELS
+from .portal_features import CLINICIANS, FEATURES, MESSAGES, ROLE_LABELS
 from .portrait_portal import AdminLoginThrottle
 from .views import identifier
 
@@ -161,7 +161,7 @@ def portal(request, item=None, alias=None, chat=None):
         return redirect("portal-start")
     if expected and expected != role:
         return HttpResponseForbidden()
-    context = {"active": True, "menu": menu(role), "title": ROLE_LABELS[role], "admin": role == "admin"}
+    context = {"active": True, "menu": menu(role), "title": ROLE_LABELS[role], "admin": role == "admin", "show_clinic_schedule": role in CLINICIANS}
     if item is None and chat is None:
         return screen(request, **context)
     feature = MESSAGES if chat is not None else FEATURES.get(item)
