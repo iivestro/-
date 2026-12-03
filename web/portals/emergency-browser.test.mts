@@ -1,18 +1,18 @@
 // Load the original public emergency portal against the real staging HTTPS API.
 // Only static assets are supplied by the fixture. API requests go through Nginx.
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { chromium } = require("../../web/portals/node_modules/playwright-core");
-const root = path.resolve(__dirname, "../..");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {chromium} from "playwright-core";
+const root = path.resolve(import.meta.dirname, "../..");
 const origin = "https://localhost:18443";
 
 async function main() {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ ignoreHTTPSErrors: true });
-    const responses = [];
-    const requests = [];
+    const responses: number[] = [];
+    const requests: Record<string, string>[] = [];
     page.on("response", (response) => {
       if (response.url() === origin + "/functions/v1/emergency-chat")
         responses.push(response.status());
@@ -48,10 +48,15 @@ async function main() {
     await page.locator("#messages").getByText("رسالة اختبار محلية").waitFor();
     assert(responses.length >= 4 && responses.every(status => status === 200));
     assert(requests.length >= 4);
-    const stored = await page.evaluate(() => ({
-      legacy:JSON.parse(sessionStorage.getItem("patient_emergency_chat")),
-      native:JSON.parse(sessionStorage.getItem("hader_native_guest_chat"))
-    }));
+    const stored = await page.evaluate(() => {
+      type Chat = {chat_id: string; access_token: string};
+      function read(key: string) {
+        const value = sessionStorage.getItem(key);
+        if (!value) throw new Error("Missing chat in session storage");
+        return JSON.parse(value) as Chat;
+      }
+      return {legacy: read("patient_emergency_chat"), native: read("hader_native_guest_chat")};
+    });
     assert.equal(stored.legacy.chat_id,"legacy-chat");
     assert.equal(stored.legacy.access_token,"legacy-token");
     assert(stored.native.chat_id && stored.native.access_token !== "legacy-token");

@@ -1,16 +1,42 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("../web/portals/node_modules/typescript");
-const source = fs.readFileSync(path.join(__dirname,"../src/shared/api/native-portal-services.ts"),"utf8");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import ts from "../web/portals/node_modules/typescript/lib/typescript.js";
+type RequestArguments = [path: string, method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", body?: unknown];
+type ServiceInputs = {
+  login: [identifier: string, password: string];
+  createBooking: [body: {kind: "doctor" | "center"; doctor_id: string; requested_date: string}];
+  schedules: [id: string];
+  clinicalRecords: [id: string];
+  bookRepresentativeVisit: [slot: number];
+  decideRepresentativeVisit: [id: number, body: {status: string; entry_time: string}];
+  createHomeRequest: [body: {provider: string; description: string; address: string}];
+  updateHomeRequest: [id: number, body: {status: string; result: string}];
+  decideHomeRequest: [id: number, status: string];
+  sendChat: [id: number, body: string];
+  chatMessages: [id: number];
+  closeChat: [id: number];
+  publishOffer: [audience: string, body: string];
+  markNoticeRead: [id: number];
+  renew: [id: string, start: string, end: string];
+  updatePhone: [id: string, phone: string];
+};
+type Services = {[K in keyof ServiceInputs]: (...args: ServiceInputs[K]) => Promise<unknown>};
+
+const source = fs.readFileSync(path.join(import.meta.dirname,"../src/shared/api/native-portal-services.ts"),"utf8");
 const compiled = ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
 function setup() {
-  const calls=[];
+  const calls: RequestArguments[] = [];
   const context=vm.createContext({URLSearchParams});
   vm.runInContext(compiled+"\nglobalThis.Services=HaderNativeServices;",context);
-  return {calls, services:new context.Services({request:async(...args)=>{calls.push(JSON.parse(JSON.stringify(args)));return null;}})};
+  const Services = context.Services as new (transport: {
+    request(...args: RequestArguments): Promise<unknown>;
+  }) => Services;
+  return {calls, services: new Services({
+    request: async (...args) => { calls.push(JSON.parse(JSON.stringify(args)) as typeof args); return null; },
+  })};
 }
 const id="12345678-1234-1234-1234-123456789abc";
 test("explicit native service routes for all portal roles",async()=>{
@@ -38,8 +64,8 @@ test("explicit native service routes for all portal roles",async()=>{
     ["/v2/emergency/chats/6/messages","DELETE"],["/v2/offers","POST"],
     ["/v2/notifications/7/read","PUT"],["/v2/admin/subscriptions/"+id,"PUT"],["/v2/admin/profiles/"+id+"/phone","PUT"]
   ]);
-  assert.deepEqual(calls[4][2],{slot:3});
-  assert.deepEqual(calls[8][2],{status:"confirmed"});
+  assert.deepEqual(calls[4]?.[2],{slot:3});
+  assert.deepEqual(calls[8]?.[2],{status:"confirmed"});
 });
 test("path identifiers cannot inject routes",()=>{
   const {services:s,calls}=setup();

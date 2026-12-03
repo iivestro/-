@@ -107,6 +107,12 @@ for (const variant of ["balsam-demo", "hader-preview"]) {
     variant,
   });
 }
+const stage = path.join(root, "services/booking-api/native/stage_portals");
+jobs.push({
+  html: ["patients.html", "doctor.html"].map(name => fs.readFileSync(path.join(stage, name), "utf8")).join("\n"),
+  sources: [path.join(__dirname, "browser/stage-bookings.ts")],
+  outputs: [path.join(stage, "portals.js")],
+});
 // Every local script loaded by a production page must have a strict compilation job.
 
 const pages: string[] = [];
@@ -198,7 +204,7 @@ for (const { html, sources, outputs, worker, variant } of jobs) {
       : [
           shared,
           ...sources,
-          ...(sources.some((source) => /\/(visit-services|emergency|home-services|home-provider|home-admin|representatives?|admin-representatives)-inline-01\.ts$/.test(source) || /\/browser\/(offers|native-home)\.ts$/.test(source))
+          ...(sources.some((source) => /\/(visit-services|emergency|home-services|home-provider|home-admin|representatives?|admin-representatives)-inline-01\.ts$/.test(source) || /\/browser\/(offers|native-home|stage-bookings)\.ts$/.test(source))
             ? [path.join(root, "src/shared/api/native-session.ts")]
             : []),
           ...(sources.some((source) => /\/home-(services|provider)-inline-01\.ts$/.test(source))
