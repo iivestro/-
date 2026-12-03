@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from .push import enqueue
 from .models import Appointment, Clinic, Notice, QueueEntry
 from .views import PatientOnly
+from .directory import available
 
 
 class BookingData(serializers.ModelSerializer):
@@ -62,11 +63,11 @@ class Bookings(APIView):
         if not PatientOnly().has_permission(request, self):
             raise PermissionDenied()
         item = parse(BookingRequest, request.data)
-        clinic = Clinic.objects.select_for_update(of=("self",)).filter(pk=item.doctor_id,
+        clinic = Clinic.objects.select_for_update(of=("self",)).filter(available("doctor__"), pk=item.doctor_id,
             center_id=item.center_id, doctor__is_active=True,
             doctor__role="doctor" if item.kind == "doctor" else "center_doctor")
         if item.kind == "center":
-            clinic = clinic.filter(center__is_active=True, center__role="medical_center")
+            clinic = clinic.filter(available("center__"), center__role="medical_center")
         clinic = clinic.first()
         if not clinic:
             raise NotFound()
@@ -118,7 +119,7 @@ class Decide(APIView):
                     is_available=True, weekday=local.isoweekday() % 7, starts__lte=local.time(), ends__gt=local.time()).exists():
                 return Response({"detail": "Time outside clinic hours."}, status.HTTP_409_CONFLICT)
             others = Appointment.objects.filter(clinic=clinic, requested_date=local.date()).exclude(pk=row.pk)
-            if others.filter(status__in=["confirmed", "completed"]).count() >= daily_capacity(clinic, local.date()) or (
+            if others.filter(status__in=["pending", "confirmed", "completed"]).count() >= daily_capacity(clinic, local.date()) or (
                     others.filter(patient=row.patient, status__in=["pending", "confirmed"]).exists()):
                 return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
             row.requested_date = local.date()

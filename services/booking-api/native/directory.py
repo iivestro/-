@@ -113,7 +113,9 @@ class Catalog(APIView):
             fields = ("account_id","name","city","address","maps_url","image_url")
             pages.ordering = "account_id"
         elif kind == "doctors":
-            rows = Clinic.objects.filter(available("doctor__"), doctor__full_name__icontains=query)
+            rows = Clinic.objects.filter(available("doctor__")).filter(
+                Q(doctor__full_name__icontains=query) | Q(specialty__name_ar__icontains=query) |
+                Q(specialty_name__icontains=query))
             rows = rows.filter(Q(center__isnull=True) | available("center__"))
             if center := request.query_params.get("center"):
                 rows = rows.filter(center_id=serializers.UUIDField().run_validation(center))

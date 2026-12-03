@@ -1,6 +1,6 @@
 // Explicit local-only preview. No fetch, persistence, native permissions, or real account credentials.
-import type {patientApi,Doctor,Center,Booking,Notice,Queue} from '@hader/mobile-shared/patient';
-import type {careApi,Row} from '@hader/mobile-shared/care';
+import type {patientApi,Doctor,Center,Booking,Notice,Queue} from '../../mobile-shared/src/api/patient';
+import type {careApi,Row} from '../../mobile-shared/src/api/care';
 export type PatientCareApi=Pick<ReturnType<typeof careApi>,'history'|'saveHistory'|'records'|'uploadRecord'|'homeFiles'|'uploadHome'|'image'|'uploadImage'|'providers'|'requests'|'requestHome'|'homeDecision'|'chats'|'createChat'|'messages'|'send'|'offers'|'tickets'|'ticket'>;
 export type PatientDemo={patient:ReturnType<typeof patientApi>;care:PatientCareApi};
 export const demoAccount={id:'00000000-0000-4000-8000-000000000001',full_name:'مراجع تجريبي'};

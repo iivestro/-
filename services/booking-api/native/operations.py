@@ -154,6 +154,9 @@ class Queue(APIView):
     def patch(self, request, pk):
         require(request, "doctor", "center_doctor", "medical_center")
         rows = QueueEntry.objects.filter(Q(clinic__doctor=request.user) | Q(clinic__center=request.user))
+        # Use the same appointment -> queue lock order as cancellation. Re-read after locking.
+        candidate = one(rows, pk=pk, day=datetime.now(BAGHDAD).date())
+        booking = one(Appointment.objects.select_for_update(of=("self",)), pk=candidate.appointment_id)
         entry = one(rows.select_for_update(of=("self",)), pk=pk, day=datetime.now(BAGHDAD).date())
         state = request.data.get("status")
         if state not in ("called", "completed", "cancelled"):
@@ -162,7 +165,7 @@ class Queue(APIView):
             return Response(status=409)
         if state == "called":
             Clinic.objects.select_for_update().get(pk=entry.clinic_id)
-            if entry.appointment.status != "confirmed" or QueueEntry.objects.filter(
+            if booking.status != "confirmed" or QueueEntry.objects.filter(
                     clinic_id=entry.clinic_id, day=entry.day, status="called").exclude(pk=pk).exists():
                 return Response(status=409)
         entry.status = state

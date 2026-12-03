@@ -1,4 +1,4 @@
-import type {careApi,Row} from '@hader/mobile-shared/care';
+import type {careApi,Row} from '../../mobile-shared/src/api/care';
 // Local synthetic data only. No network, device files, tokens or clinical advice.
 export type ProApi=Pick<ReturnType<typeof careApi>,'bookings'|'decision'|'queue'|'checkin'|'queueStatus'|'slots'|'createSlot'|'visits'|'visit'|'visitDecision'|'requests'|'progress'|'uploadHome'|'chats'|'claim'|'messages'|'send'|'uploadImage'|'image'|'close'|'notices'|'markRead'|'tickets'|'ticket'>;
 export function createProDemo(portal:string,providerKind:'lab'|'nurse_male'|'nurse_female'='lab'):ProApi{

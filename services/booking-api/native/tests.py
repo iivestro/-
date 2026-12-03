@@ -300,3 +300,26 @@ class MobileCancellationTests(TestCase):
         self.assertEqual(self.client.post(url, {"latitude": 91, "longitude": 44}, "application/json").status_code, 400)
         self.client.force_login(near)
         self.assertEqual(self.client.post(url, {"latitude": 32, "longitude": 44}, "application/json").status_code, 403)
+
+    def test_catalog_specialty_search(self):
+        from .models import Clinic
+        patient = Account.objects.create_user("specialty-patient")
+        doctor = Account.objects.create_user("specialty-doctor", role="doctor", full_name="Synthetic clinician")
+        Clinic.objects.create(doctor=doctor, daily_limit=4, specialty_name="الباطنية")
+        self.client.force_login(patient)
+        response = self.client.get("/v2/catalog/doctors", {"q": "الباطنية"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([r["doctor_id"] for r in response.json()["results"]], [str(doctor.pk)])
+
+    def test_cancelled_queue_cannot_be_called(self):
+        from django.utils.timezone import localdate
+        from .models import Clinic, Appointment, QueueEntry
+        patient = Account.objects.create_user("queue-cancel-patient")
+        doctor = Account.objects.create_user("queue-cancel-doctor", role="doctor")
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=2)
+        booking = Appointment.objects.create(clinic=clinic, patient=patient, requested_date=localdate(), status="confirmed")
+        entry = QueueEntry.objects.create(clinic=clinic, appointment=booking, day=localdate(), number=1)
+        self.client.force_login(patient)
+        self.assertEqual(self.client.post("/v2/bookings/decision", {"kind":"doctor","appointment_id":str(booking.pk),"action":"cancel"}, "application/json").status_code, 200)
+        self.client.force_login(doctor)
+        self.assertEqual(self.client.patch(f"/v2/queue/{entry.pk}", {"status":"called"}, "application/json").status_code, 409)
