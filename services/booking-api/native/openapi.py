@@ -112,6 +112,11 @@ def document():
                 page = obj("next previous results", next={"type":"string","nullable":True},
                            previous={"type":"string","nullable":True}, results={"type":"array","items":row})
                 op["responses"]["2XX"]["content"] = {"application/json":{"schema":page}}
+            if key == "AdminMetrics.get":
+                count = {"type": "integer", "minimum": 0}
+                metrics = obj("patients booking_patients doctors bookings", patients=count,
+                              booking_patients=count, doctors=count, bookings=count)
+                op["responses"]["2XX"]["content"] = {"application/json": {"schema": metrics}}
             if key == "Catalog.get":
                 for key_name in ("q", "center", "cursor"):
                     op["parameters"].append({"name":key_name,"in":"query","schema": UUID if key_name == "center" else TEXT})

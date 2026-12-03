@@ -2,6 +2,7 @@ from .openapi import schema_view
 from .home_admin import ProviderAdmin, Renew
 from .home_files import HomeFiles
 from . import directory
+from .admin_metrics import AdminMetrics, dashboard
 from . import guest, representative_registration
 from .push import Devices
 from .chat_images import Images
@@ -24,6 +25,7 @@ urlpatterns = [
         "admin-representatives.html": "rep-admin", "emergency-chat.html": "emergency",
         "visit-services.html": "rep-slots",
     }.items()],
+    path("portal/admin/metrics", dashboard, name="portal-admin-metrics"),
     path("portal/admin/accounts", admin_accounts_portal.accounts, name="portal-accounts"),
     path("portal/admin/membership/<uuid:account_id>", admin_accounts_portal.membership, name="portal-membership"),
     path("admin-doctor-photos.html", portrait_portal.doctor_portraits, name="doctor-portrait-admin"),
@@ -81,6 +83,7 @@ urlpatterns = [
     path("v2/support", care.Tickets.as_view(http_method_names=["get", "post"])),
     path("v2/support/<int:pk>", care.Tickets.as_view(http_method_names=["patch"])),
 
+    path("v2/admin/metrics", AdminMetrics.as_view()),
     path("v2/admin/invitations", operations.Invite.as_view()),
     path("v2/activate", operations.Activate.as_view()),
     path("v2/admin/subscriptions/<uuid:pk>", operations.Subscriptions.as_view()),
