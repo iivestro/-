@@ -66,6 +66,29 @@ class TransferTests(TestCase):
         self.assertIsNone(authenticate(username=original["full_name"], password="old-password"))
         self.assertIsNone(authenticate(username=source["auth.users"][1]["email"], password="old-password"))
 
+    def test_files_from_different_source_buckets_cannot_overwrite_each_other(self):
+        from unittest.mock import patch
+        source = fixture()
+        patient = source["profiles"][0]["id"]
+        visit, document = str(uuid4()), str(uuid4())
+        source["home_service_requests"] = [{"id": visit, "patient_id": patient}]
+        source["patient_medical_records"] = [{"id": document, "patient_id": patient}]
+        source["home_document_objects"] = [{"id": document, "name": visit + "/result/test.pdf"}]
+        with patch("native.record_transfer.storage") as storage:
+            with self.assertRaisesRegex(ValueError, "Duplicate destination attachment key"):
+                import_snapshot(source)
+            storage.assert_not_called()
+        self.assertFalse(Account.objects.exists())
+
+    def test_ambiguous_visit_locations_abort_the_rehearsal(self):
+        source = fixture()
+        visit = str(uuid4())
+        source["home_service_locations"] = [{"request_id": visit, "address": address}
+                                             for address in ("one", "two")]
+        with self.assertRaisesRegex(ValueError, "Duplicate source identity"):
+            import_snapshot(source)
+        self.assertFalse(Account.objects.exists())
+
     def test_command_always_rolls_back(self):
         with NamedTemporaryFile(mode="w") as output:
             json.dump(fixture(), output)

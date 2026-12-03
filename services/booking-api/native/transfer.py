@@ -6,8 +6,8 @@ from .models import Account, Appointment, Clinic, History, Shift
 from .views import identifier
 
 
-def indexed(rows):
-    result = {row["id"]: row for row in rows}
+def indexed(rows, key="id"):
+    result = {row[key]: row for row in rows}
     if len(result) != len(rows):
         raise ValueError("Duplicate source identity")
     return result
@@ -25,6 +25,17 @@ def import_snapshot(source, files=None):
         raise ValueError("Unmapped or missing tables")
     if Account.objects.exists():
         raise ValueError("Target must be empty")
+    # Both legacy buckets map into one private bucket addressed by patient/document UUID.
+    # Check for collisions before the first S3 write; a database rollback cannot undo S3.
+    from uuid import UUID
+    owners = {UUID(row["id"]): UUID(row["patient_id"]) for row in source.get("home_service_requests", [])}
+    keys = {(UUID(row["patient_id"]), UUID(row["id"])) for row in source.get("patient_medical_records", [])}
+    for row in source.get("home_document_objects", []):
+        request_id = UUID(row["name"].split("/", 1)[0])
+        key = (owners[request_id], UUID(row["id"]))
+        if key in keys:
+            raise ValueError("Duplicate destination attachment key")
+        keys.add(key)
     users, profiles = indexed(source["auth.users"]), indexed(source["profiles"])
     if users.keys() != profiles.keys():
         raise ValueError("Source identities and profiles differ")
@@ -170,7 +181,7 @@ def import_snapshot(source, files=None):
         if not row["approved"]:
             Account.objects.filter(pk=account.pk).update(is_active=False)
         membership(account.pk, row)
-    locations = {row["request_id"]: row for row in source.get("home_service_locations", [])}
+    locations = indexed(source.get("home_service_locations", []), "request_id")
     for key, row in indexed(source.get("home_service_requests", [])).items():
         loc = locations.pop(key, {})
         arrival = row.get("scheduled_at")
