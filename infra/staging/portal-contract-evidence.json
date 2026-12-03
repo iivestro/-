@@ -182,5 +182,13 @@
       "/v2/bookings"
     ],
     "behaviour": "Administrator sets clinical subscription dates and an expired clinician is denied bookings; renewal to an active period is not established by this test."
+  },
+  {
+    "contracts": ["action/admin_get_profile_phones", "action/admin_update_profile_phone",
+                  "rpc/admin_get_profile_phones", "rpc/admin_update_profile_phone"],
+    "scope": "independent_browser",
+    "test": "web/portals/public-registration.test.mts",
+    "paths": ["/v2/admin/profiles/{id}/phone"],
+    "behaviour": "Administrator finds a patient by local phone, reads and changes the number, and the patient signs in with the new number and keeps the same medical history. Clinical provider and bulk lookup parity are not established."
   }
 ]

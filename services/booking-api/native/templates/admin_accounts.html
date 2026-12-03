@@ -29,7 +29,7 @@
     <button type="submit">إرسال الدعوة</button>
   </form>
   <form class="card" method="get">
-    <label for="q">ابحث باسم الحساب أو اسم المستخدم</label>
+    <label for="q">ابحث بالاسم أو اسم المستخدم أو المحافظة</label>
     <input id="q" name="q" value="{{ query }}" maxlength="150">
     <label for="role">نوع الحساب</label>
     <select id="role" name="role"><option value="">جميع الأدوار</option>{% for value,label in roles %}<option value="{{ value }}"{% if role == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
@@ -50,6 +50,9 @@
             <button name="approved" value="yes">إعادة تفعيل الحساب</button>
           {% endif %}
         </form>
+      {% endif %}
+      {% if account.role == "patient" %}
+        <a href="{% url 'portal-patient-phone' account.pk %}">عرض أو تعديل رقم الهاتف</a>
       {% endif %}
       {% if account.may_edit_membership %}
         {% if account.membership %}<p>ينتهي الاشتراك في {{ account.membership.ends|date:"Y-m-d" }}</p>{% endif %}
