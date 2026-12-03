@@ -1,11 +1,10 @@
 """Exercise the real ClamAV daemon and private upload path on disposable staging."""
-import socket
 from time import monotonic, sleep
 
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
-from native.medical_files import MAX_SIZE
+from native.medical_files import MAX_SIZE, scanner_ready
 from native.models import Account, Record
 from native.test_documents_fixture import sample_pdf
 from native.views import storage
@@ -23,13 +22,8 @@ EICAR = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
 def check_ready():
     deadline = monotonic() + 120
     while monotonic() < deadline:
-        try:
-            with socket.create_connection((settings.MEDICAL_CLAMAV_HOST, settings.MEDICAL_CLAMAV_PORT), timeout=2) as conn:
-                conn.sendall(b"zPING\x00")
-                if conn.recv(32).startswith(b"PONG"):
-                    return
-        except OSError:
-            pass
+        if scanner_ready():
+            return
         sleep(2)
     raise RuntimeError("The staging scanner never became ready")
 
@@ -45,6 +39,7 @@ def check_uploads():
             "file": SimpleUploadedFile("synthetic.pdf", payload, "application/pdf")})
 
     if os.getenv("EXPECT_CLAMAV_OFFLINE") == "1":
+        assert client.get("/ready").status_code == 503
         response = upload(sample_pdf())
         assert response.status_code == 503, response.status_code
         assert not Record.objects.filter(patient=account).exists()
@@ -52,6 +47,7 @@ def check_uploads():
         return
 
     check_ready()
+    assert client.get("/ready").status_code == 200
     response = upload(EICAR)
     assert response.status_code == 400, response.status_code
     assert response.json() == ["Medical file rejected by the scanner."]

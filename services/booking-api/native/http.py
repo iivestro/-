@@ -6,6 +6,8 @@ from django.views.decorators.http import require_GET
 from rest_framework.exceptions import ParseError
 from rest_framework.parsers import JSONParser
 
+from .medical_files import scanner_ready
+
 
 class ObjectParser(JSONParser):
     def parse(self, stream, media_type=None, parser_context=None):
@@ -28,6 +30,8 @@ def ready(request):
             cursor.execute("SELECT 1")
         cache.get("readiness-probe")
         storage().head_bucket(Bucket=settings.S3_BUCKET)
+        if not scanner_ready():
+            return JsonResponse({"status": "unavailable"}, status=503)
     except Exception:
         return JsonResponse({"status": "unavailable"}, status=503)
     return JsonResponse({"status": "ready"})
