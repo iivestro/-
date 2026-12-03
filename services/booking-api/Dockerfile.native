@@ -1,10 +1,11 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY requirements*.txt ./
+COPY services/booking-api/requirements*.txt ./
 RUN pip install --no-cache-dir -r requirements-native.txt && useradd --uid 10001 --create-home hader
-COPY manage.py .
-COPY booking ./booking
-COPY native ./native
+COPY services/booking-api/manage.py .
+COPY services/booking-api/booking ./booking
+COPY services/booking-api/native ./native
+COPY visit-services.html bell.js visual/hader-logo.webp assets/css/visit-services-1.css balsam-demo/balsam-theme.css visual/atelier.css visual/hader-unified.css visual/hader-patient.css assets/js/api/native-session.js assets/js/pages/visit-services-inline-01.js ./native/visit_assets/
 ENV DJANGO_SETTINGS_MODULE=native.settings PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENV HOME=/tmp
 USER hader

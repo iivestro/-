@@ -1,8 +1,8 @@
 name: hader-independent-stage
 x-api: &api
   build:
-    context: ../../services/booking-api
-    dockerfile: Dockerfile.native
+    context: ../..
+    dockerfile: services/booking-api/Dockerfile.native
   environment:
     HADER_STAGE_PORTALS: "1"
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}

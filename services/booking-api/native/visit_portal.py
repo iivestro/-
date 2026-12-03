@@ -1,0 +1,72 @@
+"""Serve the original visit-services layout with same-origin Django transport."""
+from html import escape
+from pathlib import Path
+import re
+
+from django.http import FileResponse, Http404, HttpResponse
+from django.views.decorators.http import require_safe
+
+
+PACKAGED = Path(__file__).with_name("visit_assets")
+CHECKOUT = (Path(__file__).resolve().parent / "../../..").resolve()
+SOURCE_ASSETS = {
+    "hader-logo.webp": ("visual/hader-logo.webp", "image/webp"),
+    "visit-services-1.css": ("assets/css/visit-services-1.css", "text/css; charset=utf-8"),
+    "balsam-theme.css": ("balsam-demo/balsam-theme.css", "text/css; charset=utf-8"),
+    "atelier.css": ("visual/atelier.css", "text/css; charset=utf-8"),
+    "hader-unified.css": ("visual/hader-unified.css", "text/css; charset=utf-8"),
+    "hader-patient.css": ("visual/hader-patient.css", "text/css; charset=utf-8"),
+    "bell.js": ("bell.js", "text/javascript; charset=utf-8"),
+    "native-session.js": ("assets/js/api/native-session.js", "text/javascript; charset=utf-8"),
+    "visit-services-inline-01.js": ("assets/js/pages/visit-services-inline-01.js", "text/javascript; charset=utf-8"),
+}
+SCRIPT = re.compile(r'<script\b[^>]*\bsrc="([^"]+)"[^>]*>\s*</script>', re.IGNORECASE)
+ASSET = re.compile(r'\b(href|src)="([^"]+)"', re.IGNORECASE)
+
+
+def static_file(name, root_path):
+    return PACKAGED / name if PACKAGED.is_dir() else CHECKOUT / root_path
+
+
+@require_safe
+def visit_services(request):
+    html = static_file("visit-services.html", "visit-services.html").read_text(encoding="utf8")
+    # Keep the original HTML and CSS, removing the legacy SDK, configuration and global portal scripts.
+    local_scripts = {SOURCE_ASSETS[name][0] for name in ("native-session.js", "visit-services-inline-01.js", "bell.js")}
+    html = SCRIPT.sub(lambda match: match[0] if match[1].removeprefix("./") in local_scripts else "", html)
+    paths = {info[0]: name for name, info in SOURCE_ASSETS.items()}
+
+    def asset_url(match):
+        value = match[2]
+        key = value.split("?", 1)[0].removeprefix("./")
+        if key in paths:
+            return f'{match[1]}="/visit-assets/{escape(paths[key], quote=True)}"'
+        return match[0]
+
+    html = ASSET.sub(asset_url, html).replace("<html ", '<html data-hader-engine="django" ', 1)
+    html = html.replace('id="back" href="index.html"', 'id="back" href="/"')
+    response = HttpResponse(html, content_type="text/html; charset=utf-8")
+    response["Cache-Control"] = "no-store"
+    response["Content-Security-Policy"] = (
+        "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; "
+        "style-src-attr 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; "
+        "frame-ancestors 'none'; form-action 'none'"
+    )
+    response["Referrer-Policy"] = "same-origin"
+    response["X-Frame-Options"] = "DENY"
+    return response
+
+
+@require_safe
+def visit_asset(request, name):
+    if name not in SOURCE_ASSETS:
+        raise Http404
+    source, mime = SOURCE_ASSETS[name]
+    try:
+        file = static_file(name, source).open("rb")
+    except FileNotFoundError as error:
+        raise Http404 from error
+    response = FileResponse(file, content_type=mime)
+    response["Cache-Control"] = "public, max-age=300"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
