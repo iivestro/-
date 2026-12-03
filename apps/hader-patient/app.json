@@ -1,17 +1,20 @@
 {
   "expo": {
     "name": "حاضر | HADER",
-    "slug": "hader-mobile",
-    "scheme": "hader",
+    "slug": "hader-patient",
+    "scheme": "hader-patient",
     "version": "0.1.0",
     "orientation": "portrait",
     "plugins": [
       "expo-router"
     ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hader.patient"
     },
-    "android": {},
+    "android": {
+      "package": "com.hader.patient"
+    },
     "userInterfaceStyle": "light"
   }
 }

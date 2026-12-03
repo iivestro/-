@@ -1,2 +1,0 @@
-# HADER native rebuild
-Phase 1: native home screen matching the original index.html and hader-unified.css. Portal routes are explicit unfinished placeholders; no production access. Expo SDK 54 baseline, validate with `npm install`, `npx expo install --check`, `npm run typecheck`, `npx expo start`. Visual comparison on real devices pending. No WebView. Do not merge until build and device checks pass.
