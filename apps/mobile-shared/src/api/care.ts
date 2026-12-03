@@ -59,6 +59,8 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  queue:()=>list('/v2/queue'),
  checkin:(id:string)=>call('/v2/queue/checkin/'+uuid(id),'POST'),
  queueStatus:(id:number,status:'called'|'completed'|'cancelled')=>call('/v2/queue/'+num(id),'PATCH',{status}),
+ registerDevice:(expo:string)=>call('/v2/notifications/devices','PUT',{expo}),
+ unregisterDevice:(expo:string)=>call('/v2/notifications/devices','DELETE',{expo}),
  notices:()=>list('/v2/notifications'),
  markRead:(id:number)=>call('/v2/notifications/'+num(id)+'/read','PUT'),
  };

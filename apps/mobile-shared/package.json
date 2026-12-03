@@ -8,6 +8,7 @@
     "./patient": "./src/api/patient.ts",
     "./care": "./src/api/care.ts",
     "./ui": "./src/ui.tsx",
-    "./files": "./src/files.ts"
+    "./files": "./src/files.ts",
+    "./notifications": "./src/notifications.tsx"
   }
 }

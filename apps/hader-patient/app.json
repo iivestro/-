@@ -6,7 +6,15 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#008c9f",
+          "defaultChannel": "hader"
+        }
+      ],
+      "expo-secure-store"
     ],
     "ios": {
       "supportsTablet": true,
