@@ -1,3 +1,5 @@
+import base64
+import binascii
 import re
 from datetime import timedelta
 
@@ -12,6 +14,16 @@ from .models import AdminAuthenticator
 
 
 SESSION_KEY = "hader_admin_mfa"
+
+
+def parse_authenticator_key(secret):
+    encoded = secret.strip().upper().replace(" ", "")
+    try:
+        if len(encoded) != 32:
+            raise ValueError
+        return base64.b32decode(encoded)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("Enter a 32-character Base32 secret.") from exc
 
 
 def admin_cipher():

@@ -1,5 +1,3 @@
-import base64
-import binascii
 from getpass import getpass
 from uuid import uuid4
 
@@ -7,7 +5,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from native.admin_mfa import admin_cipher
+from native.admin_mfa import admin_cipher, parse_authenticator_key
 from native.models import Account, AdminAuthenticator
 
 
@@ -24,13 +22,10 @@ class Command(BaseCommand):
             account = Account.objects.get(username=options["username"], role="admin", is_active=True)
         except Account.DoesNotExist as exc:
             raise CommandError("Active administrator unavailable.") from exc
-        secret = getpass("Authenticator Base32 secret: ").strip().upper().replace(" ", "")
         try:
-            if len(secret) != 32:
-                raise ValueError
-            key = base64.b32decode(secret)
-        except (binascii.Error, ValueError) as exc:
-            raise CommandError("Enter a 32-character Base32 secret.") from exc
+            key = parse_authenticator_key(getpass("Authenticator Base32 secret: "))
+        except ValueError as exc:
+            raise CommandError(str(exc)) from exc
         with transaction.atomic():
             AdminAuthenticator.objects.update_or_create(account=account, defaults={
                 "encrypted_key":admin_cipher().encrypt(key), "revision":uuid4(), "last_step":-1,

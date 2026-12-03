@@ -9,9 +9,11 @@
    خاصة عبر HTTPS وأسرار SMTP. انسخ `.env.example` إلى `.env` واحمِه
    بصلاحية `0600`. اضبط كلمة مختلفة لكل من دور تهيئة PostgreSQL ودور Django.
 2. نفّذ `docker compose config --quiet` من هذا المجلد. جهّز الحسابات
-   والمصادقات باستخدام إجراءات الترحيل والإعداد في بيئة غير عامة. يتطلب
-   تشغيل الإدارة تسجيل مصادق لكل مدير باستخدام
-   `python manage.py enroll_admin_mfa USERNAME` من خدمة Django.
+   وأسرارها في بيئة غير عامة. شغّل `docker compose up -d db cache` ثم
+   `docker compose run --rm migrate` لتأسيس القاعدة من الصفر. أنشئ المدير
+   الأول من طرفية موثوقة باستخدام `docker compose run --rm --no-deps api
+   python manage.py bootstrap_admin EMAIL --name "مدير حاضر"` وأكمل
+   إدخال كلمة المرور والمصادق عند الطلب.
 3. شغّل الخدمات بعد التحقق من الشهادات والمصادقات. راقب
    `/health` و`/ready` عبر HTTPS وسجلات `api` و`worker` و`scanner`.
    تحقّق من تحديث تواقيع ClamAV وقبول ملف طبي اصطناعي قبل السماح بالرفع.
