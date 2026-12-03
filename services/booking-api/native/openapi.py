@@ -125,6 +125,13 @@ def document():
                 trends = obj("timezone days", timezone=choice("Asia/Baghdad"),
                              days={"type": "array", "minItems": 30, "maxItems": 30, "items": day})
                 op["responses"]["2XX"]["content"] = {"application/json": {"schema": trends}}
+            if key == "ManagedClinics.get":
+                clinic = obj("doctor_id doctor__full_name", doctor_id=UUID, doctor__full_name=TEXT)
+                cursor = {"type": "string", "nullable": True}
+                page = obj("next previous results", next=cursor, previous=cursor,
+                           results={"type": "array", "items": clinic})
+                op["parameters"].append({"in": "query", "name": "cursor", "schema": TEXT})
+                op["responses"]["2XX"]["content"] = {"application/json": {"schema": page}}
             if key == "Catalog.get":
                 for key_name in ("q", "center", "cursor"):
                     op["parameters"].append({"name":key_name,"in":"query","schema": UUID if key_name == "center" else TEXT})

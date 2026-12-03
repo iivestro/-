@@ -93,6 +93,18 @@ try {
         const pdf = await clinical.clinicalFile(patientId, String(file.id), String(file.mime_type));
         assert.equal(pdf.base64, expectedPdf);
         await assert.rejects(clinical.recordFile(String(file.id), String(file.mime_type)));
+        const managed = await clinical.managedClinics();
+        assert.equal(managed.items.length, 1);
+        const clinic = managed.items[0];
+        assert.ok(clinic);
+        const previous = await clinical.clinicSchedule(clinic.id);
+        const newLimit = previous.daily_limit === 3 ? 4 : 3;
+        await clinical.saveClinicSchedule(clinic.id, {...previous,daily_limit:newLimit});
+        const reloaded = await clinical.clinicSchedule(clinic.id);
+        assert.equal(reloaded.daily_limit, newLimit);
+        assert.deepEqual(reloaded.shifts, previous.shifts);
+        await clinical.saveClinicSchedule(clinic.id, previous);
+        console.log("PASS HADER Pro schedules: list owned clinics, save booking capacity, reload unchanged periods");
       }
       await api.signOut();
     } finally {

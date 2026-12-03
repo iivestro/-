@@ -5,6 +5,14 @@ export function record(v:unknown):Row{if(!v||typeof v!=='object'||Array.isArray(
 export function txt(v:unknown):string{return typeof v==='string'?v:typeof v==='number'?String(v):''}
 export function num(v:unknown):number{if(typeof v!=='number'||!Number.isSafeInteger(v)||v<1)throw new Error('Invalid id');return v}
 export function uuid(v:unknown):string{const s=txt(v);if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s))throw new Error('Invalid id');return s}
+export type ClinicShift = {
+  weekday: number;
+  starts: string;
+  ends: string;
+  daily_limit: number | null;
+  is_available: boolean;
+};
+export type ClinicSchedule = {daily_limit: number; shifts: ClinicShift[]};
 type Method='GET'|'POST'|'PUT'|'PATCH'|'DELETE';
 export function careApi(origin:string,accountId:string,roles:readonly string[]){
  const request=createTransport(origin);uuid(accountId);
@@ -28,8 +36,31 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  }
  const document=(path:string,mime:string)=>readPrivateDocument(new URL(path,base),mime,check);
  const chart=(patient:string)=>'/v2/clinical/patients/'+uuid(patient)+'/records';
+ const managedPath='/v2/clinics/managed';
+ const clinicPath=(id:string)=>'/v2/clinics/'+uuid(id)+'/schedule';
  const chat=(id:number)=>'/v2/emergency/chats/'+num(id)+'/messages';
  return {
+ managedClinics:async(cursor?:string)=>{
+  const page=record(await call(managedPath+(cursor?'?cursor='+encodeURIComponent(cursor):'')));
+  if(!Array.isArray(page.results))throw new Error('Invalid clinic list');
+  const next=typeof page.next==='string'?new URL(page.next,base):null;
+  if(next&&(next.origin!==base.origin||next.pathname!==managedPath))throw new Error('Invalid clinic page');
+  return {items:page.results.map(item=>{const clinic=record(item);return {id:uuid(clinic.doctor_id),name:txt(clinic.doctor__full_name)}}),
+    nextCursor:next?.searchParams.get('cursor')??null};
+ },
+ clinicSchedule:async(id:string):Promise<ClinicSchedule>=>{
+  const schedule=record(await call(clinicPath(id)));
+  const limit=num(schedule.daily_limit);
+  if(limit>1000||!Array.isArray(schedule.shifts)||schedule.shifts.length>70)throw new Error('Invalid schedule');
+  return {daily_limit:limit,shifts:schedule.shifts.map(item=>{
+   const shift=record(item);
+   const {weekday,starts,ends,is_available,daily_limit}=shift;
+   if(typeof weekday!=='number'||!Number.isInteger(weekday)||weekday<0||weekday>6||
+    typeof starts!=='string'||typeof ends!=='string'||typeof is_available!=='boolean')throw new Error('Invalid shift');
+   return {weekday,starts,ends,is_available,daily_limit:daily_limit===null?null:num(daily_limit)};
+  })};
+ },
+ saveClinicSchedule:(id:string,schedule:ClinicSchedule)=>call(clinicPath(id),'PUT',schedule),
  assertSession:async()=>{await check()},
  recordFile:(id:string,mime:string)=>document('/v2/medical/records/'+uuid(id),mime),
  clinicalFiles:(patient:string)=>list(chart(patient)),

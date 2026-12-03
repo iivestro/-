@@ -8,7 +8,7 @@ from . import guest, representative_registration
 from .push import Devices
 from .chat_images import Images
 from .account_access import AccountAccess
-from .appointments import Bookings, Decide, Schedules
+from .appointments import Bookings, Decide, ManagedClinics, Schedules
 from django.urls import path
 from .http import health, ready
 from . import admin_accounts_portal, care, clinical_portal, operations, portal_pages, portal_registration, portrait_portal
@@ -65,6 +65,7 @@ urlpatterns = [
     path("v2/notifications/devices", Devices.as_view()),
     path("v2/emergency/chats/<int:pk>/images", Images.as_view(http_method_names=["post"])),
     path("v2/emergency/chats/<int:pk>/images/<int:message>", Images.as_view(http_method_names=["get"])),
+    path("v2/clinics/managed", ManagedClinics.as_view()),
     path("v2/clinics/<uuid:pk>/schedule", Schedules.as_view()),
     path("v2/bookings", Bookings.as_view()),
     path("v2/bookings/decision", Decide.as_view()),

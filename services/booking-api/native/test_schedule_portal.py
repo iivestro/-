@@ -73,3 +73,19 @@ class SchedulePortalTests(TestCase):
         self.clinic.refresh_from_db()
         self.assertEqual(self.clinic.daily_limit, 3)
         self.assertEqual(self.clinic.shift_set.get().ends, time(15))
+
+    def test_managed_clinic_listing_excludes_unowned_and_inactive_clinics(self):
+        url = "/v2/clinics/managed"
+        self.assertEqual(self.browser.get(url).status_code, 403)
+        for account, clinic in ((self.doctor, self.clinic), (self.center, self.center_clinic),
+                                (self.center_doctor, self.center_clinic)):
+            self.browser.force_login(account)
+            response = self.browser.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual([row["doctor_id"] for row in response.json()["results"]], [str(clinic.pk)])
+        self.center_doctor.is_active = False
+        self.center_doctor.save(update_fields=["is_active"])
+        self.browser.force_login(self.center)
+        self.assertEqual(self.browser.get(url).json()["results"], [])
+        self.browser.force_login(self.patient)
+        self.assertEqual(self.browser.get(url).status_code, 403)

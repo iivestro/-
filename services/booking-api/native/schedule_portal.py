@@ -7,8 +7,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
-from .appointments import Schedules
-from .models import Clinic
+from .appointments import Schedules, owned_clinics
 from .permissions import CurrentMembership
 from .portal_features import CLINICIANS
 from .portal_pages import api_call, screen
@@ -44,8 +43,7 @@ def schedule(request, clinic_id=None):
             not CurrentMembership().has_permission(request, None)):
         return HttpResponseForbidden()
 
-    owner = {"center": account} if account.role == "medical_center" else {"doctor": account}
-    clinics = Clinic.objects.filter(doctor__is_active=True, **owner).select_related("doctor").order_by("doctor__full_name")
+    clinics = owned_clinics(account).select_related("doctor").order_by("doctor__full_name")
     if clinic_id is None:
         if request.method != "GET":
             return HttpResponseForbidden()
