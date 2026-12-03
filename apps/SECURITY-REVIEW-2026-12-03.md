@@ -1,0 +1,14 @@
+# HADER security review — 2026-12-03
+Scope: independent Django and both Expo apps on 01c7f5ff59b8f087e6306fc27601d5d68a6b42d9. No active probes against production, no real patient records, no PentAGI execution. All eight baseline CI checks passed, including 37/37 mocked contract and local-preview tests; npm high-severity gate passed, not evidence of zero advisories.
+## Verified in source and existing tests
+- TLS stage proxy; Secure cookies, SameSite Strict, CSRF on authenticated writes and login, Redis throttling, parameterized ORM, role checks and owner filters. Django DEBUG=False.
+- Home result files gated until published; emergency images content decoded with size/pixel limits and ownership; push message payload avoids health details. S3 objects returned as attachments.
+- Cancellation scopes to own pending/confirmed appointments, clears queue and notifies; nearby filter restricts bookable active independent doctors.
+## Changes in this review
+- API-level no-store and nosniff for private responses including rejected requests and guest compatibility, independent of proxy. Six added role/access/CSRF/cache tests (not yet executed when committed).
+- Existing Git-history secret scan now runs on relevant PRs; new Python pip-audit advisory gate; mobile audit severity counts in logs. Results pending, scan output must not print secret values.
+## Release gates, not verified as resolved
+HIGH: Django admin MFA not demonstrated; clinical history policy permits pending and historic completed appointments (requires clinical access and retention policy approval); uploads validate medical records mostly by size and lab documents by claimed MIME, no malware scanning/isolated quarantine. Need content verification, quotas and scanning prior to real data. Do not upload medical files to external scanning services.
+HIGH: user-session and device permission behavior on real phones not verified, including redirects, CSRF, navigation away and foreground privacy. Release-mode backend remains disabled. Patient phone registration intentionally does not verify phone ownership; account recovery/identity policy must be reviewed before launch. Legacy full-name login exists, potential CPU cost when duplicate names require password checks; benchmark with authorized synthetic data and preserve existing web compatibility.
+MEDIUM: staging Redis/storage internal-only, no production host hardening, rate/load test 10k concurrent users, backup encryption, admin audit trails, actual APNs/FCM delivery and production monitoring verified yet. No current full dynamic web security assessment of the live original Supabase environment. Secret regex scan can miss secrets; advisory databases and tests cannot prove absence of vulnerabilities.
+PentAGI: run only against a dedicated disposable staging copy, with synthetic accounts, permission scope, conservative rate limits and no production credentials. No direct connector is configured.

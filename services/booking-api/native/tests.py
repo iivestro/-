@@ -225,3 +225,101 @@ class ContendedBookingTests(TransactionTestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             self.assertEqual(sorted(pool.map(request_booking, patients)), [201, 409])
         self.assertEqual(Appointment.objects.count(), 1)
+
+class MobileCancellationTests(TestCase):
+    def test_patient_cancellation_clears_queue_and_notifies_only_once(self):
+        from django.utils import timezone
+        from .models import Clinic, Appointment, QueueEntry, Notice
+        patient = Account.objects.create_user("cancel-owner")
+        other = Account.objects.create_user("cancel-other")
+        doctor = Account.objects.create_user("cancel-doctor", role="doctor")
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=1)
+        day = timezone.localdate()
+        booking = Appointment.objects.create(clinic=clinic, patient=patient, requested_date=day, status="confirmed", appointment_at=timezone.now())
+        entry = QueueEntry.objects.create(clinic=clinic, appointment=booking, day=day, number=1)
+        data = {"kind":"doctor", "appointment_id":str(booking.pk), "action":"cancel"}
+        self.client.force_login(other)
+        self.assertEqual(self.client.post("/v2/bookings/decision", data, "application/json").status_code, 404)
+        self.client.force_login(patient)
+        response = self.client.post("/v2/bookings/decision", data, "application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["kind"], "doctor")
+        self.assertEqual(response.json()["status"], "cancelled")
+        entry.refresh_from_db()
+        self.assertEqual(entry.status, "cancelled")
+        self.assertEqual(Notice.objects.filter(recipient=doctor).count(), 1)
+        self.assertEqual(self.client.post("/v2/bookings/decision", data, "application/json").status_code, 409)
+        self.assertEqual(Notice.objects.filter(recipient=doctor).count(), 1)
+
+    def test_center_cancellation_releases_capacity(self):
+        from django.utils.timezone import localdate
+        from .models import Clinic, Appointment, Shift, Notice
+        patient = Account.objects.create_user("center-cancel-patient")
+        doctor = Account.objects.create_user("center-cancel-doctor", role="center_doctor")
+        center = Account.objects.create_user("center-cancel-center", role="medical_center")
+        clinic = Clinic.objects.create(doctor=doctor, center=center, daily_limit=1)
+        day = localdate()
+        Shift.objects.create(clinic=clinic, weekday=day.isoweekday() % 7, starts="00:00", ends="23:59")
+        booking = Appointment.objects.create(clinic=clinic, patient=patient, requested_date=day)
+        self.client.force_login(patient)
+        data = {"kind": "doctor", "appointment_id": str(booking.pk), "action": "cancel"}
+        self.assertEqual(self.client.post("/v2/bookings/decision", data, "application/json").status_code, 404)
+        data["kind"] = "center"
+        response = self.client.post("/v2/bookings/decision", data, "application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["kind"], "center")
+        self.assertEqual(response.json()["status"], "cancelled")
+        self.assertEqual(Notice.objects.filter(recipient=center).count(), 1)
+        self.assertEqual(Notice.objects.filter(recipient=doctor).count(), 1)
+        response = self.client.post("/v2/bookings", {"kind": "center", "doctor_id": str(doctor.pk),
+            "center_id": str(center.pk), "requested_date": day.isoformat()}, "application/json")
+        self.assertEqual(response.status_code, 201)
+        self.assertNotEqual(response.json()["id"], str(booking.pk))
+
+    def test_nearby_filters_non_bookable_doctors_and_sorts_distance(self):
+        from .models import Clinic, ProviderLocation
+        patient = Account.objects.create_user("nearby-patient")
+        near = Account.objects.create_user("nearby-near", role="doctor")
+        far = Account.objects.create_user("nearby-far", role="doctor")
+        inactive = Account.objects.create_user("nearby-inactive", role="doctor", is_active=False)
+        missing_clinic = Account.objects.create_user("nearby-no-clinic", role="doctor")
+        center = Account.objects.create_user("nearby-center", role="medical_center")
+        for doctor in (near, far, inactive):
+            Clinic.objects.create(doctor=doctor, daily_limit=3)
+        for account, lat in ((near, 32.01), (far, 32.03), (inactive, 32.001),
+                             (missing_clinic, 32.002), (center, 32.003)):
+            ProviderLocation.objects.create(account=account, latitude=lat, longitude=44)
+        self.client.force_login(patient)
+        url = "/v2/providers/nearby?kind=doctors"
+        response = self.client.post(url, {"latitude": 32, "longitude": 44}, "application/json")
+        self.assertEqual(response.status_code, 200)
+        items = response.json()
+        self.assertEqual([row["account_id"] for row in items], [str(near.pk), str(far.pk)])
+        self.assertGreater(items[0]["distance_km"], 0)
+        self.assertLess(items[0]["distance_km"], items[1]["distance_km"])
+        self.assertEqual(self.client.post(url, {"latitude": 91, "longitude": 44}, "application/json").status_code, 400)
+        self.client.force_login(near)
+        self.assertEqual(self.client.post(url, {"latitude": 32, "longitude": 44}, "application/json").status_code, 403)
+
+    def test_catalog_specialty_search(self):
+        from .models import Clinic
+        patient = Account.objects.create_user("specialty-patient")
+        doctor = Account.objects.create_user("specialty-doctor", role="doctor", full_name="Synthetic clinician")
+        Clinic.objects.create(doctor=doctor, daily_limit=4, specialty_name="الباطنية")
+        self.client.force_login(patient)
+        response = self.client.get("/v2/catalog/doctors", {"q": "الباطنية"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([r["doctor_id"] for r in response.json()["results"]], [str(doctor.pk)])
+
+    def test_cancelled_queue_cannot_be_called(self):
+        from django.utils.timezone import localdate
+        from .models import Clinic, Appointment, QueueEntry
+        patient = Account.objects.create_user("queue-cancel-patient")
+        doctor = Account.objects.create_user("queue-cancel-doctor", role="doctor")
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=2)
+        booking = Appointment.objects.create(clinic=clinic, patient=patient, requested_date=localdate(), status="confirmed")
+        entry = QueueEntry.objects.create(clinic=clinic, appointment=booking, day=localdate(), number=1)
+        self.client.force_login(patient)
+        self.assertEqual(self.client.post("/v2/bookings/decision", {"kind":"doctor","appointment_id":str(booking.pk),"action":"cancel"}, "application/json").status_code, 200)
+        self.client.force_login(doctor)
+        self.assertEqual(self.client.patch(f"/v2/queue/{entry.pk}", {"status":"called"}, "application/json").status_code, 409)

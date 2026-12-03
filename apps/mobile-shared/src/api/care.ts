@@ -19,7 +19,7 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
    const response=await fetch(url.toString(),{credentials:'include',redirect:'error',cache:'no-store',signal:controller.signal,headers:{Accept:'image/jpeg,image/png,image/webp'}});
    const mime=(response.headers.get('content-type')??'').split(';')[0]??'';
    const length=Number(response.headers.get('content-length'));
-   if(!response.ok||(response.url&&new URL(response.url).origin!==base.origin)||!['image/jpeg','image/png','image/webp'].includes(mime)||length>5*1024*1024)throw new Error('Invalid image');
+   if(!response.ok||response.redirected||(response.url&&response.url!==url.toString())||!['image/jpeg','image/png','image/webp'].includes(mime)||length>5*1024*1024)throw new Error('Invalid image');
    const blob=await response.blob();if(!blob.size||blob.size>5*1024*1024)throw new Error('Invalid size');
    const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Unable to read image'));reader.onload=()=>typeof reader.result==='string'&&reader.result.startsWith('data:'+mime+';base64,')?resolve(reader.result):reject(new Error('Invalid image format'));reader.readAsDataURL(blob)});
    await check();return data;

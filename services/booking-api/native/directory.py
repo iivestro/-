@@ -42,6 +42,10 @@ class Nearby(APIView):
         lat, lon = point["latitude"], point["longitude"]
         rows = ProviderLocation.objects.filter(available("account__"), latitude__range=(lat-2, lat+2),
                                                longitude__range=(lon-3, lon+3))
+        if request.query_params.get("kind") == "doctors":
+            from .models import Clinic
+            clinics = Clinic.objects.filter(available("doctor__"), doctor__role="doctor", center__isnull=True)
+            rows = rows.filter(account__role="doctor", account_id__in=clinics.values("doctor_id"))
         angle = (Sin(Radians(Value(lat)))*Sin(Radians(F("latitude"))) +
                  Cos(Radians(Value(lat)))*Cos(Radians(F("latitude")))*Cos(Radians(F("longitude")-lon)))
         rows = rows.annotate(distance_km=6371.0*ACos(Least(1.0, Greatest(-1.0, angle))))
@@ -109,7 +113,9 @@ class Catalog(APIView):
             fields = ("account_id","name","city","address","maps_url","image_url")
             pages.ordering = "account_id"
         elif kind == "doctors":
-            rows = Clinic.objects.filter(available("doctor__"), doctor__full_name__icontains=query)
+            rows = Clinic.objects.filter(available("doctor__")).filter(
+                Q(doctor__full_name__icontains=query) | Q(specialty__name_ar__icontains=query) |
+                Q(specialty_name__icontains=query))
             rows = rows.filter(Q(center__isnull=True) | available("center__"))
             if center := request.query_params.get("center"):
                 rows = rows.filter(center_id=serializers.UUIDField().run_validation(center))

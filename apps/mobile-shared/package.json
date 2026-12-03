@@ -10,6 +10,7 @@
     "./ui": "./src/ui.tsx",
     "./files": "./src/files.ts",
     "./notifications": "./src/notifications.tsx",
-    "./session-guard": "./src/session-guard.ts"
+    "./session-guard": "./src/session-guard.ts",
+    "./design": "./src/design.tsx"
   }
 }

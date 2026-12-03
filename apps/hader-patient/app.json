@@ -14,7 +14,13 @@
           "defaultChannel": "hader"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "يستخدم حاضر موقعك عند طلب البحث عن أقرب طبيب فقط."
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true,

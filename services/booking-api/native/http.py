@@ -31,3 +31,16 @@ def ready(request):
     except Exception:
         return JsonResponse({"status": "unavailable"}, status=503)
     return JsonResponse({"status": "ready"})
+
+class PrivateAPIResponses:
+    """Protect clinical, authentication and guest responses even outside the staging proxy."""
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.path.startswith(("/v2/", "/functions/v1/emergency-chat")):
+            response["Cache-Control"] = "private, no-store"
+            response["Pragma"] = "no-cache"
+            response["X-Content-Type-Options"] = "nosniff"
+        return response

@@ -8,16 +8,22 @@ from rest_framework.views import APIView
 from booking.contracts import BAGHDAD, BookingDecision, BookingRequest
 from datetime import datetime, timedelta
 from .push import enqueue
-from .models import Appointment, Clinic, Notice
+from .models import Appointment, Clinic, Notice, QueueEntry
 from .views import PatientOnly
+from .directory import available
 
 
 class BookingData(serializers.ModelSerializer):
     patient_name = serializers.CharField(source="patient.full_name", read_only=True)
+    provider_name = serializers.CharField(source="clinic.doctor.full_name", read_only=True)
+    kind = serializers.SerializerMethodField()
+
+    def get_kind(self, obj):
+        return "center" if obj.clinic.center_id else "doctor"
     class Meta:
         model = Appointment
         fields = ["id", "clinic_id", "patient_id", "requested_date", "appointment_at", "status",
-                  "notes", "rejection_reason", "patient_name"]
+                  "notes", "rejection_reason", "patient_name", "provider_name", "kind"]
 
 
 class BookingPages(CursorPagination):
@@ -49,7 +55,7 @@ class Bookings(APIView):
         else:
             raise PermissionDenied()
         pages = BookingPages()
-        rows = pages.paginate_queryset(Appointment.objects.filter(scope).select_related("patient"), request)
+        rows = pages.paginate_queryset(Appointment.objects.filter(scope).select_related("patient", "clinic__doctor"), request)
         return pages.get_paginated_response(BookingData(rows, many=True).data)
 
     @transaction.atomic
@@ -57,11 +63,11 @@ class Bookings(APIView):
         if not PatientOnly().has_permission(request, self):
             raise PermissionDenied()
         item = parse(BookingRequest, request.data)
-        clinic = Clinic.objects.select_for_update(of=("self",)).filter(pk=item.doctor_id,
+        clinic = Clinic.objects.select_for_update(of=("self",)).filter(available("doctor__"), pk=item.doctor_id,
             center_id=item.center_id, doctor__is_active=True,
             doctor__role="doctor" if item.kind == "doctor" else "center_doctor")
         if item.kind == "center":
-            clinic = clinic.filter(center__is_active=True, center__role="medical_center")
+            clinic = clinic.filter(available("center__"), center__role="medical_center")
         clinic = clinic.first()
         if not clinic:
             raise NotFound()
@@ -113,7 +119,7 @@ class Decide(APIView):
                     is_available=True, weekday=local.isoweekday() % 7, starts__lte=local.time(), ends__gt=local.time()).exists():
                 return Response({"detail": "Time outside clinic hours."}, status.HTTP_409_CONFLICT)
             others = Appointment.objects.filter(clinic=clinic, requested_date=local.date()).exclude(pk=row.pk)
-            if others.filter(status__in=["confirmed", "completed"]).count() >= daily_capacity(clinic, local.date()) or (
+            if others.filter(status__in=["pending", "confirmed", "completed"]).count() >= daily_capacity(clinic, local.date()) or (
                     others.filter(patient=row.patient, status__in=["pending", "confirmed"]).exists()):
                 return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
             row.requested_date = local.date()
@@ -121,6 +127,11 @@ class Decide(APIView):
         row.status = target
         row.rejection_reason = item.rejection_reason
         row.save(update_fields=["status", "appointment_at", "requested_date", "rejection_reason"])
+        if item.action == "cancel":
+            QueueEntry.objects.filter(appointment=row, status__in=["waiting", "called"]).update(status="cancelled")
+            for uid in {row.clinic.doctor_id, row.clinic.center_id} - {None}:
+                enqueue(Notice.objects.create(recipient_id=uid, body="ألغى المراجع موعد الحجز"))
+            enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم إلغاء موعدك"))
         if item.action in ("confirm", "reschedule"):
             enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم تأكيد موعدك"))
         return Response(BookingData(row).data)

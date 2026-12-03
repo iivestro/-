@@ -1,6 +1,13 @@
 name: HADER secret exposure and frontend security audit
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'services/booking-api/**'
+      - 'infra/staging/**'
+      - 'web/**'
+      - '.github/workflows/hader-security-audit.yml'
   push:
     branches: [main]
     paths: ['.github/workflows/hader-security-audit.yml']
@@ -81,3 +88,26 @@ jobs:
               print('FINDING',json.dumps({'blob':oid,'path':path,'current':live,'types':hits},ensure_ascii=True))
           if findings: raise SystemExit(1)
           PY
+
+  python-dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Audit resolved native and legacy dependencies
+        run: |
+          python -m venv .audit-env
+          .audit-env/bin/python -m pip install pip-audit
+          .audit-env/bin/pip-audit --strict -r services/booking-api/requirements-native.txt --format json --output python-audit.json
+      - name: Publish advisory report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-dependency-audit
+          path: python-audit.json
+          if-no-files-found: warn
