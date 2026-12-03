@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from .models import Account, Appointment, Clinic, History, Shift
 from .views import identifier
+from .portrait_transfer import PortraitExport
 
 
 def indexed(rows, key="id"):
@@ -14,17 +15,19 @@ def indexed(rows, key="id"):
 
 
 @transaction.atomic
-def import_snapshot(source, files=None):
+def import_snapshot(source, files=None, *, require_local_doctor_photos=False):
     expected = {"auth.users", "profiles", "medical_centers", "doctors", "center_doctors", "appointments",
                 "center_appointments", "doctor_schedules", "center_doctor_schedules", "patient_medical_history"}
     optional = {"patient_medical_records", "notifications", "portal_offers", "rep_accounts", "rep_visit_slots",
                 "rep_appointments", "home_service_providers", "home_service_requests", "home_service_locations", "specialties", "clinics", "medical_center_doctors",
                 "emergency_chats", "emergency_chat_messages", "emergency_doctor_accounts", "user_consents",
-                "service_subscription_prices", "rep_subscription_payments", "home_document_objects"}
+                "service_subscription_prices", "rep_subscription_payments", "home_document_objects", "doctor_photo_objects"}
     if not expected <= set(source) or set(source) - expected - optional:
         raise ValueError("Unmapped or missing tables")
     if Account.objects.exists():
         raise ValueError("Target must be empty")
+    portraits = PortraitExport(source.get("doctor_photo_objects", []), files,
+                               required=require_local_doctor_photos)
     # Both legacy buckets map into one private bucket addressed by patient/document UUID.
     # Check for collisions before the first S3 write; a database rollback cannot undo S3.
     from uuid import UUID
@@ -90,6 +93,7 @@ def import_snapshot(source, files=None):
                 specialty_name=doctor.get("specialty") or "", qualification=doctor.get("qualification") or "",
                 bio=doctor.get("bio") or "", photo_url=doctor.get("photo_url") or "",
                 experience_years=doctor.get("experience_years"), consultation_fee=doctor.get("consultation_fee"))
+            portraits.attach(mapped[key])
         for row in source[shifts]:
             if not row["unlimited_daily"] and not row.get("max_daily_patients"):
                 raise ValueError("Missing daily capacity")
@@ -109,6 +113,7 @@ def import_snapshot(source, files=None):
                 requested_date=row["requested_date"], appointment_at=row.get("appointment_at"),
                 status="confirmed" if status == "approved" else status, notes=row.get("notes"),
                 rejection_reason=row.get("rejection_reason"))
+    portraits.verify_coverage()
     for row in source["patient_medical_history"]:
         if not Account.objects.filter(pk=row["patient_id"], role="patient").exists():
             raise ValidationError("Invalid history owner")

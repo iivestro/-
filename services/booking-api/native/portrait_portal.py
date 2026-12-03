@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate, logout
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -57,9 +58,10 @@ def asset(request, name):
 def portrait(request, pk):
     if not request.user.is_authenticated:
         return HttpResponseForbidden()
-    photos = DoctorPortrait.objects.filter(clinic__in=CLINICS)
+    photos = DoctorPortrait.objects.filter(clinic__doctor__role__in=("doctor", "center_doctor"))
     if request.user.role != "admin":
-        photos = photos.filter(available("clinic__doctor__"))
+        photos = photos.filter(available("clinic__doctor__")).filter(
+            Q(clinic__center__isnull=True) | available("clinic__center__"))
     photo = get_object_or_404(photos, pk=pk)
     return HttpResponse(bytes(photo.content), content_type=photo.mime)
 
