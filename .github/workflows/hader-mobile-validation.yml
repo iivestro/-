@@ -46,6 +46,9 @@ jobs:
       - run: npm run test:contracts
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high --json > audit-report.json
+      - name: Print audit severity counts
+        if: always()
+        run: node -e "const fs=require('fs');if(fs.existsSync('audit-report.json')){const r=JSON.parse(fs.readFileSync('audit-report.json','utf8'));console.log(JSON.stringify(r.metadata?.vulnerabilities??{error:'No audit counts available'}))}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
