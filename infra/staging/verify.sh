@@ -45,7 +45,6 @@ docker compose exec -T api python manage.py shell < offers_browser_fixture.py
 node offers-browser.cjs
 docker compose exec -T api python manage.py shell < smtp_check.py
 docker compose exec -T -e DJANGO_SETTINGS_MODULE=booking.settings api python manage.py test booking
-docker compose exec -T db psql -U hader -d hader_stage < capacity.sql
 # Seed an actual object and row, restore into an empty database AND a separate bucket.
 docker compose exec -T api python manage.py shell < recovery_fixture.py
 snapshot=$(BACKUP_DIRECTORY="$scratch/backups" bash backup.sh)
@@ -54,4 +53,7 @@ docker compose exec -T db createdb -U hader hader_restore
 docker compose exec -T db pg_restore -U hader --exit-on-error --single-transaction -d hader_restore < "$snapshot/database.dump"
 docker compose exec -T -e RESTORE_BUCKET=hader-stage-restore-ci api python -m native.archive restore - < "$snapshot/records.tar"
 docker compose exec -T -e PGDATABASE=hader_restore -e S3_BUCKET=hader-stage-restore-ci -e VERIFY_RESTORE=1 api python manage.py shell < recovery_fixture.py
+# Run last in this disposable Compose project. Committed fixtures are visible to
+# the API's other connections; the EXIT trap removes the project's database volume.
+docker compose exec -T db psql -v ephemeral_load_test=on -U hader -d hader_stage < capacity.sql
 python3 read_latency.py --ca "$CERT_DIR/tls.crt"
