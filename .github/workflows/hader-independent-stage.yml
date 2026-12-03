@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@v6
       - name: Check legacy portal contract inventory
         run: python infra/staging/contracts.py --check
+      - name: Verify original HTML control inventory
+        run: python infra/staging/portal_controls.py | diff -u infra/staging/portal-controls.csv -
       - uses: actions/setup-node@v4
         with:
           node-version: 22
