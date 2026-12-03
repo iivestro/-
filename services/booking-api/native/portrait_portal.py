@@ -80,6 +80,7 @@ def page(request, *, error="", status=200):
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
     )
     response["X-Frame-Options"] = "DENY"
+    response["Referrer-Policy"] = "same-origin"
     return response
 
 

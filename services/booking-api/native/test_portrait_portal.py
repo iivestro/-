@@ -46,6 +46,7 @@ class PortraitPortalTests(TestCase):
         response = self.client.get(self.path, secure=True)
         self.assertNotContains(response, "<script")
         self.assertIn("script-src 'none'", response["Content-Security-Policy"])
+        self.assertEqual(response["Referrer-Policy"], "same-origin")
         self.assertEqual(self.login(self.admin).status_code, 302)
         self.assertContains(self.client.get(self.path + "?q=تجريبي", secure=True), "طبيب تجريبي")
         self.assertEqual(self.upload(self.image("blue")).status_code, 302)
