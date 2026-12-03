@@ -2,7 +2,7 @@ from .openapi import schema_view
 from .home_admin import ProviderAdmin, Renew
 from .home_files import HomeFiles
 from . import directory
-from .admin_metrics import AdminMetrics, dashboard
+from .admin_metrics import AdminMetrics, AdminTrends, dashboard
 from .schedule_portal import schedule
 from . import guest, representative_registration
 from .push import Devices
@@ -92,6 +92,7 @@ urlpatterns = [
 
     path("v2/admin/accounts/<uuid:pk>/access", AccountAccess.as_view()),
     path("v2/admin/metrics", AdminMetrics.as_view()),
+    path("v2/admin/metrics/trends", AdminTrends.as_view()),
     path("v2/admin/invitations", operations.Invite.as_view()),
     path("v2/activate", operations.Activate.as_view()),
     path("v2/admin/subscriptions/<uuid:pk>", operations.Subscriptions.as_view()),
