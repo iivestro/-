@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {PatientDashboard} from './dashboard';
 import {stageSession} from '@hader/mobile-shared/session';
 import {View, Text, TextInput, Pressable, StyleSheet, ScrollView} from 'react-native';
 const provinces=['بغداد','نينوى','البصرة','النجف','كربلاء','بابل','القادسية','المثنى','ذي قار','ميسان','واسط','ديالى','صلاح الدين','كركوك','الأنبار','أربيل','السليمانية','دهوك','حلبجة'] as const;
@@ -8,9 +9,10 @@ export function PatientAuthPreview(){
  const [province,setProvince]=useState('');
  const [expanded,setExpanded]=useState(false);
  const origin=__DEV__?process.env.EXPO_PUBLIC_HADER_STAGE_ORIGIN:undefined;
- const [name,setName]=useState(''),[phone,setPhone]=useState(''),[age,setAge]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[account,setAccount]=useState('');
- async function submit(){if(!origin||busy)return;setBusy(true);setMessage('');try{const api=stageSession(origin,['patient']);if(account){await api.signOut();setAccount('');return}if(!name.trim()||!password)throw new Error('Missing credentials');if(mode==='signup'){if(!/^07[0-9]{9}$/.test(phone)||!province||!/^\d{1,3}$/.test(age)||Number(age)<1||Number(age)>120||password.length<8)throw new Error('Invalid form');await api.register({full_name:name.trim(),phone,age:Number(age),governorate:province,password});setMode('login');setMessage('تم إنشاء حساب تجريبي، سجل الدخول.')}else{const a=await api.login(name,password);setAccount(a.full_name);setMessage('تم التحقق من الجلسة التجريبية.')}}catch{setMessage('تعذر إكمال الطلب. تحقق من البيانات واتصال الخادم التجريبي.')}finally{setPassword('');setBusy(false)}}
+ const [name,setName]=useState(''),[phone,setPhone]=useState(''),[age,setAge]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[account,setAccount]=useState<{id:string;full_name:string}|null>(null);
+ async function submit(){if(!origin||busy)return;setBusy(true);setMessage('');try{const api=stageSession(origin,['patient']);if(account){await api.signOut();setAccount(null);return}if(!name.trim()||!password)throw new Error('Missing credentials');if(mode==='signup'){if(!/^07[0-9]{9}$/.test(phone)||!province||!/^\d{1,3}$/.test(age)||Number(age)<1||Number(age)>120||password.length<8)throw new Error('Invalid form');await api.register({full_name:name.trim(),phone,age:Number(age),governorate:province,password});setMode('login');setMessage('تم إنشاء حساب تجريبي، سجل الدخول.')}else{const a=await api.login(name,password);setAccount(a);setMessage('تم التحقق من الجلسة التجريبية.')}}catch{setMessage('تعذر إكمال الطلب. تحقق من البيانات واتصال الخادم التجريبي.')}finally{setPassword('');setBusy(false)}}
 
+ if(account&&origin)return <PatientDashboard origin={origin} account={account} onLogout={async()=>{await stageSession(origin,['patient']).signOut();setAccount(null);setName('');setPhone('');setAge('');setProvince('');setMessage('');setMode('login')}}/>;
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
  <View style={s.hero}><Text style={s.heroTitle}>حاضر | HADER</Text><Text style={s.heroText}>رعايتك الطبية تبدأ من هنا</Text><Text style={s.heroText}>اكتشف الأطباء والمراكز الطبية واحجز موعدك بسهولة.</Text></View>
  <View style={s.card}><Text style={s.heading}>بوابة المراجع</Text>
