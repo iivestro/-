@@ -6,6 +6,7 @@ import json
 import math
 import ssl
 import statistics
+from urllib.error import URLError
 import time
 import urllib.request
 from urllib.error import HTTPError
@@ -42,7 +43,8 @@ def main():
         data=json.dumps({"identifier": "07700000002", "password": "staging-fixture-A21"}).encode(),
         headers={"X-CSRFToken": csrf, "Origin": ORIGIN, "Content-Type": "application/json"})
     with setup_request(login) as response:
-        if json.load(response)["role"] != "patient":
+        session = json.load(response)
+        if session["role"] != "patient":
             raise RuntimeError("Synthetic session failed")
     # Share only the immutable cookie header across read-only workers.
     headers = {}
@@ -67,8 +69,48 @@ def main():
             print(f"LATENCY clients={concurrency} route={route} n={len(times)} "
                   f"median_ms={statistics.median(times):.1f} p95_ms={p95:.1f}", flush=True)
             passed = passed and p95 < 1000
+    # The read and write phases together stay inside the normal per-user rate limit.
+    # Use only the synthetic patient and the loopback TLS endpoint above.
+    mutation_headers = {**headers, "X-CSRFToken": session["csrfToken"], "Origin": ORIGIN}
+    pdf = b"%PDF-1.4\n% synthetic fixture\n" + b"x" * 65536 + b"\n%%EOF"
+    multipart = (b'--hader-boundary\r\nContent-Disposition: form-data; name="title"\r\n\r\nLoad fixture\r\n'
+        b'--hader-boundary\r\nContent-Disposition: form-data; name="file"; filename="fixture.pdf"\r\n'
+        b'Content-Type: application/pdf\r\n\r\n' + pdf + b'\r\n--hader-boundary--\r\n')
+    history = json.dumps({"chronic_conditions":"synthetic", "current_complaints":"synthetic"}).encode()
+
+    def write(kind):
+        if kind == "upload":
+            path, method, body, mime = "medical/records", "POST", multipart, "multipart/form-data; boundary=hader-boundary"
+        else:
+            path, method, body, mime = "medical/history", "PUT", history, "application/json"
+        request = urllib.request.Request(ORIGIN + "/v2/" + path, method=method, data=body,
+            headers={**mutation_headers, "Content-Type": mime})
+        start = time.perf_counter()
+        try:
+            with urllib.request.urlopen(request, context=context, timeout=10) as response:
+                value = json.load(response)
+                ok = (response.status == 201 and value.get("file_size") == len(pdf)) if kind == "upload" else (
+                    response.status == 200 and value["data"]["current_complaints"] == "synthetic")
+        except (URLError, OSError, ValueError, KeyError):
+            ok = False
+        return kind, (time.perf_counter() - start) * 1000, ok
+
+    for workers in (1, 8, 16):
+        start = time.perf_counter()
+        with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+            observations = list(pool.map(write, ("history", "upload") * 12))
+        elapsed = time.perf_counter() - start
+        print(f"MIXED session_users=1 workers={workers} attempts=24 rps={24/elapsed:.1f}")
+        for kind in ("history", "upload"):
+            results = [(ms, ok) for op, ms, ok in observations if op == kind]
+            times = sorted(ms for ms, ok in results)
+            errors = sum(not ok for ms, ok in results)
+            p95, p99 = (times[math.ceil(q * len(times)) - 1] for q in (.95,.99))
+            print(f"WRITE op={kind} n={len(results)} errors={errors} p50_ms={statistics.median(times):.1f} "
+                  f"p95_ms={p95:.1f} p99_ms={p99:.1f}", flush=True)
+            passed = passed and errors == 0 and p95 < 1000
     if not passed:
-        raise SystemExit("HTTPS read p95 exceeded the one-second staging target")
+        raise SystemExit("Staging latency or response correctness target failed")
 
 
 if __name__ == "__main__":
