@@ -1,4 +1,4 @@
--- Run only against the disposable, migrated Compose database. Entire fixture rolls back.
+-- Run only against the disposable, migrated Compose database. The default rehearsal rolls back.
 \set ON_ERROR_STOP on
 BEGIN;
 DO $$ BEGIN
@@ -13,4 +13,12 @@ EXPLAIN (ANALYZE, BUFFERS) SELECT id FROM native_account WHERE username='fixture
 EXPLAIN (ANALYZE, BUFFERS) SELECT id FROM native_account WHERE role='patient'
     AND UPPER(full_name)=UPPER('Synthetic Patient 499999') LIMIT 21;
 SELECT count(*) AS fixture_accounts FROM native_account WHERE username LIKE 'fixture-%';
-ROLLBACK;
+\if :{?ephemeral_load_test}
+  \if :ephemeral_load_test
+    COMMIT;
+  \else
+    ROLLBACK;
+  \endif
+\else
+  ROLLBACK;
+\endif
