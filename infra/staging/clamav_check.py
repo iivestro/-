@@ -54,7 +54,7 @@ def check_uploads():
     check_ready()
     response = upload(EICAR)
     assert response.status_code == 400, response.status_code
-    assert response.json()["detail"] == "Medical file rejected by the scanner."
+    assert response.json() == ["Medical file rejected by the scanner."]
     assert not Record.objects.filter(patient=account).exists()
     response = upload(sample_pdf())
     assert response.status_code == 201, response.status_code
