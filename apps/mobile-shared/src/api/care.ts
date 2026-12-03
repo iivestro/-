@@ -7,9 +7,24 @@ export function uuid(v:unknown):string{const s=txt(v);if(!/^[0-9a-f]{8}-[0-9a-f]
 type Method='GET'|'POST'|'PUT'|'PATCH'|'DELETE';
 export function careApi(origin:string,accountId:string,roles:readonly string[]){
  const request=createTransport(origin);uuid(accountId);
+ const base=new URL(origin);
  async function check(){const s=await request('/v2/session',record);if(!roles.includes(txt(s.role))||record(s.account).id!==accountId||typeof s.csrfToken!=='string'||!s.csrfToken)throw new Error('Session changed');return s.csrfToken}
  async function call(path:string,method:Method='GET',body?:unknown){const csrf=await check();const result=await request(path,v=>v,{method,body,csrf});await check();return result}
  async function list(path:string){const p=record(await call(path));if(!Array.isArray(p.results))throw new Error('Invalid page');return {items:p.results.map(record),more:!!p.next}}
+ async function image(id:number,message:number){
+  await check();
+  const url=new URL('/v2/emergency/chats/'+num(id)+'/images/'+num(message),base);
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),15000);
+  try {
+   const response=await fetch(url.toString(),{credentials:'include',redirect:'error',cache:'no-store',signal:controller.signal,headers:{Accept:'image/jpeg,image/png,image/webp'}});
+   const mime=(response.headers.get('content-type')??'').split(';')[0]??'';
+   const length=Number(response.headers.get('content-length'));
+   if(!response.ok||(response.url&&new URL(response.url).origin!==base.origin)||!['image/jpeg','image/png','image/webp'].includes(mime)||length>5*1024*1024)throw new Error('Invalid image');
+   const blob=await response.blob();if(!blob.size||blob.size>5*1024*1024)throw new Error('Invalid size');
+   const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Unable to read image'));reader.onload=()=>typeof reader.result==='string'&&reader.result.startsWith('data:'+mime+';base64,')?resolve(reader.result):reject(new Error('Invalid image format'));reader.readAsDataURL(blob)});
+   await check();return data;
+  } finally {clearTimeout(timer)}
+ }
  const chat=(id:number)=>'/v2/emergency/chats/'+num(id)+'/messages';
  return {
  history:async()=>record(await call('/v2/medical/history')).data,
@@ -18,6 +33,7 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  uploadRecord:(data:FormData)=>call('/v2/medical/records','POST',data),
  homeFiles:async(id:number)=>{const v=await call('/v2/home/requests/'+num(id)+'/files');if(!Array.isArray(v))throw new Error('Invalid files');return v.map(record)},
  uploadHome:(id:number,data:FormData)=>call('/v2/home/requests/'+num(id)+'/files','POST',data),
+ image,
  uploadImage:(id:number,data:FormData)=>call('/v2/emergency/chats/'+num(id)+'/images','POST',data),
  providers:()=>list('/v2/home/providers'),
  requests:()=>list('/v2/home/requests'),

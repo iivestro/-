@@ -7,3 +7,5 @@ Development-only HTTPS Django connection, synthetic accounts only. No production
 - Run native signed builds, review test accounts, privacy labels, store declarations, accessibility and realistic performance/security tests before release. No paid purchases authorized.
 
 Implemented stage upload paths for reports, home prescriptions/results and chat images using a native document picker, size/type checks and cache cleanup. Device tests and private file/image viewing, secure cache recovery after process termination, result publication and server file validation remain release gates. Provider role now distinguishes center doctors for booking decisions. No production enablement.
+
+Chat image viewer implemented for scoped authenticated HTTPS responses (JPEG/PNG/WebP, 5 MiB check, memory-only display, cleared on background). Verify native cookie handling, FileReader, redirect enforcement and image cache behavior on both real platforms. PDF/record downloads remain unimplemented; do not use public URLs or external viewers as a workaround.
