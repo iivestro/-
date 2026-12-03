@@ -1,0 +1,11 @@
+{
+  "name": "hader-mobile-workspace",
+  "private": true,
+  "workspaces": [
+    "hader-patient",
+    "hader-pro"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces"
+  }
+}
