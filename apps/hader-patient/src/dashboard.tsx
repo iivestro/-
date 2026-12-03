@@ -2,7 +2,7 @@ import {StageNotifications,removeStagePush} from '@hader/mobile-shared/notificat
 import {careApi} from '@hader/mobile-shared/care';
 import {PatientCare} from './care';
 import {useRef,useState} from 'react';
-import {View,Text,Pressable,ScrollView,StyleSheet,TextInput} from 'react-native';
+import {View,Text,Pressable,ScrollView,StyleSheet,TextInput,Image} from 'react-native';
 import {patientApi,type Doctor,type Center,type Booking,type Notice,type Queue} from '@hader/mobile-shared/patient';
 type Tab='home'|'doctors'|'centers'|'bookings'|'notices'|'queue';
 type Data={kind:'doctors';items:Doctor[]}|{kind:'centers';items:Center[]}|{kind:'bookings';items:Booking[]}|{kind:'notices';items:Notice[]}|{kind:'queue';items:Queue[]};
@@ -20,7 +20,7 @@ export function PatientDashboard({origin,account,onLogout}:{origin:string;accoun
  else if(next==='notices'){const p=await api.notices();setData({kind:next,items:p.items});setMore(p.more)}
  else {const p=await api.queue();setData({kind:next,items:p.items});setMore(p.more)}}
  function go(next:Tab){setQuery('');void run(()=>load(next))}
- return <View style={s.root}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"><View style={s.hero}><Text style={s.heroTitle}>أهلاً بك، {account.full_name}</Text><Text style={s.heroText}>رعايتك الصحية الشاملة أقرب إليك، دائماً.</Text><Text style={s.heroText}>نسخة اختبار — بيانات وهمية فقط</Text></View>
+ return <View style={s.root}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"><View style={s.hero}><Text style={s.heroTitle}>أهلاً بك، {account.full_name}</Text><Text style={s.heroText}>رعايتك الصحية الشاملة أقرب إليك، دائماً.</Text><Text style={s.heroText}>نسخة اختبار — بيانات وهمية فقط</Text><Image accessibilityLabel="طبيبان مع علم العراق" source={require('../assets/hader-care.webp')} resizeMode="cover" style={{width:'100%',aspectRatio:2,borderRadius:14}}/></View>
  <Text style={s.title}>{labels[tab]}</Text>
  {tab==='home'&&<>{(['doctors','centers','bookings','queue','notices'] as const).map(t=><Button key={t} label={labels[t]} disabled={busy} onPress={()=>go(t)}/>)}<PatientCare origin={origin} accountId={account.id}/></>}
  {(tab==='doctors'||tab==='centers')&&<><TextInput accessibilityLabel="البحث" placeholder="ابحث بالاسم..." style={s.input} value={query} onChangeText={setQuery} maxLength={150} editable={!busy}/><Button label="بحث" disabled={busy} onPress={()=>void run(()=>load(tab,query,center))}/></>}
