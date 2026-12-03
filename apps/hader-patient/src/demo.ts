@@ -4,6 +4,9 @@ import type {careApi,Row} from '@hader/mobile-shared/care';
 export type PatientCareApi=Pick<ReturnType<typeof careApi>,'history'|'saveHistory'|'records'|'uploadRecord'|'homeFiles'|'uploadHome'|'image'|'uploadImage'|'providers'|'requests'|'requestHome'|'homeDecision'|'chats'|'createChat'|'messages'|'send'|'offers'|'tickets'|'ticket'>;
 export type PatientDemo={patient:ReturnType<typeof patientApi>;care:PatientCareApi};
 export const demoAccount={id:'00000000-0000-4000-8000-000000000001',full_name:'مراجع تجريبي'};
+const metadata=new WeakMap<FormData,Record<string,string>>();
+export function demoForm(extra:Record<string,string>){const form=new FormData();metadata.set(form,{...extra});return form}
+const field=(form:FormData,name:string)=>metadata.get(form)?.[name];
 const day=(offset=0)=>new Date(Date.now()+3*3600000+offset*86400000).toISOString().slice(0,10);
 const page=<T>(items:T[])=>({items:items.map(x=>({...x})),more:false});
 const id=(n:number)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -32,7 +35,7 @@ export function createPatientDemo():PatientDemo{
   async history(){return {...history}},
   async saveHistory(chronic_conditions,current_complaints){history={chronic_conditions,current_complaints};return {data:{...history}}},
   async records(){return page(reports)},
-  async uploadRecord(form){reports.unshift({id:id(next()),title:String(form.get('title')??'تقرير تجريبي'),created_at:String(form.get('record_date')??day()),file_name:'sample.pdf'});return {}},
+  async uploadRecord(form){reports.unshift({id:id(next()),title:String(field(form,'title')??'تقرير تجريبي'),created_at:String(field(form,'record_date')??day()),file_name:'sample.pdf'});return {}},
   async providers(){return page(providers)},
   async requests(){return page(requests)},
   async requestHome(provider,description,address){const p=providers.find(x=>x.account_id===provider);if(!p)throw new Error('Unknown provider');const pk=next();requests.unshift({id:pk,provider_name:p.account__full_name,provider_kind:p.kind,status:'pending',description,address,arrival:'بانتظار الموعد التجريبي',result:''});notice('طلب رعاية منزلية','أضيف طلب محلي للمعاينة فقط.');return {id:pk}},
@@ -43,7 +46,7 @@ export function createPatientDemo():PatientDemo{
   async createChat(){const pk=next();chats.unshift({id:pk,created_at:day()});messages.set(pk,[{id:next(),sender_name:'نظام المعاينة',body:'هذه محادثة وهمية. لا يوجد طبيب متصل ولا تُرسل رسائل حقيقية.'}]);return {id:pk}},
   async messages(n){return page(chatMessages(n))},
   async send(n,body){chatMessages(n).unshift({id:next(),sender_name:'مراجع تجريبي',body});return {}},
-  async uploadImage(n,form){chatMessages(n).unshift({id:next(),sender_name:'مراجع تجريبي',body:String(form.get('body')??'صورة نموذجية'),attachment_mime:'image/png'});return {}},
+  async uploadImage(n,form){chatMessages(n).unshift({id:next(),sender_name:'مراجع تجريبي',body:String(field(form,'body')??'صورة نموذجية'),attachment_mime:'image/png'});return {}},
   async image(){return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='},
   async offers(audience){return page([{id:audience==='doctor'?51:52,body:audience==='doctor'?'عرض طبيب تجريبي — مثال توضيحي فقط':'عرض مركز تجريبي — مثال توضيحي فقط'}])},
   async tickets(){return page(tickets)},async ticket(subject,body){const pk=next();tickets.unshift({id:pk,subject,body,reply:'طلب محلي للمعاينة، لم يُرسل إلى الدعم.'});return {id:pk}}

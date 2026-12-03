@@ -4,12 +4,12 @@ import {View,Text,Image,AppState} from 'react-native';
 import {record,txt,num,type Row} from '@hader/mobile-shared/care';
 import {Action,Card,Line,Field} from '@hader/mobile-shared/ui';
 import {ServiceCard,SectionHeading} from './design';
-import type {PatientCareApi} from './demo';
+import {demoForm,type PatientCareApi} from './demo';
 type Mode='history'|'nursing'|'lab'|'chat'|'offers'|'support';
 const modeLabels:Record<Mode,string>={history:'السجل الطبي',nursing:'التمريض المنزلي',lab:'المختبرات الطبية',chat:'محادثة الطوارئ',offers:'العروض',support:'الدعم والخصوصية'};
 export function PatientCare({api,demo=false}:{api:PatientCareApi;demo?:boolean}){
  const lock=useRef(false);
- async function attach(kind:'document'|'image',field:'file'|'image',extra:Record<string,string>,upload:(data:FormData)=>Promise<unknown>){if(!demo)return pickAndUpload(kind,field,extra,upload);const f=new FormData();f.append(field,'synthetic-preview');for(const [k,v] of Object.entries(extra))f.append(k,v);await upload(f);return true}
+ async function attach(kind:'document'|'image',field:'file'|'image',extra:Record<string,string>,upload:(data:FormData)=>Promise<unknown>){if(!demo)return pickAndUpload(kind,field,extra,upload);await upload(demoForm(extra));return true}
  const [mode,setMode]=useState<Mode|null>(null),[rows,setRows]=useState<Row[]>([]),[other,setOther]=useState<Row[]>([]),[more,setMore]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[a,setA]=useState(''),[b,setB]=useState(''),[provider,setProvider]=useState(''),[chat,setChat]=useState<number|null>(null),[title,setTitle]=useState(''),[date,setDate]=useState(''),[files,setFiles]=useState<Row[]>([]),[image,setImage]=useState('');
  useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state!=='active')setImage('')});return()=>sub.remove()},[]);
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await fn()}catch{setRows([]);setOther([]);setImage('');setMessage('تعذر إكمال الطلب أو التحقق من الجلسة. حدّث القائمة قبل تكرار الطلب.')}finally{lock.current=false;setBusy(false)}}
