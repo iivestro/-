@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import serializers
@@ -63,8 +64,12 @@ class RepresentativeRegistration(APIView):
         token = default_token_generator.make_token(account)
         link = request.build_absolute_uri("/representatives.html#" +
             urlencode({"verify_account": str(account.pk), "verify_token": token}))
+        form_link = request.build_absolute_uri(reverse("portal-representative-verify", query={"account": account.pk}))
+        message = (f"لتأكيد بريدك في بوابة حاضر، افتح نموذج التحقق:\n{form_link}\n"
+                   f"معرّف الحساب: {account.pk}\nرمز التحقق: {token}\n"
+                   f"رابط التحقق للواجهة الحالية:\n{link}")
         transaction.on_commit(lambda: send_mail("تأكيد البريد الإلكتروني - حاضر",
-            "افتح رابط تأكيد بريدك الإلكتروني ثم انتظر موافقة الإدارة:\n" + link,
+            message,
             settings.DEFAULT_FROM_EMAIL, [email]))
         return Response(status=202)
 

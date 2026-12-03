@@ -9,6 +9,7 @@
 <body><main>
   <img width="48" height="48" alt="حاضر" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
   <h1>{{ title|default:"حاضر" }}</h1>
+  {% if notice %}<p class="msg" role="status">{{ notice }}</p>{% endif %}
   {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
   {% if active %}
     {% if in_section %}
@@ -45,6 +46,11 @@
         <input id="otp" name="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code">
         {% endif %}
         <button type="submit">تسجيل الدخول</button>
+      {% if signup == "patient" %}<a href="{% url 'portal-register' 'patient' %}">إنشاء حساب مراجع</a>{% endif %}
+      {% if signup == "representative" %}
+        <a href="{% url 'portal-register' 'representative' %}">إنشاء حساب مندوب</a>
+        <a href="{% url 'portal-representative-verify' %}">تأكيد البريد الإلكتروني</a>
+      {% endif %}
     </form>
   {% endif %}
 </main></body></html>
