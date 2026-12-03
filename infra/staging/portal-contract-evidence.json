@@ -140,5 +140,47 @@
       "/v2/home/requests/{id}"
     ],
     "behaviour": "Patient lists a lab and requests service; the assigned lab accepts with arrival time and completes the request."
+  },
+  {
+    "contracts": [
+      "action/doctor_close",
+      "action/doctor_send"
+    ],
+    "scope": "independent_api",
+    "test": "services/booking-api/native/tests.py::test_emergency_closure",
+    "paths": [
+      "/v2/emergency/chats",
+      "/v2/emergency/chats/{id}/messages"
+    ],
+    "behaviour": "Emergency doctor claims, replies and closes a chat; unrelated account access is denied and messages are deleted."
+  },
+  {
+    "contracts": [
+      "action/doctor_create_rep_visit_slot",
+      "rpc/doctor_create_rep_visit_slot",
+      "rpc/book_rep_visit",
+      "rpc/doctor_update_rep_appointment"
+    ],
+    "scope": "independent_api",
+    "test": "services/booking-api/native/tests.py::test_representative_visit",
+    "paths": [
+      "/v2/representatives/slots",
+      "/v2/representatives/visits",
+      "/v2/representatives/visits/{id}"
+    ],
+    "behaviour": "Doctor creates a slot, representative books once, doctor approves with entry time, and representative reads the decision."
+  },
+  {
+    "contracts": [
+      "action/admin_renew_clinical_subscription",
+      "rpc/admin_renew_clinical_subscription"
+    ],
+    "scope": "independent_api",
+    "test": "services/booking-api/native/tests.py::test_invitation_verification_subscription_and_notifications",
+    "paths": [
+      "/v2/admin/subscriptions/{id}",
+      "/v2/bookings"
+    ],
+    "behaviour": "Administrator sets clinical subscription dates and an expired clinician is denied bookings; renewal to an active period is not established by this test."
   }
 ]
