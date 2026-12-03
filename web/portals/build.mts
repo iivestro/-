@@ -1,8 +1,17 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+import fs from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+
+const __dirname = import.meta.dirname;
+interface PortalBuild {
+  html: string;
+  sources: string[];
+  outputs: string[];
+  worker?: boolean;
+  variant?: string;
+}
 const root = path.resolve(__dirname, "../..");
-const options = {
+const options: ts.CompilerOptions = {
   strict: true,
   noUncheckedIndexedAccess: true,
   target: ts.ScriptTarget.ES2022,
@@ -14,14 +23,14 @@ const options = {
   lib: ["lib.dom.d.ts", "lib.dom.iterable.d.ts", "lib.es2022.d.ts"],
 };
 const groups = fs.readdirSync(root).filter((name) => name.endsWith(".html"));
-const jobs = [];
+const jobs: PortalBuild[] = [];
 for (const page of groups) {
   const html = fs.readFileSync(path.join(root, page), "utf8");
   const scripts = [
     ...html.matchAll(
       /<script\b[^>]* src="\.\/assets\/js\/((?:pages|admin|patient|medical-center|doctor)\/[^"?]+)"/g,
     ),
-  ].map((m) => m[1]);
+  ].map((m) => m[1]!);
   if (!scripts.length) continue;
   const sources = scripts.map((s) =>
     path.join(__dirname, s.replace(/\.js$/, ".ts")),
@@ -50,24 +59,79 @@ for (const [name, dest, page] of [
       ? [path.join(root, "src/shared/api/native-session.ts"), path.join(__dirname, "browser", name + ".ts")]
       : [path.join(__dirname, "browser", name + ".ts")],
     outputs: name === "inbox"
-      ? [path.join(root, "assets/js/api/native-session.js"), path.join(root, dest)]
-      : [path.join(root, dest)],
+      ? [path.join(root, "assets/js/api/native-session.js"), path.join(root, dest!)]
+      : [path.join(root, dest!)],
     worker: name === "push",
   });
 }
+for (const variant of ["balsam-demo", "hader-preview"]) {
+  const base = path.join(root, variant);
+  for (const page of groups) {
+    const html = fs.readFileSync(path.join(base, page), "utf8");
+    const scripts = [
+      ...html.matchAll(
+        /<script\b[^>]*\bsrc="\.\/assets\/js\/([^"?]+)(?:\?[^"]*)?"/gi,
+      ),
+    ]
+      .map((match) => match[1]!)
+      .filter((name) => name !== "supabase-config.js");
+    if (!scripts.length) continue;
+    const sources = scripts.map((name) => {
+      const file = name.replace(/\.js$/, ".ts");
+      const local = path.join(__dirname, variant, file);
+      if (fs.existsSync(local)) return local;
+      const training = path.join(__dirname, "training", file);
+      if (fs.existsSync(training)) return training;
+      return path.join(
+        __dirname,
+        file === "api/service-gateway.ts" ? "browser/service-gateway.ts" : file,
+      );
+    });
+    const outputs = scripts.map((name) => path.join(base, "assets/js", name));
+    const api = scripts.indexOf("api/service-gateway.js");
+    if (api >= 0) {
+      jobs.push({
+        html: "",
+        sources: sources.splice(api, 1),
+        outputs: outputs.splice(api, 1),
+        variant,
+      });
+    }
+    jobs.push({ html, sources, outputs, variant });
+  }
+  jobs.push({
+    html: "",
+    sources: [path.join(__dirname, variant, "sw.ts")],
+    outputs: [path.join(base, "sw.js")],
+    worker: true,
+    variant,
+  });
+}
 // Every local script loaded by a production page must have a strict compilation job.
+
+const pages: string[] = [];
+for (const variant of ["", "balsam-demo", "hader-preview"]) {
+  jobs.push({
+    html: "",
+    sources: [path.join(__dirname, "config", (variant || "production") + ".ts")],
+    outputs: [path.join(root, variant, "assets/js/supabase-config.js")],
+  });
+  for (const name of fs
+    .readdirSync(path.join(root, variant))
+    .filter((name) => name.endsWith(".html")))
+    pages.push(path.join(variant, name));
+}
 const covered = new Set(jobs.flatMap((job) => job.outputs));
-covered.add(path.join(root, "assets/js/supabase-config.js"));
-for (const file of groups) {
+for (const file of pages) {
   const html = fs.readFileSync(path.join(root, file), "utf8");
   for (const [, attrs, body] of html.matchAll(
     /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,
   )) {
-    const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1];
+    const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(attrs!)?.[1];
     if (!src) {
       if (
-        body.trim() &&
-        !/type=["']application\/(?:ld\+)?json["']/i.test(attrs)
+        body!.trim() &&
+        !/type=["']application\/(?:ld\+)?json["']/i.test(attrs!)
       )
         throw new Error("Inline script needs a TypeScript entry in " + file);
       continue;
@@ -80,20 +144,20 @@ for (const file of groups) {
       throw new Error("Missing TypeScript entry for " + file + " -> " + src);
   }
 }
-for (const { html, sources, outputs, worker } of jobs) {
+for (const { html, sources, outputs, worker, variant } of jobs) {
   const ids = [...html.matchAll(/<([\w-]+)\b[^<>]*?\sid="([^"]+)"/gi)].map(
-    (m) => [m[2], m[1].toLowerCase()],
+    (m) => [m[2]!, m[1]!.toLowerCase()],
   );
   for (const source of sources) {
     const code = fs.readFileSync(source, "utf8");
     for (const m of code.matchAll(
       /<([a-z0-9]+)\b[^<>]*?\sid="([a-zA-Z][\w-]*)"/gi,
     ))
-      ids.push([m[2], m[1].toLowerCase()]);
+      ids.push([m[2]!, m[1]!.toLowerCase()]);
     for (const m of code.matchAll(
       /(?:const|let) (\w+)\s*=\s*document\.createElement\("([a-z0-9]+)"\);\s*\1\.id\s*=\s*"([\w-]+)"/g,
     ))
-      ids.push([m[3], m[2]]);
+      ids.push([m[3]!, m[2]!]);
   }
   const virtual = path.join(__dirname, "page-elements.d.ts");
   const map = Object.entries(Object.fromEntries(ids))
@@ -109,9 +173,17 @@ for (const { html, sources, outputs, worker } of jobs) {
     "interface PageElements {\n" +
     map +
     "\n}\ninterface Document {getElementById<K extends keyof PageElements>(id: K): PageElements[K]}";
-  const settings = worker
-    ? { ...options, lib: ["lib.webworker.d.ts", "lib.es2022.d.ts"] }
-    : options;
+  const settings =
+    variant === "hader-preview" && !worker
+      ? {
+          ...options,
+          types: ["react", "react-dom"],
+          typeRoots: [path.join(__dirname, "node_modules/@types")],
+          allowUmdGlobalAccess: true,
+        }
+      : worker
+        ? { ...options, lib: ["lib.webworker.d.ts", "lib.es2022.d.ts"] }
+        : options;
   const host = ts.createCompilerHost(settings);
   const original = host.readFile;
   host.readFile = (file) => (file === virtual ? dom : original(file));
@@ -129,7 +201,7 @@ for (const { html, sources, outputs, worker } of jobs) {
             ? [path.join(__dirname, "browser/native-home.ts")]
             : []),
           path.join(__dirname, "browser.d.ts"),
-          ...(outputs[0].includes("/js/api/")
+          ...(variant === "hader-preview" || outputs[0]!.includes("/js/api/")
             ? []
             : [path.join(__dirname, "gateway-globals.d.ts")]),
           virtual,
@@ -156,24 +228,21 @@ for (const { html, sources, outputs, worker } of jobs) {
       (_file, code) => (helpers = code),
     );
   for (const [index, source] of sources.entries()) {
-    const dest = outputs[index];
+    const dest = outputs[index]!;
     program.emit(program.getSourceFile(source), (_file, code) => {
       if (
-        index === 0 &&
-        sources.some((file) =>
-          fs.readFileSync(file, "utf8").includes("portalErrorMessage("),
-        )
+        variant && !dest.includes("/assets/js/admin/")
+          ? fs.readFileSync(source, "utf8").includes("portalErrorMessage(")
+          : index === 0 &&
+            sources.some((file) =>
+              fs.readFileSync(file, "utf8").includes("portalErrorMessage("),
+            )
       )
         code = helpers + code;
-      const targets = dest.includes("/assets/js/admin/")
-        ? [dest, path.join(root, "balsam-demo", path.relative(root, dest))]
-        : [dest];
-      for (const dest of targets) {
-        if (process.argv.includes("--write")) fs.writeFileSync(dest, code);
-        else if (fs.readFileSync(dest, "utf8") !== code) {
-          console.error("Rebuild " + dest);
-          process.exitCode = 1;
-        }
+      if (process.argv.includes("--write")) fs.writeFileSync(dest, code);
+      else if (fs.readFileSync(dest, "utf8") !== code) {
+        console.error("Rebuild " + dest);
+        process.exitCode = 1;
       }
     });
   }

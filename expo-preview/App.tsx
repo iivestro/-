@@ -4,9 +4,9 @@ import { WebView } from 'react-native-webview';
 
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Alert, Button, Linking, Share } from 'react-native';
-import navigation from './navigation.cjs';
+import * as navigation from './navigation';
 
-function routeNavigation(request) {
+function routeNavigation(request: { url: string; navigationType?: string }) {
   if (navigation.isPortalNavigation(request.url)) return true;
   if (request.navigationType === 'click' && /^https:\/\//i.test(request.url)) {
     Linking.openURL(request.url).catch(() => {});
@@ -14,7 +14,7 @@ function routeNavigation(request) {
   return false;
 }
 
-const nativeShare = requireOptionalNativeModule('HaderShare');
+const nativeShare = requireOptionalNativeModule<{ sharePortal(): Promise<unknown> }>('HaderShare');
 
 async function sharePortal() {
   try {
@@ -43,8 +43,10 @@ export default function App() {
         return;
       }
       if (!response.ok) throw new Error();
-      const rows = await response.json();
-      const choices = rows.slice(0, 2).flatMap(row => {
+      const rows: unknown = await response.json();
+      if (!Array.isArray(rows)) throw new Error();
+      const choices = rows.slice(0, 2).flatMap((row: unknown) => {
+        if (!row || typeof row !== "object" || !("path" in row) || typeof row.path !== "string" || !("title" in row)) return [];
         const link = new URL(row.path, navigation.portalUrl).href;
         return navigation.isPortalNavigation(link)
           ? [{ text: String(row.title), onPress: () => setSource(link) }] : [];

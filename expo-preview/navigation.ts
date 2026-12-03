@@ -1,6 +1,6 @@
 const portal = new URL('https://iivestro.github.io/-/');
 
-function isPortalNavigation(value) {
+export function isPortalNavigation(value: string): boolean {
   try {
     const url = new URL(value);
     return url.origin === portal.origin && !url.username && !url.password &&
@@ -10,4 +10,4 @@ function isPortalNavigation(value) {
   }
 }
 
-module.exports = { portalUrl: portal.href, isPortalNavigation };
+export const portalUrl: string = portal.href;
