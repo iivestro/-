@@ -199,7 +199,10 @@ def portal(request, item=None, alias=None, chat=None):
             link = reverse("portal-section", args=["doctors"]) + f"?center={row['account_id']}"
         row_actions = [form for idx, action in enumerate(feature.row_actions, len(feature.actions))
                        if (form := action_for(action, idx, role, row))]
-        rows.append({"cells": [(label, row.get(key)) for key, label in feature.columns], "forms": row_actions, "link": link})
+        portrait = row.get("photo_url", "")
+        photo = portrait if item == "doctors" and isinstance(portrait, str) and portrait.startswith(
+            "/doctor-portraits/") else ""
+        rows.append({"photo": photo, "cells": [(label, row.get(key)) for key, label in feature.columns], "forms": row_actions, "link": link})
     pages = {}
     for direction in ("next", "previous"):
         if url := response.data.get(direction):
