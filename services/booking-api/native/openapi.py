@@ -118,6 +118,13 @@ def document():
                 metrics = obj("patients booking_patients doctors bookings", patients=count,
                               booking_patients=count, doctors=count, bookings=count)
                 op["responses"]["2XX"]["content"] = {"application/json": {"schema": metrics}}
+            if key == "AdminTrends.get":
+                count = {"type": "integer", "minimum": 0}
+                day = obj("date patients doctors bookings", date={"type": "string", "format": "date"},
+                          patients=count, doctors=count, bookings=count)
+                trends = obj("timezone days", timezone=choice("Asia/Baghdad"),
+                             days={"type": "array", "minItems": 30, "maxItems": 30, "items": day})
+                op["responses"]["2XX"]["content"] = {"application/json": {"schema": trends}}
             if key == "Catalog.get":
                 for key_name in ("q", "center", "cursor"):
                     op["parameters"].append({"name":key_name,"in":"query","schema": UUID if key_name == "center" else TEXT})

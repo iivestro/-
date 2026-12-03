@@ -1,6 +1,11 @@
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
 from django.core.cache import cache
 from django.test import Client, TestCase
 from django.utils.timezone import localdate
+
+from booking.contracts import BAGHDAD
 
 from .models import Account, Appointment, Clinic
 
@@ -35,7 +40,7 @@ class AdminMetricsTests(TestCase):
         self.assertEqual(self.client.get("/v2/admin/metrics").json()["bookings"], 0)
 
     def test_only_administration_can_read_totals(self):
-        routes = ("/portal/admin/metrics", "/v2/admin/metrics")
+        routes = ("/portal/admin/metrics", "/v2/admin/metrics", "/v2/admin/metrics/trends")
         for route in routes:
             self.assertEqual(self.client.get(route).status_code, 403)
         for role in ("patient", "doctor", "center_doctor", "medical_center", "representative",
@@ -44,3 +49,30 @@ class AdminMetricsTests(TestCase):
             with self.subTest(role=role):
                 for route in routes:
                     self.assertEqual(self.client.get(route).status_code, 403)
+
+
+    def test_daily_activity_counts_creation_time_in_baghdad_and_fills_empty_days(self):
+        now = datetime(2026, 12, 3, 21, 30, tzinfo=timezone.utc)
+        today = now.astimezone(BAGHDAD).date()
+        admin = Account.objects.create_user("trend-admin", role="admin")
+        patient = Account.objects.create_user("trend-patient", date_joined=now)
+        doctor = Account.objects.create_user("trend-doctor", role="center_doctor", date_joined=now)
+        Account.objects.create_user("old-patient", date_joined=now - timedelta(days=30))
+        Account.objects.create_user("trend-center", role="medical_center", date_joined=now)
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=4)
+        Appointment.objects.create(clinic=clinic, patient=patient, requested_date=today + timedelta(days=1),
+                                   created_at=now, status="cancelled")
+        Appointment.objects.create(clinic=clinic, patient=patient, requested_date=today, created_at=None)
+        self.client.force_login(admin)
+        with patch("native.admin_metrics.timezone.localdate", return_value=today):
+            response = self.client.get("/v2/admin/metrics/trends")
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()
+            self.assertEqual(payload["timezone"], "Asia/Baghdad")
+            self.assertEqual(len(payload["days"]), 30)
+            self.assertEqual(payload["days"][0], {"date": (today - timedelta(days=29)).isoformat(),
+                                                 "patients": 0, "doctors": 0, "bookings": 0})
+            self.assertEqual(payload["days"][-1], {"date": today.isoformat(), "patients": 1,
+                                                  "doctors": 1, "bookings": 1})
+            self.assertEqual(sum(day["bookings"] for day in payload["days"]), 1)
+            self.assertContains(self.client.get("/portal/admin/metrics"), "نشاط آخر 30 يوماً")
