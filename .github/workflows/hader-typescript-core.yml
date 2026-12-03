@@ -9,7 +9,10 @@ on:
       - 'hader-preview/**'
       - 'expo-preview/**'
       - '*.html'
-      - '*.js'
+      - '**/*.js'
+      - '**/*.mjs'
+      - '**/*.cjs'
+      - '**/*.jsx'
       - 'visual/*.js'
       - 'tests/**'
       - 'tsconfig.core.json'
@@ -24,7 +27,10 @@ on:
       - 'hader-preview/**'
       - 'expo-preview/**'
       - '*.html'
-      - '*.js'
+      - '**/*.js'
+      - '**/*.mjs'
+      - '**/*.cjs'
+      - '**/*.jsx'
       - 'visual/*.js'
       - 'tests/**'
       - 'tsconfig.core.json'
@@ -43,8 +49,9 @@ jobs:
           node-version: '22'
       - run: npm ci --prefix web/portals
       - run: web/portals/node_modules/.bin/tsc --project tsconfig.core.json
+      - run: python3 tests/check_javascript.py
       - run: npm test --prefix web/portals
-      - run: node --test tests/*.test.cjs
+      - run: node --test tests/*.test.cjs tests/*.test.mts
       - run: python3 tests/validate_package.py
       - run: web/portals/node_modules/.bin/playwright-core install --with-deps --only-shell chromium
       - run: node --test web/portals/browser.test.cjs

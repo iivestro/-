@@ -8,10 +8,13 @@
     "noEmit": true,
     "types": [
       "node"
-    ]
+    ],
+    "allowImportingTsExtensions": true
   },
   "files": [
     "build.mts",
-    "home-admin.test.mts"
+    "home-admin.test.mts",
+    "../../tests/mobile-navigation.test.mts",
+    "medical-records.test.mts"
   ]
 }

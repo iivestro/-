@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { isPortalNavigation, portalUrl } = require('../expo-preview/navigation.ts');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { isPortalNavigation, portalUrl } from '../expo-preview/navigation.ts';
 
 test('allows portal pages, queries and fragments', () => {
   for (const path of ['', 'patients.html?tab=bookings#today']) {

@@ -122,6 +122,10 @@ for (const variant of ["", "balsam-demo", "hader-preview"]) {
     pages.push(path.join(variant, name));
 }
 const covered = new Set(jobs.flatMap((job) => job.outputs));
+if (process.argv.includes("--outputs")) {
+  console.log(JSON.stringify([...covered].map(file => path.relative(root, file))));
+  process.exit(0);
+}
 for (const file of pages) {
   const html = fs.readFileSync(path.join(root, file), "utf8");
   for (const [, attrs, body] of html.matchAll(
