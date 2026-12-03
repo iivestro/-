@@ -16,7 +16,7 @@ async function scenario(steps:Step[],fn:()=>Promise<unknown>){
  globalThis.fetch=async(input,init)=>{
   const expected=steps[index++];assert.ok(expected,'unexpected request');
   const url=new URL(String(input));assert.equal(url.origin,origin);assert.equal(url.pathname+url.search,expected.path);assert.equal(init?.method,expected.method??'GET');assert.equal(init?.credentials,'include');assert.equal(init?.redirect,'error');
-  if(expected.method&&expected.method!=='GET'){assert.ok(new Headers(init?.headers).get('X-CSRFToken'));if(expected.body!==undefined)assert.deepEqual(JSON.parse(String(init?.body)),expected.body)}
+  if(expected.method&&expected.method!=='GET'){assert.ok(new Headers(init?.headers).get('X-CSRFToken'));assert.equal(new Headers(init?.headers).get('Origin'),origin);if(expected.body!==undefined)assert.deepEqual(JSON.parse(String(init?.body)),expected.body)}
   return json(expected.response,expected.status??200)
  };
  try{await fn();assert.equal(index,steps.length,'all expected requests must run')}finally{globalThis.fetch=original}
@@ -56,3 +56,14 @@ test('invalid location never reaches network',async()=>scenario([],async()=>{ass
 test('invalid booking kind fails closed',async()=>scenario([session(),{path:'/v2/bookings',response:page([{id:uid,requested_date:'2026-12-03',status:'pending',kind:'invalid'}])}],async()=>{await assert.rejects(patientApi(origin,uid).bookings())}));
 test('doctor role changing to center doctor blocks exact role verification',async()=>scenario([session('center_doctor')],async()=>{await assert.rejects(stageSession(origin,['doctor']).verify(uid))}));
 test('image redirect rejected even for same origin',async()=>{const original=globalThis.fetch;let n=0;globalThis.fetch=async()=>{if(++n===1)return json(who('patient'));const response=new Response(new Blob(['fake'],{type:'image/png'}),{headers:{'content-type':'image/png'}});Object.defineProperty(response,'url',{value:origin+'/v2/unexpected'});return response};try{await assert.rejects(careApi(origin,uid,['patient']).image(1,2));assert.equal(n,2)}finally{globalThis.fetch=original}});
+
+
+test('restore reads existing Django session and scopes it to the selected portal',async()=>{
+ await scenario([session('patient'),session('center_doctor'),session('representative'),
+                 {path:'/v2/session',response:anonymous}],async()=>{
+  assert.equal((await stageSession(origin,['patient']).restore())?.id,uid);
+  assert.equal((await stageSession(origin,['doctor','center_doctor']).restore())?.role,'center_doctor');
+  assert.equal(await stageSession(origin,['doctor']).restore(),null);
+  assert.equal(await stageSession(origin,['patient']).restore(),null);
+ });
+});
