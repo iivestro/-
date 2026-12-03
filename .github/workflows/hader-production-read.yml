@@ -5,17 +5,17 @@ on:
     paths:
       - 'assets/js/**'
       - 'services/booking-api/**'
-      - 'tests/production-booking-read.test.cjs'
-      - 'tests/production-booking-write.test.cjs'
-      - 'tests/production-service-gateway.test.cjs'
+      - 'tests/production-booking-read.test.mts'
+      - 'tests/production-booking-write.test.mts'
+      - 'tests/production-service-gateway.test.mts'
       - '.github/workflows/hader-production-read.yml'
   pull_request:
     paths:
       - 'assets/js/**'
       - 'services/booking-api/**'
-      - 'tests/production-booking-read.test.cjs'
-      - 'tests/production-booking-write.test.cjs'
-      - 'tests/production-service-gateway.test.cjs'
+      - 'tests/production-booking-read.test.mts'
+      - 'tests/production-booking-write.test.mts'
+      - 'tests/production-service-gateway.test.mts'
       - '.github/workflows/hader-production-read.yml'
   workflow_dispatch:
 permissions:
@@ -37,7 +37,7 @@ jobs:
       - run: node --check assets/js/medical-center/10-dashboard.js
       - run: node --check assets/js/api/booking-write.js
       - run: find assets/js -name '*.js' -print0 | xargs -0 -n1 node --check
-      - run: node --test tests/production-booking-read.test.cjs tests/production-booking-write.test.cjs tests/production-service-gateway.test.cjs
+      - run: node --test tests/production-booking-read.test.mts tests/production-booking-write.test.mts tests/production-service-gateway.test.mts
   django:
     runs-on: ubuntu-latest
     timeout-minutes: 10

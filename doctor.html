@@ -29,9 +29,9 @@
 </div>
 <a class="patient-home-link" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7M5 9v12h14V9M10 21v-7h4v7"/></svg>اللوحة الرئيسية</a><a class="patient-home-link" href="visit-services.html">الخدمات والدعم</a>
 <div class="header-actions" id="headerActions" style="display:none">
-<button onclick="loadAppointments()">تحديث الحجوزات</button>
-<button class="secondary" onclick="loadRepManagement()">تحديث المندوبين</button>
-<button class="logout" onclick="logoutDoctor()">تسجيل الخروج</button>
+<button data-hader-action="loadAppointments">تحديث الحجوزات</button>
+<button class="secondary" data-hader-action="loadRepManagement">تحديث المندوبين</button>
+<button class="logout" data-hader-action="logoutDoctor">تسجيل الخروج</button>
 </div>
 </div>
 </header>
@@ -42,7 +42,7 @@
 <p class="muted">سجل الدخول باستخدام البريد الإلكتروني وكلمة المرور.</p>
 <input id="email" type="email" placeholder="البريد الإلكتروني">
 <input id="password" type="password" placeholder="كلمة المرور">
-<button id="loginButton" onclick="loginDoctor()">تسجيل الدخول</button>
+<button id="loginButton" data-hader-action="loginDoctor">تسجيل الدخول</button>
 <div id="loginStatus" class="status"></div>
 </section>
 
@@ -68,10 +68,10 @@
 </div>
 
 <nav class="doctor-nav hader-role-nav" aria-label="أقسام لوحة الطبيب">
-<button type="button" class="active" data-panel="appointments" onclick="showDoctorPanel('appointments')"><span class="hader-nav-icon" data-icon="calendar"></span><span>حجوزاتي</span></button>
-<button type="button" data-panel="approvals" onclick="showDoctorPanel('approvals')"><span class="hader-nav-icon" data-icon="check"></span><span>الموافقات</span></button>
-<button type="button" data-panel="reps" onclick="showDoctorPanel('reps')" id="repNavButton"><span class="hader-nav-icon" data-icon="people"></span><span>المندوبون</span></button>
-<button type="button" data-panel="more" onclick="HaderNav.more()"><span class="hader-nav-icon" data-icon="more"></span><span>المزيد</span></button>
+<button type="button" class="active" data-panel="appointments" data-hader-action="showDoctorPanel-appointments"><span class="hader-nav-icon" data-icon="calendar"></span><span>حجوزاتي</span></button>
+<button type="button" data-panel="approvals" data-hader-action="showDoctorPanel-approvals"><span class="hader-nav-icon" data-icon="check"></span><span>الموافقات</span></button>
+<button type="button" data-panel="reps" data-hader-action="showDoctorPanel-reps" id="repNavButton"><span class="hader-nav-icon" data-icon="people"></span><span>المندوبون</span></button>
+<button type="button" data-panel="more" data-hader-action="HaderNav-more"><span class="hader-nav-icon" data-icon="more"></span><span>المزيد</span></button>
 </nav>
 
 <section class="workspace-panel" id="panel-schedule"><section class="card">
@@ -79,7 +79,7 @@
 <p class="muted">حدد أيام العمل وساعات استقبال المراجعين.</p>
 <div id="scheduleList">جارٍ تحميل الدوام...</div>
 <br>
-<button id="saveScheduleButton" onclick="saveSchedule()">حفظ الدوام الأسبوعي</button>
+<button id="saveScheduleButton" data-hader-action="saveSchedule">حفظ الدوام الأسبوعي</button>
 <div id="scheduleStatus" class="status"></div>
 </section></section>
 
@@ -88,7 +88,7 @@
 <section class="card">
 <div class="section-heading">
 <h3>إدارة مواعيد استقبال المندوبين</h3>
-<button class="secondary" onclick="loadRepManagement()">تحديث البيانات</button>
+<button class="secondary" data-hader-action="loadRepManagement">تحديث البيانات</button>
 </div>
 <p class="muted">أنشئ موعداً لاستقبال مندوبي المكاتب العلمية أو الشركات. سيظهر الموعد للمندوبين في بوابتهم ليتمكنوا من إرسال طلب زيارة.</p>
 <div class="rep-form-grid">
@@ -105,7 +105,7 @@
 <input type="number" id="repSlotCapacity" min="1" max="30" value="5">
 </div>
 </div>
-<button id="addRepSlotButton" onclick="addRepVisitSlot()">إضافة موعد استقبال</button>
+<button id="addRepSlotButton" data-hader-action="addRepVisitSlot">إضافة موعد استقبال</button>
 <div id="repSlotStatus" class="status">يمكنك إضافة مواعيد استقبال جديدة للمندوبين.</div>
 <h3 style="margin-top:25px">مواعيد الاستقبال التي أنشأتها</h3>
 <div id="repSlotsList" class="rep-list">
@@ -115,7 +115,7 @@
 <section class="card">
 <div class="section-heading">
 <h3>طلبات زيارات المندوبين</h3>
-<button class="secondary" onclick="loadRepBookings()">تحديث الطلبات</button>
+<button class="secondary" data-hader-action="loadRepBookings">تحديث الطلبات</button>
 </div>
 <p class="muted">راجع طلبات المندوبين وقم بقبولها أو رفضها، وبعد انتهاء الزيارة سجلها كمكتملة.</p>
 <div id="repBookingsStatus" class="status">جارٍ تحميل طلبات المندوبين...</div>
@@ -139,5 +139,6 @@
 <script src="./assets/js/doctor/20-representatives.js"></script>
 <script src="./bell.js" defer></script>
 <script src="./visual/hader-role-nav.js?v=4" defer></script>
+<script src="./assets/js/pages/doctor-actions.js"></script>
 </body>
 </html>

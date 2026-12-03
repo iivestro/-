@@ -1,14 +1,14 @@
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const root = path.resolve(__dirname, "../..");
-const { chromium } = require("../../web/portals/node_modules/playwright-core");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+const root = path.resolve(import.meta.dirname, "../..");
+import { chromium } from "playwright-core";
 
 // Never run this fixture against an external host or a production deployment.
 const origin = "https://localhost:18443";
 const local = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Baghdad", year:"numeric",month:"2-digit",
   day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-function parts(time) {
+function parts(time: number | Date) {
   return Object.fromEntries(local.formatToParts(time).map(({type,value})=>[type,value]));
 }
 function appointmentTime() {
@@ -26,8 +26,8 @@ async function sameDay() {
 async function main() {
   await sameDay();
   const browser=await chromium.launch();
-  const calls=[];
-  async function page(path) {
+  const calls: [string, string, number][]=[];
+  async function page(path: "doctor" | "patients") {
     const context=await browser.newContext({ignoreHTTPSErrors:true});
     const current=await context.newPage();
     // No stubbing: same-origin requests go directly to the running Django service.
@@ -35,7 +35,7 @@ async function main() {
     current.on("response",r=>{
       const url=new URL(r.url());
       if(url.pathname.startsWith("/v2/")) {
-        const hit = [r.request().method(), url.pathname, r.status()];
+        const hit: [string, string, number] = [r.request().method(), url.pathname, r.status()];
         calls.push(hit);
         if(r.status() >= 400) console.error("Django browser request failed:", ...hit,
           "retry-after:", r.headers()["retry-after"] || "-");
@@ -45,7 +45,7 @@ async function main() {
       current.goto(origin+"/stage/"+path+".html")]);
     return current;
   }
-  const doctor=await page("doctor"), patients=[];
+  const doctor=await page("doctor"), patients: import("playwright-core").Page[]=[];
   try {
     await doctor.locator('#login [name="identifier"]').fill("booking-browser@staging.invalid");
     await doctor.locator('#login [name="password"]').fill("Synthetic-Stage-Clinician-724!");
@@ -89,18 +89,18 @@ async function main() {
     const first=doctor.locator("#queue article").filter({hasText:"رقم الدور: 1"});
     await first.getByRole("button",{name:"نادِ المراجع"}).click();
     await first.getByRole("button",{name:"إنهاء الدور"}).waitFor();
-    await patients[0].getByRole("button",{name:"تحديث البيانات"}).click();
-    await patients[0].locator("#inbox").getByText("حان دورك",{exact:true}).waitFor();
+    await patients[0]!.getByRole("button",{name:"تحديث البيانات"}).click();
+    await patients[0]!.locator("#inbox").getByText("حان دورك",{exact:true}).waitFor();
     await first.getByRole("button",{name:"إنهاء الدور"}).click();
     await first.getByText("مكتمل",{exact:true}).waitFor();
-    await patients[1].getByRole("button",{name:"تحديث البيانات"}).click();
-    await patients[1].locator("#queue").getByText("أمامك: 0",{exact:true}).waitFor();
+    await patients[1]!.getByRole("button",{name:"تحديث البيانات"}).click();
+    await patients[1]!.locator("#queue").getByText("أمامك: 0",{exact:true}).waitFor();
     assert(calls.some(([m,p,s])=>m==="POST"&&p==="/v2/bookings"&&s===201));
     assert(calls.some(([m,p,s])=>m==="POST"&&p==="/v2/bookings/decision"&&s===200));
     assert(calls.some(([m,p,s])=>m==="GET"&&p==="/v2/queue"&&s===200));
     // Reuse the authenticated native patient context and load the original inbox.
-    const inbox = await patients[0].context().newPage();
-    const errors = [];
+    const inbox = await patients[0]!.context().newPage();
+    const errors: string[] = [];
     inbox.on("pageerror", error => errors.push(error.message));
     inbox.on("response", r => {
       const url = new URL(r.url());
@@ -152,7 +152,7 @@ async function main() {
     await new Promise(resolve => setTimeout(resolve, 2000));
     const emergencyContext = await browser.newContext({ignoreHTTPSErrors:true});
     const emergency = await emergencyContext.newPage();
-    const emergencyErrors = [];
+    const emergencyErrors: string[] = [];
     emergency.on("pageerror", error=>emergencyErrors.push(error.message));
     await emergency.route("**/*", async route => {
       const url = new URL(route.request().url());
@@ -178,8 +178,8 @@ async function main() {
     await emergency.locator("#messages").getByText("رسالة طوارئ اصطناعية",{exact:true}).waitFor();
     const picture = emergency.locator("#messages img");
     await picture.waitFor();
-    await picture.evaluate(img=>img.decode());
-    assert.equal(await picture.evaluate(img=>img.naturalWidth),2);
+    await picture.evaluate(img=>(img as HTMLImageElement).decode());
+    assert.equal(await picture.evaluate(img=>(img as HTMLImageElement).naturalWidth),2);
     await emergency.locator("#messageInput").fill("رد الطبيب الاصطناعي");
     await emergency.locator("#sendBtn").click();
     await emergency.locator("#messages").getByText("رد الطبيب الاصطناعي",{exact:true}).waitFor();

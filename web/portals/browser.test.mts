@@ -1,15 +1,15 @@
-const { after, before, test } = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { chromium } = require("playwright-core");
-const root = path.resolve(__dirname, "../..");
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { chromium } from "playwright-core";
+const root = path.resolve(import.meta.dirname, "../..");
 const origin = "https://hader.test";
 const sdk = path.join(
-  __dirname,
+  import.meta.dirname,
   "node_modules/@supabase/supabase-js/dist/umd/supabase.js",
 );
-const mime = {
+const mime: Record<string, string> = {
   ".html": "text/html",
   ".js": "application/javascript",
   ".css": "text/css",
@@ -18,30 +18,35 @@ const mime = {
   ".svg": "image/svg+xml",
   ".webmanifest": "application/manifest+json",
 };
-let browser;
+let browser: import("playwright-core").Browser;
 before(async () => {
   browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH || undefined,
+    ...(process.env.CHROMIUM_PATH ? {executablePath: process.env.CHROMIUM_PATH} : {}),
   });
 });
 after(async () => {
   await browser?.close();
 });
 
-async function fixture(t, { role, respond, variant = "" } = {}) {
+type RequestEntry = {path: string; method: string; body: Record<string, string>};
+declare function showSection(section: string): void;
+declare function refreshAll(): void;
+async function fixture(t: import("node:test").TestContext, { role, respond, variant = "" }: {
+  role?: string; respond?: (request: RequestEntry, url: URL) => unknown; variant?: string;
+} = {}) {
   const config = fs.readFileSync(
     path.join(root, variant, "assets/js/supabase-config.js"),
     "utf8",
   );
-  const database = new URL(config.match(/url:\s*"([^"]+)"/)[1]);
+  const database = new URL(config.match(/url:\s*"([^"]+)"/)![1]!);
 
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     serviceWorkers: "block",
   });
   const page = await context.newPage();
-  const errors = [],
-    requests = [];
+  const errors: string[] = [],
+    requests: RequestEntry[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const user = {
     id: "00000000-0000-4000-8000-000000000001",
@@ -53,7 +58,7 @@ async function fixture(t, { role, respond, variant = "" } = {}) {
   };
   if (role) {
     const now = Math.floor(Date.now() / 1000);
-    const encode = (object) =>
+    const encode = (object: unknown) =>
       Buffer.from(JSON.stringify(object)).toString("base64url");
     const jwt = [
       encode({ alg: "HS256", typ: "JWT" }),
@@ -99,11 +104,11 @@ async function fixture(t, { role, respond, variant = "" } = {}) {
       );
     if (url.hostname === "cdn.jsdelivr.net" && reactAsset) {
       const file = path.join(
-        __dirname,
+        import.meta.dirname,
         "node_modules",
-        reactAsset[1],
+        reactAsset[1]!,
         "umd",
-        reactAsset[2],
+        reactAsset[2]!,
       );
       return route.fulfill({
         path: file,
@@ -172,7 +177,7 @@ async function fixture(t, { role, respond, variant = "" } = {}) {
   return {
     page,
     requests,
-    open: (name) =>
+    open: (name: string) =>
       page.goto([origin, variant, name].filter(Boolean).join("/")),
   };
 }
@@ -218,7 +223,7 @@ test("patient opens offers and submits one independent booking through the exist
     },
   });
   await open("patients.html");
-  await page.locator("[onclick=\"haderGo('doctors')\"]").first().click();
+  await page.locator("[data-hader-action=\"haderGo-doctors\"]").first().click();
   await page.locator("#patientDoctorOffers").click();
   await page.getByText("عرض تجريبي", { exact: true }).waitFor();
   await page.locator("dialog[open] button").getByText("إغلاق").click();
@@ -226,7 +231,7 @@ test("patient opens offers and submits one independent booking through the exist
   await page.locator("#doctorList .doctor-details button").click();
   await page.locator("#bookButton").click();
   await page.waitForFunction(() =>
-    document.getElementById("bookingMessage")?.textContent.includes("تم إرسال"),
+    document.getElementById("bookingMessage")?.textContent?.includes("تم إرسال"),
   );
   assert.equal(
     requests.filter((r) =>
@@ -256,7 +261,7 @@ for (const variant of ["", "balsam-demo", "hader-preview"]) {
               chat: { id: "chat", visitor_name: "مراجع تجريبي" },
             };
           if (req.body.action === "visitor_send") {
-            text = req.body.message;
+            text = req.body.message ?? "";
             return { success: true };
           }
           return {
@@ -299,7 +304,7 @@ for (const variant of ["", "balsam-demo", "hader-preview"]) {
       });
       await open("representative.html");
       await page.locator("#app").waitFor();
-      await page.locator("button[onclick*=\"showSection('bookings'\"]").click();
+      await page.locator("button[data-hader-action=\"showSection-bookings\"]").click();
       assert.ok(await page.locator("#bookingsSection").isVisible());
     },
   );
@@ -418,14 +423,14 @@ for (const variant of ["", "balsam-demo", "hader-preview"]) {
       const date = await form.locator("select").inputValue();
       await form.locator("button").click();
       await page.waitForFunction(() =>
-        document.getElementById("notice").textContent.includes("تم تحديث"),
+        document.getElementById("notice")?.textContent?.includes("تم تحديث"),
       );
       const writes = requests.filter((r) =>
         r.path.endsWith("/home_service_progress"),
       );
       assert.equal(writes.length, 1);
       assert.equal(
-        writes[0].body.p_time,
+        writes[0]!.body.p_time,
         new Date(date + "T10:30:00+03:00").toISOString(),
       );
     },
@@ -468,7 +473,7 @@ for (const variant of ["", "balsam-demo", "hader-preview"]) {
       await page.locator("#representativeSearch").fill("مندوب");
       await page.evaluate(() => showSection("medicalCentersAdminSection"));
       await page.waitForFunction(
-        () => document.getElementById("mcTotal").textContent === "1",
+        () => document.getElementById("mcTotal")?.textContent === "1",
       );
       await page.evaluate(() => refreshAll());
       assert.equal(await page.locator("#mcTotal").textContent(), "1");
@@ -539,7 +544,7 @@ for (const variant of ["balsam-demo", "hader-preview"]) {
             return { success: true };
         },
       });
-      const gatewayRequests = [];
+      const gatewayRequests: {doctor_id: string}[] = [];
       if (variant === "hader-preview") {
         const config = fs.readFileSync(
           path.join(root, variant, "assets/js/supabase-config.js"),
@@ -547,7 +552,7 @@ for (const variant of ["balsam-demo", "hader-preview"]) {
         );
         const endpoint = new URL(
           "/v1/bookings",
-          config.match(/bookingApiUrl:\s*"([^"]+)"/)[1],
+          config.match(/bookingApiUrl:\s*"([^"]+)"/)![1]!,
         ).href;
         await page.route(endpoint, (route) => {
           gatewayRequests.push(route.request().postDataJSON());
@@ -555,14 +560,14 @@ for (const variant of ["balsam-demo", "hader-preview"]) {
         });
       }
       await open("patients.html");
-      await page.locator('button[onclick="openDoctorsPortal()"]').click();
+      await page.locator('button[data-hader-action="openDoctorsPortal"]').click();
       await page.locator("#doctorList .doctor-toggle").click();
       await page.locator("#doctorList .doctor-details button").click();
       await page.locator("#bookButton").click();
       await page.waitForFunction(() =>
         document
           .getElementById("bookingMessage")
-          ?.textContent.includes("تم إرسال"),
+          ?.textContent?.includes("تم إرسال"),
       );
       const rpcs = requests.filter((r) =>
         r.path.endsWith("/patient_request_doctor_appointment"),

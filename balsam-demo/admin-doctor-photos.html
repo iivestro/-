@@ -38,7 +38,7 @@ button:disabled{opacity:.5}
 <input id="email" type="email" autocomplete="username">
 <label>كلمة المرور</label>
 <input id="password" type="password" autocomplete="current-password">
-<button id="loginBtn" onclick="login()">تسجيل الدخول</button>
+<button id="loginBtn" data-hader-action="login">تسجيل الدخول</button>
 <div id="loginMsg" class="msg"></div>
 </section>
 
@@ -62,13 +62,14 @@ button:disabled{opacity:.5}
 </div>
 </div>
 
-<button id="saveBtn" onclick="savePhoto()">رفع وحفظ الصورة</button>
-<button class="secondary" id="deleteBtn" onclick="deletePhoto()">حذف صورة الطبيب</button>
-<button class="secondary" onclick="logout()">تسجيل الخروج</button>
+<button id="saveBtn" data-hader-action="savePhoto">رفع وحفظ الصورة</button>
+<button class="secondary" id="deleteBtn" data-hader-action="deletePhoto">حذف صورة الطبيب</button>
+<button class="secondary" data-hader-action="logout">تسجيل الخروج</button>
 <div id="panelMsg" class="msg"></div>
 </section>
 </main>
 
 <script src="./assets/js/pages/admin-doctor-photos-inline-01.js"></script>
+<script src="./assets/js/pages/admin-doctor-photos-actions.js"></script>
 </body>
 </html>

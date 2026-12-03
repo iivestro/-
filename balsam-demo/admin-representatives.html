@@ -49,7 +49,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <h2>دخول المدير</h2>
   <input id="email" type="email" placeholder="البريد الإلكتروني">
   <input id="password" type="password" placeholder="كلمة المرور">
-  <button id="loginBtn" onclick="login()">تسجيل الدخول</button>
+  <button id="loginBtn" data-hader-action="login">تسجيل الدخول</button>
   <p id="loginError" class="error"></p>
  </section>
 
@@ -60,9 +60,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
      <h2>إدارة حسابات المندوبين</h2>
      <p>قبول الحسابات أو رفضها أو تعليقها وإعادة تفعيلها.</p>
     </div>
-    <button class="light" onclick="loadRepresentatives()">تحديث القائمة</button>
+    <button class="light" data-hader-action="loadRepresentatives">تحديث القائمة</button>
    </div>
-   <input id="search" placeholder="ابحث باسم المندوب أو جهة العمل أو المحافظة..." oninput="render()">
+   <input id="search" placeholder="ابحث باسم المندوب أو جهة العمل أو المحافظة..." data-hader-action="render">
    <p id="message"></p>
    <p id="error" class="error"></p>
    <div class="grid" id="list"></div>
@@ -70,6 +70,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  </section>
 </main>
 <script src="./assets/js/pages/admin-representatives-inline-01.js"></script>
+<script src="./assets/js/pages/admin-representatives-actions.js"></script>
 </body>
 </html>
 ```
