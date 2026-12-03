@@ -75,3 +75,19 @@ if HADER_ADMIN_MFA_REQUIRED:
 # Use a private scanner socket network. A configured scanner must approve uploads.
 MEDICAL_CLAMAV_HOST = os.environ.get("MEDICAL_CLAMAV_HOST", "")
 MEDICAL_CLAMAV_PORT = int(os.environ.get("MEDICAL_CLAMAV_PORT", "3310"))
+
+if os.environ.get("HADER_PRODUCTION") == "1":
+    from urllib.parse import urlsplit
+    from django.core.exceptions import ImproperlyConfigured
+
+    if HADER_STAGE_PORTALS or not HADER_ADMIN_MFA_REQUIRED or not MEDICAL_CLAMAV_HOST:
+        raise ImproperlyConfigured("Production requires enforced MFA and attachment scanning.")
+    if not S3_ENDPOINT or urlsplit(S3_ENDPOINT).scheme != "https":
+        raise ImproperlyConfigured("Production storage requires HTTPS.")
+    if EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend" or not EMAIL_USE_TLS:
+        raise ImproperlyConfigured("Production mail requires SMTP with STARTTLS.")
+    MIDDLEWARE += ["django.middleware.clickjacking.XFrameOptionsMiddleware"]
+    SECURE_HSTS_SECONDS = 31536000
+    # Apply HSTS to the configured HADER host. Preload and subdomain policy are operator decisions.
+    SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
+    SECURE_SSL_REDIRECT = True

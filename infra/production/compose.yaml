@@ -1,0 +1,110 @@
+name: hader-independent
+x-backend: &backend
+  build:
+    context: ../../services/booking-api
+    dockerfile: Dockerfile.native
+  environment:
+    HADER_PRODUCTION: "1"
+    HADER_ALLOWED_HOSTS: ${HADER_PUBLIC_HOST:?}
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+    HADER_ADMIN_MFA_REQUIRED: "1"
+    HADER_ADMIN_MFA_KEY: ${HADER_ADMIN_MFA_KEY:?}
+    PGHOST: db
+    PGDATABASE: hader
+    PGUSER: hader_app
+    PGPASSWORD: ${HADER_DB_PASSWORD:?}
+    REDIS_URL: redis://cache:6379/0
+    S3_ENDPOINT: ${S3_ENDPOINT:?}
+    S3_BUCKET: ${S3_BUCKET:?}
+    AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?}
+    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?}
+    AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:?}
+    AWS_EC2_METADATA_DISABLED: "true"
+    SMTP_HOST: ${SMTP_HOST:?}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_STARTTLS: "1"
+    SMTP_USERNAME: ${SMTP_USERNAME:?}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:?}
+    SMTP_FROM: ${SMTP_FROM:?}
+    VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+    VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+    MEDICAL_CLAMAV_HOST: scanner
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: hader
+      POSTGRES_PASSWORD: ${POSTGRES_BOOTSTRAP_PASSWORD:?}
+      HADER_DB_PASSWORD: ${HADER_DB_PASSWORD:?}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./database-init.sh:/docker-entrypoint-initdb.d/010-hader.sh:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "hader_app", "-d", "hader"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  scanner:
+    image: clamav/clamav:1.4.7
+    restart: unless-stopped
+    volumes: [av-signatures:/var/lib/clamav]
+    networks: [data, exchange]
+    # ClamAV updates signatures over outbound HTTPS; the service port is private.
+  migrate:
+    <<: *backend
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    depends_on:
+      db: {condition: service_healthy}
+      cache: {condition: service_healthy}
+    networks: [data]
+  api:
+    <<: *backend
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [data, exchange]
+  worker:
+    <<: *backend
+    restart: unless-stopped
+    command: ["python", "manage.py", "deliver_push", "--watch"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [data, exchange]
+  proxy:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    environment:
+      HADER_PUBLIC_HOST: ${HADER_PUBLIC_HOST:?}
+      NGINX_ENVSUBST_FILTER: '^HADER_PUBLIC_HOST$'
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${TLS_CERT_DIRECTORY:?}:/certs:ro
+    depends_on: [api]
+    networks: [exchange]
+networks:
+  data:
+    internal: true
+  exchange: {}
+volumes:
+  database:
+  av-signatures:
