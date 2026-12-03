@@ -29,8 +29,8 @@ ALIASES = {
 }
 
 
-def screen(request, status=200, **context):
-    response = render(request, "portal.html", context, status=status)
+def screen(request, status=200, *, template="portal.html", **context):
+    response = render(request, template, context, status=status)
     response["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
@@ -68,16 +68,18 @@ def menu(role):
 
 def login_page(request, expected=None):
     admin_mfa = settings.HADER_ADMIN_MFA_REQUIRED and expected in (None, "admin")
+    title = ROLE_LABELS.get(expected, "بوابات حاضر")
+    login_context = {"title": title, "admin_mfa": admin_mfa, "signup": expected or "patient"}
     if request.method == "POST":
         if not AdminLoginThrottle().allow_request(request, None):
-            return screen(request, 429, admin_mfa=admin_mfa, error="محاولات دخول كثيرة. حاول بعد دقيقة.")
+            return screen(request, 429, error="محاولات دخول كثيرة. حاول بعد دقيقة.", **login_context)
         name, password = request.POST.get("identifier", "").strip(), request.POST.get("password", "")
         account = authenticate(request, username=identifier(name), password=password) if (
             0 < len(name) <= 150 and 0 < len(password) <= 128) else None
         if account and (expected is None or account.role == expected) and complete_login(request, account, request.POST.get("otp")):
             return redirect("portal-start")
-        return screen(request, 403, admin_mfa=admin_mfa, error="تعذر الدخول إلى البوابة بهذا الحساب.")
-    return screen(request, title=ROLE_LABELS.get(expected, "بوابات حاضر"), admin_mfa=admin_mfa)
+        return screen(request, 403, error="تعذر الدخول إلى البوابة بهذا الحساب.", **login_context)
+    return screen(request, notice=request.session.pop("portal_registration_message", ""), **login_context)
 
 
 def record_id(value, uuid=False):

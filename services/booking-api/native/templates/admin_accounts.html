@@ -41,6 +41,16 @@
       <p>{{ account.portal_role_label }}</p>
       <p>{% if account.is_active %}فعّال{% elif account.has_usable_password %}موقوف{% else %}بانتظار التفعيل{% endif %}</p>
       {% if account.role == "medical_center" %}<p>معرّف المركز <code>{{ account.pk }}</code></p>{% endif %}
+      {% if account.may_toggle_access %}
+        <form method="post" action="{% url 'portal-account-access' account.pk %}">
+          {% csrf_token %}
+          {% if account.is_active %}
+            <button class="secondary" name="approved" value="no">إيقاف الحساب</button>
+          {% else %}
+            <button name="approved" value="yes">إعادة تفعيل الحساب</button>
+          {% endif %}
+        </form>
+      {% endif %}
       {% if account.may_edit_membership %}
         {% if account.membership %}<p>ينتهي الاشتراك في {{ account.membership.ends|date:"Y-m-d" }}</p>{% endif %}
         <a href="{% url 'portal-membership' account.pk %}">تعديل الاشتراك</a>

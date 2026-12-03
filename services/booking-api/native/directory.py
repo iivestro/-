@@ -140,8 +140,7 @@ class RepresentativeStatus(APIView):
         if profile.status == "pending_email":
             return Response({"detail": "Email verification required."}, status=409)
         # Activation of an outstanding mail invitation still requires mailbox verification.
-        profile.account.is_active = status == "approved" and profile.account.has_usable_password()
-        profile.account.save(update_fields=["is_active"])
+        profile.account.set_portal_access(status == "approved" and profile.account.has_usable_password())
         profile.status = status
         profile.save(update_fields=["status"])
         return Response(status=204)

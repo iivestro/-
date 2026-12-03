@@ -25,6 +25,7 @@ def choice(*values):
 
 
 FORMS = {
+    "AccountAccess.put": home_admin.ApprovalForm,
     "Register.post": views.Registration, "PatientHistory.put": views.HistoryForm,
     "PatientRecords.post": views.RecordForm, "Guests.post": guest.GuestData,
     "Images.post": chat_images.Upload, "GuestImages.post": chat_images.Upload,

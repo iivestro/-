@@ -9,7 +9,7 @@ from django.utils import timezone
 LOGGER = logging.getLogger("hader.security_audit")
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 AUTH_ROUTES = {"", "v2/session", "v2/activate", "v2/patients", "portal/activate",
-               "v2/representatives/register", "v2/representatives/verify", "patients.html", "doctor.html",
+               "portal/register/<str:kind>", "portal/representative-verify", "v2/representatives/register", "v2/representatives/verify", "patients.html", "doctor.html",
                "medical-center.html", "representative.html", "representatives.html", "home-provider.html",
                "admin.html", "emergency.html"}
 

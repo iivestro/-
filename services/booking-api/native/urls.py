@@ -6,15 +6,18 @@ from .admin_metrics import AdminMetrics, dashboard
 from . import guest, representative_registration
 from .push import Devices
 from .chat_images import Images
+from .account_access import AccountAccess
 from .appointments import Bookings, Decide, Schedules
 from django.urls import path
 from .http import health, ready
-from . import admin_accounts_portal, care, clinical_portal, operations, portal_pages, portrait_portal
+from . import admin_accounts_portal, care, clinical_portal, operations, portal_pages, portal_registration, portrait_portal
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 urlpatterns = [
     path("", portal_pages.portal, name="portal-start"),
     path("portal/activate", admin_accounts_portal.activate, name="portal-activate"),
+    path("portal/register/<str:kind>", portal_registration.register, name="portal-register"),
+    path("portal/representative-verify", portal_registration.verify_representative, name="portal-representative-verify"),
     path("portal/<str:item>", portal_pages.portal, name="portal-section"),
     path("portal/emergency/<int:chat>", portal_pages.portal, name="portal-chat"),
     path("portal/home-files/<int:pk>", clinical_portal.visit_files, name="portal-home-files"),
@@ -27,6 +30,7 @@ urlpatterns = [
     }.items()],
     path("portal/admin/metrics", dashboard, name="portal-admin-metrics"),
     path("portal/admin/accounts", admin_accounts_portal.accounts, name="portal-accounts"),
+    path("portal/admin/account-access/<uuid:account_id>", admin_accounts_portal.access, name="portal-account-access"),
     path("portal/admin/membership/<uuid:account_id>", admin_accounts_portal.membership, name="portal-membership"),
     path("admin-doctor-photos.html", portrait_portal.doctor_portraits, name="doctor-portrait-admin"),
     path("portal-assets/<str:name>", portrait_portal.asset, name="portrait-asset"),
@@ -83,6 +87,7 @@ urlpatterns = [
     path("v2/support", care.Tickets.as_view(http_method_names=["get", "post"])),
     path("v2/support/<int:pk>", care.Tickets.as_view(http_method_names=["patch"])),
 
+    path("v2/admin/accounts/<uuid:pk>/access", AccountAccess.as_view()),
     path("v2/admin/metrics", AdminMetrics.as_view()),
     path("v2/admin/invitations", operations.Invite.as_view()),
     path("v2/activate", operations.Activate.as_view()),

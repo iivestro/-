@@ -1,6 +1,7 @@
 import uuid
 from django.contrib.auth.models import AbstractUser
-from django.db import models
+from django.db import models, transaction
+from django.utils.crypto import salted_hmac
 
 
 class Account(AbstractUser):
@@ -11,6 +12,27 @@ class Account(AbstractUser):
     full_name = models.CharField(max_length=150, blank=True)
     governorate = models.CharField(max_length=80, blank=True)
     age = models.PositiveSmallIntegerField(null=True)
+    session_revision = models.UUIDField(null=True, editable=False)
+
+    @transaction.atomic
+    def set_portal_access(self, approved):
+        if self.is_active != approved:
+            self.is_active = approved
+            self.session_revision = uuid.uuid4()
+            self.save(update_fields=["is_active", "session_revision"])
+            if not approved:
+                Device.objects.filter(account=self).delete()
+
+    def _get_session_auth_hash(self, secret=None):
+        original = super()._get_session_auth_hash(secret)
+        if self.session_revision is None:
+            return original
+        return salted_hmac(
+            "hader.Account.session_revision",
+            f"{original}:{self.session_revision}",
+            secret=secret,
+            algorithm="sha256",
+        ).hexdigest()
 
 
     class Meta(AbstractUser.Meta):
