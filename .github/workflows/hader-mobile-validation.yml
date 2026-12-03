@@ -45,7 +45,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run test:contracts
       - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high --json > audit-report.json
+        run: npm audit --omit=dev --audit-level=moderate --json > audit-report.json
       - name: Print audit severity counts
         if: always()
         run: node -e "const fs=require('fs');if(fs.existsSync('audit-report.json')){const r=JSON.parse(fs.readFileSync('audit-report.json','utf8'));console.log(JSON.stringify(r.metadata?.vulnerabilities??{error:'No audit counts available'}))}"
