@@ -13,6 +13,11 @@
   },
   "files": [
     "build.mts",
+    "browser.test.mts",
+    "booking-browser.test.mts",
+    "../../tests/production-booking-read.test.mts",
+    "../../tests/production-booking-write.test.mts",
+    "../../tests/production-service-gateway.test.mts",
     "home-admin.test.mts",
     "emergency-browser.test.mts",
     "offers-browser.test.mts",

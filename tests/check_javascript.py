@@ -1,5 +1,5 @@
 """Check the provenance of tracked browser, worker and tooling JavaScript."""
-import hashlib
+from html.parser import HTMLParser
 import json
 import subprocess
 import tempfile
@@ -17,13 +17,21 @@ with tempfile.TemporaryDirectory() as tmp:
         if (root / target).read_bytes() != generated.read_bytes():
             raise SystemExit(f"Rebuild {target} from its TypeScript source")
         outputs.add(str(target))
-legacy = json.loads((root / "tests/legacy-javascript.json").read_text())
+class NoInlineHandlers(HTMLParser):
+    def handle_starttag(self, tag, attrs):
+        for name, _ in attrs:
+            if name.startswith("on"):
+                raise ValueError(f"Inline event handler {name} on {tag}")
+
+
 tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=root).decode().split("\0")
 for name in tracked:
-    if Path(name).suffix.lower() not in {".js", ".jsx", ".mjs", ".cjs"} or name in outputs:
-        continue
-    if legacy.get(name) != hashlib.sha256((root / name).read_bytes()).hexdigest():
+    suffix = Path(name).suffix.lower()
+    if suffix in {".js", ".jsx", ".mjs", ".cjs"} and name not in outputs:
         raise SystemExit(f"Unverified JavaScript: {name}. Supply a compiled TypeScript source or convert to Python.")
-if legacy.keys() - set(tracked):
-    raise SystemExit("Remove converted files from the legacy inventory.")
-print(f"{len(outputs)} generated outputs, {len(legacy)} remaining legacy JavaScript files")
+    if suffix == ".html":
+        try:
+            NoInlineHandlers().feed((root / name).read_text(encoding="utf8"))
+        except ValueError as error:
+            raise SystemExit(f"{name}: {error}") from error
+print(f"{len(outputs)} generated outputs, 0 handwritten JavaScript files, 0 inline HTML handlers")

@@ -147,7 +147,7 @@ label{display:block;font-size:12px;font-weight:bold;margin:9px 0 5px}
    <span class="logo">✚</span>
    <span>بلسم | BALSAM<small>لوحة المندوبين</small></span>
   </div>
-  <button class="secondary" onclick="logout()">تسجيل الخروج</button>
+  <button class="secondary" data-hader-action="logout">تسجيل الخروج</button>
  </div>
 </header>
 
@@ -181,9 +181,9 @@ label{display:block;font-size:12px;font-weight:bold;margin:9px 0 5px}
  </section>
 
  <nav class="tabs">
-  <button class="tab active" onclick="showSection('doctors',this)">الأطباء والمواعيد</button>
-  <button class="tab" onclick="showSection('bookings',this)">حجوزاتي</button>
-  <button class="tab" onclick="refreshAll()">تحديث البيانات ↻</button>
+  <button class="tab active" data-hader-action="showSection-doctors">الأطباء والمواعيد</button>
+  <button class="tab" data-hader-action="showSection-bookings">حجوزاتي</button>
+  <button class="tab" data-hader-action="refreshAll">تحديث البيانات ↻</button>
  </nav>
 
  <section class="section active" id="doctorsSection">
@@ -212,12 +212,13 @@ label{display:block;font-size:12px;font-weight:bold;margin:9px 0 5px}
 <section id="blocked" class="card hidden" style="max-width:600px;margin:50px auto;text-align:center">
  <h2>تعذر فتح لوحة المندوب</h2>
  <p id="blockedMessage" class="message"></p>
- <button onclick="logout()">تسجيل الخروج</button>
+ <button data-hader-action="logout">تسجيل الخروج</button>
  <a href="representatives.html" style="display:block;margin-top:15px;color:#087fae">العودة إلى بوابة المندوبين</a>
 </section>
 
 <footer class="footer">بلسم | BALSAM — نظام إدارة زيارات المندوبين</footer>
 
 <script src="./assets/js/pages/service-gateway.js"></script><script src="./assets/js/pages/representative-inline-01.js"></script>
+<script src="./assets/js/pages/representative-actions.js"></script>
 </body>
 </html>

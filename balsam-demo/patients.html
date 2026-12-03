@@ -221,8 +221,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
   <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 4v24M4 16h24" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M2 17h7l3-6 5 11 3-6h10" stroke="#baf8eb" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg></span><span>بلسم | BALSAM<span class="brand-sub">بوابة المراجع</span></span></div>
   <a class="top-link" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7M5 9v12h14V9M10 21v-7h4v7"/></svg>اللوحة الرئيسية</a><a class="top-link" href="visit-services.html">الخدمات والدعم</a>
   <div id="portalTopbar" class="top-actions hidden">
-   <button type="button" class="secondary" onclick="refreshPortal()">تحديث الحجوزات</button>
-   <button type="button" onclick="logout()">تسجيل الخروج</button>
+   <button type="button" class="secondary" data-hader-action="refreshPortal">تحديث الحجوزات</button>
+   <button type="button" data-hader-action="logout">تسجيل الخروج</button>
   </div>
  </div>
 </header>
@@ -237,8 +237,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
  <section id="auth" class="card">
   <h2>بوابة المراجع</h2>
   <div class="tabs">
-   <button type="button" id="signupTab" onclick="showAuthTab('signup')">إنشاء حساب</button>
-   <button type="button" id="loginTab" class="secondary" onclick="showAuthTab('login')">تسجيل الدخول</button>
+   <button type="button" id="signupTab" data-hader-action="showAuthTab-signup">إنشاء حساب</button>
+   <button type="button" id="loginTab" class="secondary" data-hader-action="showAuthTab-login">تسجيل الدخول</button>
   </div>
 
   <div id="signupPanel">
@@ -255,7 +255,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
    <label>كلمة المرور</label>
    <input id="signupPassword" type="password" minlength="10" autocomplete="new-password" placeholder="10 أحرف على الأقل">
    <p class="muted">نسخة تدريب فقط: الدخول بالاسم الكامل وكلمة المرور، ولا تستخدم بيانات حقيقية.</p>
-   <button type="button" onclick="signup()">إنشاء الحساب</button>
+   <button type="button" data-hader-action="signup">إنشاء الحساب</button>
   </div>
 
   <div id="loginPanel" class="hidden">
@@ -264,7 +264,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
    <input id="loginName" maxlength="120" autocomplete="username" placeholder="الاسم الذي سجلت به">
    <label>كلمة المرور</label>
    <input id="password" type="password" autocomplete="current-password" placeholder="كلمة المرور">
-   <button type="button" onclick="login()">تسجيل الدخول</button>
+   <button type="button" data-hader-action="login">تسجيل الدخول</button>
   </div>
   <p id="message" class="msg"></p>
  </section>
@@ -279,20 +279,20 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
   <p class="muted">اختر الخدمة الصحية المناسبة لك.</p>
   <div class="portal-grid">
 
-   <button type="button" class="portal-card" onclick="openDoctorsPortal()">
+   <button type="button" class="portal-card" data-hader-action="openDoctorsPortal">
     <strong>🩺 بوابة الأطباء</strong>
     <span>عرض جميع الأطباء المعتمدين والبحث حسب الاسم والاختصاص.</span>
    </button>
-   <button type="button" class="portal-card" onclick="openCentersPortal()">
+   <button type="button" class="portal-card" data-hader-action="openCentersPortal">
     <strong>🏥 بوابة المراكز الطبية</strong>
     <span>استعراض المراكز الطبية واختيار الأطباء الموجودين في كل مركز.</span>
    </button>
-   <button type="button" class="portal-card medical-record-portal-card" onclick="openPatientMedicalRecord()">
+   <button type="button" class="portal-card medical-record-portal-card" data-hader-action="openPatientMedicalRecord">
     <strong>📋 سجلي الطبي</strong>
     <span>اكتب حالتك الصحية وارفع تقاريرك الطبية في ملف مستقل عن الحجوزات.</span>
    </button>
-   <button type="button" class="portal-card" onclick="location.href='home-services.html?kind=laboratory'"><strong>🔬 بوابة المختبرات الطبية</strong><span>اختيار المختبر وطلب سحب العينات من المنزل واستلام النتائج.</span></button>
-   <button type="button" class="portal-card" onclick="location.href='home-services.html?kind=male'"><strong>💙 بوابة التمريض</strong><span>اختيار ممرض أو ممرضة وطلب الرعاية التمريضية المنزلية.</span></button>
+   <button type="button" class="portal-card" data-hader-action="location-href"><strong>🔬 بوابة المختبرات الطبية</strong><span>اختيار المختبر وطلب سحب العينات من المنزل واستلام النتائج.</span></button>
+   <button type="button" class="portal-card" data-hader-action="location-href-614b1eb2"><strong>💙 بوابة التمريض</strong><span>اختيار ممرض أو ممرضة وطلب الرعاية التمريضية المنزلية.</span></button>
   </div>
   <div class="emergency-entry-gold">
    <div class="emergency-entry-copy">
@@ -302,12 +302,12 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
      <p>تواصل مع طبيب الطوارئ برسالة مباشرة، وأرفق صورة عند الحاجة.</p>
     </div>
    </div>
-   <button type="button" class="emergency-entry-button" onclick="openEmergencyChat()">فتح محادثة الطوارئ <span aria-hidden="true">←</span></button>
+   <button type="button" class="emergency-entry-button" data-hader-action="openEmergencyChat">فتح محادثة الطوارئ <span aria-hidden="true">←</span></button>
   </div>
  </section>
 
  <section id="emergencyChat" class="card hidden">
-  <button type="button" class="secondary portal-back" onclick="backToPortals()">← العودة إلى البوابات</button>
+  <button type="button" class="secondary portal-back" data-hader-action="backToPortals">← العودة إلى البوابات</button>
   <h2>تواصل مع طبيب الطوارئ</h2>
   <p class="muted">اكتب رسالتك للطبيب وأرفق صورة عند الحاجة. للحالات الحرجة، اتصل بخدمات الطوارئ المحلية مباشرةً.</p>
   <div id="patientEmergencyNotice" class="status-box hidden" aria-live="polite"></div>
@@ -315,7 +315,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
    <div class="emergency-icon">✚</div>
    <h3>محادثة خاصة مع طبيب الطوارئ</h3>
    <p class="muted">سيبدأ التواصل باسم حسابك، وتبقى المحادثة مرتبطة بهذه الجلسة.</p>
-   <button type="button" id="patientEmergencyStartButton" onclick="startPatientEmergencyChat()">فتح محادثة الطوارئ</button>
+   <button type="button" id="patientEmergencyStartButton" data-hader-action="startPatientEmergencyChat">فتح محادثة الطوارئ</button>
   </div>
   <div id="patientEmergencyConversation" class="hidden">
    <div class="emergency-chat-head"><strong id="patientEmergencyChatTitle">محادثة الطوارئ</strong><span id="patientEmergencyConnection">متصل</span></div>
@@ -334,24 +334,24 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
  </section>
 
  <section id="centers" class="card hidden">
-  <button type="button" class="secondary portal-back" onclick="backToPortals()">← العودة إلى البوابات</button>
+  <button type="button" class="secondary portal-back" data-hader-action="backToPortals">← العودة إلى البوابات</button>
   <h2>المراكز الطبية</h2>
   <p class="muted">ابحث باسم المركز أو المحافظة أو المنطقة أو رقم الهاتف، ثم اختر المركز لعرض أطبائه.</p>
-  <div class="search-wrap"><input id="centerSearch" type="search" placeholder="ابحث عن مركز طبي..." oninput="filterMedicalCenters()" autocomplete="off"></div>
+  <div class="search-wrap"><input id="centerSearch" type="search" placeholder="ابحث عن مركز طبي..." data-hader-action="filterMedicalCenters" autocomplete="off"></div>
   <p id="centerSearchInfo" class="muted" aria-live="polite"></p>
   <div id="centerList" class="msg">جاري تحميل المراكز...</div>
   <p id="centerSearchEmpty" class="hidden msg">لا توجد مراكز تطابق عبارة البحث.</p>
  </section>
 
  <section id="doctors" class="card hidden">
-  <button type="button" class="secondary portal-back" onclick="backFromDoctors()">← العودة</button>
+  <button type="button" class="secondary portal-back" data-hader-action="backFromDoctors">← العودة</button>
   <h2 id="doctorsTitle">الأطباء المعتمدون</h2>
   <p id="doctorsIntro" class="muted">اختر الطبيب لعرض تفاصيله وحجز موعد معه.</p>
   <div class="search-wrap">
    <input id="doctorSearch" type="search" placeholder="ابحث باسم الطبيب أو الاختصاص...">
   </div>
   <div id="nearestDoctorToolbar" class="nearest-doctor-toolbar">
-   <button id="nearestDoctorButton" type="button" class="secondary" onclick="findNearestDoctor()">📍 ابحث عن أقرب طبيب إليّ</button>
+   <button id="nearestDoctorButton" type="button" class="secondary" data-hader-action="findNearestDoctor">📍 ابحث عن أقرب طبيب إليّ</button>
    <p id="nearestDoctorStatus" class="muted" aria-live="polite">يُستخدم موقعك لترتيب القائمة فقط، ولا يُحفظ في حسابك.</p>
   </div>
   <div id="doctorList" class="msg">جاري تحميل الأطباء...</div>
@@ -359,20 +359,20 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
  </section>
 
  <section id="myAppointments" class="card hidden">
-  <button type="button" class="secondary portal-back" onclick="backToPrevious()">← العودة</button>
+  <button type="button" class="secondary portal-back" data-hader-action="backToPrevious">← العودة</button>
   <h2>حجوزاتي</h2>
   
   <div id="myAppointmentsList" class="msg">جاري تحميل الحجوزات...</div>
  </section>
 <section id="patientMedicalRecord" class="medical-records card hidden" aria-labelledby="medicalRecordsTitle">
-   <button type="button" class="secondary portal-back" onclick="backFromMedicalRecord()">← العودة</button>
+   <button type="button" class="secondary portal-back" data-hader-action="backFromMedicalRecord">← العودة</button>
    <h2 id="medicalRecordsTitle">سجلي الطبي</h2>
    <p class="muted">احفظ الأمراض المزمنة والحالة الصحية وارفع تقاريرك الطبية هنا. يبقى هذا السجل مستقلاً عن طلبات الحجز، ويظهر للطبيب المرتبط بطلبك أو موعدك.</p>
    <div class="medical-history-form">
     <div><label for="chronicConditions">الأمراض المزمنة</label><textarea id="chronicConditions" rows="4" maxlength="8000" placeholder="مثال: السكري، ارتفاع ضغط الدم، الربو..."></textarea></div>
     <div><label for="currentComplaints">ما الذي تعاني منه حالياً؟</label><textarea id="currentComplaints" rows="4" maxlength="8000" placeholder="اكتب الأعراض أو الحالة الصحية الحالية..."></textarea></div>
    </div>
-   <button id="saveMedicalHistoryButton" type="button" onclick="saveMedicalHistory()">حفظ معلومات السجل الطبي</button>
+   <button id="saveMedicalHistoryButton" type="button" data-hader-action="saveMedicalHistory">حفظ معلومات السجل الطبي</button>
    <p id="medicalHistoryMessage" class="msg" aria-live="polite"></p>
    <div class="medical-record-divider" role="separator"></div>
    <h4>التقارير والتحاليل الطبية</h4>
@@ -382,17 +382,18 @@ button:focus-visible,a:focus-visible{outline:3px solid #36a69d;outline-offset:3p
     <div><label for="medicalRecordDate">تاريخ التقرير</label><input id="medicalRecordDate" type="date"></div>
     <div><label for="medicalRecordFile">ملف التقرير (PDF أو صورة، حتى 10 MB)</label><input id="medicalRecordFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></div>
    </div>
-   <button id="uploadMedicalRecordButton" type="button" onclick="uploadMedicalRecord()">إضافة إلى سجلي الطبي</button>
+   <button id="uploadMedicalRecordButton" type="button" data-hader-action="uploadMedicalRecord">إضافة إلى سجلي الطبي</button>
    <p id="medicalRecordMessage" class="msg" aria-live="polite"></p>
    <div id="medicalRecordsList" class="medical-record-list">جاري تحميل التقارير...</div>
   </section>
 </main>
 
-<button id="myBookingsButton" class="hidden" type="button" onclick="openMyAppointments()">▤ حجوزاتي</button>
+<button id="myBookingsButton" class="hidden" type="button" data-hader-action="openMyAppointments">▤ حجوزاتي</button>
 
 <script src="./assets/js/patient/00-core-auth.js"></script>
 <script src="./assets/js/patient/10-emergency-chat.js"></script>
 <script src="./assets/js/patient/20-directory-booking.js"></script>
 <script src="./assets/js/patient/30-records-navigation.js"></script>
+<script src="./assets/js/pages/patients-actions.js"></script>
 </body>
 </html>

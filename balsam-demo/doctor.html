@@ -159,9 +159,9 @@ button{min-height:44px;font-family:inherit}
 </div>
 <a class="patient-home-link" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7M5 9v12h14V9M10 21v-7h4v7"/></svg>اللوحة الرئيسية</a><a class="patient-home-link" href="visit-services.html">الخدمات والدعم</a>
 <div class="header-actions" id="headerActions" style="display:none">
-<button onclick="loadAppointments()">تحديث الحجوزات</button>
-<button class="secondary" onclick="loadRepManagement()">تحديث المندوبين</button>
-<button class="logout" onclick="logoutDoctor()">تسجيل الخروج</button>
+<button data-hader-action="loadAppointments">تحديث الحجوزات</button>
+<button class="secondary" data-hader-action="loadRepManagement">تحديث المندوبين</button>
+<button class="logout" data-hader-action="logoutDoctor">تسجيل الخروج</button>
 </div>
 </div>
 </header>
@@ -172,7 +172,7 @@ button{min-height:44px;font-family:inherit}
 <p class="muted">سجل الدخول باستخدام البريد الإلكتروني وكلمة المرور.</p>
 <input id="email" type="email" placeholder="البريد الإلكتروني">
 <input id="password" type="password" placeholder="كلمة المرور">
-<button id="loginButton" onclick="loginDoctor()">تسجيل الدخول</button>
+<button id="loginButton" data-hader-action="loginDoctor">تسجيل الدخول</button>
 <div id="loginStatus" class="status"></div>
 </section>
 
@@ -198,9 +198,9 @@ button{min-height:44px;font-family:inherit}
 </div>
 
 <nav class="doctor-nav" aria-label="أقسام لوحة الطبيب">
-<button type="button" class="active" data-panel="appointments" onclick="showDoctorPanel('appointments')">♙ حجوزات المراجعين</button>
-<button type="button" data-panel="reps" onclick="showDoctorPanel('reps')" id="repNavButton">▣ المندوبون</button>
-<button type="button" data-panel="schedule" onclick="showDoctorPanel('schedule')">◷ الدوام والأوقات</button>
+<button type="button" class="active" data-panel="appointments" data-hader-action="showDoctorPanel-appointments">♙ حجوزات المراجعين</button>
+<button type="button" data-panel="reps" data-hader-action="showDoctorPanel-reps" id="repNavButton">▣ المندوبون</button>
+<button type="button" data-panel="schedule" data-hader-action="showDoctorPanel-schedule">◷ الدوام والأوقات</button>
 </nav>
 
 <section class="workspace-panel" id="panel-schedule"><section class="card">
@@ -208,7 +208,7 @@ button{min-height:44px;font-family:inherit}
 <p class="muted">حدد أيام العمل وساعات استقبال المراجعين.</p>
 <div id="scheduleList">جارٍ تحميل الدوام...</div>
 <br>
-<button id="saveScheduleButton" onclick="saveSchedule()">حفظ الدوام الأسبوعي</button>
+<button id="saveScheduleButton" data-hader-action="saveSchedule">حفظ الدوام الأسبوعي</button>
 <div id="scheduleStatus" class="status"></div>
 </section></section>
 
@@ -217,7 +217,7 @@ button{min-height:44px;font-family:inherit}
 <section class="card">
 <div class="section-heading">
 <h3>إدارة مواعيد استقبال المندوبين</h3>
-<button class="secondary" onclick="loadRepManagement()">تحديث البيانات</button>
+<button class="secondary" data-hader-action="loadRepManagement">تحديث البيانات</button>
 </div>
 <p class="muted">أنشئ موعداً لاستقبال مندوبي المكاتب العلمية أو الشركات. سيظهر الموعد للمندوبين في بوابتهم ليتمكنوا من إرسال طلب زيارة.</p>
 <div class="rep-form-grid">
@@ -234,7 +234,7 @@ button{min-height:44px;font-family:inherit}
 <input type="number" id="repSlotCapacity" min="1" max="30" value="5">
 </div>
 </div>
-<button id="addRepSlotButton" onclick="addRepVisitSlot()">إضافة موعد استقبال</button>
+<button id="addRepSlotButton" data-hader-action="addRepVisitSlot">إضافة موعد استقبال</button>
 <div id="repSlotStatus" class="status">يمكنك إضافة مواعيد استقبال جديدة للمندوبين.</div>
 <h3 style="margin-top:25px">مواعيد الاستقبال التي أنشأتها</h3>
 <div id="repSlotsList" class="rep-list">
@@ -244,7 +244,7 @@ button{min-height:44px;font-family:inherit}
 <section class="card">
 <div class="section-heading">
 <h3>طلبات زيارات المندوبين</h3>
-<button class="secondary" onclick="loadRepBookings()">تحديث الطلبات</button>
+<button class="secondary" data-hader-action="loadRepBookings">تحديث الطلبات</button>
 </div>
 <p class="muted">راجع طلبات المندوبين وقم بقبولها أو رفضها، وبعد انتهاء الزيارة سجلها كمكتملة.</p>
 <div id="repBookingsStatus" class="status">جارٍ تحميل طلبات المندوبين...</div>
@@ -265,5 +265,6 @@ button{min-height:44px;font-family:inherit}
 <script src="./assets/js/doctor/00-session-schedule.js"></script>
 <script src="./assets/js/doctor/10-patient-appointments.js"></script>
 <script src="./assets/js/doctor/20-representatives.js"></script>
+<script src="./assets/js/pages/doctor-actions.js"></script>
 </body>
 </html>

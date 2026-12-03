@@ -198,11 +198,14 @@ for (const { html, sources, outputs, worker, variant } of jobs) {
   const original = host.readFile;
   host.readFile = (file) => (file === virtual ? dom : original(file));
   const shared = path.join(__dirname, "shared.ts");
+  const controls = path.join(__dirname, "browser/control-bindings.ts");
+  const hasControls = sources.some(source => source.endsWith("-actions.ts"));
   const program = ts.createProgram(
     worker
       ? sources
       : [
           shared,
+          ...(hasControls ? [controls] : []),
           ...sources,
           ...(sources.some((source) => /\/(visit-services|emergency|home-services|home-provider|home-admin|representatives?|admin-representatives)-inline-01\.ts$/.test(source) || /\/browser\/(offers|native-home|stage-bookings)\.ts$/.test(source))
             ? [path.join(root, "src/shared/api/native-session.ts")]
@@ -237,9 +240,13 @@ for (const { html, sources, outputs, worker, variant } of jobs) {
       program.getSourceFile(shared),
       (_file, code) => (helpers = code),
     );
+  let controlHelpers = "";
+  if (hasControls)
+    program.emit(program.getSourceFile(controls), (_file, code) => (controlHelpers = code));
   for (const [index, source] of sources.entries()) {
     const dest = outputs[index]!;
     program.emit(program.getSourceFile(source), (_file, code) => {
+      if (source.endsWith("-actions.ts")) code = controlHelpers + code;
       if (
         variant && !dest.includes("/assets/js/admin/")
           ? fs.readFileSync(source, "utf8").includes("portalErrorMessage(")

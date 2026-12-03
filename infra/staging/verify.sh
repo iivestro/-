@@ -38,7 +38,7 @@ docker compose exec -T api python manage.py shell < booking_browser_fixture.py
 # Let the anonymous one-minute DRF budget from smoke and guest checks expire;
 # keep the same throttle settings used by the deployed service.
 sleep 61
-node booking-browser.cjs
+node ../../web/portals/booking-browser.test.mts
 docker compose exec -T api python manage.py makemigrations --check --dry-run
 docker compose exec -T api python manage.py test native
 docker compose exec -T api python manage.py shell < home_browser_fixture.py

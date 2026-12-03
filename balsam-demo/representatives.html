@@ -364,8 +364,8 @@ input::placeholder{color:#6b838e}
   <p class="intro">يمكنك إنشاء حساب جديد أو تسجيل الدخول إلى حسابك الحالي.</p>
 
   <div class="tabs">
-   <button type="button" id="signupTab" onclick="showTab('signup')">إنشاء حساب جديد</button>
-   <button type="button" id="loginTab" class="secondary" onclick="showTab('login')">تسجيل الدخول</button>
+   <button type="button" id="signupTab" data-hader-action="showTab-signup">إنشاء حساب جديد</button>
+   <button type="button" id="loginTab" class="secondary" data-hader-action="showTab-login">تسجيل الدخول</button>
   </div>
 
   <div id="signupPanel">
@@ -433,7 +433,7 @@ input::placeholder{color:#6b838e}
     </div>
    </div>
 
-   <button type="button" id="signupButton" onclick="signup()">إرسال طلب إنشاء الحساب</button>
+   <button type="button" id="signupButton" data-hader-action="signup">إرسال طلب إنشاء الحساب</button>
   </div>
 
   <div id="loginPanel" class="hidden">
@@ -445,7 +445,7 @@ input::placeholder{color:#6b838e}
    <label for="loginPassword">كلمة المرور</label>
    <input id="loginPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور">
 
-   <button type="button" id="loginButton" onclick="login()">تسجيل الدخول</button>
+   <button type="button" id="loginButton" data-hader-action="login">تسجيل الدخول</button>
   </div>
 
   <p id="message" class="msg" role="status" aria-live="polite"></p>
@@ -460,7 +460,7 @@ input::placeholder{color:#6b838e}
  <section class="card hidden" id="accountStatus">
   <h2>حالة حسابك</h2>
   <div id="statusContent"></div>
-  <button type="button" class="secondary" onclick="logout()">تسجيل الخروج</button>
+  <button type="button" class="secondary" data-hader-action="logout">تسجيل الخروج</button>
  </section>
 
 </main>
@@ -471,5 +471,6 @@ input::placeholder{color:#6b838e}
 
 <script src="./assets/js/pages/representatives-inline-01.js"></script>
 
+<script src="./assets/js/pages/representatives-actions.js"></script>
 </body>
 </html>

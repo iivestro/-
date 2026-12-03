@@ -25,7 +25,7 @@
    <img class="hader-app-logo" src="./visual/hader-logo.webp?v=2" width="48" height="48" alt="شعار حاضر" style="display:inline-block!important;visibility:visible!important;opacity:1!important;width:48px!important;height:48px!important;min-width:48px;flex:0 0 48px;object-fit:contain!important;vertical-align:middle;border-radius:13px;margin:0;box-shadow:none">
    <span>حاضر | HADER<small>لوحة المندوبين</small></span>
   </div>
-  <button class="secondary" onclick="logout()">تسجيل الخروج</button>
+  <button class="secondary" data-hader-action="logout">تسجيل الخروج</button>
  </div>
 </header>
 
@@ -59,9 +59,9 @@
  </section>
 
  <nav class="tabs">
-  <button class="tab active" onclick="showSection('doctors',this)">الأطباء والمواعيد</button>
-  <button class="tab" onclick="showSection('bookings',this)">حجوزاتي</button>
-  <button class="tab" onclick="refreshAll()">تحديث البيانات ↻</button>
+  <button class="tab active" data-hader-action="showSection-doctors">الأطباء والمواعيد</button>
+  <button class="tab" data-hader-action="showSection-bookings">حجوزاتي</button>
+  <button class="tab" data-hader-action="refreshAll">تحديث البيانات ↻</button>
  </nav>
 
  <section class="section active" id="doctorsSection">
@@ -90,7 +90,7 @@
 <section id="blocked" class="card hidden" style="max-width:600px;margin:50px auto;text-align:center">
  <h2>تعذر فتح لوحة المندوب</h2>
  <p id="blockedMessage" class="message"></p>
- <button onclick="logout()">تسجيل الخروج</button>
+ <button data-hader-action="logout">تسجيل الخروج</button>
  <a href="representatives.html" style="display:block;margin-top:15px;color:#087fae">العودة إلى بوابة المندوبين</a>
 </section>
 
@@ -99,5 +99,6 @@
 <script src="./assets/js/pages/representative-inline-01.js"></script>
 <script src="./bell.js" defer></script>
 <script src="./visual/hader-role-nav.js?v=3" defer></script>
+<script src="./assets/js/pages/representative-actions.js"></script>
 </body>
 </html>

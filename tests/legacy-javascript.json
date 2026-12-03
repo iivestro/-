@@ -1,7 +1,0 @@
-{
-  "infra/staging/booking-browser.cjs": "8878e08231abcd3241603544a103afb6747b4070f1406877bef50f49986c0a51",
-  "tests/production-booking-read.test.cjs": "7246755560d422a38e9103f3d8a85944db7ffaf9505a8963833cb71490f8d469",
-  "tests/production-booking-write.test.cjs": "dd560f19f4f8777fc9a0914c377153061c5de66f322494ac330fd58f2cb4edec",
-  "tests/production-service-gateway.test.cjs": "26718b873c844bb805813c018d750b5dd778f2c32afec2c966bdfcc200b23aa0",
-  "web/portals/browser.test.cjs": "2bc460a1e9653623a77ce150513cfcf5562687e55e78e8d06751c48f0a508bbf"
-}
