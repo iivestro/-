@@ -4,6 +4,8 @@ import { chromium } from "playwright-core";
 const origin = "https://localhost:18443";
 const email = "original-representative@staging.invalid";
 const password = "Synthetic-Original-Rep-724!";
+const phase = process.argv[2];
+assert(phase === "signup" || phase === "verify" || phase === "booking", "Expected signup, verify or booking phase");
 const browser = await chromium.launch();
 try {
   const offOrigin: string[] = [];
@@ -18,7 +20,17 @@ try {
     return route.abort();
   });
 
-  if (!process.env.HADER_REP_MAIL_LINK) {
+  async function submit() {
+    await page.locator("#loginEmail").fill(email);
+    await page.locator("#loginPassword").fill(password);
+    await page.locator("#loginButton").click();
+  }
+
+  function mutation(path: string) {
+    return page.waitForResponse(response => response.url() === origin + path && response.request().method() === "POST");
+  }
+
+  if (phase === "signup") {
     await page.goto(origin + "/representatives.html");
     await page.locator("#fullName").fill("Synthetic Original Representative");
     await page.locator("#phone").fill("07700000462");
@@ -27,35 +39,37 @@ try {
     await page.locator("#employerName").fill("Synthetic Employer");
     await page.locator("#signupEmail").fill(email);
     await page.locator("#signupPassword").fill(password);
-    const created = page.waitForResponse(r => r.url() === origin + "/v2/representatives/register");
+    const created = mutation("/v2/representatives/register");
     await page.locator("#signupButton").click();
     assert.equal((await created).status(), 202);
     await page.getByText(/ستصلك رسالة تأكيد البريد/).waitFor();
     console.log("PASS original representative registration submitted to Django");
-  } else {
-    const link = new URL(process.env.HADER_REP_MAIL_LINK);
+  } else if (phase === "verify") {
+    const mailLink = process.env.HADER_REP_MAIL_LINK;
+    assert(mailLink, "The verify phase requires an isolated Mailpit link");
+    const link = new URL(mailLink);
     assert.equal(link.origin, origin);
     assert.equal(link.pathname, "/representatives.html");
     await page.goto(link.href);
     await page.getByText(/أدخل بريد التسجيل وكلمة المرور/).waitFor();
     assert.equal(new URL(page.url()).hash, "");
-    async function submit() {
-      await page.locator("#loginEmail").fill(email);
-      await page.locator("#loginPassword").fill(password);
-      await page.locator("#loginButton").click();
-    }
+    const verified = mutation("/v2/representatives/verify");
     await submit();
+    assert.equal((await verified).status(), 204);
     await page.getByText(/تم تأكيد البريد الإلكتروني/).waitFor();
+    const rejected = mutation("/v2/session");
     await submit();
+    assert.equal((await rejected).status(), 403, "An unapproved account must reach Django and be denied");
     await page.getByText(/تعذر تسجيل الدخول أو التأكيد/).waitFor();
-
+    console.log("PASS original representative: email verified and login denied before approval");
+  } else {
     async function login(identifier: string, password: string) {
       const client = await browser.newContext({ignoreHTTPSErrors:true});
       const {csrfToken} = await (await client.request.get(origin + "/v2/session")).json() as {csrfToken: string};
       const res = await client.request.post(origin + "/v2/session", {
         headers:{Origin:origin,"X-CSRFToken":csrfToken}, data:{identifier,password},
       });
-      assert.equal(res.status(), 200);
+      assert.equal(res.status(), 200, "Fixture login failed (Retry-After: " + res.headers()["retry-after"] + ")");
       const csrf = (await res.json() as {csrfToken:string}).csrfToken;
       return {request:client.request, headers:{Origin:origin, "X-CSRFToken":csrf}};
     }
@@ -72,7 +86,11 @@ try {
     assert.equal((await doctor.request.post(origin + "/v2/representatives/slots", {
       headers:doctor.headers, data:{starts:"09:00", ends:"12:00", capacity:2},
     })).status(), 201);
+    await page.goto(origin + "/representatives.html");
+    await page.locator("#loginTab").click();
+    const signedIn = mutation("/v2/session");
     await submit();
+    assert.equal((await signedIn).status(), 200);
     await page.waitForURL(origin + "/representative.html");
     const card = page.locator("#doctorsList article").filter({hasText:"طبيب الحجز التجريبي"});
     await card.locator("textarea").fill("Synthetic note for the doctor");
@@ -95,7 +113,7 @@ try {
     await page.waitForURL(origin + "/representatives.html");
     await page.goto(origin + "/representative.html");
     await page.locator("#blockedMessage").getByText(/مندوب معتمد/).waitFor();
-    console.log("PASS original representative: mailbox confirmation, approval gate, booking, clinician entry time, notice and logout");
+    console.log("PASS original representative: approved login, booking, clinician entry time, notice and logout");
   }
   assert.deepEqual(offOrigin, []);
   assert.deepEqual(errors, []);
