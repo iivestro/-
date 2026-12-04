@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from botocore.exceptions import EndpointConnectionError
 from PIL import Image
 
 from .models import Account, HomeDocument, HomeProvider, HomeRequest, Record
@@ -36,7 +37,11 @@ class MedicalFilesTests(TestCase):
     @patch("native.home_files.storage")
     def test_valid_files_have_detected_mime_and_unchanged_bytes(self, home_storage, record_storage):
         pdf = sample_pdf(padding=65536)
-        record_storage.return_value.upload_fileobj.side_effect = lambda file, *_: self.assertEqual(file.read(), pdf)
+        def stored(*, Bucket, Key, Body, ContentLength):
+            self.assertEqual(ContentLength, len(pdf))
+            self.assertEqual(Body.read(), pdf)
+            self.assertTrue(Key.startswith(f"{self.patient.pk}/"))
+        record_storage.return_value.put_object.side_effect = stored
         self.assertEqual(self.upload("/v2/medical/records", pdf, "application/octet-stream").status_code, 201)
         self.assertEqual(Record.objects.get().mime_type, "application/pdf")
         raw = BytesIO()
@@ -45,6 +50,12 @@ class MedicalFilesTests(TestCase):
         home_storage.return_value.upload_fileobj.side_effect = lambda file, *_: self.assertEqual(file.read(), content)
         self.assertEqual(self.upload(f"/v2/home/requests/{self.visit.pk}/files", content).status_code, 201)
         self.assertEqual(HomeDocument.objects.get().mime, "image/png")
+
+    @patch("native.views.storage")
+    def test_failed_record_put_does_not_publish_metadata(self, storage):
+        storage.return_value.put_object.side_effect = EndpointConnectionError(endpoint_url="http://storage.invalid")
+        self.assertEqual(self.upload("/v2/medical/records", sample_pdf()).status_code, 503)
+        self.assertFalse(Record.objects.exists())
 
     @override_settings(MEDICAL_CLAMAV_HOST="scanner", MEDICAL_CLAMAV_PORT=3310)
     @patch("native.views.storage")

@@ -53,15 +53,19 @@ class NativeIntegrationTests(TestCase):
 
     def test_owned_private_object(self):
         self.sign_in()
+        # Exercise the path above boto3's previous default multipart threshold.
+        document = sample_pdf(padding=9 * 1024**2)
         response = self.browser.post("/v2/medical/records", {"title": "synthetic",
-            "file": SimpleUploadedFile("report.pdf", sample_pdf())}, HTTP_X_CSRFTOKEN=self.csrf)
+            "file": SimpleUploadedFile("report.pdf", document)}, HTTP_X_CSRFTOKEN=self.csrf)
         self.assertEqual(response.status_code, 201)
         pk = response.json()["id"]
         key = f"{Account.objects.get(username='+9647700000001').pk}/{pk}"
         self.addCleanup(storage().delete_object, Bucket=settings.S3_BUCKET, Key=key)
         url = "/v2/medical/records/" + pk
         self.assertEqual(self.browser.get("/v2/medical/records").json()["results"][0]["id"], pk)
-        self.assertEqual(b"".join(self.browser.get(url).streaming_content), sample_pdf())
+        download = self.browser.get(url)
+        self.assertEqual(int(download["Content-Length"]), len(document))
+        self.assertEqual(b"".join(download.streaming_content), document)
         self.client.force_login(Account.objects.create_user(str(uuid.uuid4())))
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.get("/v2/medical/records").json()["results"], [])
