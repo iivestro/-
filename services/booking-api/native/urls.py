@@ -14,7 +14,7 @@ from .http import health, ready
 from . import admin_accounts_portal, care, clinical_portal, operations, portal_pages, portal_registration, portrait_portal
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
-from .visit_portal import home_admin as original_home_admin, notification_asset, notifications, visit_asset, visit_services
+from . import visit_portal
 
 urlpatterns = [
     path("", portal_pages.portal, name="portal-start"),
@@ -30,7 +30,7 @@ urlpatterns = [
     *[path(alias, portal_pages.portal, {"alias": alias}) for alias in portal_pages.ALIASES],
     *[path(alias, portal_pages.portal, {"item": item}) for alias, item in {
         "home-services.html": "providers",
-        "admin-representatives.html": "rep-admin", "emergency-chat.html": "emergency",
+        "admin-representatives.html": "rep-admin",
     }.items()],
     path("portal/admin/metrics", dashboard, name="portal-admin-metrics"),
     path("portal/admin/accounts", admin_accounts_portal.accounts, name="portal-accounts"),
@@ -40,14 +40,16 @@ urlpatterns = [
     path("admin-doctor-photos.html", portrait_portal.doctor_portraits, name="doctor-portrait-admin"),
     path("portal-assets/<str:name>", portrait_portal.asset, name="portrait-asset"),
     path("doctor-portraits/<uuid:pk>", portrait_portal.portrait, name="doctor-portrait"),
-    path("home-admin.html", original_home_admin, name="portal-original-home-admin"),
-    path("notifications.html", notifications, name="portal-original-notifications"),
-    *[path(asset, notification_asset, {"name": name}) for asset, name in (
+    path("home-admin.html", visit_portal.home_admin, name="portal-original-home-admin"),
+    path("notifications.html", visit_portal.notifications, name="portal-original-notifications"),
+    *[path(asset, visit_portal.notification_asset, {"name": name}) for asset, name in (
         ("manifest.webmanifest", "manifest.webmanifest"), ("push-worker.js", "push-worker.js"),
         ("app-icons/balsam-192.png", "balsam-192.png"), ("app-icons/balsam-512.png", "balsam-512.png"),
     )],
-    path("visit-services.html", visit_services, name="portal-visit-services"),
-    path("visit-assets/<str:name>", visit_asset),
+    path("emergency.html", visit_portal.emergency_doctor, name="portal-original-emergency-doctor"),
+    path("emergency-chat.html", visit_portal.emergency_guest, name="portal-original-emergency-guest"),
+    path("visit-services.html", visit_portal.visit_services, name="portal-visit-services"),
+    path("visit-assets/<str:name>", visit_portal.visit_asset),
     path("openapi.json", schema_view),
     path("v2/admin/home/providers", ProviderAdmin.as_view(http_method_names=["get", "post"])),
     path("v2/admin/home/providers/<uuid:pk>", ProviderAdmin.as_view(http_method_names=["patch"])),

@@ -5,12 +5,13 @@ function portalErrorMessage(reason) {
         : "";
 }
 "use strict";
-const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
-const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const FUNCTION_URL = SUPABASE_URL + "/functions/v1/emergency-chat";
-const native = HADER_SUPABASE_CONFIG.nativeEmergencyDoctor === true
+const independent = document.documentElement.dataset.haderEngine === "django";
+const legacyConfig = independent ? undefined : HADER_SUPABASE_CONFIG;
+const FUNCTION_URL = legacyConfig ? legacyConfig.url + "/functions/v1/emergency-chat" : "";
+const native = independent || legacyConfig?.nativeEmergencyDoctor === true
     ? new HaderNativeTransport(location.origin) : undefined;
-const db = native ? undefined : window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const db = legacyConfig && !native
+    ? window.supabase.createClient(legacyConfig.url, legacyConfig.publishableKey) : undefined;
 const $ = (id) => document.getElementById(id);
 let currentSession = null;
 let selectedChatId = null;
@@ -130,7 +131,7 @@ async function nativeEmergencyApi(action, extra) {
 async function api(action, extra = {}) {
     if (native)
         return nativeEmergencyApi(action, extra);
-    if (!db || !currentSession?.access_token) {
+    if (!db || !legacyConfig || !currentSession?.access_token) {
         throw new Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
     }
     const gateway = await haderServiceRequest(db, "servicesApiUrl", "/v1/emergency/doctor", { action, ...extra });
@@ -143,7 +144,7 @@ async function api(action, extra = {}) {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
-            apikey: SUPABASE_KEY,
+            apikey: legacyConfig.publishableKey,
             Authorization: "Bearer " + currentSession.access_token,
         },
         body: JSON.stringify({ action, ...extra }),

@@ -1,10 +1,7 @@
 // Load the original public emergency portal against the real staging HTTPS API.
-// Only static assets are supplied by the fixture. API requests go through Nginx.
+// The HTML, assets and API all come from independent Django.
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import {chromium} from "playwright-core";
-const root = path.resolve(import.meta.dirname, "../..");
 const origin = "https://localhost:18443";
 
 async function main() {
@@ -13,26 +10,21 @@ async function main() {
     const page = await browser.newPage({ ignoreHTTPSErrors: true });
     const responses: number[] = [];
     const requests: Record<string, string>[] = [];
+    const offOrigin: string[] = [];
     page.on("response", (response) => {
       if (response.url() === origin + "/functions/v1/emergency-chat")
         responses.push(response.status());
     });
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
-      if (url.origin !== origin) return route.abort();
+      if (url.origin !== origin) { offOrigin.push(url.href); return route.abort(); }
       if (url.pathname === "/functions/v1/emergency-chat") {
         const headers = route.request().headers();
         requests.push(headers);
         assert(!headers.apikey && !headers.authorization && !headers.cookie);
         return route.continue();
       }
-      if (url.pathname === "/assets/js/supabase-config.js")
-        return route.fulfill({ contentType:"application/javascript",
-          body:`window.HADER_SUPABASE_CONFIG={url:"https://legacy.invalid",publishableKey:"synthetic-legacy-key",nativeEmergency:true};` });
-      const resource = path.resolve(root, "." + url.pathname);
-      if (resource.startsWith(root + path.sep) && fs.existsSync(resource) && fs.statSync(resource).isFile())
-        return route.fulfill({ path:resource });
-      return route.abort();
+      return route.continue();
     });
     await page.addInitScript(() => {
       if (!sessionStorage.getItem("patient_emergency_chat"))
@@ -48,6 +40,7 @@ async function main() {
     await page.locator("#messages").getByText("رسالة اختبار محلية").waitFor();
     assert(responses.length >= 4 && responses.every(status => status === 200));
     assert(requests.length >= 4);
+    assert.deepEqual(offOrigin, []);
     const stored = await page.evaluate(() => {
       type Chat = {chat_id: string; access_token: string};
       function read(key: string) {

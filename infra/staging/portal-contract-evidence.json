@@ -118,7 +118,7 @@
     "paths": [
       "/functions/v1/emergency-chat"
     ],
-    "behaviour": "Create, send, read and resume a public emergency conversation on the independent endpoint."
+    "behaviour": "Django serves the original guest emergency page over HTTPS. The browser creates, sends, reads and resumes without requests to Supabase or an injected SDK."
   },
   {
     "contracts": [
