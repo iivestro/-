@@ -33,9 +33,12 @@ evidence_path = DEST.with_name("portal-contract-evidence.json")
 evidence = json.loads(evidence_path.read_text())
 covered = set()
 for row in evidence:
-    if row["scope"] not in {"original_browser", "independent_browser", "independent_api"}:
+    if row["scope"] not in {"original_browser", "independent_browser", "independent_api", "independent_html"}:
         raise SystemExit(f"Unknown portal test scope: {row['scope']}")
-    if not row["paths"] or not all(path.startswith(("/v2/", "/functions/v1/")) for path in row["paths"]):
+    if not row["paths"] or not all(
+        path.startswith(("/v2/", "/functions/v1/", "/portal/")) or path == "/patients.html"
+        for path in row["paths"]
+    ):
         raise SystemExit("Portal evidence must name its independent routes.")
     filename, _, test = row["test"].partition("::")
     source = ROOT / filename
@@ -54,3 +57,19 @@ else:
 print(len(references), "portal dependencies and gateway actions")
 
 print(len(covered), "contracts with scoped test references;", len(references) - len(covered), "without evidence in this register")
+
+
+if "--report" in sys.argv:
+    print()
+    print("| Test scope | Contracts with evidence |")
+    print("| --- | ---: |")
+    for scope in sorted({row["scope"] for row in evidence}):
+        count = sum(len(row["contracts"]) for row in evidence if row["scope"] == scope)
+        print(f"| {scope} | {count} |")
+    print()
+    print("<details><summary>Contracts without scoped evidence</summary>")
+    print()
+    for contract in sorted(references.keys() - covered):
+        print(f"- `{contract}`")
+    print()
+    print("</details>")

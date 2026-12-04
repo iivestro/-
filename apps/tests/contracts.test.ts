@@ -1,4 +1,4 @@
-import {resolveStageOrigin} from "../mobile-shared/src/api/stage-origin";
+import {resolveBackendOrigin} from "../mobile-shared/src/api/backend-origin";
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createTransport,ApiError} from '../mobile-shared/src/api/transport';
@@ -180,13 +180,18 @@ test('HADER Pro reads and updates quota without dropping weekday overrides', asy
     });
 });
 
-test("only a dedicated HTTPS QA manifest can enable a backend in packaged builds", () => {
+test("packaged builds select only an explicitly configured HTTPS channel", () => {
   const stage = "https://stage.hader.invalid";
-  assert.equal(resolveStageOrigin(false, stage, undefined), undefined);
-  assert.equal(resolveStageOrigin(false, undefined, stage), stage);
-  assert.equal(resolveStageOrigin(true, stage, undefined), stage);
+  const production = "https://hader.invalid";
+  assert.equal(resolveBackendOrigin(false, stage, undefined, undefined), undefined);
+  assert.equal(resolveBackendOrigin(false, undefined, stage, undefined), stage);
+  assert.equal(resolveBackendOrigin(true, stage, undefined, undefined), stage);
+  assert.equal(resolveBackendOrigin(false, stage, undefined, production + "/"), production);
+  assert.equal(resolveBackendOrigin(true, stage, undefined, production), production);
+  assert.equal(resolveBackendOrigin(false, undefined, stage, production), undefined);
   for (const invalid of ["http://stage.hader.invalid", stage + "/api", stage + "?secret=1",
-    "https://user@stage.hader.invalid", { origin: stage }]) {
-    assert.equal(resolveStageOrigin(false, undefined, invalid), undefined);
+    "https://user@stage.hader.invalid", {origin: stage}, null, ""]) {
+    assert.equal(resolveBackendOrigin(false, undefined, invalid, undefined), undefined);
+    assert.equal(resolveBackendOrigin(true, stage, undefined, invalid), undefined);
   }
 });

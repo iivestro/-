@@ -39,9 +39,11 @@ def parse(contract, data):
         raise serializers.ValidationError("Invalid booking details.")
 
 
-def daily_capacity(clinic, day):
-    cap = clinic.shift_set.filter(is_available=True, weekday=day.isoweekday() % 7).aggregate(cap=Min("daily_limit"))["cap"]
-    return clinic.daily_limit if cap is None else cap
+def occupancy(appointments, patient_id):
+    return appointments.filter(status__in=["pending", "confirmed", "completed"]).aggregate(
+        total=Count("id"),
+        existing=Count("id", filter=Q(patient_id=patient_id, status__in=["pending", "confirmed"])),
+    )
 
 
 class Bookings(APIView):
@@ -76,11 +78,7 @@ class Bookings(APIView):
         schedule = shifts.aggregate(shifts=Count("id"), capacity=Min("daily_limit"))
         if not schedule["shifts"]:
             return Response({"detail": "Clinic closed."}, status.HTTP_409_CONFLICT)
-        occupied = Appointment.objects.filter(
-            clinic=clinic, requested_date=item.day, status__in=["pending", "confirmed", "completed"],
-        ).aggregate(total=Count("id"), existing=Count(
-            "id", filter=Q(patient=request.user, status__in=["pending", "confirmed"]),
-        ))
+        occupied = occupancy(Appointment.objects.filter(clinic=clinic, requested_date=item.day), request.user.pk)
         capacity = clinic.daily_limit if schedule["capacity"] is None else schedule["capacity"]
         if occupied["existing"] or occupied["total"] >= capacity:
             return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
@@ -105,7 +103,7 @@ class Decide(APIView):
         else:
             raise PermissionDenied()
         row = Appointment.objects.select_for_update(of=("self",)).filter(scope, pk=item.appointment_id,
-            clinic__center__isnull=item.kind == "doctor").first()
+            clinic__center__isnull=item.kind == "doctor").select_related("patient", "clinic__doctor").first()
         if not row:
             raise NotFound()
         transitions = {"confirm": ({"pending"}, "confirmed"), "reject": ({"pending"}, "rejected"),
@@ -120,13 +118,20 @@ class Decide(APIView):
             stamp = datetime.fromisoformat(item.appointment_at)
             local = stamp.astimezone(BAGHDAD)
             today = datetime.now(BAGHDAD).date()
+            if local.date() not in (today, today + timedelta(days=1)):
+                return Response({"detail": "Time outside clinic hours."}, status.HTTP_409_CONFLICT)
             clinic = Clinic.objects.select_for_update().get(pk=row.clinic_id)
-            if local.date() not in (today, today + timedelta(days=1)) or not clinic.shift_set.filter(
-                    is_available=True, weekday=local.isoweekday() % 7, starts__lte=local.time(), ends__gt=local.time()).exists():
+            shifts = clinic.shift_set.filter(is_available=True, weekday=local.isoweekday() % 7)
+            schedule = shifts.aggregate(
+                matches=Count("id", filter=Q(starts__lte=local.time(), ends__gt=local.time())),
+                capacity=Min("daily_limit"),
+            )
+            if not schedule["matches"]:
                 return Response({"detail": "Time outside clinic hours."}, status.HTTP_409_CONFLICT)
             others = Appointment.objects.filter(clinic=clinic, requested_date=local.date()).exclude(pk=row.pk)
-            if others.filter(status__in=["pending", "confirmed", "completed"]).count() >= daily_capacity(clinic, local.date()) or (
-                    others.filter(patient=row.patient, status__in=["pending", "confirmed"]).exists()):
+            occupied = occupancy(others, row.patient_id)
+            capacity = clinic.daily_limit if schedule["capacity"] is None else schedule["capacity"]
+            if occupied["total"] >= capacity or occupied["existing"]:
                 return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
             row.requested_date = local.date()
             row.appointment_at = stamp

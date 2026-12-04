@@ -68,7 +68,8 @@ def menu(role):
 def login_page(request, expected=None):
     admin_mfa = settings.HADER_ADMIN_MFA_REQUIRED and expected in (None, "admin")
     title = ROLE_LABELS.get(expected, "بوابات حاضر")
-    login_context = {"title": title, "admin_mfa": admin_mfa, "signup": expected or "patient"}
+    login_context = {"title": title, "admin_mfa": admin_mfa, "signup": expected or "patient",
+                     "show_portal_links": expected is None}
     if request.method == "POST":
         if not AdminLoginThrottle().allow_request(request, None):
             return screen(request, 429, error="محاولات دخول كثيرة. حاول بعد دقيقة.", **login_context)
