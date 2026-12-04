@@ -14,7 +14,15 @@ try {
     return route.abort();
   });
 
-  await page.goto(origin + "/patients.html");
+  await page.goto(origin);
+  const portals = page.getByRole("navigation", {name: "بوابات المنصة"});
+  assert.deepEqual(await portals.getByRole("link").evaluateAll(links =>
+    links.map(link => link.getAttribute("href"))), [
+    "/patients.html", "/doctor.html", "/medical-center.html", "/home-provider.html",
+    "/representatives.html", "/emergency.html", "/emergency-chat.html",
+  ]);
+  await portals.getByRole("link", {name: "بوابة المراجعين"}).click();
+  await page.waitForURL(origin + "/patients.html");
   await page.getByRole("link", {name: "إنشاء حساب مراجع"}).click();
   await page.getByLabel("الاسم الكامل").fill("Synthetic patient registration");
   await page.getByLabel("رقم الهاتف").fill("07700000623");

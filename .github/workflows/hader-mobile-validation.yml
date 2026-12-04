@@ -27,20 +27,40 @@ jobs:
       - run: npm run typecheck --workspace ${{ matrix.app }}
       - run: npx expo install --check
         working-directory: apps/${{ matrix.app }}
-      - name: Verify separate QA application identifiers and backend config
+      - name: Verify default, QA and production application manifests
         working-directory: apps/${{ matrix.app }}
         shell: bash
         run: |
           export EXPO_PUBLIC_HADER_STAGE_ORIGIN=https://stage.hader.invalid
-          HADER_QA_BUILD=0 npx expo config --type public --json > /tmp/hader-default.json
+          export HADER_PRODUCTION_ORIGIN=https://hader.example.invalid
+          npx expo config --type public --json > /tmp/hader-default.json
           HADER_QA_BUILD=1 npx expo config --type public --json > /tmp/hader-qa.json
+          HADER_PRODUCTION_BUILD=1 npx expo config --type public --json > /tmp/hader-production.json
+          if HADER_QA_BUILD=1 HADER_PRODUCTION_BUILD=1 npx expo config --type public --json >/dev/null 2>&1; then
+            exit 1
+          fi
+          if HADER_PRODUCTION_BUILD=1 HADER_PRODUCTION_ORIGIN= npx expo config --type public --json >/dev/null 2>&1; then
+            exit 1
+          fi
+          if HADER_PRODUCTION_BUILD=1 HADER_PRODUCTION_ORIGIN="$EXPO_PUBLIC_HADER_STAGE_ORIGIN" npx expo config --type public --json >/dev/null 2>&1; then
+            exit 1
+          fi
           python - <<'PY'
           import json
           with open("/tmp/hader-default.json") as file:
               release = json.load(file)
           with open("/tmp/hader-qa.json") as file:
               qa = json.load(file)
+          with open("/tmp/hader-production.json") as file:
+              production = json.load(file)
           assert "haderQAOrigin" not in release.get("extra", {})
+          assert "haderProductionOrigin" not in release.get("extra", {})
+          assert "haderProductionOrigin" not in qa["extra"]
+          assert "haderQAOrigin" not in production["extra"]
+          assert production["extra"]["haderProductionOrigin"] == "https://hader.example.invalid"
+          assert production["ios"]["bundleIdentifier"] == release["ios"]["bundleIdentifier"]
+          assert production["android"]["package"] == release["android"]["package"]
+          assert production["scheme"] == release["scheme"]
           assert qa["extra"]["haderQAOrigin"] == "https://stage.hader.invalid"
           assert qa["ios"]["bundleIdentifier"] == release["ios"]["bundleIdentifier"] + ".qa"
           assert qa["android"]["package"] == release["android"]["package"] + ".qa"
@@ -55,6 +75,13 @@ jobs:
         env:
           HADER_QA_BUILD: "1"
           EXPO_PUBLIC_HADER_STAGE_ORIGIN: https://stage.hader.invalid
+        working-directory: apps/${{ matrix.app }}
+      - run: |
+          npx expo export --platform ios --output-dir dist/production/ios
+          npx expo export --platform android --output-dir dist/production/android
+        env:
+          HADER_PRODUCTION_BUILD: "1"
+          HADER_PRODUCTION_ORIGIN: https://hader.example.invalid
         working-directory: apps/${{ matrix.app }}
   contracts-and-audit:
     runs-on: ubuntu-latest

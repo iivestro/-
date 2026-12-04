@@ -128,7 +128,11 @@ def main():
     parser.add_argument("--clients", type=int, nargs="+", default=[8, 16, 32, 64])
     parser.add_argument("--cycles", type=int, choices=range(1, 7), default=3)
     parser.add_argument("--mixed", action="store_true", help="Use synthetic write sessions and upload a generated image.")
+    parser.add_argument("--operation-p95-ms", type=int, default=1000,
+                        help="Exclusive p95 limit applied independently to every operation (default: 1000).")
     args = parser.parse_args()
+    if args.operation_p95_ms < 1:
+        parser.error("The operation p95 limit must be positive.")
     if args.clients != sorted(set(args.clients)) or not 1 <= min(args.clients) <= max(args.clients) <= 2048:
         parser.error("Client counts must be unique, increasing, and between 1 and 2048.")
     if sum(args.clients) > 4096:
@@ -164,7 +168,11 @@ def main():
             samples = [sample for job in batch for sample in job.result()]
         result = summary(samples, perf_counter() - start, workers)
         print(json.dumps(result), flush=True)
-        passed = passed and result["error_rate"] == 0 and result["p95_ms"] is not None and result["p95_ms"] < 1000
+        slow_operations = [route for route, operation in result["operations"].items()
+                           if operation["p95_ms"] is None or operation["p95_ms"] >= args.operation_p95_ms]
+        if slow_operations:
+            print(f"{workers} sessions exceeded the p95 budget: {', '.join(slow_operations)}", flush=True)
+        passed = passed and result["attempts"] == result["successes"] and not slow_operations
         offset += workers
     if not passed:
         parser.exit(1, "Concurrent staging request budget exceeded.\n")

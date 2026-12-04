@@ -7,7 +7,8 @@ on:
       - 'apps/**'
       - 'services/booking-api/**'
       - 'infra/staging/**'
-      - 'web/portals/**/*.ts'
+      - 'web/portals/**'
+      - '*.html'
       - '.github/workflows/hader-independent-stage.yml'
   workflow_dispatch:
 permissions:
@@ -19,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Check legacy portal contract inventory
-        run: python infra/staging/contracts.py --check
+        run: python infra/staging/contracts.py --check --report | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Verify original HTML control inventory
         run: python infra/staging/portal_controls.py | diff -u infra/staging/portal-controls.csv -
       - uses: actions/setup-node@v4

@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from io import BytesIO
 
 from django.core.cache import cache
@@ -7,7 +7,7 @@ from django.test import Client, TestCase
 from PIL import Image
 
 from booking.contracts import BAGHDAD
-from .models import Account, Appointment, Clinic, EmergencyChat, HomeProvider, HomeRequest, Notice, NoticeRead, RepSlot, RepVisit, Shift
+from .models import Account, Appointment, CenterProfile, Clinic, EmergencyChat, HomeProvider, HomeRequest, Notice, NoticeRead, RepSlot, RepVisit, Shift
 from .portal_features import FEATURES
 
 
@@ -68,6 +68,45 @@ class HTMLPortalTests(TestCase):
         booking.refresh_from_db()
         self.assertEqual(booking.status, "cancelled")
         self.assertEqual(self.client.post("/portal/support", {"operation":0}, secure=True).status_code, 403)
+
+    def test_center_booking_can_be_confirmed_and_rescheduled_from_portal(self):
+        center = self.accounts["medical_center"]
+        clinician = self.accounts["center_doctor"]
+        CenterProfile.objects.create(account=center, name="Synthetic Medical Center")
+        clinic = Clinic.objects.create(doctor=clinician, center=center, daily_limit=3)
+        day = self.day + timedelta(days=1)
+        weekday = day.isoweekday() % 7
+        Shift.objects.create(clinic=clinic, weekday=weekday, starts=time(10), ends=time(16))
+        Shift.objects.create(clinic=clinic, weekday=weekday, starts=time(8), ends=time(9), daily_limit=1)
+
+        self.as_role("patient")
+        self.assertContains(self.client.get("/portal/centers"), f"/portal/doctors?center={center.pk}")
+        self.assertContains(self.client.get(f"/portal/doctors?center={center.pk}"), clinician.full_name)
+        self.post_form("/portal/doctors", 0, doctor_id=clinic.pk, center_id=center.pk, requested_date=day.isoformat())
+        booking = Appointment.objects.get(patient=self.accounts["patient"])
+        fields = {"appointment_id": booking.pk, "kind": "center"}
+
+        self.as_role("doctor")
+        self.assertNotContains(self.client.get("/portal/bookings"), "تأكيد الحجز")
+        self.post_form("/portal/bookings", 1, expected=404, appointment_at=f"{day}T11:00", **fields)
+        self.as_role("medical_center")
+        self.assertContains(self.client.get("/medical-center.html"), 'href="/portal/bookings"')
+        self.assertContains(self.client.get("/portal/bookings"), "تأكيد الحجز")
+        self.post_form("/portal/bookings", 1, appointment_at=f"{day}T11:00", **fields)
+        self.assertContains(self.client.get("/portal/bookings"), "تعديل الموعد")
+
+        self.as_role("center_doctor")
+        self.post_form("/portal/bookings", 2, expected=409, appointment_at=f"{day}T16:00", **fields)
+        other = Account.objects.create_user("fixture-other-center-patient")
+        blocker = Appointment.objects.create(patient=other, clinic=clinic, requested_date=day, status="pending")
+        self.post_form("/portal/bookings", 2, expected=409, appointment_at=f"{day}T12:00", **fields)
+        blocker.delete()
+        self.post_form("/portal/bookings", 2, appointment_at=f"{day}T12:00", **fields)
+        self.as_role("patient")
+        self.assertContains(self.client.get("/portal/bookings"), "confirmed")
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "confirmed")
+        self.assertEqual(booking.appointment_at.astimezone(BAGHDAD).time(), time(12))
 
     def test_representative_home_and_notice_scope(self):
         slot = RepSlot.objects.create(doctor=self.accounts["doctor"], day=self.day, starts=time(8),

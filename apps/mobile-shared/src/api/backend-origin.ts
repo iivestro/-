@@ -1,10 +1,14 @@
-/** Development and isolated QA builds are the only channels with a backend. */
-export function resolveStageOrigin(
+/** Signed build configuration determines the backend for each release channel. */
+export function resolveBackendOrigin(
   development: boolean,
   developerOrigin: string | undefined,
   qaOrigin: unknown,
+  productionOrigin: unknown,
 ): string | undefined {
-  const value: unknown = development ? developerOrigin ?? qaOrigin : qaOrigin;
+  if (productionOrigin !== undefined && qaOrigin !== undefined) return undefined;
+  const value: unknown = productionOrigin === undefined
+    ? (development ? developerOrigin ?? qaOrigin : qaOrigin)
+    : productionOrigin;
   if (typeof value !== "string") return undefined;
   try {
     const candidate = new URL(value);
