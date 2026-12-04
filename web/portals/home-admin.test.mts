@@ -73,7 +73,7 @@ try {
   for (const [button, status] of [
     ["قبول المندوب", "معتمد"], ["تعليق الحساب", "موقوف"],
     ["إعادة تفعيل الحساب", "معتمد"], ["تعليق الحساب", "موقوف"], ["رفض الحساب", "مرفوض"],
-  ]) {
+  ] as const) {
     page.once("dialog", d=>d.accept());
     const request = page.waitForResponse(response=>response.request().method()==="PUT" &&
       /\/v2\/admin\/representatives\/[^/]+\/status$/.test(response.url()));
