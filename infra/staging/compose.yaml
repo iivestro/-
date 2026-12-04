@@ -65,6 +65,7 @@ services:
       <<: *api_environment
       HADER_WEB_WORKERS: "${HADER_STAGE_WEB_WORKERS:-4}"
       HADER_WEB_THREADS: "${HADER_STAGE_WEB_THREADS:-4}"
+      HADER_WEB_KEEPALIVE: "15"
     depends_on:
       init: {condition: service_completed_successfully}
   scanner:
