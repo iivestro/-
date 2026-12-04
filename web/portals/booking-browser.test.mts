@@ -1,7 +1,4 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-const root = path.resolve(import.meta.dirname, "../..");
 import { chromium } from "playwright-core";
 
 // Never run this fixture against an external host or a production deployment.
@@ -142,16 +139,11 @@ async function main() {
     const emergency = await emergencyContext.newPage();
     const emergencyErrors: string[] = [];
     emergency.on("pageerror", error=>emergencyErrors.push(error.message));
-    await emergency.route("**/*", async route => {
+    const emergencyOffOrigin: string[] = [];
+    await emergency.route("**/*", route => {
       const url = new URL(route.request().url());
-      if (url.origin !== origin) return route.abort();
-      if (url.pathname.startsWith("/v2/")) return route.continue();
-      if (url.pathname === "/assets/js/supabase-config.js")
-        return route.fulfill({contentType:"application/javascript",
-          body:'window.HADER_SUPABASE_CONFIG={url:"https://legacy.invalid",publishableKey:"synthetic",nativeEmergencyDoctor:true};'});
-      const file = path.resolve(root, "." + url.pathname);
-      if (file.startsWith(root + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile())
-        return route.fulfill({path:file});
+      if (url.origin === origin) return route.continue();
+      emergencyOffOrigin.push(url.href);
       return route.abort();
     });
     await emergency.goto(origin+"/emergency.html");
@@ -177,6 +169,7 @@ async function main() {
     assert.equal((await closed).status(),204);
     await fixtureChat.waitFor({state:"detached"});
     assert.deepEqual(emergencyErrors,[]);
+    assert.deepEqual(emergencyOffOrigin,[]);
     await emergencyContext.close();
     assert(calls.every(([, ,status])=>status<400),JSON.stringify(calls));
     console.log("PASS: two patient browsers booked against Django; doctor confirmed, checked in, called and completed; ahead changed from 1 to 0.");

@@ -1,12 +1,13 @@
 "use strict";
 
-const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
-const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const FUNCTION_URL = SUPABASE_URL + "/functions/v1/emergency-chat";
+const independent = document.documentElement.dataset.haderEngine === "django";
+const legacyConfig = independent ? undefined : HADER_SUPABASE_CONFIG;
+const FUNCTION_URL = legacyConfig ? legacyConfig.url + "/functions/v1/emergency-chat" : "";
 
-const native = HADER_SUPABASE_CONFIG.nativeEmergencyDoctor === true
+const native = independent || legacyConfig?.nativeEmergencyDoctor === true
   ? new HaderNativeTransport(location.origin) : undefined;
-const db = native ? undefined : window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const db = legacyConfig && !native
+  ? window.supabase.createClient(legacyConfig.url, legacyConfig.publishableKey) : undefined;
 
 const $ = <K extends keyof PageElements>(id: K) => document.getElementById(id);
 
@@ -125,7 +126,7 @@ async function nativeEmergencyApi(action: string, extra: Record<string, unknown>
 
 async function api(action: string, extra: Record<string, unknown> = {}) {
   if (native) return nativeEmergencyApi(action, extra);
-  if (!db || !currentSession?.access_token) {
+  if (!db || !legacyConfig || !currentSession?.access_token) {
     throw new Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
   }
 
@@ -143,7 +144,7 @@ async function api(action: string, extra: Record<string, unknown> = {}) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      apikey: SUPABASE_KEY,
+      apikey: legacyConfig.publishableKey,
       Authorization: "Bearer " + currentSession.access_token,
     },
     body: JSON.stringify({ action, ...extra }),

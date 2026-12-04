@@ -25,6 +25,10 @@ SOURCE_ASSETS = {
     "notifications-1.css": ("assets/css/notifications-1.css", "text/css; charset=utf-8"),
     "notifications-inline-01.js": ("assets/js/pages/notifications-inline-01.js", "text/javascript; charset=utf-8"),
     "inbox.js": ("inbox.js", "text/javascript; charset=utf-8"),
+    "emergency-1.css": ("assets/css/emergency-1.css", "text/css; charset=utf-8"),
+    "emergency-chat-1.css": ("assets/css/emergency-chat-1.css", "text/css; charset=utf-8"),
+    "emergency-inline-01.js": ("assets/js/pages/emergency-inline-01.js", "text/javascript; charset=utf-8"),
+    "emergency-chat-inline-01.js": ("assets/js/pages/emergency-chat-inline-01.js", "text/javascript; charset=utf-8"),
 }
 ROOT_ASSETS = {
     "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -50,14 +54,13 @@ def page_response(filename, entry, *, scripts=("bell.js",), browser_push=False):
     def asset_url(match):
         value = match[2]
         key = value.split("?", 1)[0].removeprefix("./")
-        if browser_push and key == "index.html":
+        if match[1] == "href" and key == "index.html":
             return f'{match[1]}="/"'
         if key in paths:
             return f'{match[1]}="/visit-assets/{escape(paths[key], quote=True)}"'
         return match[0]
 
     html = ASSET.sub(asset_url, html).replace("<html ", '<html data-hader-engine="django" ', 1)
-    html = html.replace('id="back" href="index.html"', 'id="back" href="/"')
     response = HttpResponse(html, content_type="text/html; charset=utf-8")
     response["Cache-Control"] = "no-store"
     response["Content-Security-Policy"] = (
@@ -87,6 +90,16 @@ def home_admin(request):
 def notifications(request):
     return page_response("notifications.html", "notifications-inline-01.js",
                          scripts=("inbox.js",), browser_push=True)
+
+
+@require_safe
+def emergency_doctor(request):
+    return page_response("emergency.html", "emergency-inline-01.js", scripts=())
+
+
+@require_safe
+def emergency_guest(request):
+    return page_response("emergency-chat.html", "emergency-chat-inline-01.js", scripts=())
 
 
 @require_safe

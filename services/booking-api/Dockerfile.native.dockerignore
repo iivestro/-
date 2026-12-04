@@ -25,6 +25,12 @@
 !app-icons/balsam-512.png
 !assets/css/notifications-1.css
 !assets/js/pages/notifications-inline-01.js
+!emergency.html
+!emergency-chat.html
+!assets/css/emergency-1.css
+!assets/css/emergency-chat-1.css
+!assets/js/pages/emergency-inline-01.js
+!assets/js/pages/emergency-chat-inline-01.js
 **/.env*
 **/__pycache__
 **/*.pyc

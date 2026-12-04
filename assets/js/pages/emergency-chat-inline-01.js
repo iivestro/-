@@ -6,10 +6,10 @@ function portalErrorMessage(reason) {
 }
 "use strict";
 // إعدادات المشروع
-const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
-const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const NATIVE_EMERGENCY = HADER_SUPABASE_CONFIG.nativeEmergency === true;
-const API = (NATIVE_EMERGENCY ? location.origin : SUPABASE_URL) + "/functions/v1/emergency-chat";
+const INDEPENDENT = document.documentElement.dataset.haderEngine === "django";
+const LEGACY_CONFIG = INDEPENDENT ? undefined : HADER_SUPABASE_CONFIG;
+const NATIVE_EMERGENCY = INDEPENDENT || LEGACY_CONFIG?.nativeEmergency === true;
+const API = (NATIVE_EMERGENCY ? location.origin : LEGACY_CONFIG?.url) + "/functions/v1/emergency-chat";
 const CHAT_STORAGE_KEY = NATIVE_EMERGENCY ? "hader_native_guest_chat" : "patient_emergency_chat";
 const $ = (id) => document.getElementById(id);
 // بيانات المحادثة الحالية
@@ -38,10 +38,10 @@ async function api(payload) {
         signal: AbortSignal.timeout(30000),
         headers: {
             "Content-Type": "application/json",
-            ...(NATIVE_EMERGENCY ? {} : {
-                apikey: SUPABASE_KEY,
-                Authorization: "Bearer " + SUPABASE_KEY,
-            }),
+            ...(!NATIVE_EMERGENCY && LEGACY_CONFIG ? {
+                apikey: LEGACY_CONFIG.publishableKey,
+                Authorization: "Bearer " + LEGACY_CONFIG.publishableKey,
+            } : {}),
         },
         body: JSON.stringify(payload),
     });
