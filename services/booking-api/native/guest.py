@@ -5,7 +5,7 @@ from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .care import Messages, one, read, TextForm
+from .care import Messages, TextForm, one, read, require_emergency_availability
 from .chat_images import Images
 from .models import ChatMessage, EmergencyChat
 from rest_framework.exceptions import NotFound
@@ -20,6 +20,7 @@ class Guests(APIView):
 
     def post(self, request):
         name = read(GuestData, request)["full_name"]
+        require_emergency_availability()
         token = secrets.token_urlsafe(32)
         chat = EmergencyChat.objects.create(visitor_name=name, visitor_digest=digest(token))
         return Response({"chat_id": chat.pk, "token": token}, 201)
@@ -75,6 +76,7 @@ class PublicChatContract(APIView):
         if action == "create_chat":
             name = GuestData(data={"full_name":request.data.get("name")})
             name.is_valid(raise_exception=True)
+            require_emergency_availability()
             token = secrets.token_urlsafe(32)
             chat = EmergencyChat.objects.create(visitor_name=name.validated_data["full_name"],visitor_digest=digest(token))
             return Response({"chat":{"id":str(chat.pk),"visitor_name":chat.visitor_name,"status":"open"},"access_token":token})

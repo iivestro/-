@@ -3,13 +3,14 @@ from datetime import datetime, timedelta
 from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, F, IntegerField, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce, TruncDate
+from django.utils.timezone import localdate
 from rest_framework import serializers
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD
-from .models import (ACTIVE_HOME_QUEUE_STATES, ChatMessage, EmergencyChat, HomeProvider, HomeRequest,
+from .models import (ACTIVE_HOME_QUEUE_STATES, Account, ChatMessage, EmergencyChat, HomeProvider, HomeRequest,
                      Notice, Offer, RepSlot, RepVisit, Ticket)
 
 
@@ -237,6 +238,21 @@ class Home(APIView):
         return Response(status=204)
 
 
+class EmergencyUnavailable(APIException):
+    status_code = 503
+    default_detail = "خدمة محادثة الطوارئ غير متاحة حالياً."
+    default_code = "emergency_unavailable"
+
+
+def require_emergency_availability():
+    today = localdate()
+    eligible = Account.objects.filter(role="emergency_doctor", is_active=True).filter(
+        Q(membership__isnull=True) | Q(membership__starts__lte=today, membership__ends__gte=today)
+    )
+    if not eligible.exists():
+        raise EmergencyUnavailable()
+
+
 class Chats(APIView):
     def get(self, request):
         require(request, "patient", "emergency_doctor")
@@ -248,6 +264,7 @@ class Chats(APIView):
 
     def post(self, request):
         require(request, "patient")
+        require_emergency_availability()
         return Response({"id": EmergencyChat.objects.create(patient=request.user).pk}, 201)
 
 
