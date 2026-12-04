@@ -1,3 +1,4 @@
+import { traceIndependentControls } from "./independent-control-trace.mts";
 // Load the original public emergency portal against the real staging HTTPS API.
 // The HTML, assets and API all come from independent Django.
 import assert from "node:assert/strict";
@@ -30,6 +31,7 @@ async function main() {
       if (!sessionStorage.getItem("patient_emergency_chat"))
         sessionStorage.setItem("patient_emergency_chat",JSON.stringify({chat_id:"legacy-chat",access_token:"legacy-token",visitor_name:"Legacy"}));
     });
+    await traceIndependentControls(page.context(), "emergency-browser");
     await page.goto(origin + "/emergency-chat.html");
     await page.locator("#visitorName").fill("مراجع التجربة");
     await page.locator("#startButton").click();

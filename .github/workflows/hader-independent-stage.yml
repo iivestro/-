@@ -30,3 +30,11 @@ jobs:
       - run: web/portals/node_modules/.bin/playwright-core install --with-deps --only-shell chromium
       - name: Deploy disposable staging, run integration and restore tests
         run: bash infra/staging/verify.sh
+        env:
+          HADER_DJANGO_CONTROL_TRACE: ${{ runner.temp }}/hader-django-controls.jsonl
+      - name: Report actions on Django-served original controls
+        run: python3 infra/staging/control_trace.py --django "$RUNNER_TEMP/hader-django-controls.jsonl" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: independent-portal-control-actions
+          path: ${{ runner.temp }}/hader-django-controls.jsonl

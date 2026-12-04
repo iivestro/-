@@ -1,3 +1,4 @@
+import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
@@ -5,6 +6,7 @@ const origin = "https://localhost:18443";
 const browser = await chromium.launch();
 try {
   const context = await browser.newContext({ignoreHTTPSErrors:true});
+  await traceIndependentControls(context, "home-admin");
   const session = await context.request.get(origin + "/v2/session");
   assert.equal(session.status(), 200);
   const csrf = (await session.json() as {csrfToken:string}).csrfToken;
