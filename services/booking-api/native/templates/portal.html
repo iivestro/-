@@ -21,7 +21,8 @@
           <dl>{% for label, cell in row.cells %}{% if cell != None and cell != "" %}
             <dt>{{ label }}</dt><dd>{{ cell }}</dd>
           {% endif %}{% endfor %}</dl>
-          {% if row.link %}<a href="{{ row.link }}">{{ link_label }}</a>{% endif %}
+          {% if row.map_url %}<p><a href="{{ row.map_url }}" rel="noreferrer">موقع العيادة على الخريطة</a></p>{% endif %}
+            {% if row.link %}<a href="{{ row.link }}">{{ link_label }}</a>{% endif %}
           {% for form in row.forms %}{% include "portal_form.html" %}{% endfor %}
         </section>
       {% empty %}<p>لا توجد بيانات للعرض.</p>{% endfor %}
@@ -32,7 +33,7 @@
         <ul>{% for key, label in menu %}<li>{% if key == "home-admin" %}<a href="{% url 'portal-original-home-admin' %}">{{ label }}</a>{% elif key == "rep-admin" %}<a href="{% url 'portal-original-representative-admin' %}">{{ label }}</a>{% else %}<a href="{% url 'portal-section' key %}">{{ label }}</a>{% endif %}</li>{% endfor %}
         <li><a href="{% url 'portal-visit-services' %}">خدمات حاضر</a></li>
         {% if show_clinic_schedule %}<li><a href="{% url 'portal-clinic-schedules' %}">إدارة مواعيد العيادة</a></li>{% endif %}
-        {% if admin %}<li><a href="{% url 'portal-admin-metrics' %}">لوحة المؤشرات الرئيسية</a></li><li><a href="{% url 'portal-accounts' %}">الحسابات والاشتراكات</a></li><li><a href="{% url 'doctor-portrait-admin' %}">إدارة صور الأطباء</a></li>{% endif %}</ul>
+        {% if admin %}<li><a href="{% url 'portal-admin-bookings' %}">حجوزات المراجعين</a></li><li><a href="{% url 'portal-admin-metrics' %}">لوحة المؤشرات الرئيسية</a></li><li><a href="{% url 'portal-accounts' %}">الحسابات والاشتراكات</a></li><li><a href="{% url 'doctor-portrait-admin' %}">إدارة صور الأطباء</a></li>{% endif %}</ul>
       </nav>
       <form method="post">{% csrf_token %}<button name="operation" value="logout">تسجيل الخروج</button></form>
     {% endif %}

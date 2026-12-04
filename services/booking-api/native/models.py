@@ -91,6 +91,8 @@ class Appointment(models.Model):
     class Meta:
         indexes = [models.Index(fields=["clinic", "requested_date", "status"]),
                    models.Index(fields=["patient", "-requested_date"]),
+                   models.Index(models.F("created_at").desc(nulls_last=True), models.F("id").desc(),
+                                name="native_admin_booking_order_idx"),
                    models.Index(fields=["clinic", "appointment_at"],
                                 condition=models.Q(status="confirmed"),
                                 name="native_booking_time_queue_idx")]

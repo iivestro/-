@@ -36,7 +36,8 @@ for row in evidence:
     if row["scope"] not in {"original_browser", "independent_browser", "independent_api", "independent_html"}:
         raise SystemExit(f"Unknown portal test scope: {row['scope']}")
     if not row["paths"] or not all(
-        path.startswith(("/v2/", "/functions/v1/", "/portal/")) or path == "/patients.html"
+        path.startswith(("/v2/", "/functions/v1/", "/portal/", "/doctor-portraits/"))
+        or path in {"/patients.html", "/admin-doctor-photos.html"}
         for path in row["paths"]
     ):
         raise SystemExit("Portal evidence must name its independent routes.")

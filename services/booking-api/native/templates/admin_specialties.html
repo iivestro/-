@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إدارة التخصصات | حاضر</title>
+<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
+</head>
+<body><main>
+  <a href="{% url 'portal-accounts' %}">إدارة الحسابات</a>
+  <h1>إدارة التخصصات</h1>
+  {% if updated %}<p class="msg" role="status">تم حفظ التخصص.</p>{% endif %}
+  <form class="card" method="post">
+    {% csrf_token %}
+    <h2>{% if specialty %}تعديل التخصص{% else %}إضافة تخصص{% endif %}</h2>
+    {{ form.as_p }}
+    <button type="submit">حفظ التخصص</button>
+  </form>
+  {% if specialty %}<a href="{% url 'portal-specialties' %}">إضافة تخصص</a>{% endif %}
+  <ul class="card">
+    {% for row in page %}
+      <li><a href="{% url 'portal-specialty' row.pk %}">{{ row.name_ar }}</a>{% if not row.is_active %} (موقوف){% endif %}</li>
+    {% empty %}
+      <li>لا توجد تخصصات مسجلة.</li>
+    {% endfor %}
+  </ul>
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">السابق</a>{% endif %}
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">التالي</a>{% endif %}
+</main></body></html>

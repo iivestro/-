@@ -65,7 +65,10 @@ FEATURES = {
             Field("body", "العرض", "textarea"),
             Field("audience", "الجهة", choices=(("doctor", "الأطباء"), ("center", "المراكز"))))),)),
     "doctors": Feature("دليل الأطباء", directory.Catalog, (
-        ("doctor__full_name", "الطبيب"), ("specialty_name", "التخصص"), ("practice__address", "العنوان")),
+        ("doctor__full_name", "الطبيب"), ("specialty_name", "التخصص"),
+        ("qualification", "المؤهل"), ("experience_years", "سنوات الخبرة"), ("consultation_fee", "أجور الاستشارة"),
+        ("bio", "نبذة"), ("practice__name", "العيادة"), ("practice__address", "العنوان"),
+        ("practice__phone", "رقم العيادة")),
         ("patient",), (("kind", "doctors"),),
         row_actions=(Action("طلب حجز", appointments.Bookings, "POST", ("patient",), (
             Field("requested_date", "تاريخ الحجز", "date"), Field("notes", "ملاحظات", "textarea"))),)),
@@ -75,7 +78,9 @@ FEATURES = {
     "bookings": Feature("الحجوزات", appointments.Bookings, (
         ("provider_name", "الطبيب"), ("patient_name", "المراجع"), ("requested_date", "التاريخ"),
         ("appointment_at", "الموعد"), ("status", "الحالة"),
-        ("patients_ahead", "المواعيد المؤكدة قبلك")), BOOKING_ROLES,
+        ("patients_ahead", "المواعيد المؤكدة قبلك"), ("patient_age", "العمر"),
+        ("patient_governorate", "المحافظة"), ("provider_specialty", "التخصص"), ("center_name", "المركز")),
+        BOOKING_ROLES,
         row_actions=(
             Action("إلغاء الحجز", appointments.Decide, "POST", ("patient",),
                    values=(("action", "cancel"),), when=("pending", "confirmed")),

@@ -9,6 +9,7 @@
 <body><main>
   <a href="{% url 'portal-start' %}">بوابة الإدارة</a>
   <h1>إدارة الحسابات والاشتراكات</h1>
+  <p><a href="{% url 'portal-specialties' %}">إدارة التخصصات</a></p>
   {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
   {% if invited %}<p class="msg" role="status">تم تسجيل الدعوة.</p>{% endif %}
   <form class="card" method="post">
@@ -43,6 +44,9 @@
       {% if account.role == "medical_center" %}
         <p>معرّف المركز <code>{{ account.pk }}</code></p>
         <a href="{% url 'portal-center-profile' account.pk %}">تعديل بيانات المركز</a>
+      {% endif %}
+      {% if account.role == "doctor" or account.role == "center_doctor" %}
+        <a href="{% url 'portal-clinic-profile' account.pk %}">تعديل بيانات الطبيب والعيادة</a>
       {% endif %}
       {% if account.may_toggle_access %}
         <form method="post" action="{% url 'portal-account-access' account.pk %}">

@@ -1,3 +1,4 @@
+import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
@@ -11,6 +12,7 @@ try {
   const offOrigin: string[] = [];
   const errors: string[] = [];
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  await traceIndependentControls(context, "representative-browser");
   const page = await context.newPage();
   page.on("pageerror", error => errors.push(error.message));
   await context.route("**/*", route => {

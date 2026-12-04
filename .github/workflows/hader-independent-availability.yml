@@ -1,0 +1,31 @@
+name: HADER independent availability
+on:
+  schedule:
+    - cron: '24,54 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hader-independent-availability.yml'
+      - 'infra/production/*public_health.py'
+  pull_request:
+    paths:
+      - '.github/workflows/hader-independent-availability.yml'
+      - 'infra/production/*public_health.py'
+permissions:
+  contents: read
+jobs:
+  monitor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+      - name: Verify readiness reporting and fail-closed behavior
+        working-directory: infra/production
+        run: python3 -m unittest test_public_health
+      - name: Check the configured independent HTTPS service
+        if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.HADER_PUBLIC_MONITOR_ORIGIN != '' }}
+        env:
+          HADER_PUBLIC_MONITOR_ORIGIN: ${{ vars.HADER_PUBLIC_MONITOR_ORIGIN }}
+        shell: bash
+        run: python3 infra/production/check_public_health.py | tee -a "$GITHUB_STEP_SUMMARY"

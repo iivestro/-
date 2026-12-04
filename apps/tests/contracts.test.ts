@@ -43,6 +43,26 @@ test('medical history save uses PUT',async()=>scenario([session(),{path:'/v2/med
 test('home request requires provider and address',async()=>scenario([session(),{path:'/v2/home/requests',method:'POST',body:{provider:other,description:'fixture',address:'test address'},response:{id:1},status:201},session()],()=>careApi(origin,uid,['patient']).requestHome(other,'fixture','test address')));
 test('doctor confirms appointment with actual decision contract',async()=>scenario([session('doctor'),{path:'/v2/bookings/decision',method:'POST',body:{appointment_id:other,kind:'doctor',action:'confirm',appointment_at:'2026-12-03T14:00:00+03:00'},response:{}},session('doctor')],()=>careApi(origin,uid,['doctor']).decision(other,'doctor','confirm','2026-12-03T14:00:00+03:00')));
 test('representative visit and provider arrival payloads',async()=>scenario([session('representative'),{path:'/v2/representatives/visits',method:'POST',body:{slot:1},response:{id:2},status:201},session('representative'),session('home_service_provider'),{path:'/v2/home/requests/1',method:'PATCH',body:{status:'accepted',arrival:'2026-12-03T14:00:00+03:00'},response:null,status:204},session('home_service_provider')],async()=>{await careApi(origin,uid,['representative']).visit(1);await careApi(origin,uid,['home_service_provider']).progress(1,{status:'accepted',arrival:'2026-12-03T14:00:00+03:00'})}));
+test("clinic reschedule and home quote use existing Django actions", async () => {
+  const arrival = "2026-12-05T14:00:00+03:00";
+  await scenario([
+    session("center_doctor"),
+    {path:"/v2/bookings/decision", method:"POST",
+     body:{appointment_id:other, kind:"center", action:"reschedule", appointment_at:arrival}, response:{}},
+    session("center_doctor"),
+    session("home_service_provider"),
+    {path:"/v2/home/requests/1", method:"PATCH", body:{status:"quoted", arrival, quoted_price:12000},
+     response:null, status:204},
+    session("home_service_provider"),
+    session(),
+    {path:"/v2/home/requests/1/decision", method:"POST", body:{status:"cancelled"}, response:null, status:204},
+    session(),
+  ], async () => {
+    await careApi(origin,uid,["center_doctor"]).decision(other,"center","reschedule",arrival);
+    await careApi(origin,uid,["home_service_provider"]).progress(1,{status:"quoted",arrival,quoted_price:12000});
+    await careApi(origin,uid,["patient"]).homeDecision(1,"cancelled");
+  });
+});
 test('emergency claim, reply, close use correct methods',async()=>scenario([session('emergency_doctor'),{path:'/v2/emergency/chats/2/messages',method:'PUT',response:null,status:204},session('emergency_doctor'),session('emergency_doctor'),{path:'/v2/emergency/chats/2/messages',method:'POST',body:{body:'fixture'},response:{id:1},status:201},session('emergency_doctor'),session('emergency_doctor'),{path:'/v2/emergency/chats/2/messages',method:'DELETE',response:null,status:204},session('emergency_doctor')],async()=>{const a=careApi(origin,uid,['emergency_doctor']);await a.claim(2);await a.send(2,'fixture');await a.close(2)}));
 test('push register and unregister are scoped to authenticated account',async()=>{const expo='ExpoPushToken[synthetic_fixture]';await scenario([session(),{path:'/v2/notifications/devices',method:'PUT',body:{expo},response:null,status:204},session(),session(),{path:'/v2/notifications/devices',method:'DELETE',body:{expo},response:null,status:204},session()],async()=>{const a=careApi(origin,uid,['patient']);await a.registerDevice(expo);await a.unregisterDevice(expo)})});
 test('support deletion request is not represented as account deletion',async()=>scenario([session(),{path:'/v2/support',method:'POST',body:{subject:'طلب حذف الحساب',body:'fixture'},response:{id:1},status:201},session()],()=>careApi(origin,uid,['patient']).ticket('طلب حذف الحساب','fixture')));

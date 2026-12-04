@@ -42,10 +42,12 @@ try {
     role: "patient" | "doctor", identifier: string, password: string, detailRoute: string,
   ) {
     const cookies = await request.newContext({ignoreHTTPSErrors: true});
+    let offline = false;
     try {
       // Only provide a cookie store for the Node runner. The shared mobile client
       // still chooses its own URLs, CSRF, headers, request bodies and verbs.
       globalThis.fetch = async (input, init) => {
+        if (offline) throw new TypeError("Synthetic offline transport");
         const url = new URL(String(input));
         assert.equal(url.origin, origin);
         const response = await cookies.fetch(url.href, {
@@ -76,6 +78,10 @@ try {
       const account = await api.login(identifier, password);
       assert.equal(account.role, role);
       assert.equal((await stageSession(origin, [role]).restore())?.id, account.id);
+      offline = true;
+      await assert.rejects(stageSession(origin, [role]).restore());
+      offline = false;
+      assert.equal((await stageSession(origin, [role]).restore())?.id, account.id);
       assert.equal(await stageSession(origin, [role === "patient" ? "doctor" : "patient"]).restore(), null);
       const detail = await cookies.get(origin + detailRoute);
       assert.equal(detail.status(), 200);
@@ -104,6 +110,16 @@ try {
         assert.equal(reloaded.daily_limit, newLimit);
         assert.deepEqual(reloaded.shifts, previous.shifts);
         await clinical.saveClinicSchedule(clinic.id, previous);
+        const booking = (await clinical.bookings()).items.find(row => row.patient_id === patientId);
+        assert.ok(booking);
+        const tomorrow = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Baghdad",
+          year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date(Date.now() + 86400000));
+        const arrival = tomorrow + "T14:00:00+03:00";
+        await clinical.decision(String(booking.id), "doctor", "reschedule", arrival);
+        const moved = (await clinical.bookings()).items.find(row => row.id === booking.id);
+        assert.equal(moved?.status, "confirmed");
+        assert.equal(new Date(String(moved?.appointment_at)).toISOString(), new Date(arrival).toISOString());
+        console.log("PASS HADER Pro booking reschedule through authenticated HTTPS transport");
         console.log("PASS HADER Pro schedules: list owned clinics, save booking capacity, reload unchanged periods");
       }
       await api.signOut();

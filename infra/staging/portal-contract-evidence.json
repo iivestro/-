@@ -321,5 +321,115 @@
     "test": "services/booking-api/native/test_portal_pages.py::test_confirmed_booking_shows_schedule_position_before_check_in",
     "paths": ["/portal/bookings", "/v2/bookings", "/v2/queue"],
     "behaviour": "Before check-in, the signed-in patient sees scheduled positions for both an independent doctor and a center doctor, with Baghdad dates, chronological order, cancellation exclusion and a stable tie-break. Other patients' details are absent."
+  },
+  {
+    "contracts": [
+      "from/doctors",
+      "from/center_doctors",
+      "from/clinics",
+      "from/specialties"
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_admin_accounts_portal.py::test_clinical_directory_can_be_managed_from_a_clean_database",
+    "paths": [
+      "/portal/admin/clinic-profile/{id}",
+      "/portal/admin/specialties",
+      "/portal/doctors",
+      "/v2/catalog/doctors",
+      "/v2/catalog/specialties"
+    ],
+    "behaviour": "The administrator creates and disables a specialty, edits both clinician profiles and publishes practice details to the patient-facing catalog. Updating one shared practice does not alter another clinician's listing."
+  },
+  {
+    "contracts": [
+      "from/doctor-photos"
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_portrait_portal.py::test_no_script_and_portrait_lifecycle",
+    "paths": [
+      "/admin-doctor-photos.html",
+      "/doctor-portraits/{id}"
+    ],
+    "behaviour": "An administrator uploads, displays, replaces and removes a portrait through Django. An invalid update leaves the previous portrait intact."
+  },
+  {
+    "contracts": [
+      "from/appointments",
+      "from/center_appointments"
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_admin_bookings.py::test_admin_searches_both_booking_kinds_without_opening_clinical_access",
+    "paths": [
+      "/portal/admin/bookings",
+      "/v2/admin/bookings"
+    ],
+    "behaviour": "The administrator searches both booking kinds by telephone, filters by role-specific kind and status, and sees names and center labels. Other roles cannot open the administrative listing."
+  },
+  {
+    "contracts": [
+      "rpc/center_appointment_dashboard_data",
+      "rpc/independent_doctor_appointment_dashboard_data"
+    ],
+    "scope": "independent_api",
+    "test": "services/booking-api/native/test_admin_bookings.py::test_clinicians_only_see_assigned_bookings_with_patient_summary",
+    "paths": [
+      "/v2/bookings",
+      "/portal/bookings"
+    ],
+    "behaviour": "Each clinician and center sees only assigned bookings. The clinician summary includes names, age, governorate, and specialty. The patient's booking listing omits clinician-only fields."
+  },
+  {
+    "contracts": [
+      "from/center_doctor_schedules",
+      "from/doctor_schedules",
+      "from/dynamic: center ? \"center_doctor_schedules\" : \"doctor_schedules\""
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_schedule_portal.py::test_center_schedule_is_saved_and_limited_to_available_catalog",
+    "paths": [
+      "/portal/clinic-schedules/{id}",
+      "/v2/clinics/{id}/schedule"
+    ],
+    "behaviour": "A center saves its clinician's schedule and daily capacity. The patient can read an available independent or center schedule. A suspended center's schedule is hidden from the patient and retained for its clinician."
+  },
+  {
+    "contracts": [
+      "rpc/is_admin",
+      "from/home_service_providers"
+    ],
+    "scope": "original_browser",
+    "test": "web/portals/home-admin.test.mts",
+    "paths": [
+      "/v2/session",
+      "/v2/admin/home/providers",
+      "/v2/admin/home/providers/{id}/renew"
+    ],
+    "behaviour": "The original Django home-administration portal verifies the admin session, creates, lists, approves and renews a provider. The patient cannot open the administration route."
+  },
+  {
+    "scope": "independent_api",
+    "test": "services/booking-api/native/test_delivery.py::test_new_chats_require_an_active_emergency_doctor",
+    "paths": [
+      "/v2/admin/accounts/{pk}/access",
+      "/v2/emergency/chats",
+      "/v2/emergency/guest",
+      "/functions/v1/emergency-chat"
+    ],
+    "contracts": [
+      "from/emergency_doctor_accounts"
+    ],
+    "behaviour": "Administrative activation, expiry, and suspension determine whether existing Django routes accept new patient and guest emergency chats."
+  },
+  {
+    "scope": "independent_api",
+    "test": "services/booking-api/native/test_delivery.py::test_public_chat_token_for_images_and_messages",
+    "paths": [
+      "/v2/emergency/guest/{pk}/images",
+      "/v2/emergency/chats/{pk}/messages"
+    ],
+    "contracts": [
+      "from/emergency-chat-attachments"
+    ],
+    "behaviour": "The guest token authorizes the private image, the original bytes are served without caching, and a doctor's close removes both the conversation and the image."
   }
 ]

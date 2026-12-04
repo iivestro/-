@@ -50,7 +50,7 @@ def api_call(request, view, method, data=None, **kwargs):
         meta["HTTP_X_CSRFTOKEN"] = request.POST.get("csrfmiddlewaretoken", "")
     factory = RequestFactory()
     if method == "GET":
-        data = {key: request.GET[key] for key in ("cursor", "q", "center") if key in request.GET}
+        data = {key: request.GET[key] for key in ("cursor", "q", "center", "kind", "status") if key in request.GET}
         inner = factory.get(request.path, data=data, secure=request.is_secure(), **meta)
     else:
         inner = factory.generic(method, request.path, data=json.dumps(data or {}),
@@ -179,6 +179,8 @@ def portal(request, item=None, alias=None, chat=None):
         errors = {400: "تحقق من الحقول المطلوبة.", 403: "لا تملك صلاحية تنفيذ العملية.",
                   404: "تعذر العثور على الطلب.", 409: "تعذر تنفيذ العملية في الحالة الحالية.",
                   429: "طلبات كثيرة. حاول بعد دقيقة."}
+        if item == "emergency" and status == 503:
+            errors[503] = "خدمة محادثة الطوارئ غير متاحة حالياً."
         context["error"] = errors.get(status, "تعذر تنفيذ العملية.")
     else:
         status = 200
@@ -209,7 +211,19 @@ def portal(request, item=None, alias=None, chat=None):
         portrait = row.get("photo_url", "")
         photo = portrait if item == "doctors" and isinstance(portrait, str) and portrait.startswith(
             "/doctor-portraits/") else ""
-        rows.append({"photo": photo, "cells": [(label, row.get(key)) for key, label in feature.columns], "forms": row_actions, "link": link})
+        map_url = None
+        if item == "doctors":
+            row["specialty_name"] = row["specialty__name_ar"] or row["specialty_name"]
+            candidate = row["practice__maps_url"]
+            if candidate:
+                try:
+                    parsed = urlsplit(candidate)
+                    if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
+                        map_url = candidate
+                except ValueError:
+                    pass
+        rows.append({"photo": photo, "cells": [(label, row.get(key)) for key, label in feature.columns],
+                     "forms": row_actions, "link": link, "map_url": map_url})
     pages = {}
     for direction in ("next", "previous"):
         if url := response.data.get(direction):

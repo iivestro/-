@@ -1,3 +1,4 @@
+import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
@@ -26,6 +27,7 @@ async function main() {
   const calls: [string, string, number][]=[];
   async function page(path: "doctor" | "patients") {
     const context=await browser.newContext({ignoreHTTPSErrors:true});
+    await traceIndependentControls(context, "booking-browser");
     const current=await context.newPage();
     // No stubbing: same-origin requests go directly to the running Django service.
     await context.route("**/*",route=>new URL(route.request().url()).origin===origin ? route.continue() : route.abort());
@@ -152,6 +154,7 @@ async function main() {
     for (const patient of patients) await patient.context().close();
     await new Promise(resolve => setTimeout(resolve, 2000));
     const emergencyContext = await browser.newContext({ignoreHTTPSErrors:true});
+    await traceIndependentControls(emergencyContext, "booking-browser emergency");
     const emergency = await emergencyContext.newPage();
     const emergencyErrors: string[] = [];
     emergency.on("pageerror", error=>emergencyErrors.push(error.message));

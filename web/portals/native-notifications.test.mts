@@ -1,3 +1,4 @@
+import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
 import {chromium} from "playwright-core";
 
@@ -7,6 +8,7 @@ assert.match(fingerprint ?? "", /^[A-Za-z0-9+/]{43}=$/, "Provide the disposable 
 const browser = await chromium.launch({args: ["--ignore-certificate-errors-spki-list=" + fingerprint]});
 try {
   const context = await browser.newContext({ignoreHTTPSErrors: true});
+  await traceIndependentControls(context, "native-notifications");
   const {csrfToken} = await (await context.request.get(origin + "/v2/session")).json() as {csrfToken: string};
   const login = await context.request.post(origin + "/v2/session", {
     headers: {Origin: origin, "X-CSRFToken": csrfToken},
