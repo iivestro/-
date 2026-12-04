@@ -99,3 +99,11 @@ python3 concurrent_reads.py --mixed --clients 8 16 --cycles 1 --ca "$CERT_DIR/tl
 docker compose exec -T api python manage.py shell -v 0 -c 'from native.models import Appointment, History, Record; assert Appointment.objects.filter(clinic__doctor__username__startswith="load-clinic-").count() == 24; assert History.objects.filter(patient__username__startswith="fixture-").count() == 24; assert Record.objects.filter(patient__username__startswith="fixture-").count() == 24; print("PASS mixed load persisted 24 bookings, 24 histories and 24 patient attachments")'
 docker compose exec -T db psql -U hader -d hader_stage -c "SELECT current_setting('max_connections') AS max_connections, count(*) AS observed_connections FROM pg_stat_activity"
 docker stats --no-stream --format '{{.Name}} CPU={{.CPUPerc}} memory={{.MemUsage}}' $(docker compose ps -q --status running)
+
+# Bounded authenticated HTTPS burst diagnostics on the disposable CI host.
+# Keep the 10,000-connection release target separate from this initial gate.
+for clients in 500 1000; do
+  docker compose exec -T -e HADER_LOAD_SESSIONS="$clients" api python manage.py shell -v 0 \
+    < load_sessions.py > "$scratch/burst-sessions"
+  node connection-load.mts --mode cold --clients "$clients" --sessions "$scratch/burst-sessions" --ca "$CERT_DIR/tls.crt"
+done
