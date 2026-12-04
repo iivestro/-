@@ -18,7 +18,8 @@
       "action/queue_checkin",
       "action/queue_update",
       "action/queue_my",
-      "rpc/patient_request_doctor_appointment"
+      "rpc/patient_request_doctor_appointment",
+      "rpc/doctor_decide_appointment"
     ],
     "scope": "independent_browser",
     "test": "web/portals/booking-browser.test.mts",
@@ -39,7 +40,10 @@
       "rpc/home_service_book_location",
       "action/home_service_provider_requests_v2",
       "action/home_service_progress",
-      "action/home_service_publish_results"
+      "action/home_service_publish_results",
+      "rpc/home_service_provider_requests_v2",
+      "rpc/home_service_progress",
+      "rpc/home_service_publish_results"
     ],
     "scope": "original_browser",
     "test": "web/portals/home-browser.test.mts",
@@ -48,7 +52,7 @@
       "/v2/home/requests/{id}",
       "/v2/home/requests/{id}/files"
     ],
-    "behaviour": "Django serves the original home-care pages. The patient books with GPS and accepts the quote. The scoped provider completes the visit and publishes a private result whose downloaded bytes match."
+    "behaviour": "Django serves the original home-care pages. The patient books with GPS and accepts the quote. The assigned provider lists the request, marks the visit complete and publishes a private result whose downloaded bytes match."
   },
   {
     "contracts": [
