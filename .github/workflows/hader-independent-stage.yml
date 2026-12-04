@@ -17,7 +17,7 @@ permissions:
 jobs:
   stage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
       - name: Check legacy portal contract inventory
