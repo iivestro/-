@@ -27,9 +27,34 @@ jobs:
       - run: npm run typecheck --workspace ${{ matrix.app }}
       - run: npx expo install --check
         working-directory: apps/${{ matrix.app }}
+      - name: Verify separate QA application identifiers and backend config
+        working-directory: apps/${{ matrix.app }}
+        shell: bash
+        run: |
+          export EXPO_PUBLIC_HADER_STAGE_ORIGIN=https://stage.hader.invalid
+          HADER_QA_BUILD=0 npx expo config --type public --json > /tmp/hader-default.json
+          HADER_QA_BUILD=1 npx expo config --type public --json > /tmp/hader-qa.json
+          python - <<'PY'
+          import json
+          with open("/tmp/hader-default.json") as file:
+              release = json.load(file)
+          with open("/tmp/hader-qa.json") as file:
+              qa = json.load(file)
+          assert "haderQAOrigin" not in release.get("extra", {})
+          assert qa["extra"]["haderQAOrigin"] == "https://stage.hader.invalid"
+          assert qa["ios"]["bundleIdentifier"] == release["ios"]["bundleIdentifier"] + ".qa"
+          assert qa["android"]["package"] == release["android"]["package"] + ".qa"
+          assert qa["scheme"] != release["scheme"]
+          PY
       - run: npx expo export --platform ios --output-dir dist/ios
+        env:
+          HADER_QA_BUILD: "1"
+          EXPO_PUBLIC_HADER_STAGE_ORIGIN: https://stage.hader.invalid
         working-directory: apps/${{ matrix.app }}
       - run: npx expo export --platform android --output-dir dist/android
+        env:
+          HADER_QA_BUILD: "1"
+          EXPO_PUBLIC_HADER_STAGE_ORIGIN: https://stage.hader.invalid
         working-directory: apps/${{ matrix.app }}
   contracts-and-audit:
     runs-on: ubuntu-latest

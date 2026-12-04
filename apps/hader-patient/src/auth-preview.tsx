@@ -1,3 +1,4 @@
+import {stageOrigin} from "@hader/mobile-shared/stage-build";
 import {useCallback,useState} from 'react';
 import {useRestoreSession,useSessionGuard} from '@hader/mobile-shared/session-guard';
 import {PatientDashboard} from './dashboard';
@@ -9,11 +10,11 @@ import {View, Text, TextInput, Pressable, StyleSheet, ScrollView} from 'react-na
 const provinces=['بغداد','نينوى','البصرة','النجف','كربلاء','بابل','القادسية','المثنى','ذي قار','ميسان','واسط','ديالى','صلاح الدين','كركوك','الأنبار','أربيل','السليمانية','دهوك','حلبجة'] as const;
 type Mode='signup'|'login';
 export function PatientAuthPreview(){
+ const origin=stageOrigin;
  const [mode,setMode]=useState<Mode>('signup');
  const [demo,setDemo]=useState<PatientDemo|null>(null);
  const [province,setProvince]=useState('');
  const [expanded,setExpanded]=useState(false);
- const origin=__DEV__?process.env.EXPO_PUBLIC_HADER_STAGE_ORIGIN:undefined;
  const [name,setName]=useState(''),[phone,setPhone]=useState(''),[age,setAge]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[account,setAccount]=useState<{id:string;full_name:string}|null>(null);
  const invalidate=useCallback(()=>{setAccount(null);setPassword('');setMessage('انتهت الجلسة أو تعذر التحقق منها. سجل الدخول مجدداً.')},[]);
  const verified=useSessionGuard(origin,account?.id,['patient'],invalidate);
