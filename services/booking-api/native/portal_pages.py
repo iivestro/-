@@ -50,7 +50,7 @@ def api_call(request, view, method, data=None, **kwargs):
         meta["HTTP_X_CSRFTOKEN"] = request.POST.get("csrfmiddlewaretoken", "")
     factory = RequestFactory()
     if method == "GET":
-        data = {key: request.GET[key] for key in ("cursor", "q", "center") if key in request.GET}
+        data = {key: request.GET[key] for key in ("cursor", "q", "center", "kind", "status") if key in request.GET}
         inner = factory.get(request.path, data=data, secure=request.is_secure(), **meta)
     else:
         inner = factory.generic(method, request.path, data=json.dumps(data or {}),
