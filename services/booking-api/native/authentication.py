@@ -3,6 +3,14 @@ from .models import Account
 
 
 class PortalBackend(ModelBackend):
+    def get_user(self, user_id):
+        # Load current membership with the account, without caching authorization across requests.
+        try:
+            user = Account._default_manager.select_related("membership").get(pk=user_id)
+        except Account.DoesNotExist:
+            return None
+        return user if self.user_can_authenticate(user) else None
+
     def authenticate(self, request, username=None, password=None, **kwargs):
         account = super().authenticate(request, username=username, password=password, **kwargs)
         if account or not username or not password or len(username) > 150:
