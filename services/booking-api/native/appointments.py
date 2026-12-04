@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Min, Q
+from django.db.models import Count, Min, Q
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.pagination import CursorPagination
@@ -69,15 +69,20 @@ class Bookings(APIView):
             doctor__role="doctor" if item.kind == "doctor" else "center_doctor")
         if item.kind == "center":
             clinic = clinic.filter(available("center__"), center__role="medical_center")
-        clinic = clinic.first()
+        clinic = clinic.select_related("doctor").first()
         if not clinic:
             raise NotFound()
-        if not clinic.shift_set.filter(is_available=True, weekday=item.day.isoweekday() % 7).exists():
+        shifts = clinic.shift_set.filter(is_available=True, weekday=item.day.isoweekday() % 7)
+        schedule = shifts.aggregate(shifts=Count("id"), capacity=Min("daily_limit"))
+        if not schedule["shifts"]:
             return Response({"detail": "Clinic closed."}, status.HTTP_409_CONFLICT)
-        active = Appointment.objects.filter(clinic=clinic, requested_date=item.day,
-                                            status__in=["pending", "confirmed"])
-        occupied = Appointment.objects.filter(clinic=clinic, requested_date=item.day, status__in=["pending","confirmed","completed"])
-        if active.filter(patient=request.user).exists() or occupied.count() >= daily_capacity(clinic, item.day):
+        occupied = Appointment.objects.filter(
+            clinic=clinic, requested_date=item.day, status__in=["pending", "confirmed", "completed"],
+        ).aggregate(total=Count("id"), existing=Count(
+            "id", filter=Q(patient=request.user, status__in=["pending", "confirmed"]),
+        ))
+        capacity = clinic.daily_limit if schedule["capacity"] is None else schedule["capacity"]
+        if occupied["existing"] or occupied["total"] >= capacity:
             return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
         row = Appointment.objects.create(patient=request.user, clinic=clinic, requested_date=item.day,
                                          notes=item.notes)
