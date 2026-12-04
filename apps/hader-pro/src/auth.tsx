@@ -1,3 +1,4 @@
+import {stageOrigin} from "@hader/mobile-shared/stage-build";
 import {ProDashboard} from './dashboard';
 import {createProDemo,type ProApi} from './demo';
 import {LinearGradient} from 'expo-linear-gradient';
@@ -8,8 +9,8 @@ import {View,Text,TextInput,ScrollView,StyleSheet} from 'react-native';
 import {stageSession,type Role} from '@hader/mobile-shared/session';
 const roleMap={'doctor':['doctor','center_doctor'],'center':['medical_center'],'representative':['representative'],'home-provider':['home_service_provider'],'emergency':['emergency_doctor']} as const;
 export function ProAuth({portal}:{portal:string}){
+ const origin=stageOrigin;
  const roles=Object.hasOwn(roleMap,portal)?roleMap[portal as keyof typeof roleMap]:undefined;
- const origin=__DEV__?process.env.EXPO_PUBLIC_HADER_STAGE_ORIGIN:undefined;
  const [demo,setDemo]=useState<{api:ProApi;role:string;name:string}|null>(null);
  const [identifier,setIdentifier]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[account,setAccount]=useState<{id:string;full_name:string;role:string}|null>(null),[message,setMessage]=useState('');
  const invalidate=useCallback(()=>{setAccount(null);setPassword('');setMessage('انتهت الجلسة أو تعذر التحقق منها. سجل الدخول مجدداً.')},[]);

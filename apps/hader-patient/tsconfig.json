@@ -6,6 +6,7 @@
     "noImplicitReturns": true
   },
   "include": [
+    "app.config.ts",
     "app/**/*.tsx",
     "src/**/*.ts",
     "src/**/*.tsx"
