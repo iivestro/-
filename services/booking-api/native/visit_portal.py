@@ -42,6 +42,12 @@ SOURCE_ASSETS = {
     "admin-representatives-1.css": ("assets/css/admin-representatives-1.css", "text/css; charset=utf-8"),
     "admin-representatives-inline-01.js": ("assets/js/pages/admin-representatives-inline-01.js", "text/javascript; charset=utf-8"),
     "admin-representatives-actions.js": ("assets/js/pages/admin-representatives-actions.js", "text/javascript; charset=utf-8"),
+    "representative-1.css": ("assets/css/representative-1.css", "text/css; charset=utf-8"),
+    "representative-inline-01.js": ("assets/js/pages/representative-inline-01.js", "text/javascript; charset=utf-8"),
+    "representative-actions.js": ("assets/js/pages/representative-actions.js", "text/javascript; charset=utf-8"),
+    "representatives-1.css": ("assets/css/representatives-1.css", "text/css; charset=utf-8"),
+    "representatives-inline-01.js": ("assets/js/pages/representatives-inline-01.js", "text/javascript; charset=utf-8"),
+    "representatives-actions.js": ("assets/js/pages/representatives-actions.js", "text/javascript; charset=utf-8"),
 }
 ROOT_ASSETS = {
     "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -133,6 +139,18 @@ def representative_admin(request):
         return HttpResponseForbidden()
     return page_response("admin-representatives.html", "admin-representatives-inline-01.js",
                          scripts=("admin-representatives-actions.js",))
+
+
+@require_safe
+def representative_login(request):
+    return page_response("representatives.html", "representatives-inline-01.js",
+                         scripts=("representatives-actions.js",))
+
+
+@require_safe
+def representative_workspace(request):
+    return page_response("representative.html", "representative-inline-01.js",
+                         scripts=("representative-actions.js",))
 
 
 @require_safe

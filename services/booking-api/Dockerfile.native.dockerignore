@@ -46,6 +46,14 @@
 !assets/css/admin-representatives-1.css
 !assets/js/pages/admin-representatives-inline-01.js
 !assets/js/pages/admin-representatives-actions.js
+!representative.html
+!representatives.html
+!assets/css/representative-1.css
+!assets/js/pages/representative-inline-01.js
+!assets/js/pages/representative-actions.js
+!assets/css/representatives-1.css
+!assets/js/pages/representatives-inline-01.js
+!assets/js/pages/representatives-actions.js
 **/.env*
 **/__pycache__
 **/*.pyc
