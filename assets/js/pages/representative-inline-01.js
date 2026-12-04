@@ -5,11 +5,12 @@ function portalErrorMessage(reason) {
         : "";
 }
 "use strict";
-const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
-const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const nativeRep = HADER_SUPABASE_CONFIG.nativeRepresentative === true
+const independent = document.documentElement.dataset.haderEngine === "django";
+const legacyConfig = independent ? undefined : HADER_SUPABASE_CONFIG;
+const nativeRep = independent || legacyConfig?.nativeRepresentative === true
     ? new HaderNativeTransport(location.origin) : undefined;
-const db = nativeRep ? undefined : window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const db = legacyConfig && !nativeRep
+    ? window.supabase.createClient(legacyConfig.url, legacyConfig.publishableKey) : undefined;
 let currentUser = null;
 let currentRep = null;
 let doctorMap = {};
@@ -254,7 +255,7 @@ async function initializeNativeRepresentative() {
             void nativeRepRefresh(); }, 30000);
     }
     catch (error) {
-        showBlocked(portalErrorMessage(error) || "يرجى تسجيل الدخول بحساب مندوب معتمد.");
+        showBlocked("يرجى تسجيل الدخول بحساب مندوب معتمد.");
     }
 }
 async function initialize() {

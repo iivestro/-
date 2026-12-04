@@ -78,6 +78,15 @@ docker compose --profile medical-scan run --rm -T --no-deps -e MEDICAL_CLAMAV_HO
 docker compose exec -T db psql -v ephemeral_load_test=on -U hader -d hader_stage < capacity.sql
 python3 read_latency.py --ca "$CERT_DIR/tls.crt"
 node ../../web/portals/public-registration.test.mts
+# Anonymous browser requests share the runner IP and DRF's 12/minute budget.
+# Keep signup and mailbox verification together, then let their requests expire
+# before the three role logins in the booking journey. No throttles are changed.
+sleep 61
+node ../../web/portals/representative-browser.test.mts signup
+HADER_REP_MAIL_LINK=$(docker compose exec -T api python - < representative_link.py) \
+  node ../../web/portals/representative-browser.test.mts verify
+sleep 61
+node ../../web/portals/representative-browser.test.mts booking
 # The session file is written with the restrictive umask and removed by cleanup.
 docker compose exec -T api python manage.py shell -v 0 < load_sessions.py > "$scratch/load-sessions"
 python3 concurrent_reads.py --ca "$CERT_DIR/tls.crt" --sessions "$scratch/load-sessions"

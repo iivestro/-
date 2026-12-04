@@ -5,11 +5,12 @@ function portalErrorMessage(reason) {
         : "";
 }
 "use strict";
-const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
-const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const nativeRep = HADER_SUPABASE_CONFIG.nativeRepresentative === true
+const independent = document.documentElement.dataset.haderEngine === "django";
+const legacyConfig = independent ? undefined : HADER_SUPABASE_CONFIG;
+const nativeRep = independent || legacyConfig?.nativeRepresentative === true
     ? new HaderNativeTransport(location.origin) : undefined;
-const db = nativeRep ? undefined : window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const db = legacyConfig && !nativeRep
+    ? window.supabase.createClient(legacyConfig.url, legacyConfig.publishableKey) : undefined;
 let verification = null;
 const el = (id) => document.getElementById(id);
 function setMessage(text) {
@@ -112,6 +113,10 @@ async function signup() {
         }
     }
     catch (error) {
+        if (nativeRep) {
+            setMessage("تعذر إنشاء الحساب. تحقق من البيانات وحاول مجدداً.");
+            return;
+        }
         console.error("Representative signup error:", error);
         setMessage("تعذر إنشاء الحساب: " +
             (portalErrorMessage(error) || "حدث خطأ غير متوقع."));
@@ -138,7 +143,14 @@ async function login() {
                 setMessage("تم تأكيد البريد الإلكتروني. انتظر موافقة الإدارة قبل تسجيل الدخول.");
                 return;
             }
-            await nativeRep.request("/v2/session", "POST", { identifier: email.toLowerCase(), password });
+            const session = await nativeRep.request("/v2/session", "POST", {
+                identifier: email.toLowerCase(), password,
+            });
+            if (session.role !== "representative") {
+                await nativeRep.request("/v2/session", "DELETE");
+                setMessage("هذا الحساب غير معتمد كمندوب.");
+                return;
+            }
             el("loginPassword").value = "";
             await checkAccount();
             return;
@@ -151,6 +163,10 @@ async function login() {
         await checkAccount();
     }
     catch (error) {
+        if (nativeRep) {
+            setMessage("تعذر تسجيل الدخول أو التأكيد. تحقق من بياناتك وحالة الموافقة.");
+            return;
+        }
         console.error("Representative login error:", error);
         setMessage("تعذر تسجيل الدخول: " +
             (portalErrorMessage(error) || "تحقق من بيانات الدخول."));
@@ -165,7 +181,6 @@ async function checkAccount() {
         if (!session.account)
             return;
         if (session.role !== "representative" || session.account.representative?.status !== "approved") {
-            await nativeRep.request("/v2/session", "DELETE");
             setMessage("هذا الحساب غير معتمد كمندوب.");
             return;
         }

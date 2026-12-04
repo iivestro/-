@@ -24,7 +24,6 @@ from .views import identifier
 
 ALIASES = {
     "patients.html": "patient", "doctor.html": "doctor", "medical-center.html": "medical_center",
-    "representative.html": "representative", "representatives.html": "representative",
     "admin.html": "admin",
 }
 

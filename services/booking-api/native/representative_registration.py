@@ -62,7 +62,7 @@ class RepresentativeRegistration(APIView):
             if not account or not account.check_password(data["password"]):
                 return Response(status=202)
         token = default_token_generator.make_token(account)
-        link = request.build_absolute_uri("/representatives.html#" +
+        link = request.build_absolute_uri(reverse("portal-original-representative-login") + "#" +
             urlencode({"verify_account": str(account.pk), "verify_token": token}))
         form_link = request.build_absolute_uri(reverse("portal-representative-verify", query={"account": account.pk}))
         message = (f"لتأكيد بريدك في بوابة حاضر، افتح نموذج التحقق:\n{form_link}\n"

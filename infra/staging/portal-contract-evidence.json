@@ -93,6 +93,22 @@
   },
   {
     "contracts": [
+      "from/rep_appointments",
+      "from/rep_visit_slots"
+    ],
+    "scope": "original_browser",
+    "test": "web/portals/representative-browser.test.mts",
+    "paths": [
+      "/v2/representatives/register",
+      "/v2/representatives/verify",
+      "/v2/representatives/slots",
+      "/v2/representatives/visits",
+      "/v2/notifications"
+    ],
+    "behaviour": "Django serves the original representative pages. The representative registers, confirms email, waits for approval, books an available slot, sees the clinician time and exits the private workspace."
+  },
+  {
+    "contracts": [
       "action/book_rep_visit",
       "action/doctor_update_rep_appointment"
     ],

@@ -42,7 +42,8 @@ class PublicRegistrationPortalTests(TestCase):
 
     def test_representative_email_verification_and_admin_gate(self):
         path = "/portal/register/representative"
-        self.assertContains(self.browser.get("/representatives.html"), path)
+        self.assertContains(self.browser.get("/representatives.html"), 'id="signupButton"')
+        self.assertContains(self.browser.get(path), "إنشاء حساب مندوب")
         email = "new-rep@fixture.invalid"
         with self.captureOnCommitCallbacks(execute=True):
             response = self.submit(path, email=email, phone="07700000517", full_name="Synthetic New Representative",
@@ -60,10 +61,10 @@ class PublicRegistrationPortalTests(TestCase):
         account.refresh_from_db()
         self.assertFalse(account.is_active)
         self.assertEqual(account.representativeprofile.status, "pending")
-        self.assertEqual(self.submit("/representatives.html", identifier=email, password=self.password).status_code, 403)
+        self.assertEqual(self.submit("/", identifier=email, password=self.password).status_code, 403)
         admin = Account.objects.create_user("fixture-admin", role="admin")
         self.client.force_login(admin)
         self.assertEqual(self.client.put(f"/v2/admin/representatives/{account.pk}/status",
             {"status":"approved"}, content_type="application/json").status_code, 204)
-        self.assertEqual(self.submit("/representatives.html", identifier=email, password=self.password).status_code, 302)
+        self.assertEqual(self.submit("/", identifier=email, password=self.password).status_code, 302)
         self.assertContains(self.browser.get("/"), "بوابة المندوبين")
