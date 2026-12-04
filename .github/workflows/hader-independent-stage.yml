@@ -1,15 +1,16 @@
 name: HADER independent staging
 on:
   push:
-    branches: ["backend/**"]
-  pull_request:
-    paths:
+    branches: [main, "backend/**"]
+    paths: &stage-paths
       - 'apps/**'
       - 'services/booking-api/**'
       - 'infra/staging/**'
       - 'web/portals/**'
       - '*.html'
       - '.github/workflows/hader-independent-stage.yml'
+  pull_request:
+    paths: *stage-paths
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +34,8 @@ jobs:
         env:
           HADER_DJANGO_CONTROL_TRACE: ${{ runner.temp }}/hader-django-controls.jsonl
       - name: Report actions on Django-served original controls
-        run: python3 infra/staging/control_trace.py --django "$RUNNER_TEMP/hader-django-controls.jsonl" >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+        run: python3 infra/staging/control_trace.py --django "$RUNNER_TEMP/hader-django-controls.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: independent-portal-control-actions
