@@ -21,7 +21,8 @@
           <dl>{% for label, cell in row.cells %}{% if cell != None and cell != "" %}
             <dt>{{ label }}</dt><dd>{{ cell }}</dd>
           {% endif %}{% endfor %}</dl>
-          {% if row.link %}<a href="{{ row.link }}">{{ link_label }}</a>{% endif %}
+          {% if row.map_url %}<p><a href="{{ row.map_url }}" rel="noreferrer">موقع العيادة على الخريطة</a></p>{% endif %}
+            {% if row.link %}<a href="{{ row.link }}">{{ link_label }}</a>{% endif %}
           {% for form in row.forms %}{% include "portal_form.html" %}{% endfor %}
         </section>
       {% empty %}<p>لا توجد بيانات للعرض.</p>{% endfor %}

@@ -321,5 +321,35 @@
     "test": "services/booking-api/native/test_portal_pages.py::test_confirmed_booking_shows_schedule_position_before_check_in",
     "paths": ["/portal/bookings", "/v2/bookings", "/v2/queue"],
     "behaviour": "Before check-in, the signed-in patient sees scheduled positions for both an independent doctor and a center doctor, with Baghdad dates, chronological order, cancellation exclusion and a stable tie-break. Other patients' details are absent."
+  },
+  {
+    "contracts": [
+      "from/doctors",
+      "from/center_doctors",
+      "from/clinics",
+      "from/specialties"
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_admin_accounts_portal.py::test_clinical_directory_can_be_managed_from_a_clean_database",
+    "paths": [
+      "/portal/admin/clinic-profile/{id}",
+      "/portal/admin/specialties",
+      "/portal/doctors",
+      "/v2/catalog/doctors",
+      "/v2/catalog/specialties"
+    ],
+    "behaviour": "The administrator creates and disables a specialty, edits both clinician profiles and publishes practice details to the patient-facing catalog. Updating one shared practice does not alter another clinician's listing."
+  },
+  {
+    "contracts": [
+      "from/doctor-photos"
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_portrait_portal.py::test_no_script_and_portrait_lifecycle",
+    "paths": [
+      "/admin-doctor-photos.html",
+      "/doctor-portraits/{id}"
+    ],
+    "behaviour": "An administrator uploads, displays, replaces and removes a portrait through Django. An invalid update leaves the previous portrait intact."
   }
 ]
