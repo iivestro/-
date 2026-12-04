@@ -50,7 +50,9 @@ node ../../web/portals/offers-browser.test.mts
 # in a fresh DRF throttle window, preserving the deployed limits.
 sleep 61
 node ../../web/portals/home-admin.test.mts
-node ../../web/portals/native-notifications.test.mts
+docker compose exec -T api python manage.py shell < notifications_browser_fixture.py
+HADER_STAGE_TLS_SPKI=$(openssl x509 -in "$CERT_DIR/tls.crt" -pubkey -noout | openssl pkey -pubin -outform DER |
+  openssl dgst -sha256 -binary | openssl base64 -A) node ../../web/portals/native-notifications.test.mts
 docker compose exec -T api python manage.py shell < smtp_check.py
 docker compose exec -T -e DJANGO_SETTINGS_MODULE=booking.settings api python manage.py test booking
 # Seed an actual object and row, restore into an empty database AND a separate bucket.

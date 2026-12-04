@@ -47,14 +47,18 @@
   },
   {
     "contracts": [
+      "from/notifications",
+      "rpc/balsam_notice_read",
       "rpc/balsam_push_device"
     ],
     "scope": "original_browser",
     "test": "web/portals/native-notifications.test.mts",
     "paths": [
+      "/v2/notifications",
+      "/v2/notifications/{id}/read",
       "/v2/notifications/devices"
     ],
-    "behaviour": "Register and revoke a synthetic browser device against Django."
+    "behaviour": "Django serves the original inbox and worker. The browser pages notices, marks a private notice as read and registers and revokes its device without legacy network requests."
   },
   {
     "contracts": [
