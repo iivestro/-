@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noEmit": true,
+    "types": [
+      "node"
+    ],
+    "allowImportingTsExtensions": true
+  },
+  "files": [
+    "build.mts",
+    "browser.test.mts",
+    "booking-browser.test.mts",
+    "../../tests/production-booking-read.test.mts",
+    "../../tests/production-booking-write.test.mts",
+    "../../tests/production-service-gateway.test.mts",
+    "home-admin.test.mts",
+    "emergency-browser.test.mts",
+    "offers-browser.test.mts",
+    "../../tests/native-portal-services.test.mts",
+    "home-browser.test.mts",
+    "native-notifications.test.mts",
+    "../../tests/mobile-navigation.test.mts",
+    "../../tests/native-session.test.mts",
+    "medical-records.test.mts",
+    "mobile-django.test.mts",
+    "public-registration.test.mts"
+  ]
+}

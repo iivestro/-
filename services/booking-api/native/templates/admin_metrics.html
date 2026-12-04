@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة المؤشرات الرئيسية | حاضر</title>
+<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
+</head>
+<body><main>
+  <img width="48" height="48" alt="حاضر" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
+  <h1>لوحة المؤشرات الرئيسية</h1>
+  <p><a href="{% url 'portal-start' %}">العودة إلى البوابة</a></p>
+  {% if denied %}
+    <p role="alert">تتطلب المؤشرات صلاحية الإدارة.</p>
+  {% elif unavailable %}
+    <p role="alert">تعذر تحميل المؤشرات. حاول مرة أخرى.</p>
+  {% else %}
+    <section class="card" aria-labelledby="totals">
+      <h2 id="totals">إحصائيات المنصة الإجمالية</h2>
+      <dl>
+        {% for label, value in metrics %}<dt>{{ label }}</dt><dd><strong>{{ value }}</strong></dd>{% endfor %}
+      </dl>
+    </section>
+    <section class="card" aria-labelledby="trends">
+      <h2 id="trends">نشاط آخر 30 يوماً</h2>
+      {% if days %}
+        <table>
+          <caption>التسجيلات والحجوزات الجديدة بتوقيت بغداد</caption>
+          <thead><tr>
+            <th scope="col">التاريخ</th>
+            <th scope="col">المراجعون</th>
+            <th scope="col">الأطباء</th>
+            <th scope="col">الحجوزات</th>
+          </tr></thead>
+          <tbody>
+            {% for day in days %}
+              <tr><th scope="row"><time datetime="{{ day.date }}">{{ day.date }}</time></th>
+                <td>{{ day.patients }}</td><td>{{ day.doctors }}</td><td>{{ day.bookings }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p role="alert">تعذر تحميل النشاط اليومي.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+</main></body></html>

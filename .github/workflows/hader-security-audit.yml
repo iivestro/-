@@ -1,0 +1,113 @@
+name: HADER secret exposure and frontend security audit
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'services/booking-api/**'
+      - 'infra/staging/**'
+      - 'web/**'
+      - '.github/workflows/hader-security-audit.yml'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/hader-security-audit.yml']
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan current tree and reachable Git history without printing secrets
+        run: |
+          python3 - <<'PY'
+          import subprocess, re, json, base64, collections, pathlib
+          def git(*a): return subprocess.check_output(['git',*a])
+          rules={
+            'supabase_secret':rb'\bsb_secret_[A-Za-z0-9_-]{20,}',
+            'github_token':rb'\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})',
+            'cloudflare_token':rb'\bcfut_[A-Za-z0-9_-]{25,}',
+            'supabase_pat':rb'\bsbp_[a-fA-F0-9]{40}\b',
+            'private_key':rb'-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----',
+            'aws_access_id':rb'\b(?:AKIA|ASIA)[A-Z0-9]{16}\b',
+            'stripe_secret':rb'\bsk_(?:live|test)_[A-Za-z0-9]{16,}',
+            'openai_secret':rb'\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{32,}',
+            'resend_secret':rb'\bre_[A-Za-z0-9_]{25,}',
+            'brevo_secret':rb'\bxkeysib-[A-Za-z0-9_-]{30,}',
+            'database_password_url':rb'postgres(?:ql)?://[^\s:/@]+:[^\s/@]{8,}@',
+          }
+          rules={k:re.compile(v) for k,v in rules.items()}
+          jwt=re.compile(rb'\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{16,}')
+          def scan(data):
+              hits=collections.Counter()
+              for k,p in rules.items():
+                  for m in p.finditer(data):
+                      val=m.group().lower()
+                      if any(x in val for x in (b'example',b'placeholder',b'your_',b'replace_me',b'xxxxxxxx',b'dummy',b'test_key')):continue
+                      hits[k]+=1
+              for m in jwt.finditer(data):
+                  try:
+                      payload=m.group().split(b'.')[1]
+                      p=json.loads(base64.urlsafe_b64decode(payload+b'='*(-len(payload)%4)))
+                      if p.get('role')=='service_role':hits['jwt_service_role']+=1
+                      elif p.get('role') not in ('anon',):hits['other_jwt_review']+=1
+                  except Exception: pass
+              return hits
+          current={}
+          for row in git('ls-tree','-r','-z','HEAD').split(b'\0'):
+              if not row:continue
+              meta,name=row.split(b'\t',1);mode,kind,oid=meta.split()
+              if kind==b'blob': current.setdefault(oid.decode(),[]).append(name.decode('utf-8','replace'))
+          objects={}
+          for row in git('rev-list','--objects','--all').splitlines():
+              a=row.split(b' ',1)
+              if len(a)==2:objects[a[0].decode()]=a[1].decode('utf-8','replace')
+          for oid,paths in current.items():objects.setdefault(oid,paths[0])
+          proc=subprocess.Popen(['git','cat-file','--batch'],stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+          count=0; current_count=0; skipped=0; findings=[]
+          for oid,path in objects.items():
+              proc.stdin.write((oid+'\n').encode());proc.stdin.flush()
+              head=proc.stdout.readline().split()
+              if len(head)!=3:continue
+              size=int(head[2]);data=proc.stdout.read(size);proc.stdout.read(1)
+              if head[1]!=b'blob':continue
+              count+=1
+              if oid in current:current_count+=1
+              if size>20_000_000 or b'\0' in data[:8192]:skipped+=1;continue
+              hits=scan(data)
+              if hits:
+                  findings.append((oid,path,oid in current,dict(hits)))
+          proc.stdin.close();proc.wait()
+          print('SUMMARY',json.dumps({'reachable_blobs':count,'current_unique_blobs':current_count,'binary_or_large_skipped':skipped,'flagged_blobs':len(findings),'current_flagged':sum(x[2] for x in findings)}))
+          for oid,path,live,hits in findings:
+              # Print only rule name and object identity, never matched material.
+              print('FINDING',json.dumps({'blob':oid,'path':path,'current':live,'types':hits},ensure_ascii=True))
+          if findings: raise SystemExit(1)
+          PY
+
+  python-dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Audit resolved native and legacy dependencies
+        run: |
+          python -m venv .audit-env
+          .audit-env/bin/python -m pip install pip-audit
+          .audit-env/bin/pip-audit --strict -r services/booking-api/requirements-native.txt --format json --output python-audit.json
+      - name: Publish advisory report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-dependency-audit
+          path: python-audit.json
+          if-no-files-found: warn

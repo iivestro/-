@@ -1,0 +1,62 @@
+
+<!DOCTYPE html>
+<html data-balsam="admin" lang="ar" dir="rtl">
+<head>
+<link rel="icon" type="image/webp" sizes="96x96" href="./visual/hader-logo.webp?v=2">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HADER | إدارة صور الأطباء</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
+<link rel="stylesheet" href="./assets/css/admin-doctor-photos-1.css">
+<link rel="stylesheet" href="balsam-demo/balsam-theme.css?v=20261126-balsam">
+<link rel="stylesheet" href="./visual/atelier.css?v=1">
+<link rel="stylesheet" href="./visual/hader-unified.css?v=3">
+</head>
+<body>
+<main><div style="margin:0 0 12px"><img class="hader-app-logo" src="./visual/hader-logo.webp?v=2" width="48" height="48" alt="شعار حاضر" style="display:inline-block!important;visibility:visible!important;opacity:1!important;width:48px!important;height:48px!important;min-width:48px;flex:0 0 48px;object-fit:contain!important;vertical-align:middle;border-radius:13px;margin:0;box-shadow:none"></div>
+<section id="login" class="card">
+<h1>دخول الإدارة</h1>
+<p>هذه الصفحة مخصصة لإدارة صور الأطباء، وتتطلب حساب مدير معتمداً.</p>
+<label>البريد الإلكتروني</label>
+<input id="email" type="email" autocomplete="username">
+<label>كلمة المرور</label>
+<input id="password" type="password" autocomplete="current-password">
+<button id="loginBtn" data-hader-action="login">تسجيل الدخول</button>
+<div id="loginMsg" class="msg"></div>
+</section>
+
+<section id="panel" class="card hidden">
+<h1>إدارة صور الأطباء</h1>
+<p>اختر الطبيب ثم ارفع صورته. الصيغ المقبولة JPG وPNG وWebP، والحد الأقصى 5 ميغابايت.</p>
+
+<label>الطبيب</label>
+<select id="doctorSelect">
+<option value="">تحميل الأطباء...</option>
+</select>
+
+<label>اختيار الصورة</label>
+<input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp">
+
+<div class="preview">
+<img id="preview" alt="معاينة صورة الطبيب">
+<div>
+<b id="doctorName">اختر طبيباً</b>
+<p id="currentInfo">ستظهر معاينة الصورة هنا.</p>
+</div>
+</div>
+
+<button id="saveBtn" data-hader-action="savePhoto">رفع وحفظ الصورة</button>
+<button class="secondary" id="deleteBtn" data-hader-action="deletePhoto">حذف صورة الطبيب</button>
+<button class="secondary" data-hader-action="logout">تسجيل الخروج</button>
+<div id="panelMsg" class="msg"></div>
+</section>
+</main>
+
+<script src="./assets/js/pages/admin-doctor-photos-inline-01.js"></script>
+<script src="./bell.js" defer></script>
+<script src="./visual/hader-role-nav.js?v=3" defer></script>
+<script src="./assets/js/pages/admin-doctor-photos-actions.js"></script>
+</body>
+</html>

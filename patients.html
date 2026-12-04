@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html data-balsam="care" lang="ar" dir="rtl">
+<head>
+<link rel="icon" type="image/webp" sizes="96x96" href="./visual/hader-logo.webp?v=2">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5fbff">
+<title>حاضر | HADER - بوابة المراجعين</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
+<script src="./assets/js/api/service-gateway.js"></script>
+<script src="./assets/js/api/native-session.js"></script>
+<script src="./assets/js/api/booking-write.js"></script>
+<link rel="stylesheet" href="./assets/css/patients-1.css">
+<link rel="stylesheet" href="balsam-demo/balsam-theme.css?v=20261126-balsam">
+<link rel="stylesheet" href="./visual/atelier.css?v=1">
+<link rel="stylesheet" href="./visual/hader-unified.css?v=3">
+<link rel="stylesheet" href="./visual/hader-patient.css?v=3">
+<link rel="stylesheet" href="./assets/css/patients-2.css">
+<link rel="stylesheet" href="./assets/css/patients-3.css">
+</head>
+<body class="hader-patient">
+
+<header class="topbar">
+ <div class="topbar-inner">
+  <div class="brand"><img class="hader-app-logo" src="./visual/hader-logo.webp?v=2" width="48" height="48" alt="شعار حاضر" style="display:inline-block!important;visibility:visible!important;opacity:1!important;width:48px!important;height:48px!important;min-width:48px;flex:0 0 48px;object-fit:contain!important;vertical-align:middle;border-radius:13px;margin:0;box-shadow:none"><span>حاضر | HADER<span class="brand-sub">بوابة المراجع</span></span></div>
+  <a class="top-link" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7M5 9v12h14V9M10 21v-7h4v7"/></svg>اللوحة الرئيسية</a><a class="top-link" href="visit-services.html">الخدمات والدعم</a>
+  <div class="hader-top-tools hidden" id="haderTopTools"><button type="button" aria-label="الإشعارات" data-hader-action="location-href"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 6 2 6 2 8H3c0-2 2-2 2-8m4 11h6"/></svg></button><button type="button" aria-label="حسابي الشخصي" data-hader-action="haderProfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2z"/></svg></button></div><div id="portalTopbar" class="top-actions hidden">
+   <button type="button" class="secondary" data-hader-action="refreshPortal">تحديث الحجوزات</button>
+   <button type="button" data-hader-action="logout">تسجيل الخروج</button>
+  </div>
+ </div>
+</header>
+
+<main>
+ <div class="hero">
+  <h1>حاضر | HADER</h1>
+  <p>رعايتك الطبية تبدأ من هنا</p>
+  <p>اكتشف الأطباء والمراكز الطبية واحجز موعدك بسهولة.</p>
+ </div>
+
+ <section id="auth" class="card">
+  <h2>بوابة المراجع</h2>
+  <div class="tabs">
+   <button type="button" id="signupTab" data-hader-action="showAuthTab-signup">إنشاء حساب</button>
+   <button type="button" id="loginTab" class="secondary" data-hader-action="showAuthTab-login">تسجيل الدخول</button>
+  </div>
+
+  <div id="signupPanel">
+   <h3>إنشاء حساب مراجع جديد</h3>
+   <label>الاسم الكامل</label>
+   <input id="name" maxlength="150" autocomplete="name" placeholder="الاسم الكامل">
+   <label>رقم الهاتف</label>
+   <input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="07xxxxxxxxx" aria-label="رقم الهاتف العراقي">
+   <label>العمر</label>
+   <input id="age" type="number" min="1" max="120" placeholder="العمر">
+   <label>المحافظة</label>
+   <select id="governorate">
+    <option value="">اختر المحافظة</option>
+    <option>بغداد</option><option>نينوى</option><option>البصرة</option><option>النجف</option><option>كربلاء</option><option>بابل</option><option>القادسية</option><option>المثنى</option><option>ذي قار</option><option>ميسان</option><option>واسط</option><option>ديالى</option><option>صلاح الدين</option><option>كركوك</option><option>الأنبار</option><option>أربيل</option><option>السليمانية</option><option>دهوك</option><option>حلبجة</option>
+   </select>
+   <label>كلمة المرور</label>
+   <input id="signupPassword" type="password" minlength="8" autocomplete="new-password" placeholder="8 أحرف على الأقل">
+   <p class="muted">أدخل رقم هاتف عراقي للتواصل. تسجيل الدخول يبقى بالاسم وكلمة المرور.</p>
+   <button type="button" data-hader-action="signup">إنشاء الحساب</button>
+  </div>
+
+  <div id="loginPanel" class="hidden">
+   <h3>تسجيل الدخول</h3>
+   <label>الاسم الكامل</label>
+   <input id="loginName" maxlength="150" autocomplete="username" placeholder="الاسم الذي سجلت به">
+   <label>كلمة المرور</label>
+   <input id="password" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+   <button type="button" data-hader-action="login">تسجيل الدخول</button>
+  </div>
+  <p id="message" class="msg"></p>
+ </section>
+
+ <section id="status" class="card hidden">
+  <h2>حالة الحساب</h2>
+  <p id="statusText" class="msg"></p>
+ </section>
+
+ <section id="portalChoices" class="card hidden">
+<div class="hader-welcome"><div class="hader-welcome-text"><span class="hader-eyebrow">حاضر • العراق</span><h2>أهلاً بك</h2><p>رعايتك الصحية الشاملة<br>أقرب إليك، دائماً.</p></div><img src="./visual/hader-iraqi-care-bf900d40.webp" width="1774" height="887" alt="طبيبان مع علم العراق"></div>
+<div class="portal-grid hader-services"><button type="button" class="portal-card hader-service " data-hader-action="haderGo-doctors"><span class="hader-service-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M5 21v-4a7 7 0 0 1 14 0v4M8 13v4a3 3 0 0 0 6 0v-4"/></svg></span><span class="hader-service-copy"><strong>الأطباء</strong><span>ابحث واحجز موعدك</span></span><span class="hader-chevron" aria-hidden="true">‹</span></button><button type="button" class="portal-card hader-service " data-hader-action="haderGo-centers"><span class="hader-service-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7h14v14M9 7V3h6v4M12 9v5m-2.5-2.5h5M9 21v-4h6v4"/></svg></span><span class="hader-service-copy"><strong>المراكز الطبية</strong><span>استعرض المراكز والأطباء</span></span><span class="hader-chevron" aria-hidden="true">‹</span></button><button type="button" class="portal-card hader-service " data-hader-action="location-href-614b1eb2"><span class="hader-service-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="10" r="3"/><path d="m7 6 1-4h8l1 4H7m5-3v2m-1-1h2M5 22v-3a7 7 0 0 1 14 0v3M8 17l4 3 4-3"/></svg></span><span class="hader-service-copy"><strong>التمريض</strong><span>رعاية تمريضية منزلية</span></span><span class="hader-chevron" aria-hidden="true">‹</span></button><button type="button" class="portal-card hader-service " data-hader-action="location-href-fe258d49"><span class="hader-service-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6m-5 0v7L4 19a1.5 1.5 0 0 0 1.3 2h13.4a1.5 1.5 0 0 0 1.3-2l-6-9V3M7 16h10"/></svg></span><span class="hader-service-copy"><strong>المختبرات</strong><span>اطلب فحوصاتك المنزلية</span></span><span class="hader-chevron" aria-hidden="true">‹</span></button><button type="button" class="portal-card hader-service hader-emergency" data-hader-action="haderGo-emergency"><span class="hader-service-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 12H3v6h4v-6H4m16 0h1v6h-4v-6h3M17 18c0 3-2 3-5 3m0-9v5m-2.5-2.5h5"/></svg></span><span class="hader-service-copy"><strong>تحدث مع طبيب طوارئ</strong><span>تواصل برسالة وأرفق صورة عند الحاجة</span></span><span class="hader-chevron" aria-hidden="true">‹</span></button></div>
+<div class="hader-pulse" aria-hidden="true"><svg viewBox="0 0 240 34"><path d="M0 17h80l7-9 7 19 9-22 9 12h13c-16-21 10-22 15-9 6-13 31-12 15 9l-15 14-15-14h24l8-7 7 14 8-7h68" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></div></section>
+ <section id="emergencyChat" class="card hidden">
+  <button type="button" class="secondary portal-back" data-hader-action="backToPortals">← العودة إلى البوابات</button>
+  <h2>تواصل مع طبيب الطوارئ</h2>
+  <p class="muted">اكتب رسالتك للطبيب وأرفق صورة عند الحاجة. للحالات الحرجة، اتصل بخدمات الطوارئ المحلية مباشرةً.</p>
+  <div id="patientEmergencyNotice" class="status-box hidden" aria-live="polite"></div>
+  <div id="patientEmergencyStart" class="emergency-start">
+   <div class="emergency-icon">✚</div>
+   <h3>محادثة خاصة مع طبيب الطوارئ</h3>
+   <p class="muted">سيبدأ التواصل باسم حسابك، وتبقى المحادثة مرتبطة بهذه الجلسة.</p>
+   <button type="button" id="patientEmergencyStartButton" data-hader-action="startPatientEmergencyChat">فتح محادثة الطوارئ</button>
+  </div>
+  <div id="patientEmergencyConversation" class="hidden">
+   <div class="emergency-chat-head"><strong id="patientEmergencyChatTitle">محادثة الطوارئ</strong><span id="patientEmergencyConnection">متصل</span></div>
+   <div id="patientEmergencyMessages" aria-live="polite"></div>
+   <form id="patientEmergencyForm" class="emergency-composer">
+    <textarea id="patientEmergencyText" maxlength="2000" placeholder="اكتب رسالتك للطبيب..." aria-label="رسالة إلى طبيب الطوارئ"></textarea>
+    <div class="emergency-compose-tools">
+     <label class="emergency-photo-button" for="patientEmergencyPhoto">📷 إرفاق صورة</label>
+     <input id="patientEmergencyPhoto" class="hidden" type="file" accept="image/jpeg,image/png,image/webp">
+     <span id="patientEmergencyPhotoName" class="muted">JPG أو PNG أو WebP، حتى 5 ميغابايت</span>
+     <button id="patientEmergencySendButton" type="submit">إرسال</button>
+    </div>
+    <img id="patientEmergencyPreview" class="emergency-preview hidden" alt="معاينة الصورة المرفقة">
+   </form>
+  </div>
+ </section>
+
+ <section id="centers" class="card hidden">
+  <button type="button" class="secondary portal-back" data-hader-action="backToPortals">← العودة إلى البوابات</button>
+  <h2>المراكز الطبية</h2>
+  <button type="button" class="hader-patient-offer-button" data-hader-action="openPatientOffers-medical_center"><span aria-hidden="true">✦</span> عروض المراكز الطبية <span aria-hidden="true">‹</span></button>
+  <p class="muted">ابحث باسم المركز أو المحافظة أو المنطقة أو رقم الهاتف، ثم اختر المركز لعرض أطبائه.</p>
+  <div class="search-wrap"><input id="centerSearch" type="search" placeholder="ابحث عن مركز طبي..." data-hader-action="filterMedicalCenters" autocomplete="off"></div>
+  <p id="centerSearchInfo" class="muted" aria-live="polite"></p>
+  <div id="centerList" class="msg">جاري تحميل المراكز...</div>
+  <p id="centerSearchEmpty" class="hidden msg">لا توجد مراكز تطابق عبارة البحث.</p>
+ </section>
+
+ <section id="doctors" class="card hidden">
+  <button type="button" class="secondary portal-back" data-hader-action="backFromDoctors">← العودة</button>
+  <h2 id="doctorsTitle">الأطباء المعتمدون</h2>
+  <button type="button" id="patientDoctorOffers" class="hader-patient-offer-button" data-hader-action="openPatientOffers"><span aria-hidden="true">✦</span> <span id="patientDoctorOfferLabel">عروض الأطباء</span> <span aria-hidden="true">‹</span></button>
+  <p id="doctorsIntro" class="muted">اختر الطبيب لعرض تفاصيله وحجز موعد معه.</p>
+  <div class="search-wrap">
+   <input id="doctorSearch" type="search" placeholder="ابحث باسم الطبيب أو الاختصاص...">
+  </div>
+  <div id="nearestDoctorToolbar" class="nearest-doctor-toolbar">
+   <button id="nearestDoctorButton" type="button" class="secondary" data-hader-action="findNearestDoctor">📍 ابحث عن أقرب طبيب إليّ</button>
+   <p id="nearestDoctorStatus" class="muted" aria-live="polite">يُستخدم موقعك لترتيب القائمة فقط، ولا يُحفظ في حسابك.</p>
+  </div>
+  <div id="doctorList" class="msg">جاري تحميل الأطباء...</div>
+  <p id="doctorSearchEmpty" class="hidden msg">لا يوجد طبيب مطابق لبحثك.</p>
+ </section>
+
+ <section id="myAppointments" class="card hidden">
+  <button type="button" class="secondary portal-back" data-hader-action="backToPrevious">← العودة</button>
+  <h2>حجوزاتي</h2>
+  
+  <div id="myAppointmentsList" class="msg">جاري تحميل الحجوزات...</div>
+ </section>
+<section id="patientMedicalRecord" class="medical-records card hidden" aria-labelledby="medicalRecordsTitle">
+   <button type="button" class="secondary portal-back" data-hader-action="backFromMedicalRecord">← العودة</button>
+   <h2 id="medicalRecordsTitle">سجلي الطبي</h2>
+   <p class="muted">احفظ الأمراض المزمنة والحالة الصحية وارفع تقاريرك الطبية هنا. يبقى هذا السجل مستقلاً عن طلبات الحجز، ويظهر للطبيب المرتبط بطلبك أو موعدك.</p>
+   <div class="medical-history-form">
+    <div><label for="chronicConditions">الأمراض المزمنة</label><textarea id="chronicConditions" rows="4" maxlength="8000" placeholder="مثال: السكري، ارتفاع ضغط الدم، الربو..."></textarea></div>
+    <div><label for="currentComplaints">ما الذي تعاني منه حالياً؟</label><textarea id="currentComplaints" rows="4" maxlength="8000" placeholder="اكتب الأعراض أو الحالة الصحية الحالية..."></textarea></div>
+   </div>
+   <button id="saveMedicalHistoryButton" type="button" data-hader-action="saveMedicalHistory">حفظ معلومات السجل الطبي</button>
+   <p id="medicalHistoryMessage" class="msg" aria-live="polite"></p>
+   <div class="medical-record-divider" role="separator"></div>
+   <h4>التقارير والتحاليل الطبية</h4>
+   <p class="muted">ارفع تقريراً أو تحليلاً أو وصفة بصيغة PDF أو صورة. الملفات خاصة بحسابك.</p>
+   <div class="medical-record-form">
+    <div><label for="medicalRecordTitle">اسم التقرير</label><input id="medicalRecordTitle" type="text" maxlength="180" placeholder="مثال: تحليل الدم"></div>
+    <div><label for="medicalRecordDate">تاريخ التقرير</label><input id="medicalRecordDate" type="date"></div>
+    <div><label for="medicalRecordFile">ملف التقرير (PDF أو صورة، حتى 10 MB)</label><input id="medicalRecordFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></div>
+   </div>
+   <button id="uploadMedicalRecordButton" type="button" data-hader-action="uploadMedicalRecord">إضافة إلى سجلي الطبي</button>
+   <p id="medicalRecordMessage" class="msg" aria-live="polite"></p>
+   <div id="medicalRecordsList" class="medical-record-list">جاري تحميل التقارير...</div>
+  </section>
+</main>
+
+<button id="myBookingsButton" class="hidden" type="button" data-hader-action="openMyAppointments">▤ حجوزاتي</button>
+
+<nav id="haderBottom" class="hader-bottom hidden" aria-label="التنقل في بوابة المراجع"><button type="button" id="haderNavHome" data-hader-action="haderGo-home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg><span>الرئيسية</span></button><button type="button" id="haderNavRecord" data-hader-action="haderGo-record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h7l2 2h9v12H3zM5 7V3h12v6M12 12v6m-3-3h6"/></svg><span>سجلي الطبي</span></button><button type="button" id="haderNavBookings" data-hader-action="haderGo-bookings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 6 3 3 5-6"/></svg><span>حجوزاتي</span></button><button type="button"  data-hader-action="haderMore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>المزيد</span></button></nav>
+<dialog id="haderMoreDialog" class="hader-dialog" aria-labelledby="haderMoreTitle"><header><h2 id="haderMoreTitle">المزيد</h2><button type="button" class="secondary" data-hader-action="this-closest-dialog" aria-label="إغلاق">×</button></header><div class="hader-menu-grid"><button type="button" data-hader-action="haderProfile">حسابي الشخصي</button><button type="button" data-hader-action="location-href">إعدادات الإشعارات</button><button type="button" data-hader-action="location-href-57f538f8">الدعم الفني</button><button type="button" data-hader-action="haderInfo">سياسة الخصوصية</button><button type="button" data-hader-action="haderInfo-39f3f024">شروط الاستخدام</button><button type="button" data-hader-action="haderInfo-b6db1c24">حول حاضر</button><button type="button" class="hader-delete" data-hader-action="haderInfo-466f9015">حذف الحساب</button><button type="button" data-hader-action="logout">تسجيل الخروج</button></div></dialog>
+<dialog id="haderInfoDialog" class="hader-dialog" aria-labelledby="haderInfoTitle"><header><h2 id="haderInfoTitle"></h2><button type="button" class="secondary" data-hader-action="this-closest-dialog" aria-label="إغلاق">×</button></header><p id="haderInfoText"></p><a href="visit-services.html">الدعم الفني</a></dialog>
+<script src="./assets/js/patient/00-core-auth.js"></script>
+<script src="./assets/js/patient/10-emergency-chat.js"></script>
+<script src="./assets/js/api/booking-read.js"></script>
+<script src="./assets/js/patient/20-directory-booking.js"></script>
+<script src="./assets/js/patient/30-records-navigation.js"></script>
+<script src="./bell.js" defer></script>
+<script src="./assets/js/pages/patients-actions.js"></script>
+</body>
+</html>

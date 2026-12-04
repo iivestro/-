@@ -1,0 +1,22 @@
+{
+  "name": "hader-mobile-workspace",
+  "private": true,
+  "workspaces": [
+    "hader-patient",
+    "hader-pro",
+    "mobile-shared"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:contracts": "tsc -p tests/tsconfig.json && node --test .test-build/tests/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.2"
+  },
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "11.0.10"
+    }
+  }
+}

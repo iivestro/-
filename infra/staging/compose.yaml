@@ -1,0 +1,92 @@
+name: hader-independent-stage
+x-api: &api
+  build:
+    context: ../..
+    dockerfile: services/booking-api/Dockerfile.native
+  environment:
+    HADER_STAGE_PORTALS: "1"
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+    SMTP_HOST: mail
+    SMTP_PORT: "1025"
+    SMTP_STARTTLS: "0"
+    SMTP_FROM: hader@staging.invalid
+    VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+    PGHOST: db
+    PGDATABASE: hader_stage
+    PGUSER: hader
+    PGPASSWORD: ${PGPASSWORD:?}
+    REDIS_URL: redis://cache:6379/0
+    S3_ENDPOINT: http://objects:8333
+    S3_BUCKET: hader-stage-medical
+    AWS_ACCESS_KEY_ID: hader_stage
+    AWS_SECRET_ACCESS_KEY: ${S3_PASSWORD:?}
+    AWS_DEFAULT_REGION: us-east-1
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hader
+      POSTGRES_DB: hader_stage
+      POSTGRES_PASSWORD: ${PGPASSWORD:?}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hader", "-d", "hader_stage"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  objects:
+    image: chrislusf/seaweedfs:4.22
+    command: mini -dir=/data -ip.bind=0.0.0.0
+    volumes: [objects:/data]
+    environment:
+      AWS_ACCESS_KEY_ID: hader_stage
+      AWS_SECRET_ACCESS_KEY: ${S3_PASSWORD:?}
+  init:
+    <<: *api
+    depends_on:
+      db: {condition: service_healthy}
+      cache: {condition: service_healthy}
+      objects: {condition: service_started}
+    command: ["sh", "-ec", "python manage.py migrate --noinput && python -m native.init_bucket"]
+  api:
+    <<: *api
+    depends_on:
+      init: {condition: service_completed_successfully}
+  scanner:
+    image: clamav/clamav:1.4.7
+    profiles: [medical-scan]
+    environment:
+      CLAMAV_NO_FRESHCLAMD: "true"
+  mail:
+    image: axllent/mailpit:v1.27.8
+  worker:
+    <<: *api
+    command: ["python", "manage.py", "deliver_push", "--watch"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+  proxy:
+    image: nginx:stable-alpine
+    ports: ["127.0.0.1:18443:8443"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${CERT_DIR:-./certs}:/certs:ro
+    depends_on: [api]
+    networks: [default, edge]
+networks:
+  edge: {}
+  default:
+    internal: true
+volumes:
+  database:
+  objects:

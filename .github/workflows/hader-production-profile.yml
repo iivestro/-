@@ -1,0 +1,49 @@
+name: HADER production configuration
+on:
+  pull_request:
+    paths:
+      - 'infra/production/**'
+      - 'services/booking-api/**'
+      - '.github/workflows/hader-production-profile.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Verify encrypted backup integrity and failure handling
+        working-directory: infra/production
+        run: bash check-backup-encryption.sh
+      - name: Validate Compose, TLS template and Django production settings
+        working-directory: infra/production
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d)
+          umask 077
+          trap 'docker compose --env-file "$scratch/env" down --volumes; rm -rf "$scratch"' EXIT
+          cat > "$scratch/env" <<'ENV'
+          HADER_PUBLIC_HOST=hader.example.invalid
+          HADER_DB_PASSWORD=synthetic-db-validation-only
+          POSTGRES_BOOTSTRAP_PASSWORD=synthetic-bootstrap-validation-only
+          S3_ENDPOINT=https://storage.example.invalid
+          S3_BUCKET=synthetic-private
+          AWS_ACCESS_KEY_ID=synthetic-validation
+          AWS_SECRET_ACCESS_KEY=synthetic-validation-only
+          AWS_DEFAULT_REGION=us-east-1
+          SMTP_HOST=mail.example.invalid
+          SMTP_USERNAME=synthetic-validation
+          SMTP_PASSWORD=synthetic-validation-only
+          SMTP_FROM=synthetic@example.invalid
+          ENV
+          echo "DJANGO_SECRET_KEY=$(openssl rand -hex 32)" >> "$scratch/env"
+          echo "TLS_CERT_DIRECTORY=$scratch" >> "$scratch/env"
+          echo "HADER_ADMIN_MFA_KEY=$(python3 -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')" >> "$scratch/env"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=hader.example.invalid             -keyout "$scratch/privkey.pem" -out "$scratch/fullchain.pem"
+          docker compose --env-file "$scratch/env" config --quiet
+          docker compose --env-file "$scratch/env" run --rm --no-deps -T proxy nginx -t
+          docker compose --env-file "$scratch/env" build api
+          docker compose --env-file "$scratch/env" run --rm --no-deps -T api             python manage.py check --deploy --fail-level WARNING
+          docker compose --env-file "$scratch/env" run --rm --no-deps -T api \
+            gunicorn --config python:native.gunicorn_config --check-config booking.wsgi:application

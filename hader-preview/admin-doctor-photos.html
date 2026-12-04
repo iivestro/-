@@ -1,0 +1,75 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IRAQ MEDICAL | إدارة صور الأطباء</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="./assets/js/supabase-config.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f8f7;color:#17343b;font-family:Tahoma,Arial,sans-serif;line-height:1.7}
+main{width:min(760px,calc(100% - 24px));margin:28px auto}
+.card{background:#fff;border:1px solid #e2ece9;border-radius:18px;padding:22px;box-shadow:0 10px 30px #17343b0d;margin-bottom:16px}
+h1{font-size:22px;margin:0 0 5px}
+p{color:#71858a;font-size:13px;margin-top:0}
+label{display:block;font-weight:bold;font-size:13px;margin:13px 0 5px}
+input,select{width:100%;padding:12px;border:1px solid #dce7e4;border-radius:10px;background:#fbfdfc;color:#17343b}
+button{border:0;border-radius:10px;padding:12px 16px;background:#159b8c;color:#fff;font-weight:bold;cursor:pointer;margin-top:12px;width:100%}
+button:disabled{opacity:.5}
+.secondary{background:#edf4f2;color:#3e5a5d}
+.hidden{display:none!important}
+.preview{display:flex;align-items:center;gap:16px;margin-top:15px;padding:13px;background:#f8fcfb;border-radius:13px;border:1px solid #e5efec}
+.preview img{width:100px;height:100px;object-fit:cover;border-radius:14px;background:#e2f5f1}
+.msg{font-size:13px;color:#147f73;overflow-wrap:anywhere}
+.err{color:#b64b59}
+</style>
+<link rel="stylesheet" href="balsam-theme.css?v=20261128-stage">
+<style id="balsam-staging-style">.balsam-staging-banner{margin:0;padding:9px 16px;background:#fff4cf;color:#694d00;border-bottom:1px solid #e6c75e;text-align:center;font:700 14px/1.5 Tahoma,Arial,sans-serif}.balsam-staging-banner strong{color:#8a2c12}</style>
+</head>
+<body>
+<div class="balsam-staging-banner" role="note"><strong>نسخة تدريب منفصلة</strong> — استخدم بيانات اختبار فقط، ولا ترفع تقارير أو معلومات طبية حقيقية.</div>
+<main>
+<section id="login" class="card">
+<h1>دخول الإدارة</h1>
+<p>هذه الصفحة مخصصة لإدارة صور الأطباء، وتتطلب حساب مدير معتمداً.</p>
+<label>البريد الإلكتروني</label>
+<input id="email" type="email" autocomplete="username">
+<label>كلمة المرور</label>
+<input id="password" type="password" autocomplete="current-password">
+<button id="loginBtn" data-hader-action="login">تسجيل الدخول</button>
+<div id="loginMsg" class="msg"></div>
+</section>
+
+<section id="panel" class="card hidden">
+<h1>إدارة صور الأطباء</h1>
+<p>اختر الطبيب ثم ارفع صورته. الصيغ المقبولة JPG وPNG وWebP، والحد الأقصى 5 ميغابايت.</p>
+
+<label>الطبيب</label>
+<select id="doctorSelect">
+<option value="">تحميل الأطباء...</option>
+</select>
+
+<label>اختيار الصورة</label>
+<input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp">
+
+<div class="preview">
+<img id="preview" alt="معاينة صورة الطبيب">
+<div>
+<b id="doctorName">اختر طبيباً</b>
+<p id="currentInfo">ستظهر معاينة الصورة هنا.</p>
+</div>
+</div>
+
+<button id="saveBtn" data-hader-action="savePhoto">رفع وحفظ الصورة</button>
+<button class="secondary" id="deleteBtn" data-hader-action="deletePhoto">حذف صورة الطبيب</button>
+<button class="secondary" data-hader-action="logout">تسجيل الخروج</button>
+<div id="panelMsg" class="msg"></div>
+</section>
+</main>
+
+<script src="./assets/js/pages/admin-doctor-photos-inline-01.js"></script>
+<script src="./assets/js/pages/admin-doctor-photos-actions.js"></script>
+</body>
+</html>

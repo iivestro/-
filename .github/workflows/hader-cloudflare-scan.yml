@@ -1,0 +1,95 @@
+name: HADER Cloudflare URL Scanner - all production pages
+on:
+  workflow_dispatch:
+    inputs:
+      visibility:
+        description: 'Public reports (same as Radar) or Unlisted if supported by your plan'
+        type: choice
+        options: [Public, Unlisted]
+        default: Public
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: hader-cloudflare-url-scan
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      SCAN_VISIBILITY: ${{ inputs.visibility }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Submit all public production pages and check reports
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, json, re, time, urllib.request, urllib.error
+          from pathlib import Path
+          account=os.environ.get("CF_ACCOUNT_ID","")
+          token=os.environ.get("CF_API_TOKEN","")
+          visibility=os.environ.get("SCAN_VISIBILITY","Public")
+          if not token or not re.fullmatch(r"[a-fA-F0-9]{32}", account):
+              raise SystemExit("Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in repository Actions secrets.")
+          if visibility not in ("Public","Unlisted"):
+              raise SystemExit("Invalid visibility.")
+          base="https://iivestro.github.io/-/"
+          pages=sorted(p.name for p in Path(".").glob("*.html"))
+          if not pages or len(pages)>100:
+              raise SystemExit("Unexpected number of production pages.")
+          urls=[base if p=="index.html" else base+p for p in pages]
+          api="https://api.cloudflare.com/client/v4/accounts/"+account+"/urlscanner/v2/"
+          def call(path, payload=None):
+              req=urllib.request.Request(api+path, data=None if payload is None else json.dumps(payload).encode(), headers={"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=45) as res:
+                      return res.status, json.load(res)
+              except urllib.error.HTTPError as e:
+                  return e.code, None
+          status, body=call("bulk", [{"url":u,"visibility":visibility,"screenshotsResolutions":["desktop","mobile","tablet"]} for u in urls])
+          if status!=200:
+              raise SystemExit("Cloudflare bulk submission failed: HTTP "+str(status))
+          if isinstance(body,dict):
+              body=body.get("result")
+          if not isinstance(body,list):
+              raise SystemExit("Unexpected Cloudflare response.")
+          items={}
+          for item in body:
+              if not isinstance(item,dict):
+                  continue
+              u=item.get("url")
+              scan=item.get("uuid","")
+              if u in urls and re.fullmatch(r"[0-9a-fA-F-]{36}",scan):
+                  items[u]=(scan,item.get("visibility","").lower())
+          print("Submitted:",len(items),"of",len(urls))
+          pending=set(items)
+          results={}
+          for attempt in range(3):
+              if not pending:
+                  break
+              time.sleep(11)
+              for u in sorted(list(pending)):
+                  scan,_=items[u]
+                  code,report=call("result/"+scan)
+                  if code==200 and isinstance(report,dict):
+                      results[u]="Finished"
+                      pending.remove(u)
+                  elif code not in (404,429,503):
+                      results[u]="HTTP "+str(code)
+                      pending.remove(u)
+                  time.sleep(11)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf-8") as f:
+              f.write("# HADER Cloudflare URL scans\n\nPublic unauthenticated pages only. No medical data or session tokens supplied.\n\n")
+              f.write("| Page | Status | Report |\n|---|---|---|\n")
+              for u in urls:
+                  scan,actual=items.get(u,("",""))
+                  state=results.get(u,"Pending" if scan else "Not submitted")
+                  link="[Radar](https://radar.cloudflare.com/scan/"+scan+")" if scan and visibility=="Public" and actual=="public" else "See Cloudflare dashboard"
+                  f.write("| "+u+" | "+state+" | "+link+" |\n")
+          print("Finished:",sum(v=="Finished" for v in results.values()),"of",len(urls))
+          if len(items)!=len(urls) or any(results.get(u)!="Finished" for u in urls):
+              raise SystemExit("Not all scans confirmed finished. See Cloudflare dashboard or job summary.")
+          PY

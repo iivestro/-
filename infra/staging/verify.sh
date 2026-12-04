@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Run on a disposable runner with no production credentials.
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 077
+scratch=$(mktemp -d)
+project="hader-test-$(openssl rand -hex 6)"
+export COMPOSE_PROJECT_NAME="$project"
+export DJANGO_SECRET_KEY=$(openssl rand -hex 48)
+export PGPASSWORD=$(openssl rand -hex 32)
+export S3_PASSWORD=$(openssl rand -hex 32)
+# Isolated signing credential for the browser enrollment test.
+export VAPID_PRIVATE_KEY=$(python3 -c 'import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="))')
+export CERT_DIR="$scratch/certs"
+mkdir "$CERT_DIR"
+cleanup() {
+  if [[ $? != 0 ]]; then docker compose logs --tail 40 api init objects; fi
+  docker compose --profile medical-scan down --volumes --remove-orphans
+  rm -rf "$scratch"
+}
+trap cleanup EXIT
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
+  -addext 'subjectAltName=DNS:localhost' -keyout "$CERT_DIR/tls.key" -out "$CERT_DIR/tls.crt"
+docker compose up --build --detach proxy worker mail
+curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/ready
+# Exercise the public TLS origin, secure cookies, CSRF rotation and the database-backed session.
+docker compose exec -T api python manage.py shell -c 'from native.models import Account, AdminAuthenticator; assert not Account.objects.exists(); assert not AdminAuthenticator.objects.exists(); print("PASS clean migrations: no accounts or authenticators")'
+origin=https://localhost:18443
+client=(curl -fsS --cacert "$CERT_DIR/tls.crt" -b "$scratch/cookies" -c "$scratch/cookies")
+csrf=$("${client[@]}" "$origin/v2/session" | jq -er .csrfToken)
+headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: application/json')
+"${client[@]}" "${headers[@]}" -d '{"phone":"07700000002","password":"staging-fixture-A21","age":24,"full_name":"Synthetic Patient","governorate":"Najaf"}' "$origin/v2/patients"
+"${client[@]}" "${headers[@]}" -d '{"identifier":"07700000002","password":"staging-fixture-A21"}' "$origin/v2/session" | jq -e '.role == "patient"'
+"${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
+node ../../web/portals/emergency-browser.test.mts
+docker compose exec -T api python manage.py shell < booking_browser_fixture.py
+# The authenticated booking-browser suite starts with fresh anonymous sessions.
+# All browser contexts and curl share the same forwarded runner IP behind Nginx.
+# Let the anonymous one-minute DRF budget from smoke and guest checks expire;
+# keep the same throttle settings used by the deployed service.
+sleep 61
+node ../../web/portals/booking-browser.test.mts
+docker compose exec -T api python manage.py makemigrations --check --dry-run
+docker compose exec -T api python manage.py test native
+docker compose exec -T api python manage.py shell < home_browser_fixture.py
+node ../../web/portals/home-browser.test.mts
+docker compose exec -T api python manage.py shell < offers_browser_fixture.py
+node ../../web/portals/offers-browser.test.mts
+# The browser suites share a loopback IP. Start this additional anonymous login
+# in a fresh DRF throttle window, preserving the deployed limits.
+sleep 61
+node ../../web/portals/home-admin.test.mts
+docker compose exec -T api python manage.py shell < notifications_browser_fixture.py
+HADER_STAGE_TLS_SPKI=$(openssl x509 -in "$CERT_DIR/tls.crt" -pubkey -noout | openssl pkey -pubin -outform DER |
+  openssl dgst -sha256 -binary | openssl base64 -A) node ../../web/portals/native-notifications.test.mts
+docker compose exec -T api python manage.py shell < smtp_check.py
+docker compose exec -T -e DJANGO_SETTINGS_MODULE=booking.settings api python manage.py test booking
+# Seed an actual object and row, restore into an empty database AND a separate bucket.
+docker compose exec -T api python manage.py shell < recovery_fixture.py
+snapshot=$(BACKUP_DIRECTORY="$scratch/backups" bash backup.sh)
+(cd "$snapshot" && sha256sum --check SHA256SUMS)
+docker compose exec -T db createdb -U hader hader_restore
+docker compose exec -T db pg_restore -U hader --exit-on-error --single-transaction -d hader_restore < "$snapshot/database.dump"
+docker compose exec -T -e RESTORE_BUCKET=hader-stage-restore-ci api python -m native.archive restore - < "$snapshot/records.tar"
+docker compose exec -T -e PGDATABASE=hader_restore -e S3_BUCKET=hader-stage-restore-ci -e VERIFY_RESTORE=1 api python manage.py shell < recovery_fixture.py
+# Start with a fresh anonymous budget for the two complete mobile session flows.
+sleep 61
+docker compose exec -T api python manage.py shell < mobile_document_fixture.py
+node ../../web/portals/mobile-django.test.mts
+# Run the production scanner protocol on an internal network with shipped signatures.
+docker compose --profile medical-scan up --detach scanner
+docker compose --profile medical-scan run --rm -T --no-deps -e MEDICAL_CLAMAV_HOST=scanner api python manage.py shell < clamav_check.py
+docker compose --profile medical-scan stop scanner
+docker compose --profile medical-scan run --rm -T --no-deps -e MEDICAL_CLAMAV_HOST=scanner -e EXPECT_CLAMAV_OFFLINE=1 api python manage.py shell < clamav_check.py
+# Run last in this disposable Compose project. Committed fixtures are visible to
+# the API's other connections; the EXIT trap removes the project's database volume.
+docker compose exec -T db psql -v ephemeral_load_test=on -U hader -d hader_stage < capacity.sql
+python3 read_latency.py --ca "$CERT_DIR/tls.crt"
+node ../../web/portals/public-registration.test.mts
+# The session file is written with the restrictive umask and removed by cleanup.
+docker compose exec -T api python manage.py shell -v 0 < load_sessions.py > "$scratch/load-sessions"
+python3 concurrent_reads.py --ca "$CERT_DIR/tls.crt" --sessions "$scratch/load-sessions"
+docker compose exec -T db psql -U hader -d hader_stage -c "SELECT current_setting('max_connections') AS max_connections, count(*) AS observed_connections FROM pg_stat_activity"
+docker stats --no-stream --format '{{.Name}} CPU={{.CPUPerc}} memory={{.MemUsage}}' $(docker compose ps -q --status running)
