@@ -36,6 +36,39 @@ class PortalCompatibilityTests(TestCase):
         self.call(self.admin,"post","offers",{"audience":"center","body":"Center example"})
         self.assertEqual(len(self.call(self.doctor,"get","offers").json()["results"]),1)
 
+    def test_home_queue_counts_only_active_same_provider_and_baghdad_day(self):
+        from datetime import datetime, time
+        from booking.contracts import BAGHDAD
+
+        provider = HomeProvider.objects.create(account=self.lab, kind="lab")
+        alternate = HomeProvider.objects.create(account=Account.objects.create_user("second-provider"),
+                                                kind="nurse_male")
+        other = Account.objects.create_user("other-visit-patient")
+        today = datetime.now(BAGHDAD).date()
+        arrival = datetime.combine(today, time(0, 20), BAGHDAD)
+        for when, state, assigned in (
+            (arrival - timedelta(minutes=25), "confirmed", provider),
+            (arrival - timedelta(minutes=10), "completed", provider),
+            (arrival - timedelta(minutes=10), "arrived", alternate),
+            (arrival - timedelta(minutes=5), "en_route", provider),
+            (arrival, "confirmed", provider),
+        ):
+            HomeRequest.objects.create(patient=other, provider=assigned, arrival=when,
+                                       status=state, description="Private details")
+        mine = HomeRequest.objects.create(patient=self.patient, provider=provider, status="quoted",
+                                          arrival=arrival, latitude=32, longitude=44, description="My visit")
+        url = f"home/requests/{mine.pk}/decision"
+        self.assertEqual(self.call(other, "post", url, {"status": "confirmed"}).status_code, 404)
+        self.assertEqual(self.call(self.patient, "post", url, {"status": "confirmed"}).status_code, 204)
+        self.assertEqual(self.call(self.patient, "post", url, {"status": "confirmed"}).status_code, 409)
+        rows = self.call(self.patient, "get", "home/requests").json()["results"]
+        self.assertEqual([(row["id"], row["patients_ahead"]) for row in rows], [(mine.pk, 2)])
+        mine.refresh_from_db()
+        self.assertEqual((mine.latitude, mine.longitude), (32, 44))
+        self.assertEqual(self.call(self.patient, "post", url, {"status": "cancelled"}).status_code, 204)
+        rows = self.call(self.patient, "get", "home/requests").json()["results"]
+        self.assertIsNone(rows[0]["patients_ahead"])
+
     def test_home_quote_accept_arrive_publish(self):
         provider = HomeProvider.objects.create(account=self.lab,kind="lab")
         row = HomeRequest.objects.create(patient=self.patient,provider=provider,description="fixture",latitude=32,longitude=44)

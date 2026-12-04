@@ -57,10 +57,13 @@ async function main() {
     await labCard.getByLabel("وقت الوصول").fill("12:00");
     await labCard.getByRole("button",{name:"إرسال العرض",exact:true}).click();
     await labCard.getByText("بانتظار قبول المراجع",{exact:false}).waitFor();
+    await patient.context.clearPermissions();
     await patient.page.locator("#refresh").click();
     patient.page.once("dialog",dialog=>dialog.accept());
     await patientCard.getByRole("button",{name:"قبول العرض",exact:true}).click();
     await patientCard.getByText("مؤكد",{exact:false}).waitFor();
+    await patientCard.getByText("دورك رقم 2 — قبلك 1 مراجع.",{exact:true}).waitFor();
+    assert.equal(await patient.page.getByText("Earlier synthetic lab visit").count(),0);
     await lab.page.locator("#refresh").click();
     for (const label of ["الانطلاق","تم الوصول","إكمال الزيارة"])
       await labCard.getByRole("button",{name:label,exact:true}).click();
@@ -69,6 +72,7 @@ async function main() {
     await labCard.getByRole("button",{name:"عرض نتيجة التحليل",exact:true}).waitFor();
     await patient.page.locator("#refresh").click();
     await patientCard.getByText("مكتمل",{exact:false}).waitFor();
+    assert.equal(await patientCard.getByText("دورك رقم",{exact:false}).count(),0);
     assert.equal(await patientCard.getByRole("button",{name:"عرض نتيجة التحليل",exact:true}).count(),0);
     await labCard.getByRole("button",{name:"إتاحة النتائج للمراجع",exact:true}).click();
     await labCard.getByText("النتائج جاهزة",{exact:false}).waitFor();
@@ -109,6 +113,7 @@ async function main() {
     patient.page.once("dialog",dialog=>dialog.accept());
     await nursingPatientCard.getByRole("button",{name:"قبول العرض",exact:true}).click();
     await nursingPatientCard.getByText("مؤكد",{exact:false}).waitFor();
+    await nursingPatientCard.getByText("دورك رقم 1 — قبلك 0 مراجع.",{exact:true}).waitFor();
     await nurse.page.locator("#refresh").click();
     for (const label of ["الانطلاق","تم الوصول","إكمال الزيارة"])
       await nurseCard.getByRole("button",{name:label,exact:true}).click();

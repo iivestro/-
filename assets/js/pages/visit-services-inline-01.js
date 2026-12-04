@@ -159,12 +159,8 @@ async function nativeVisitAction(action, data) {
         case "queue_my":
         case "queue_provider":
             return (await list("/v2/queue")).map(r => ({ ...r, queue_number: r.number ?? null, state: r.status ?? null, status: null, service_date: r.day ?? null }));
-        case "queue_bookings": {
-            const [bookings, queue] = await Promise.all([list("/v2/bookings"), list("/v2/queue")]);
-            const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-            return bookings.filter(r => r.status === "confirmed" && r.requested_date === today &&
-                !queue.some(q => q.appointment_id === r.id)).map(r => ({ ...r, service_date: r.requested_date ?? null }));
-        }
+        case "queue_bookings":
+            return (await list("/v2/queue/candidates")).map(r => ({ ...r, service_date: r.requested_date ?? null }));
         case "queue_checkin":
             await api.request("/v2/queue/checkin/" + visitUuid(data.booking_id), "POST");
             return null;

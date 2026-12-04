@@ -4,7 +4,7 @@ type NativeHomeSession = {csrfToken:string; role:string|null; account:NativeHome
 type NativeHomeRow = {
   id:number; patient_name:string; provider_name:string; provider_kind:string; description:string;
   status:string; latitude:string|null; longitude:string|null; arrival:string|null;
-  quoted_price:number|null; contact_phone:string; address:string;
+  quoted_price:number|null; contact_phone:string; address:string; patients_ahead?:number|null;
 };
 type NativeHomeDirectory = {account_id:string; kind:string; account__full_name:string; account__governorate:string};
 type NativeHomeFile = {id:string; kind:string; name:string};

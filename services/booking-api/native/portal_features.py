@@ -132,7 +132,8 @@ FEATURES = {
     "home-requests": Feature("طلبات الخدمات المنزلية", care.Home, (
         ("provider_name", "المقدم"), ("patient_name", "المراجع"), ("description", "الطلب"),
         ("address", "العنوان"), ("contact_phone", "رقم التواصل"), ("status", "الحالة"),
-        ("arrival", "الوصول"), ("quoted_price", "العرض"), ("result", "النتيجة")), HOME_ROLES,
+        ("arrival", "الوصول"), ("quoted_price", "العرض"), ("patients_ahead", "المراجعون قبلك"),
+        ("result", "النتيجة")), HOME_ROLES,
         row_actions=(
             Action("قبول العرض", care.HomeDecision, "POST", ("patient",),
                    values=(("status", "confirmed"),), pk_field="id", when=("quoted",)),

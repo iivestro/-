@@ -114,6 +114,7 @@ urlpatterns = [
     path("v2/admin/subscriptions/<uuid:pk>", operations.Subscriptions.as_view()),
     path("v2/notifications", operations.Inbox.as_view(http_method_names=["get"])),
     path("v2/notifications/<int:pk>/read", operations.Inbox.as_view(http_method_names=["put"])),
+    path("v2/queue/candidates", operations.QueueCandidates.as_view()),
     path("v2/queue", operations.Queue.as_view(http_method_names=["get"])),
     path("v2/queue/checkin/<uuid:pk>", operations.Queue.as_view(http_method_names=["post"])),
     path("v2/queue/<int:pk>", operations.Queue.as_view(http_method_names=["patch"])),
