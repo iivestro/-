@@ -1,14 +1,16 @@
 from .push import enqueue
-from datetime import datetime
+from datetime import datetime, timedelta
 from django.db import IntegrityError, transaction
-from django.db.models import Q, F
+from django.db.models import Case, Count, F, IntegerField, OuterRef, Q, Subquery, Value, When
+from django.db.models.functions import Coalesce, TruncDate
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD
-from .models import ChatMessage, EmergencyChat, HomeProvider, HomeRequest, Notice, Offer, RepSlot, RepVisit, Ticket
+from .models import (ACTIVE_HOME_QUEUE_STATES, ChatMessage, EmergencyChat, HomeProvider, HomeRequest,
+                     Notice, Offer, RepSlot, RepVisit, Ticket)
 
 
 def require(request, *roles):
@@ -158,9 +160,32 @@ class Home(APIView):
         rows = HomeRequest.objects.filter(**criteria).annotate(
             patient_name=F("patient__full_name"), provider_name=F("provider__account__full_name"),
             provider_kind=F("provider__kind"))
-        return listing(request, rows, "id", "patient_id", "provider_id", "patient_name", "provider_name",
-                       "provider_kind", "description", "latitude", "longitude", "status", "arrival",
-                       "result", "quoted_price", "contact_phone", "address")
+        columns = (
+            "id", "patient_id", "provider_id", "patient_name", "provider_name", "provider_kind",
+            "description", "latitude", "longitude", "status", "arrival", "result",
+            "quoted_price", "contact_phone", "address",
+        )
+        if request.user.role != "patient":
+            return listing(request, rows, *columns)
+
+        # Count only positions within the same provider and Baghdad service date.
+        # The one-day lower bound keeps the index scan within nearby appointments.
+        ahead = HomeRequest.objects.alias(arrival_day=TruncDate("arrival", tzinfo=BAGHDAD)).filter(
+            provider_id=OuterRef("provider_id"), status__in=ACTIVE_HOME_QUEUE_STATES,
+            arrival__gt=OuterRef("oldest_arrival"),
+            arrival__lte=OuterRef("arrival"),
+            arrival_day=OuterRef("service_day"),
+        ).filter(Q(arrival__lt=OuterRef("arrival")) | Q(arrival=OuterRef("arrival"), pk__lt=OuterRef("pk")))
+        count_ahead = ahead.order_by().values("provider_id").annotate(total=Count("pk")).values("total")
+        rows = rows.alias(
+            service_day=TruncDate("arrival", tzinfo=BAGHDAD),
+            oldest_arrival=F("arrival") - timedelta(days=1),
+        ).annotate(patients_ahead=Case(
+            When(status__in=ACTIVE_HOME_QUEUE_STATES, arrival__isnull=False,
+                 then=Coalesce(Subquery(count_ahead), Value(0))),
+            output_field=IntegerField(),
+        ))
+        return listing(request, rows, *columns, "patients_ahead")
 
     def post(self, request):
         require(request, "patient")
@@ -308,6 +333,8 @@ class HomeDecision(APIView):
         row = one(HomeRequest.objects.select_for_update(), pk=pk, patient=request.user)
         state = request.data.get("status")
         if state == "confirmed" and row.status == "quoted":
+            if row.arrival is None:
+                return Response(status=409)
             if not row.address and (row.latitude is None or row.longitude is None):
                 raise ValidationError("Visit location required.")
         elif state != "cancelled" or row.status not in ("pending", "quoted", "confirmed"):

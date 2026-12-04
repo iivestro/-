@@ -129,6 +129,9 @@ class HomeProvider(models.Model):
     kind = models.CharField(max_length=16, choices=[(v, v) for v in ("lab", "nurse_male", "nurse_female")])
 
 
+ACTIVE_HOME_QUEUE_STATES = ("confirmed", "en_route", "arrived")
+
+
 class HomeRequest(models.Model):
     legacy_id = models.UUIDField(null=True, unique=True)
     patient = models.ForeignKey(Account, on_delete=models.PROTECT)
@@ -142,6 +145,15 @@ class HomeRequest(models.Model):
     status = models.CharField(max_length=16, default="pending")
     arrival = models.DateTimeField(null=True)
     result = models.TextField(blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["provider", "arrival", "id"],
+                condition=models.Q(status__in=ACTIVE_HOME_QUEUE_STATES),
+                name="native_home_active_arrival_idx",
+            ),
+        ]
 
 
 class EmergencyChat(models.Model):

@@ -121,6 +121,20 @@ class Inbox(APIView):
         return Response(status=204)
 
 
+class QueueCandidates(APIView):
+    def get(self, request):
+        require(request, "doctor", "center_doctor", "medical_center")
+        day = datetime.now(BAGHDAD).date()
+        rows = Appointment.objects.filter(
+            Q(clinic__doctor=request.user) | Q(clinic__center=request.user),
+            requested_date=day, status="confirmed",
+        ).filter(~Exists(QueueEntry.objects.filter(appointment_id=OuterRef("pk")))).annotate(
+            patient_name=F("patient__full_name"), provider_name=F("clinic__doctor__full_name"),
+        )
+        return listing(request, rows, "id", "requested_date", "appointment_at", "status",
+                       "patient_name", "provider_name")
+
+
 class Queue(APIView):
     def get(self, request):
         day = datetime.now(BAGHDAD).date()

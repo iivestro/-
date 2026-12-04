@@ -196,8 +196,14 @@ class CareIntegrationTests(TestCase):
         clinic = Clinic.objects.create(doctor=doctor, daily_limit=3)
         booking = Appointment.objects.create(patient=self.patient, clinic=clinic,
                     requested_date=localdate(), status="confirmed")
+        other_doctor = Account.objects.create_user("other-queue-doctor", role="doctor")
+        self.assertEqual(self.call(other_doctor, "get", "queue/candidates").json()["results"], [])
+        self.assertEqual(self.call(self.patient, "get", "queue/candidates").status_code, 403)
+        candidates = self.call(doctor, "get", "queue/candidates").json()["results"]
+        self.assertEqual([row["id"] for row in candidates], [str(booking.pk)])
         url = "queue/checkin/" + str(booking.pk)
         issued = self.call(doctor, "post", url)
+        self.assertEqual(self.call(doctor, "get", "queue/candidates").json()["results"], [])
         self.assertEqual(issued.status_code, 201)
         self.assertEqual(self.call(doctor, "post", url).status_code, 409)
         self.assertEqual(self.call(self.patient, "get", "queue").json()["results"][0]["number"], 1)

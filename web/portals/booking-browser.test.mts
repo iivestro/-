@@ -44,6 +44,7 @@ async function main() {
   }
   const doctor=await page("doctor"), patients: import("playwright-core").Page[]=[];
   try {
+    const visit = await doctor.context().newPage();
     await doctor.locator('#login [name="identifier"]').fill("booking-browser@staging.invalid");
     await doctor.locator('#login [name="password"]').fill("Synthetic-Stage-Clinician-724!");
     await doctor.getByRole("button",{name:"دخول الطبيب"}).click();
@@ -76,20 +77,33 @@ async function main() {
         .format(new Date(slot+":00+03:00"));
       await patient.locator("#bookings").getByText("مؤكد • "+expected,{exact:true}).waitFor();
       await patient.locator("#inbox").getByText("تم تأكيد موعدك",{exact:true}).waitFor();
-      await doctor.getByRole("button",{name:"تسجيل الحضور"}).click();
-      await doctor.locator("#queue").getByText("رقم الدور: "+number,{exact:true}).waitFor();
+      if (number === 1) {
+        const reminders = await patient.context().newPage();
+        await reminders.goto(origin + "/visit-services.html");
+        await reminders.getByRole("button",{name:"تذكير المواعيد",exact:true}).click();
+        await reminders.locator("#results").getByText("مقدم الخدمة: طبيب الحجز التجريبي",{exact:true}).waitFor();
+        await reminders.close();
+      }
+      await visit.goto(origin + "/visit-services.html");
+      await visit.getByRole("button",{name:"تسجيل حضور المراجعين",exact:true}).click();
+      const candidate = visit.locator("#results .item").filter({hasText:"مراجع تجريبي "+number});
+      await candidate.getByRole("button",{name:"تسجيل الحضور وإصدار الدور"}).click();
+      await visit.locator("#results").getByText("رقم الدور: "+number,{exact:true}).waitFor();
+      await visit.getByRole("button",{name:"تسجيل حضور المراجعين",exact:true}).click();
+      await visit.getByText("لا توجد نتائج حالياً.",{exact:true}).waitFor();
       await patient.getByRole("button",{name:"تحديث البيانات"}).click();
       await patient.locator("#queue").getByText("رقم الدور: "+number,{exact:true}).waitFor();
       await patient.locator("#queue").getByText("أمامك: "+(number-1),{exact:true}).waitFor();
       assert.equal(await patient.locator("#queue article").count(),1);
     }
-    const first=doctor.locator("#queue article").filter({hasText:"رقم الدور: 1"});
-    await first.getByRole("button",{name:"نادِ المراجع"}).click();
+    await visit.getByRole("button",{name:"إدارة الدور اليوم",exact:true}).click();
+    const first=visit.locator("#results .item").filter({hasText:"رقم الدور: 1"});
+    await first.getByRole("button",{name:"نداء المراجع"}).click();
     await first.getByRole("button",{name:"إنهاء الدور"}).waitFor();
     await patients[0]!.getByRole("button",{name:"تحديث البيانات"}).click();
     await patients[0]!.locator("#inbox").getByText("حان دورك",{exact:true}).waitFor();
     await first.getByRole("button",{name:"إنهاء الدور"}).click();
-    await first.getByText("مكتمل",{exact:true}).waitFor();
+    await first.getByText("الحالة: مكتمل",{exact:true}).waitFor();
     await patients[1]!.getByRole("button",{name:"تحديث البيانات"}).click();
     await patients[1]!.locator("#queue").getByText("أمامك: 0",{exact:true}).waitFor();
     assert(calls.some(([m,p,s])=>m==="POST"&&p==="/v2/bookings"&&s===201));
@@ -120,6 +134,8 @@ async function main() {
     assert.equal(await notice.getByRole("button",{name:"تحديد كمقروء"}).count(),0);
     assert.deepEqual(errors,[]);
     await inbox.goto(origin + "/visit-services.html");
+    await inbox.getByRole("button",{name:"الإشعارات",exact:true}).click();
+    await inbox.locator("#results").getByText("التفاصيل: حان دورك",{exact:true}).waitFor();
     await inbox.getByRole("button",{name:"دوري الإلكتروني",exact:true}).click();
     await inbox.locator("#results").getByText("رقم الدور: 1",{exact:true}).waitFor();
     await inbox.getByRole("button",{name:"إرسال طلب دعم فني",exact:true}).click();

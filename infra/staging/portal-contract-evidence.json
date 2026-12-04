@@ -282,5 +282,23 @@
     "test": "web/portals/public-registration.test.mts",
     "paths": ["/portal/admin/center-profile/{id}", "/portal/centers"],
     "behaviour": "An administrator publishes a center's name, city, address and map URL; the signed-in patient finds the resulting listing through the independent portal."
+  },
+  {
+    "contracts": ["action/home_service_accept_saved", "rpc/home_service_accept_saved",
+                  "from/home_service_locations", "action/home_service_patient_queue_positions",
+                  "rpc/home_service_patient_queue_positions"],
+    "scope": "original_browser",
+    "test": "web/portals/home-browser.test.mts",
+    "paths": ["/v2/home/requests", "/v2/home/requests/{id}/decision"],
+    "behaviour": "After granting GPS for booking, the patient accepts using saved coordinates with permission cleared. The patient sees their own position behind a same-provider visit, never sees the other patient's request, and loses the position after completion. The address-only nursing and separate provider queue also work."
+  },
+  {
+    "contracts": ["action/queue_bookings", "action/queue_provider", "action/visit_notifications",
+                  "action/visit_reminders"],
+    "scope": "original_browser",
+    "test": "web/portals/booking-browser.test.mts",
+    "paths": ["/v2/queue/candidates", "/v2/queue", "/v2/queue/checkin/{id}",
+              "/v2/bookings/reminders", "/v2/notifications"],
+    "behaviour": "The original services page guides a clinician through eligible check-in, calling and completing the queue. The patient sees the correct number, remaining wait, reminder and call notification from Django."
   }
 ]
