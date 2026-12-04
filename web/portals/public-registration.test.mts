@@ -57,12 +57,13 @@ try {
   await page.getByText("تم حفظ رقم الهاتف.").waitFor();
   assert.equal(await page.locator("#phone").inputValue(), "+9647700000627");
   await page.getByRole("link", {name: "إدارة الحسابات"}).click();
+  await page.locator("#role").selectOption("medical_center");
   await page.locator("#q").fill("Synthetic directory center");
   await page.getByRole("button", {name: "بحث", exact: true}).click();
   await page.getByRole("link", {name: "تعديل بيانات المركز"}).click();
   await page.getByLabel("اسم المركز في الدليل").fill("مركز تجريبي في الدليل");
   await page.getByLabel("المدينة").fill("النجف");
-  await page.getByLabel("العنوان", {exact: true}).fill("شارع تجريبي");
+  await page.getByLabel("العنوان").fill("شارع تجريبي");
   await page.getByLabel("رابط الموقع على الخريطة").fill("https://maps.example.invalid/center");
   await page.getByRole("button", {name: "حفظ بيانات المركز"}).click();
   await page.getByText("تم حفظ بيانات المركز.").waitFor();
