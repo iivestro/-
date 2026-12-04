@@ -1,1 +1,0 @@
-Shared strict TypeScript portal catalog, audience filter and inactive HTTPS transport. UI separation is not server authorization. Verify Metro sibling imports and builds on both platforms before merging. No production data access.
