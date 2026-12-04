@@ -1,3 +1,4 @@
+import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {chromium} from "playwright-core";
@@ -11,6 +12,7 @@ async function main() {
       const context = await browser.newContext({ignoreHTTPSErrors:true,acceptDownloads:true,
         ...(location ? {permissions:["geolocation"], geolocation:{latitude:32.02,longitude:44.34}} : {}),
       });
+      await traceIndependentControls(context, "home-browser");
       const page = await context.newPage();
       const errors: string[] = [];
       page.on("pageerror", error=>errors.push(error.message));
