@@ -8,28 +8,23 @@ interface RepresentativeAccount {
   profiles: { full_name: string; governorate: string } | null;
 }
 
-const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
-const KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const nativeRep = HADER_SUPABASE_CONFIG.nativeRepresentative === true
+const independent = document.documentElement.dataset.haderEngine === "django";
+const legacyConfig = independent ? undefined : HADER_SUPABASE_CONFIG;
+const nativeRep = independent || legacyConfig?.nativeRepresentative === true
   ? new HaderNativeTransport(location.origin) : undefined;
-const db = nativeRep ? undefined : window.supabase.createClient(SUPABASE_URL, KEY);
+const db = legacyConfig && !nativeRep
+  ? window.supabase.createClient(legacyConfig.url, legacyConfig.publishableKey) : undefined;
 let nativeAdminId = "";
 let reps: RepresentativeAccount[] = [];
 
 const $ = <K extends keyof PageElements>(id: K) => document.getElementById(id);
-function esc(v: unknown) {
-  return String(v ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      })[c] ?? c,
-  );
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, text: string, style?: string) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (style) element.className = style;
+  return element;
 }
+
 function label(s: string) {
   return (
     (
@@ -55,6 +50,7 @@ async function isAdmin(user: User) {
   );
 }
 async function login() {
+  if (independent) return;
   $("loginError").textContent = "";
   $("loginBtn").disabled = true;
   try {
@@ -78,7 +74,7 @@ async function login() {
     }
     await openPanel();
   } catch (e) {
-    $("loginError").textContent = portalErrorMessage(e);
+    $("loginError").textContent = nativeRep ? "تعذر تسجيل الدخول." : portalErrorMessage(e);
   } finally {
     $("loginBtn").disabled = false;
   }
@@ -118,13 +114,13 @@ async function loadRepresentatives() {
     } catch (error) {
       reps = [];
       $("list").replaceChildren();
-      $("error").textContent = portalErrorMessage(error) || "تعذر تحميل القائمة.";
+      $("error").textContent = "تعذر تحميل القائمة أو انتهت جلسة الإدارة.";
     }
     return;
   }
   if (!db) return;
   $("error").textContent = "";
-  $("list").innerHTML = "<p>جارٍ تحميل المندوبين...</p>";
+  $("list").replaceChildren(node("p", "جارٍ تحميل المندوبين..."));
   const { data, error } = await db
     .from("rep_accounts")
     .select(
@@ -133,7 +129,7 @@ async function loadRepresentatives() {
     .order("created_at", { ascending: false })
     .overrideTypes<RepresentativeAccount[], { merge: false }>();
   if (error) {
-    $("list").innerHTML = "";
+    $("list").replaceChildren();
     $("error").textContent = "تعذر تحميل القائمة: " + error.message;
     return;
   }
@@ -170,42 +166,42 @@ function render() {
     );
   });
   if (!rows.length) {
-    $("list").innerHTML = "<div class='rep'>لا توجد حسابات مطابقة.</div>";
+    $("list").replaceChildren(node("div", "لا توجد حسابات مطابقة.", "rep"));
     return;
   }
-  $("list").innerHTML = rows
-    .map((r) => {
-      const p = r.profiles;
-      const status = r.status || "pending";
-      const kind = r.employer_type === "company" ? "شركة" : "مكتب علمي";
-      let actions = "";
-      if (status === "pending_email") {
-        actions = "";
-      } else if (status === "pending") {
-        actions = `<button onclick="changeStatus('${r.profile_id}','approved',this)">قبول المندوب</button>
-   <button class="reject" onclick="changeStatus('${r.profile_id}','rejected',this)">رفض الحساب</button>`;
-      } else if (status === "approved") {
-        actions = `<button class="suspend" onclick="changeStatus('${r.profile_id}','suspended',this)">تعليق الحساب</button>`;
-      } else {
-        actions = `<button onclick="changeStatus('${r.profile_id}','approved',this)">إعادة تفعيل الحساب</button>
-   <button class="reject" onclick="changeStatus('${r.profile_id}','rejected',this)">رفض الحساب</button>`;
-      }
-      const date = r.created_at
-        ? new Date(r.created_at).toLocaleDateString("ar-IQ")
-        : "—";
-      return `<article class="rep">
-   <h3>${esc(p?.full_name || "مندوب بدون اسم")}</h3>
-   <div class="meta">
-    <div>الهاتف: ${esc(r.phone || "غير مسجل")}</div>
-    <div>المحافظة: ${esc(p?.governorate || "غير محددة")}</div>
-    <div>جهة العمل: ${esc(kind)} — ${esc(r.employer_name)}</div>
-    <div>تاريخ التسجيل: ${esc(date)}</div>
-    <div>الحالة: <span class="status ${esc(status)}">${esc(label(status))}</span></div>
-   </div>
-   <div class="actions">${actions}</div>
-  </article>`;
-    })
-    .join("");
+  const cards = rows.map(r => {
+    const p = r.profiles;
+    const status = r.status || "pending";
+    const kind = r.employer_type === "company" ? "شركة" : "مكتب علمي";
+    const date = r.created_at ? new Date(r.created_at).toLocaleDateString("ar-IQ") : "—";
+    const card = node("article", "", "rep");
+    const meta = node("div", "", "meta");
+    const state = node("div", "الحالة: ");
+    state.append(node("span", label(status), "status " + status));
+    meta.append(
+      node("div", "الهاتف: " + (r.phone || "غير مسجل")),
+      node("div", "المحافظة: " + (p?.governorate || "غير محددة")),
+      node("div", "جهة العمل: " + kind + " — " + r.employer_name),
+      node("div", "تاريخ التسجيل: " + date),
+      state,
+    );
+    const actions = node("div", "", "actions");
+    const action = (text: string, target: "approved" | "suspended" | "rejected", style?: string) => {
+      const button = node("button", text, style);
+      button.type = "button";
+      button.addEventListener("click", () => { void changeStatus(r.profile_id, target, button); });
+      actions.append(button);
+    };
+    if (status === "approved") {
+      action("تعليق الحساب", "suspended", "suspend");
+    } else if (status !== "pending_email") {
+      action(status === "pending" ? "قبول المندوب" : "إعادة تفعيل الحساب", "approved");
+      action("رفض الحساب", "rejected", "reject");
+    }
+    card.append(node("h3", p?.full_name || "مندوب بدون اسم"), meta, actions);
+    return card;
+  });
+  $("list").replaceChildren(...cards);
 }
 async function changeStatus(
   id: string,
@@ -245,7 +241,7 @@ async function changeStatus(
     await loadRepresentatives();
   } catch (e) {
     $("message").textContent = "";
-    $("error").textContent = "تعذر تحديث الحالة: " + portalErrorMessage(e);
+    $("error").textContent = nativeRep ? "تعذر تحديث الحالة." : "تعذر تحديث الحالة: " + portalErrorMessage(e);
     button.disabled = false;
   }
 }

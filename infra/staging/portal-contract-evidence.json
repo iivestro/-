@@ -79,6 +79,20 @@
   },
   {
     "contracts": [
+      "from/rep_accounts",
+      "action/admin_set_representative_status",
+      "rpc/admin_set_representative_status"
+    ],
+    "scope": "original_browser",
+    "test": "web/portals/home-admin.test.mts",
+    "paths": [
+      "/v2/admin/representatives",
+      "/v2/admin/representatives/{id}/status"
+    ],
+    "behaviour": "The original admin page searches the private directory by phone and applies verification-gated approval, suspension, reactivation and rejection. Patient access is denied."
+  },
+  {
+    "contracts": [
       "action/book_rep_visit",
       "action/doctor_update_rep_appointment"
     ],
