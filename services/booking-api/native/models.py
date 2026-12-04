@@ -90,7 +90,10 @@ class Appointment(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["clinic", "requested_date", "status"]),
-                   models.Index(fields=["patient", "-requested_date"])]
+                   models.Index(fields=["patient", "-requested_date"]),
+                   models.Index(fields=["clinic", "appointment_at"],
+                                condition=models.Q(status="confirmed"),
+                                name="native_booking_time_queue_idx")]
         constraints = [models.UniqueConstraint(fields=["patient", "clinic", "requested_date"],
             condition=models.Q(status__in=["pending", "confirmed"]), name="native_one_active_booking")]
 

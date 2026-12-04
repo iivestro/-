@@ -1,5 +1,6 @@
 from django.db import transaction
-from django.db.models import Count, Min, Q
+from django.db.models import Case, Count, F, IntegerField, Min, OuterRef, Q, Subquery, Value, When
+from django.db.models.functions import Coalesce, TruncDate
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.pagination import CursorPagination
@@ -18,13 +19,14 @@ class BookingData(serializers.ModelSerializer):
     patient_name = serializers.CharField(source="patient.full_name", read_only=True)
     provider_name = serializers.CharField(source="clinic.doctor.full_name", read_only=True)
     kind = serializers.SerializerMethodField()
+    patients_ahead = serializers.IntegerField(read_only=True)
 
     def get_kind(self, obj):
         return "center" if obj.clinic.center_id else "doctor"
     class Meta:
         model = Appointment
         fields = ["id", "clinic_id", "patient_id", "requested_date", "appointment_at", "status",
-                  "notes", "rejection_reason", "patient_name", "provider_name", "kind"]
+                  "notes", "rejection_reason", "patient_name", "provider_name", "kind", "patients_ahead"]
 
 
 class BookingPages(CursorPagination):
@@ -46,6 +48,31 @@ def occupancy(appointments, patient_id):
     )
 
 
+def with_scheduled_position(rows):
+    confirmed = Appointment.objects.alias(
+        day=TruncDate("appointment_at", tzinfo=BAGHDAD),
+        recorded_at=Coalesce("created_at", "appointment_at"),
+    ).filter(
+        clinic_id=OuterRef("clinic_id"), status="confirmed",
+        appointment_at__gt=OuterRef("day_lower_bound"), appointment_at__lte=OuterRef("appointment_at"),
+        day=OuterRef("service_day"),
+    ).filter(
+        Q(appointment_at__lt=OuterRef("appointment_at")) |
+        Q(appointment_at=OuterRef("appointment_at"), recorded_at__lt=OuterRef("order_time")) |
+        Q(appointment_at=OuterRef("appointment_at"), recorded_at=OuterRef("order_time"), pk__lt=OuterRef("pk"))
+    )
+    earlier_count = confirmed.order_by().values("clinic_id").annotate(total=Count("pk")).values("total")
+    return rows.alias(
+        service_day=TruncDate("appointment_at", tzinfo=BAGHDAD),
+        day_lower_bound=F("appointment_at") - timedelta(days=1),
+        order_time=Coalesce("created_at", "appointment_at"),
+    ).annotate(patients_ahead=Case(
+        When(status="confirmed", appointment_at__isnull=False,
+             then=Coalesce(Subquery(earlier_count), Value(0))),
+        output_field=IntegerField(),
+    ))
+
+
 class Bookings(APIView):
     def get(self, request):
         account = request.user
@@ -58,8 +85,10 @@ class Bookings(APIView):
         else:
             raise PermissionDenied()
         pages = BookingPages()
-        rows = pages.paginate_queryset(Appointment.objects.filter(scope).select_related("patient", "clinic__doctor"), request)
-        return pages.get_paginated_response(BookingData(rows, many=True).data)
+        rows = Appointment.objects.filter(scope).select_related("patient", "clinic__doctor")
+        if account.role == "patient":
+            rows = with_scheduled_position(rows)
+        return pages.get_paginated_response(BookingData(pages.paginate_queryset(rows, request), many=True).data)
 
     @transaction.atomic
     def post(self, request):

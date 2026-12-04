@@ -74,7 +74,8 @@ FEATURES = {
         ("patient",), (("kind", "centers"),)),
     "bookings": Feature("الحجوزات", appointments.Bookings, (
         ("provider_name", "الطبيب"), ("patient_name", "المراجع"), ("requested_date", "التاريخ"),
-        ("appointment_at", "الموعد"), ("status", "الحالة")), BOOKING_ROLES,
+        ("appointment_at", "الموعد"), ("status", "الحالة"),
+        ("patients_ahead", "المواعيد المؤكدة قبلك")), BOOKING_ROLES,
         row_actions=(
             Action("إلغاء الحجز", appointments.Decide, "POST", ("patient",),
                    values=(("action", "cancel"),), when=("pending", "confirmed")),
