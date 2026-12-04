@@ -3,7 +3,7 @@ x-api: &api
   build:
     context: ../..
     dockerfile: services/booking-api/Dockerfile.native
-  environment:
+  environment: &api_environment
     HADER_STAGE_PORTALS: "1"
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
     SMTP_HOST: mail
@@ -61,6 +61,10 @@ services:
     command: ["sh", "-ec", "python manage.py migrate --noinput && python -m native.init_bucket"]
   api:
     <<: *api
+    environment:
+      <<: *api_environment
+      HADER_WEB_WORKERS: "${HADER_STAGE_WEB_WORKERS:-4}"
+      HADER_WEB_THREADS: "${HADER_STAGE_WEB_THREADS:-4}"
     depends_on:
       init: {condition: service_completed_successfully}
   scanner:
