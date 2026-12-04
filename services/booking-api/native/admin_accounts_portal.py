@@ -1,3 +1,5 @@
+from django import forms
+from django.core.validators import URLValidator
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404, HttpResponseForbidden
@@ -8,7 +10,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .account_access import AccountAccess, MANAGED_ROLES
 from .directory import Phones
-from .models import Account
+from .models import Account, CenterProfile
 from .operations import Activate, Invite, Subscriptions
 from .portal_features import ROLE_LABELS
 from .portal_pages import api_call
@@ -104,6 +106,38 @@ def patient_phone(request, account_id):
     updated = request.session.pop("portal_phone_updated", None) == str(account_id)
     return admin_template(request, "admin_patient_phone.html", status=status, patient=patient,
                           phone=phone, updated=updated, error=error)
+
+
+class CenterProfileForm(forms.Form):
+    name = forms.CharField(label="اسم المركز في الدليل", max_length=180)
+    city = forms.CharField(label="المدينة", max_length=120, required=False)
+    address = forms.CharField(label="العنوان", max_length=500, required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    maps_url = forms.URLField(
+        label="رابط الموقع على الخريطة", max_length=2048, required=False, assume_scheme="https",
+        validators=[URLValidator(schemes=["https"])],
+    )
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+def center_profile(request, account_id):
+    if not request.user.is_authenticated or request.user.role != "admin":
+        return HttpResponseForbidden()
+    center = get_object_or_404(Account, pk=account_id, role="medical_center")
+    profile = CenterProfile.objects.filter(account=center).values("name", "city", "address", "maps_url").first()
+    initial = profile or {"name": center.full_name}
+    form = CenterProfileForm(request.POST if request.method == "POST" else None, initial=initial)
+    status = 200
+    if request.method == "POST":
+        if form.is_valid():
+            CenterProfile.objects.update_or_create(account=center, defaults=form.cleaned_data)
+            request.session["portal_center_updated"] = str(account_id)
+            return redirect("portal-center-profile", account_id=account_id)
+        status = 400
+    updated = request.session.pop("portal_center_updated", None) == str(account_id)
+    return admin_template(request, "admin_center_profile.html", status=status, center=center,
+                          form=form, updated=updated)
 
 
 @never_cache

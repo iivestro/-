@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>بيانات المركز | حاضر</title>
+<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
+</head>
+<body><main>
+  <a href="{% url 'portal-accounts' %}?role=medical_center">إدارة حسابات المراكز</a>
+  <h1>بيانات {{ center.full_name|default:"المركز" }}</h1>
+  {% if updated %}<p class="msg" role="status">تم حفظ بيانات المركز.</p>{% endif %}
+  <form class="card" method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">حفظ بيانات المركز</button>
+  </form>
+</main></body></html>

@@ -40,7 +40,10 @@
       <h2>{{ account.full_name|default:account.username }}</h2>
       <p>{{ account.portal_role_label }}</p>
       <p>{% if account.is_active %}فعّال{% elif account.has_usable_password %}موقوف{% else %}بانتظار التفعيل{% endif %}</p>
-      {% if account.role == "medical_center" %}<p>معرّف المركز <code>{{ account.pk }}</code></p>{% endif %}
+      {% if account.role == "medical_center" %}
+        <p>معرّف المركز <code>{{ account.pk }}</code></p>
+        <a href="{% url 'portal-center-profile' account.pk %}">تعديل بيانات المركز</a>
+      {% endif %}
       {% if account.may_toggle_access %}
         <form method="post" action="{% url 'portal-account-access' account.pk %}">
           {% csrf_token %}
