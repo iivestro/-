@@ -13,6 +13,7 @@
   },
   "files": [
     "build.mts",
+    "../../infra/staging/connection-load.mts",
     "browser.test.mts",
     "booking-browser.test.mts",
     "../../tests/production-booking-read.test.mts",
