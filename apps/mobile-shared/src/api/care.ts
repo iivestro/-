@@ -13,6 +13,9 @@ export type ClinicShift = {
   is_available: boolean;
 };
 export type ClinicSchedule = {daily_limit: number; shifts: ClinicShift[]};
+type HomeProgress =
+  | {status: 'quoted'; arrival: string; quoted_price: number}
+  | {status: 'accepted'|'rejected'|'completed'|'en_route'|'arrived'|'results_ready'; arrival?: string; result?: string};
 type Method='GET'|'POST'|'PUT'|'PATCH'|'DELETE';
 export function careApi(origin:string,accountId:string,roles:readonly string[]){
  const request=createTransport(origin);uuid(accountId);
@@ -78,7 +81,7 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  requests:()=>list('/v2/home/requests'),
  requestHome:(provider:string,description:string,address:string)=>call('/v2/home/requests','POST',{provider:uuid(provider),description,address}),
  homeDecision:(id:number,status:'confirmed'|'cancelled')=>call('/v2/home/requests/'+num(id)+'/decision','POST',{status}),
- progress:(id:number,body:{status:'accepted'|'rejected'|'completed'|'en_route'|'arrived'|'results_ready';arrival?:string;result?:string})=>call('/v2/home/requests/'+num(id),'PATCH',body),
+ progress:(id:number,body:HomeProgress)=>call('/v2/home/requests/'+num(id),'PATCH',body),
  chats:()=>list('/v2/emergency/chats'),
  createChat:()=>call('/v2/emergency/chats','POST'),
  messages:(id:number)=>list(chat(id)),
@@ -89,7 +92,7 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  tickets:()=>list('/v2/support'),
  ticket:(subject:string,body:string)=>call('/v2/support','POST',{subject,body}),
  bookings:()=>list('/v2/bookings'),
- decision:(id:string,kind:'doctor'|'center',action:'confirm'|'reject'|'complete',detail?:string)=>call('/v2/bookings/decision','POST',{appointment_id:uuid(id),kind,action,...(action==='confirm'?{appointment_at:detail}:action==='reject'?{rejection_reason:detail}:{})}),
+ decision:(id:string,kind:'doctor'|'center',action:'confirm'|'reschedule'|'reject'|'complete',detail?:string)=>call('/v2/bookings/decision','POST',{appointment_id:uuid(id),kind,action,...(action==='confirm'||action==='reschedule'?{appointment_at:detail}:action==='reject'?{rejection_reason:detail}:{})}),
  slots:()=>list('/v2/representatives/slots'),
  createSlot:(starts:string,ends:string,capacity:number)=>call('/v2/representatives/slots','POST',{starts,ends,capacity}),
  visits:()=>list('/v2/representatives/visits'),
