@@ -32,6 +32,11 @@
   },
   {
     "contracts": [
+      "action/home_service_book_location",
+      "from/home-service-documents",
+      "from/home_service_requests",
+      "rpc/home_service_accept",
+      "rpc/home_service_book_location",
       "action/home_service_provider_requests_v2",
       "action/home_service_progress",
       "action/home_service_publish_results"
@@ -43,7 +48,7 @@
       "/v2/home/requests/{id}",
       "/v2/home/requests/{id}/files"
     ],
-    "behaviour": "Original laboratory and nursing pages drive visit transitions and scoped lab result release."
+    "behaviour": "Django serves the original home-care pages. The patient books with GPS and accepts the quote. The scoped provider completes the visit and publishes a private result whose downloaded bytes match."
   },
   {
     "contracts": [

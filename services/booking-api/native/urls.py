@@ -29,7 +29,6 @@ urlpatterns = [
     path("portal/charts/<uuid:patient_id>", clinical_portal.patient_chart, name="portal-patient-chart"),
     *[path(alias, portal_pages.portal, {"alias": alias}) for alias in portal_pages.ALIASES],
     *[path(alias, portal_pages.portal, {"item": item}) for alias, item in {
-        "home-services.html": "providers",
         "admin-representatives.html": "rep-admin",
     }.items()],
     path("portal/admin/metrics", dashboard, name="portal-admin-metrics"),
@@ -40,6 +39,8 @@ urlpatterns = [
     path("admin-doctor-photos.html", portrait_portal.doctor_portraits, name="doctor-portrait-admin"),
     path("portal-assets/<str:name>", portrait_portal.asset, name="portrait-asset"),
     path("doctor-portraits/<uuid:pk>", portrait_portal.portrait, name="doctor-portrait"),
+    path("home-services.html", visit_portal.home_services, name="portal-original-home-services"),
+    path("home-provider.html", visit_portal.home_provider, name="portal-original-home-provider"),
     path("home-admin.html", visit_portal.home_admin, name="portal-original-home-admin"),
     path("notifications.html", visit_portal.notifications, name="portal-original-notifications"),
     *[path(asset, visit_portal.notification_asset, {"name": name}) for asset, name in (

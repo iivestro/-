@@ -31,6 +31,17 @@
 !assets/css/emergency-chat-1.css
 !assets/js/pages/emergency-inline-01.js
 !assets/js/pages/emergency-chat-inline-01.js
+!home-provider.html
+!home-services.html
+!assets/css/home-provider-1.css
+!assets/css/home-provider-2.css
+!assets/css/home-provider-3.css
+!assets/css/home-provider-4.css
+!assets/js/pages/home-provider-inline-01.js
+!assets/css/home-services-1.css
+!assets/css/home-services-2.css
+!assets/js/pages/home-services-inline-01.js
+!assets/js/api/native-home.js
 **/.env*
 **/__pycache__
 **/*.pyc

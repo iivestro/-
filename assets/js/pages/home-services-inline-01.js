@@ -5,9 +5,12 @@ function portalErrorMessage(reason) {
         : "";
 }
 "use strict";
-const nativeHome = HADER_SUPABASE_CONFIG.nativeHome === true
+const independent = document.documentElement.dataset.haderEngine === "django";
+const legacyConfig = independent ? undefined : HADER_SUPABASE_CONFIG;
+const nativeHome = independent || legacyConfig?.nativeHome === true
     ? new HaderNativeHome("patient") : undefined;
-const db = nativeHome ? undefined : supabase.createClient(HADER_SUPABASE_CONFIG.url, HADER_SUPABASE_CONFIG.publishableKey);
+const db = legacyConfig && !nativeHome
+    ? supabase.createClient(legacyConfig.url, legacyConfig.publishableKey) : undefined;
 const el = (id) => document.getElementById(id);
 let providers = [];
 const mode = new URLSearchParams(location.search).get("kind") ?? "";
@@ -427,7 +430,7 @@ el("send").onclick = async () => {
         await load();
     }
     catch (e) {
-        say(portalErrorMessage(e));
+        say(nativeHome ? "تعذر إرسال الطلب." : portalErrorMessage(e));
     }
     finally {
         filter();

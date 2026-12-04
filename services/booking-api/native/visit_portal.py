@@ -29,6 +29,15 @@ SOURCE_ASSETS = {
     "emergency-chat-1.css": ("assets/css/emergency-chat-1.css", "text/css; charset=utf-8"),
     "emergency-inline-01.js": ("assets/js/pages/emergency-inline-01.js", "text/javascript; charset=utf-8"),
     "emergency-chat-inline-01.js": ("assets/js/pages/emergency-chat-inline-01.js", "text/javascript; charset=utf-8"),
+    "home-provider-1.css": ("assets/css/home-provider-1.css", "text/css; charset=utf-8"),
+    "home-provider-2.css": ("assets/css/home-provider-2.css", "text/css; charset=utf-8"),
+    "home-provider-3.css": ("assets/css/home-provider-3.css", "text/css; charset=utf-8"),
+    "home-provider-4.css": ("assets/css/home-provider-4.css", "text/css; charset=utf-8"),
+    "home-provider-inline-01.js": ("assets/js/pages/home-provider-inline-01.js", "text/javascript; charset=utf-8"),
+    "home-services-1.css": ("assets/css/home-services-1.css", "text/css; charset=utf-8"),
+    "home-services-2.css": ("assets/css/home-services-2.css", "text/css; charset=utf-8"),
+    "home-services-inline-01.js": ("assets/js/pages/home-services-inline-01.js", "text/javascript; charset=utf-8"),
+    "native-home.js": ("assets/js/api/native-home.js", "text/javascript; charset=utf-8"),
 }
 ROOT_ASSETS = {
     "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -100,6 +109,16 @@ def emergency_doctor(request):
 @require_safe
 def emergency_guest(request):
     return page_response("emergency-chat.html", "emergency-chat-inline-01.js", scripts=())
+
+
+@require_safe
+def home_services(request):
+    return page_response("home-services.html", "home-services-inline-01.js", scripts=("native-home.js",))
+
+
+@require_safe
+def home_provider(request):
+    return page_response("home-provider.html", "home-provider-inline-01.js", scripts=("native-home.js",))
 
 
 @require_safe

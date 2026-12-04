@@ -5,9 +5,12 @@ function portalErrorMessage(reason) {
         : "";
 }
 "use strict";
-const nativeHome = HADER_SUPABASE_CONFIG.nativeHome === true
+const independent = document.documentElement.dataset.haderEngine === "django";
+const legacyConfig = independent ? undefined : HADER_SUPABASE_CONFIG;
+const nativeHome = independent || legacyConfig?.nativeHome === true
     ? new HaderNativeHome("home_service_provider") : undefined;
-const db = nativeHome ? undefined : supabase.createClient(HADER_SUPABASE_CONFIG.url, HADER_SUPABASE_CONFIG.publishableKey);
+const db = legacyConfig && !nativeHome
+    ? supabase.createClient(legacyConfig.url, legacyConfig.publishableKey) : undefined;
 const el = (id) => document.getElementById(id);
 const say = (t) => (el("notice").textContent = t);
 let provider = null;
@@ -173,7 +176,7 @@ async function load() {
     }
     catch (error) {
         el("requests").replaceChildren();
-        say(portalErrorMessage(error) || "تعذر تحميل الطلبات.");
+        say(nativeHome ? "تعذر تحميل الطلبات." : portalErrorMessage(error) || "تعذر تحميل الطلبات.");
         return;
     }
     const fragment = document.createDocumentFragment();
