@@ -89,6 +89,7 @@ sleep 61
 node ../../web/portals/representative-browser.test.mts booking
 # The session file is written with the restrictive umask and removed by cleanup.
 docker compose exec -T api python manage.py shell -v 0 < load_sessions.py > "$scratch/load-sessions"
+docker compose exec -T api python manage.py shell -v 0 -c 'from django.test import Client; from django.db import connection; from django.test.utils import CaptureQueriesContext; from native.models import Account; c=Client(HTTP_HOST="localhost", secure=True); c.force_login(Account.objects.filter(username__startswith="fixture-").first()); routes=["/v2/catalog/doctors","/v2/bookings","/v2/medical/history","/v2/notifications","/v2/queue"]; exec("for route in routes:\n with CaptureQueriesContext(connection) as q:\n  response=c.get(route, secure=True)\n print(route, response.status_code, len(q), sum(float(x[\"time\"]) for x in q.captured_queries))")'
 python3 concurrent_reads.py --ca "$CERT_DIR/tls.crt" --sessions "$scratch/load-sessions"
 head -16 "$scratch/load-sessions" > "$scratch/connection-sessions"
 node connection-load.mts --mode tls --clients 16 --ca "$CERT_DIR/tls.crt"
