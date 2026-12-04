@@ -7,11 +7,11 @@ admin-doctor-photos.html,5,input,photoFile,,file,,,40,,
 admin-doctor-photos.html,6,button,saveBtn,,,,,50,savePhoto,click
 admin-doctor-photos.html,7,button,deleteBtn,,,,,51,deletePhoto,click
 admin-doctor-photos.html,8,button,,,,,,52,logout,click
-admin-representatives.html,1,input,email,,email,,,27,,
-admin-representatives.html,2,input,password,,password,,,28,,
-admin-representatives.html,3,button,loginBtn,,,,,29,login,click
-admin-representatives.html,4,button,,,,,,40,loadRepresentatives,click
-admin-representatives.html,5,input,search,,,,,42,render,input
+admin-representatives.html,1,input,email,,email,,,26,,
+admin-representatives.html,2,input,password,,password,,,27,,
+admin-representatives.html,3,button,loginBtn,,,,,28,login,click
+admin-representatives.html,4,button,,,,,,39,loadRepresentatives,click
+admin-representatives.html,5,input,search,,,,,41,render,input
 admin.html,1,a,,,,index.html,,25,,
 admin.html,2,a,,,,visit-services.html,,25,,
 admin.html,3,button,,,,,,27,refreshAll,click

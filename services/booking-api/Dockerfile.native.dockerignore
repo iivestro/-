@@ -42,6 +42,10 @@
 !assets/css/home-services-2.css
 !assets/js/pages/home-services-inline-01.js
 !assets/js/api/native-home.js
+!admin-representatives.html
+!assets/css/admin-representatives-1.css
+!assets/js/pages/admin-representatives-inline-01.js
+!assets/js/pages/admin-representatives-actions.js
 **/.env*
 **/__pycache__
 **/*.pyc

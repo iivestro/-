@@ -59,6 +59,32 @@ try {
   assert.equal(await clinic.getByLabel("خط العرض").inputValue(),"32");
   assert.equal(await clinic.getByLabel("خط الطول").inputValue(),"44.3");
 
+  await page.goto(origin + "/");
+  await page.getByRole("link", {name:"إدارة المندوبين",exact:true}).click();
+  assert.equal(new URL(page.url()).pathname, "/admin-representatives.html");
+  const waiting = page.locator("#list article").filter({hasText:"Synthetic Directory Rep 1"});
+  await waiting.getByText("بانتظار تأكيد البريد",{exact:true}).waitFor();
+  assert.equal(await waiting.getByRole("button").count(),0);
+  const search = page.locator("#search");
+  await search.fill("07700000350");
+  const rep = page.locator("#list article").filter({hasText:"Synthetic Directory Rep 0"});
+  await rep.getByText(/Synthetic <office>/).waitFor();
+  assert.equal(await page.locator("#list article").count(),1);
+  for (const [button, status] of [
+    ["قبول المندوب", "معتمد"], ["تعليق الحساب", "موقوف"],
+    ["إعادة تفعيل الحساب", "معتمد"], ["تعليق الحساب", "موقوف"], ["رفض الحساب", "مرفوض"],
+  ] as const) {
+    page.once("dialog", d=>d.accept());
+    const request = page.waitForResponse(response=>response.request().method()==="PUT" &&
+      /\/v2\/admin\/representatives\/[^/]+\/status$/.test(response.url()));
+    await rep.getByRole("button",{name:button,exact:true}).click();
+    assert.equal((await request).status(),204);
+    await rep.getByText(status,{exact:true}).waitFor();
+  }
+  await page.reload();
+  await rep.getByText("مرفوض",{exact:true}).waitFor();
+  console.log("PASS original representative admin served by Django: phone search, verification gate and enabled, suspended and rejected states persist");
+
   const patientContext = await browser.newContext({
     ignoreHTTPSErrors:true,
     permissions:["geolocation"],
@@ -80,6 +106,8 @@ try {
   await patient.locator("#results").getByText(/طبيب الحجز التجريبي/).waitFor();
   assert.equal(await patient.getByRole("button", {name:"تحديد مواقع العيادات والمراكز"}).count(), 0);
   assert.equal((await patientContext.request.get(origin + "/home-admin.html")).status(),403);
+  assert.equal((await patientContext.request.get(origin + "/admin-representatives.html")).status(),403);
+  assert.equal((await patientContext.request.get(origin + "/v2/admin/representatives")).status(),403);
   await patient.getByRole("button", {name:"إرسال طلب دعم فني"}).click();
   await patient.getByLabel("عنوان المشكلة").fill("Synthetic visit support");
   await patient.getByLabel("تفاصيل المشكلة").fill("Safe synthetic support text.");

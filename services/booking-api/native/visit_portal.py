@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
+from django.shortcuts import redirect
 from django.views.decorators.http import require_safe
 
 
@@ -38,6 +39,9 @@ SOURCE_ASSETS = {
     "home-services-2.css": ("assets/css/home-services-2.css", "text/css; charset=utf-8"),
     "home-services-inline-01.js": ("assets/js/pages/home-services-inline-01.js", "text/javascript; charset=utf-8"),
     "native-home.js": ("assets/js/api/native-home.js", "text/javascript; charset=utf-8"),
+    "admin-representatives-1.css": ("assets/css/admin-representatives-1.css", "text/css; charset=utf-8"),
+    "admin-representatives-inline-01.js": ("assets/js/pages/admin-representatives-inline-01.js", "text/javascript; charset=utf-8"),
+    "admin-representatives-actions.js": ("assets/js/pages/admin-representatives-actions.js", "text/javascript; charset=utf-8"),
 }
 ROOT_ASSETS = {
     "manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -119,6 +123,16 @@ def home_services(request):
 @require_safe
 def home_provider(request):
     return page_response("home-provider.html", "home-provider-inline-01.js", scripts=("native-home.js",))
+
+
+@require_safe
+def representative_admin(request):
+    if not request.user.is_authenticated:
+        return redirect("/admin.html")
+    if request.user.role != "admin":
+        return HttpResponseForbidden()
+    return page_response("admin-representatives.html", "admin-representatives-inline-01.js",
+                         scripts=("admin-representatives-actions.js",))
 
 
 @require_safe

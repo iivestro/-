@@ -49,6 +49,7 @@ node ../../web/portals/offers-browser.test.mts
 # The browser suites share a loopback IP. Start this additional anonymous login
 # in a fresh DRF throttle window, preserving the deployed limits.
 sleep 61
+docker compose exec -T api python manage.py shell < rep_admin_browser_fixture.py
 node ../../web/portals/home-admin.test.mts
 docker compose exec -T api python manage.py shell < notifications_browser_fixture.py
 HADER_STAGE_TLS_SPKI=$(openssl x509 -in "$CERT_DIR/tls.crt" -pubkey -noout | openssl pkey -pubin -outform DER |
