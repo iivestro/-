@@ -1,6 +1,7 @@
 import re
 from functools import lru_cache
 import boto3
+from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.contrib.auth import authenticate, logout
 from django.contrib.auth.password_validation import validate_password
@@ -11,7 +12,7 @@ from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import serializers
-from rest_framework.exceptions import AuthenticationFailed, NotFound
+from rest_framework.exceptions import APIException, AuthenticationFailed, NotFound
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
@@ -147,6 +148,11 @@ class RecordPages(CursorPagination):
     ordering = ("-created_at", "-id")
 
 
+class RecordStorageUnavailable(APIException):
+    status_code = 503
+    default_detail = "Medical record storage is temporarily unavailable."
+
+
 class PatientRecords(APIView):
     parser_classes = [MultiPartParser]
     permission_classes = [PatientOnly]
@@ -165,7 +171,12 @@ class PatientRecords(APIView):
                      file_size=upload.size, mime_type=validate_upload(upload),
                      record_date=form.validated_data.get("record_date") or localdate())
         key = f"{row.patient_id}/{row.pk}"
-        storage().upload_fileobj(form.validated_data["file"], settings.S3_BUCKET, key)
+        # The validator caps records at 10 MiB. A single PUT avoids starting
+        # a managed transfer and process-local executor for every request.
+        try:
+            storage().put_object(Bucket=settings.S3_BUCKET, Key=key, Body=upload, ContentLength=row.file_size)
+        except (BotoCoreError, ClientError) as exc:
+            raise RecordStorageUnavailable() from exc
         # Immutable object first. An interrupted insert can leave an unreferenced object,
         # never a published row pointing to a partial upload.
         row.save(force_insert=True)
@@ -200,5 +211,6 @@ class Download(APIView):
         obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{row.patient_id}/{pk}")
         result = FileResponse(obj["Body"], as_attachment=True, filename=row.file_name or str(pk),
                               content_type="application/octet-stream")
+        result.block_size = 64 * 1024
         result["Content-Length"] = obj["ContentLength"]
         return result
