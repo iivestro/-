@@ -102,6 +102,14 @@ docker stats --no-stream --format '{{.Name}} CPU={{.CPUPerc}} memory={{.MemUsage
 
 # Measure both burst sizes even when an earlier latency gate fails.
 load_failed=0
+for replicas in 1 2; do
+  if [[ "$replicas" == 2 ]]; then
+    export COMPOSE_FILE=compose.yaml:compose.split-api.yaml
+    docker compose up -d --no-deps --scale api=2 api
+    docker compose up -d --no-deps --force-recreate proxy
+    curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/ready
+  fi
+  echo "CAPACITY COMPARISON replicas=$replicas"
 for clients in 500 1000; do
   docker compose exec -T -e HADER_LOAD_SESSIONS="$clients" api python manage.py shell -v 0 < load_sessions.py > "$scratch/burst-sessions"
   (
@@ -119,5 +127,6 @@ for clients in 500 1000; do
   wait "$monitor" 2>/dev/null || true
   cat "$scratch/load-metrics"
   node connection-load.mts --mode reuse --clients "$clients" --sockets 32 --sessions "$scratch/burst-sessions" --ca "$CERT_DIR/tls.crt" || load_failed=1
+done
 done
 exit "$load_failed"
