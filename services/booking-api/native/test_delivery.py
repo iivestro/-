@@ -9,7 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from py_vapid import Vapid
-from .models import Account, ChatImage, Delivery, Device, EmergencyChat, Notice
+from .models import Account, ChatImage, Delivery, Device, EmergencyChat, Membership, Notice
 from .push import enqueue, process_one
 
 
@@ -93,6 +93,7 @@ class DeliveryTests(TestCase):
                 self.assertFalse(Device.objects.exists())
 
     def test_public_chat_token_for_images_and_messages(self):
+        doctor = Account.objects.create_user("emergency", role="emergency_doctor")
         self.client.logout()
         res = self.client.post("/v2/emergency/guest", {"full_name": "Guest Fixture"}, "application/json")
         pk, token = res.json()["chat_id"], res.json()["token"]
@@ -104,10 +105,64 @@ class DeliveryTests(TestCase):
         res = self.client.post(url+"/images", {"image": SimpleUploadedFile("x", buf.getvalue())}, **headers)
         self.assertEqual(res.status_code, 201)
         self.assertEqual(self.client.get(url+"/messages", **headers).json()["results"][0]["attachment_mime"], "image/png")
+        image_url = f"{url}/images/{res.json()['id']}"
+        self.assertEqual(self.client.get(image_url).status_code, 404)
+        image = self.client.get(image_url, **headers)
+        self.assertEqual(image.status_code, 200)
+        self.assertEqual(image["Cache-Control"], "private, no-store")
+        self.assertEqual(image.content, buf.getvalue())
         self.assertEqual(self.client.delete(url+"/messages", **headers).status_code, 405)
-        doctor = Account.objects.create_user("emergency", role="emergency_doctor")
         self.client.force_login(doctor)
         path = f"/v2/emergency/chats/{pk}/messages"
         self.assertEqual(self.client.put(path, {}, "application/json").status_code, 204)
         self.assertEqual(self.client.delete(path).status_code, 204)
         self.assertEqual(self.client.get(url+"/messages", **headers).status_code, 404)
+
+        self.assertEqual(self.client.get(image_url, **headers).status_code, 404)
+        self.assertFalse(ChatImage.objects.exists())
+
+    def test_new_chats_require_an_active_emergency_doctor(self):
+        public_routes = {
+            "/v2/emergency/guest": {"full_name": "Guest Fixture"},
+            "/functions/v1/emergency-chat": {"action": "create_chat", "name": "Guest Fixture"},
+        }
+        doctor = Account.objects.create_user(
+            "emergency", role="emergency_doctor", password="Emergency-fixture-298!", is_active=False,
+        )
+        Account.objects.create_user("other-doctor", role="doctor")
+        admin = Account.objects.create_user("emergency-admin", role="admin")
+        access = f"/v2/admin/accounts/{doctor.pk}/access"
+
+        def assert_unavailable():
+            self.client.logout()
+            for path, data in public_routes.items():
+                self.assertEqual(self.client.post(path, data, "application/json").status_code, 503)
+            self.client.force_login(self.patient)
+            self.assertEqual(self.client.post("/v2/emergency/chats").status_code, 503)
+            self.assertFalse(EmergencyChat.objects.exists())
+
+        assert_unavailable()
+        self.client.force_login(admin)
+        response = self.client.put(access, {"approved": True}, "application/json")
+        self.assertEqual(response.status_code, 204)
+        today = timezone.localdate()
+        membership = Membership.objects.create(account=doctor, starts=today - timedelta(days=7),
+                                               ends=today - timedelta(days=1))
+        assert_unavailable()
+        membership.ends = today
+        membership.save(update_fields=["ends"])
+
+        self.client.logout()
+        for path, data in public_routes.items():
+            with self.subTest(path=path):
+                self.assertIn(self.client.post(path, data, "application/json").status_code, (200, 201))
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.post("/v2/emergency/chats").status_code, 201)
+        self.assertEqual(EmergencyChat.objects.count(), 3)
+
+        self.client.force_login(admin)
+        response = self.client.put(access, {"approved": False}, "application/json")
+        self.assertEqual(response.status_code, 204)
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.post("/v2/emergency/chats").status_code, 503)
+        self.assertEqual(EmergencyChat.objects.count(), 3)

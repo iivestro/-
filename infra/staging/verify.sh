@@ -32,8 +32,8 @@ headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: applicat
 "${client[@]}" "${headers[@]}" -d '{"phone":"07700000002","password":"staging-fixture-A21","age":24,"full_name":"Synthetic Patient","governorate":"Najaf"}' "$origin/v2/patients"
 "${client[@]}" "${headers[@]}" -d '{"identifier":"07700000002","password":"staging-fixture-A21"}' "$origin/v2/session" | jq -e '.role == "patient"'
 "${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
-node ../../web/portals/emergency-browser.test.mts
 docker compose exec -T api python manage.py shell < booking_browser_fixture.py
+node ../../web/portals/emergency-browser.test.mts
 # The authenticated booking-browser suite starts with fresh anonymous sessions.
 # All browser contexts and curl share the same forwarded runner IP behind Nginx.
 # Let the anonymous one-minute DRF budget from smoke and guest checks expire;
