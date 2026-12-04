@@ -209,7 +209,19 @@ def portal(request, item=None, alias=None, chat=None):
         portrait = row.get("photo_url", "")
         photo = portrait if item == "doctors" and isinstance(portrait, str) and portrait.startswith(
             "/doctor-portraits/") else ""
-        rows.append({"photo": photo, "cells": [(label, row.get(key)) for key, label in feature.columns], "forms": row_actions, "link": link})
+        map_url = None
+        if item == "doctors":
+            row["specialty_name"] = row["specialty__name_ar"] or row["specialty_name"]
+            candidate = row["practice__maps_url"]
+            if candidate:
+                try:
+                    parsed = urlsplit(candidate)
+                    if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
+                        map_url = candidate
+                except ValueError:
+                    pass
+        rows.append({"photo": photo, "cells": [(label, row.get(key)) for key, label in feature.columns],
+                     "forms": row_actions, "link": link, "map_url": map_url})
     pages = {}
     for direction in ("next", "previous"):
         if url := response.data.get(direction):

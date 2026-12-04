@@ -2,7 +2,7 @@ from django.core import mail
 from django.core.cache import cache
 from django.test import Client, TestCase
 
-from .models import Account, CenterProfile, Membership
+from .models import Account, CenterProfile, Clinic, Membership, Practice, Specialty
 
 
 class AdminAccountsPortalTests(TestCase):
@@ -73,6 +73,55 @@ class AdminAccountsPortalTests(TestCase):
         self.center.is_active = False
         self.center.save(update_fields=["is_active"])
         self.assertEqual(self.client.get("/v2/catalog/centers").json()["results"], [])
+
+    def test_clinical_directory_can_be_managed_from_a_clean_database(self):
+        admin = self.admin
+        doctor = Account.objects.create_user("listed-doctor", role="doctor", full_name="Listed Doctor")
+        center_doctor = Account.objects.create_user("center-doctor", role="center_doctor", full_name="Center Doctor")
+        shared = Practice.objects.create(name="Shared clinic", address="Original address", latitude=32, longitude=44)
+        Clinic.objects.create(doctor=doctor, daily_limit=5, practice=shared)
+        Clinic.objects.create(doctor=center_doctor, center=self.center, daily_limit=3, practice=shared)
+        path = f"/portal/admin/clinic-profile/{doctor.pk}"
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get(path).status_code, 403)
+        self.assertEqual(self.client.get("/portal/admin/specialties").status_code, 403)
+        self.client.force_login(admin)
+        self.assertContains(self.client.get("/portal/admin/accounts?role=doctor"), path)
+        added = self.post_form("/portal/admin/specialties", name_ar="طب الأسرة", name_en="Family medicine",
+                               is_active="on")
+        self.assertEqual(added.status_code, 302)
+        specialty = Specialty.objects.get()
+        self.assertContains(self.client.get(path), specialty.name_ar)
+        fields = {"specialty": specialty.pk, "qualification": "Board", "experience_years": 8,
+                  "consultation_fee": "12000.00", "bio":"<b>Profile</b>", "name": "HADER Clinic",
+                  "address": "New address", "city": "Najaf", "phone": "07700000111",
+                  "maps_url": "https://maps.example.invalid/location"}
+        self.assertEqual(self.client.post(path, fields, secure=True).status_code, 403)
+        self.assertEqual(self.post_form(path, **{**fields, "consultation_fee": "-1"}).status_code, 400)
+        self.assertEqual(self.post_form(path, **fields).status_code, 302)
+        self.assertContains(self.client.get(path), "تم حفظ بيانات الطبيب والعيادة.")
+        self.assertEqual(self.post_form(path, **fields).status_code, 302)
+        self.assertEqual(Practice.objects.count(), 2)
+        self.assertEqual(Clinic.objects.get(doctor=center_doctor).practice_id, shared.pk)
+        shared.refresh_from_db()
+        self.assertEqual(shared.address, "Original address")
+        self.assertEqual(Clinic.objects.get(doctor=doctor).practice.latitude, 32)
+        self.assertEqual(self.post_form(f"/portal/admin/clinic-profile/{center_doctor.pk}", **fields).status_code, 302)
+
+        self.client.force_login(self.patient)
+        listed = self.client.get("/portal/doctors?q=Listed").content.decode()
+        self.assertIn("طب الأسرة", listed)
+        self.assertIn("New address", listed)
+        self.assertIn("&lt;b&gt;Profile&lt;/b&gt;", listed)
+        catalog = self.client.get("/v2/catalog/doctors", {"center": self.center.pk}).json()["results"]
+        self.assertEqual([row["doctor_id"] for row in catalog], [str(center_doctor.pk)])
+        self.assertEqual(catalog[0]["specialty__name_ar"], "طب الأسرة")
+        self.assertEqual(len(self.client.get("/v2/catalog/specialties").json()["results"]), 1)
+        self.client.force_login(admin)
+        self.assertEqual(self.post_form(added.url, name_ar=specialty.name_ar).status_code, 302)
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get("/v2/catalog/specialties").json()["results"], [])
+        self.assertContains(self.client.get("/portal/doctors?q=Listed"), "طب الأسرة")
 
     def test_admin_subscription_edit_and_nonadmin_access_rejected(self):
         path = f"/portal/admin/membership/{self.center.pk}"

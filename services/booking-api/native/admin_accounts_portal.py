@@ -1,6 +1,7 @@
 from django import forms
 from django.core.validators import URLValidator
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,7 +11,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .account_access import AccountAccess, MANAGED_ROLES
 from .directory import Phones
-from .models import Account, CenterProfile
+from .models import Account, CenterProfile, Clinic, Practice, Specialty
 from .operations import Activate, Invite, Subscriptions
 from .portal_features import ROLE_LABELS
 from .portal_pages import api_call
@@ -138,6 +139,109 @@ def center_profile(request, account_id):
     updated = request.session.pop("portal_center_updated", None) == str(account_id)
     return admin_template(request, "admin_center_profile.html", status=status, center=center,
                           form=form, updated=updated)
+
+
+class SpecialtyChoice(forms.ModelChoiceField):
+    def label_from_instance(self, specialty):
+        return specialty.name_ar
+
+
+class ClinicProfileForm(forms.ModelForm):
+    consultation_fee = forms.DecimalField(label="أجور الاستشارة", min_value=0, max_digits=14,
+                                          decimal_places=2, required=False)
+    specialty = SpecialtyChoice(
+        label="التخصص", queryset=Specialty.objects.filter(is_active=True).order_by("name_ar"), required=False,
+    )
+
+    class Meta:
+        model = Clinic
+        fields = ("specialty", "specialty_name", "qualification", "bio", "experience_years", "consultation_fee")
+        labels = {"specialty_name": "اسم التخصص عند عدم اختياره من القائمة", "qualification": "المؤهل",
+                  "bio": "النبذة", "experience_years": "سنوات الخبرة", "consultation_fee": "أجور الاستشارة"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.specialty_id:
+            self.fields["specialty"].queryset = Specialty.objects.filter(
+                Q(is_active=True) | Q(pk=self.instance.specialty_id),
+            ).order_by("name_ar")
+
+
+class PracticeForm(CenterProfileForm):
+    name = forms.CharField(label="اسم العيادة", max_length=180, required=False)
+    phone = forms.RegexField(r"^\+?[0-9][0-9 ()-]{5,29}[0-9]$", label="رقم العيادة العام", required=False)
+
+    def clean(self):
+        values = super().clean()
+        if any(values.get(field) for field in ("address", "city", "maps_url", "phone")) and not values.get("name"):
+            self.add_error("name", "أدخل اسم العيادة لحفظ بياناتها.")
+        return values
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def clinic_profile(request, account_id):
+    if not request.user.is_authenticated or request.user.role != "admin":
+        return HttpResponseForbidden()
+    clinics = Clinic.objects.select_related("doctor", "practice").filter(doctor__role__in=("doctor", "center_doctor"))
+    if request.method == "POST":
+        clinics = clinics.select_for_update(of=("self",))
+    clinic = get_object_or_404(clinics, pk=account_id)
+    data = request.POST if request.method == "POST" else None
+    form = ClinicProfileForm(data, instance=clinic)
+    practice = clinic.practice
+    initial = {key: getattr(practice, key) for key in PracticeForm.base_fields} if practice else {}
+    location = PracticeForm(data, initial=initial)
+    if request.method == "POST" and all((form.is_valid(), location.is_valid())):
+        if location.cleaned_data["name"]:
+            if not practice or any(getattr(practice, key) != value for key, value in location.cleaned_data.items()):
+                if not practice or Clinic.objects.filter(practice=practice).exclude(pk=clinic.pk).exists():
+                    legacy = {"latitude": practice.latitude, "longitude": practice.longitude,
+                              "is_active": practice.is_active} if practice else {}
+                    clinic.practice = Practice.objects.create(**legacy, **location.cleaned_data)
+                else:
+                    Practice.objects.filter(pk=practice.pk).update(**location.cleaned_data)
+        else:
+            clinic.practice = None
+        form.save()
+        request.session["portal_clinic_updated"] = str(account_id)
+        return redirect("portal-clinic-profile", account_id=account_id)
+    updated = request.session.pop("portal_clinic_updated", None) == str(account_id)
+    return admin_template(request, "admin_clinic_profile.html", status=400 if data is not None else 200,
+                          clinic=clinic, form=form, location=location, updated=updated)
+
+
+class SpecialtyForm(forms.ModelForm):
+    class Meta:
+        model = Specialty
+        fields = ("name_ar", "name_en", "is_active")
+        labels = {"name_ar": "اسم التخصص بالعربية", "name_en": "اسم التخصص بالإنجليزية", "is_active": "متاح للاختيار"}
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def specialties(request, specialty_id=None):
+    if not request.user.is_authenticated or request.user.role != "admin":
+        return HttpResponseForbidden()
+    specialty = None
+    if specialty_id is not None:
+        rows = Specialty.objects.select_for_update() if request.method == "POST" else Specialty.objects.all()
+        specialty = get_object_or_404(rows, pk=specialty_id)
+    data = request.POST if request.method == "POST" else None
+    form = SpecialtyForm(data, instance=specialty)
+    if data is not None and form.is_valid():
+        specialty = form.save()
+        request.session["portal_specialty_updated"] = str(specialty.pk)
+        return redirect("portal-specialty", specialty_id=specialty.pk)
+    rows = Specialty.objects.order_by("name_ar", "pk")
+    page = Paginator(rows, 40).get_page(request.GET.get("page"))
+    updated = specialty is not None and request.session.pop("portal_specialty_updated", None) == str(specialty.pk)
+    return admin_template(request, "admin_specialties.html", status=400 if data is not None else 200,
+                          form=form, specialty=specialty, page=page, updated=updated)
 
 
 @never_cache

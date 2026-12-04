@@ -65,7 +65,10 @@ FEATURES = {
             Field("body", "العرض", "textarea"),
             Field("audience", "الجهة", choices=(("doctor", "الأطباء"), ("center", "المراكز"))))),)),
     "doctors": Feature("دليل الأطباء", directory.Catalog, (
-        ("doctor__full_name", "الطبيب"), ("specialty_name", "التخصص"), ("practice__address", "العنوان")),
+        ("doctor__full_name", "الطبيب"), ("specialty_name", "التخصص"),
+        ("qualification", "المؤهل"), ("experience_years", "سنوات الخبرة"), ("consultation_fee", "أجور الاستشارة"),
+        ("bio", "نبذة"), ("practice__name", "العيادة"), ("practice__address", "العنوان"),
+        ("practice__phone", "رقم العيادة")),
         ("patient",), (("kind", "doctors"),),
         row_actions=(Action("طلب حجز", appointments.Bookings, "POST", ("patient",), (
             Field("requested_date", "تاريخ الحجز", "date"), Field("notes", "ملاحظات", "textarea"))),)),
