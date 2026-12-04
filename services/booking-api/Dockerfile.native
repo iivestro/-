@@ -9,6 +9,7 @@ COPY home-admin.html assets/css/home-admin-1.css assets/css/home-admin-2.css ass
 COPY visit-services.html bell.js visual/hader-logo.webp assets/css/visit-services-1.css balsam-demo/balsam-theme.css visual/atelier.css visual/hader-unified.css visual/hader-patient.css assets/js/api/native-session.js assets/js/pages/visit-services-inline-01.js ./native/visit_assets/
 COPY notifications.html inbox.js push-worker.js manifest.webmanifest app-icons/balsam-192.png app-icons/balsam-512.png assets/css/notifications-1.css assets/js/pages/notifications-inline-01.js ./native/visit_assets/
 COPY emergency.html emergency-chat.html assets/css/emergency-1.css assets/css/emergency-chat-1.css assets/js/pages/emergency-inline-01.js assets/js/pages/emergency-chat-inline-01.js ./native/visit_assets/
+COPY home-provider.html home-services.html assets/css/home-provider-1.css assets/css/home-provider-2.css assets/css/home-provider-3.css assets/css/home-provider-4.css assets/js/pages/home-provider-inline-01.js assets/css/home-services-1.css assets/css/home-services-2.css assets/js/pages/home-services-inline-01.js assets/js/api/native-home.js ./native/visit_assets/
 ENV DJANGO_SETTINGS_MODULE=native.settings PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENV HOME=/tmp
 USER hader
