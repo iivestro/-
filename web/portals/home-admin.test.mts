@@ -80,6 +80,15 @@ try {
     await rep.getByRole("button",{name:button,exact:true}).click();
     assert.equal((await request).status(),204);
     await rep.getByText(status,{exact:true}).waitFor();
+    if (button === "قبول المندوب") {
+      page.once("dialog", dialog => dialog.accept());
+      const renewal = page.waitForResponse(response => response.request().method() === "POST" &&
+        /\/v2\/admin\/representatives\/[^/]+\/renew$/.test(response.url()));
+      await rep.getByRole("button",{name:"تجديد الاشتراك 30 يوماً",exact:true}).click();
+      assert.equal((await renewal).status(),204);
+      await page.getByText("تم تجديد اشتراك المندوب.",{exact:true}).waitFor();
+      await rep.getByText(/نهاية الاشتراك: \d{4}-\d{2}-\d{2}/).waitFor();
+    }
   }
   await page.reload();
   await rep.getByText("مرفوض",{exact:true}).waitFor();

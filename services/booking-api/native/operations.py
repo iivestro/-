@@ -96,12 +96,13 @@ class MembershipData(serializers.Serializer):
 
 
 class Subscriptions(APIView):
+    @transaction.atomic
     def put(self, request, pk):
         require(request, "admin")
         data = read(MembershipData, request)
         if data["ends"] < data["starts"]:
             raise ValidationError("Invalid dates.")
-        account = one(Account.objects.exclude(role__in=["admin", "patient"]), pk=pk)
+        account = one(Account.objects.select_for_update().exclude(role__in=["admin", "patient"]), pk=pk)
         Membership.objects.update_or_create(account=account, defaults=data)
         return Response(status=204)
 

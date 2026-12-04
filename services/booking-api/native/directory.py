@@ -7,7 +7,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from .care import one, read, require
-from .models import Account, Appointment, Contact, ProviderLocation
+from .models import Account, Appointment, Contact, Membership, ProviderLocation, RepresentativeProfile
 from .views import identifier
 
 
@@ -132,7 +132,6 @@ class Catalog(APIView):
 class RepresentativeStatus(APIView):
     @transaction.atomic
     def put(self, request, pk):
-        from .models import RepresentativeProfile
         require(request,"admin")
         profile = one(RepresentativeProfile.objects.select_for_update(), account_id=pk)
         status = serializers.ChoiceField(choices=["pending","approved","rejected","suspended"]).run_validation(
@@ -146,9 +145,32 @@ class RepresentativeStatus(APIView):
         return Response(status=204)
 
 
+class RepresentativeRenewalForm(serializers.Serializer):
+    expected_ends = serializers.DateField(allow_null=True)
+
+
+class RepresentativeRenewal(APIView):
+    @transaction.atomic
+    def post(self, request, pk):
+        require(request, "admin")
+        expected_ends = read(RepresentativeRenewalForm, request)["expected_ends"]
+        profile = one(RepresentativeProfile.objects.select_for_update(), account_id=pk)
+        account = one(Account.objects.select_for_update(), pk=profile.pk, role="representative")
+        if profile.status != "approved" or not account.is_active:
+            return Response(status=409)
+        previous = Membership.objects.select_for_update().filter(pk=account.pk).first()
+        if expected_ends != (previous.ends if previous else None):
+            return Response(status=409)
+        today = timezone.localdate()
+        current = previous and previous.ends >= today
+        starts = previous.starts if current else today
+        ends = (previous.ends if current else today) + timedelta(days=30)
+        Membership.objects.update_or_create(account=account, defaults={"starts": starts, "ends": ends})
+        return Response(status=204)
+
+
 class RepresentativeDirectory(APIView):
     def get(self, request):
-        from .models import RepresentativeProfile
         from rest_framework.pagination import CursorPagination
         require(request, "admin")
         class DirectoryPages(CursorPagination):
@@ -157,8 +179,11 @@ class RepresentativeDirectory(APIView):
         rows = RepresentativeProfile.objects.annotate(
             profile_id=F("account_id"), full_name=F("account__full_name"),
             governorate=F("account__governorate"), phone=F("account__contact__phone"),
-            created_at=F("account__date_joined")).values(
+            created_at=F("account__date_joined"),
+            subscription_started_at=F("account__membership__starts"),
+            subscription_expires_at=F("account__membership__ends")).values(
                 "account_id", "profile_id", "full_name", "governorate", "phone",
-                "created_at", "status", "employer_type", "employer_name")
+                "created_at", "status", "employer_type", "employer_name",
+                "subscription_started_at", "subscription_expires_at")
         pages = DirectoryPages()
         return pages.get_paginated_response(pages.paginate_queryset(rows, request))

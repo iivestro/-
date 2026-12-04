@@ -110,8 +110,10 @@ FEATURES = {
         row_actions=(Action("طلب زيارة", care.Visits, "POST", ("representative",),
                             (Field("notes", "ملاحظات"),)),)),
     "rep-visits": Feature("زيارات المندوبين", care.Visits, (
-        ("doctor_name", "الطبيب"), ("day", "التاريخ"), ("entry_time", "وقت الدخول"), ("status", "الحالة"),
-        ("notes", "الملاحظات")), REP_ROLES,
+        ("doctor_name", "الطبيب"), ("representative_name", "المندوب"), ("representative_age", "العمر"),
+        ("employer_name", "جهة العمل"), ("governorate", "المحافظة"), ("day", "التاريخ"),
+        ("starts", "من"), ("ends", "إلى"), ("capacity", "السعة"), ("entry_time", "وقت الدخول"),
+        ("status", "الحالة"), ("notes", "الملاحظات")), REP_ROLES,
         row_actions=(
             Action("قبول الزيارة", care.Visits, "PATCH", ("doctor",), (
                 Field("entry_time", "وقت الدخول", "time"),), (("status", "approved"),), "id", ("pending",)),
