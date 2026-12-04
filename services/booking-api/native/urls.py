@@ -30,6 +30,8 @@ urlpatterns = [
     *[path(alias, portal_pages.portal, {"alias": alias}) for alias in portal_pages.ALIASES],
     path("portal/admin/metrics", dashboard, name="portal-admin-metrics"),
     path("portal/admin/accounts", admin_accounts_portal.accounts, name="portal-accounts"),
+    path("portal/admin/center-profile/<uuid:account_id>", admin_accounts_portal.center_profile,
+         name="portal-center-profile"),
     path("portal/admin/patient-phone/<uuid:account_id>", admin_accounts_portal.patient_phone, name="portal-patient-phone"),
     path("portal/admin/account-access/<uuid:account_id>", admin_accounts_portal.access, name="portal-account-access"),
     path("portal/admin/membership/<uuid:account_id>", admin_accounts_portal.membership, name="portal-membership"),

@@ -2,7 +2,7 @@ from django.core import mail
 from django.core.cache import cache
 from django.test import Client, TestCase
 
-from .models import Account, Membership
+from .models import Account, CenterProfile, Membership
 
 
 class AdminAccountsPortalTests(TestCase):
@@ -46,6 +46,33 @@ class AdminAccountsPortalTests(TestCase):
         self.assertTrue(doctor.check_password(password))
         self.assertEqual(self.post_form("/portal/activate", account_id=doctor.pk, token=token,
                                         password=password, confirmation=password).status_code, 400)
+
+    def test_admin_edits_center_directory_listing(self):
+        path = f"/portal/admin/center-profile/{self.center.pk}"
+        draft = {"name": "مركز حاضر التجريبي", "city": "النجف", "address": "عنوان تجريبي",
+                 "maps_url": "https://maps.example.invalid/najaf"}
+        self.client.force_login(self.patient)
+        self.client.get("/", secure=True)
+        self.assertEqual(self.post_form(path, **draft).status_code, 403)
+        self.assertEqual(self.client.get("/v2/catalog/centers").json()["results"], [])
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get("/portal/admin/accounts?role=medical_center"), path)
+        self.assertEqual(self.client.post(path, draft, secure=True).status_code, 403)
+        self.assertEqual(self.post_form(path, **{**draft, "maps_url": "http://maps.example.invalid"}).status_code, 400)
+        self.assertFalse(CenterProfile.objects.exists())
+        self.assertEqual(self.post_form(path, **draft).status_code, 302)
+        self.assertContains(self.client.get(path), "تم حفظ بيانات المركز.")
+        self.assertEqual(self.post_form(path, **{**draft, "address": "عنوان محدّث"}).status_code, 302)
+        self.assertEqual(CenterProfile.objects.count(), 1)
+
+        self.client.force_login(self.patient)
+        self.assertContains(self.client.get("/portal/centers"), "عنوان محدّث")
+        rows = self.client.get("/v2/catalog/centers", {"q": draft["name"]}).json()["results"]
+        self.assertEqual(rows, [{**draft, "account_id": str(self.center.pk), "address": "عنوان محدّث",
+                                 "image_url": ""}])
+        self.center.is_active = False
+        self.center.save(update_fields=["is_active"])
+        self.assertEqual(self.client.get("/v2/catalog/centers").json()["results"], [])
 
     def test_admin_subscription_edit_and_nonadmin_access_rejected(self):
         path = f"/portal/admin/membership/{self.center.pk}"

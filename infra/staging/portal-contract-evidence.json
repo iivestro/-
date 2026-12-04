@@ -275,5 +275,12 @@
     "test": "services/booking-api/native/test_portal_pages.py::test_center_booking_can_be_confirmed_and_rescheduled_from_portal",
     "paths": ["/portal/centers", "/portal/doctors", "/portal/bookings", "/v2/bookings/decision"],
     "behaviour": "A patient books through a center, the center confirms, and its clinician reschedules. An unrelated doctor is denied. End-of-shift and schedule capacity limits are enforced."
+  },
+  {
+    "contracts": ["from/medical_centers"],
+    "scope": "independent_browser",
+    "test": "web/portals/public-registration.test.mts",
+    "paths": ["/portal/admin/center-profile/{id}", "/portal/centers"],
+    "behaviour": "An administrator publishes a center's name, city, address and map URL; the signed-in patient finds the resulting listing through the independent portal."
   }
 ]
