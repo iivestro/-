@@ -71,7 +71,7 @@ try {
       });
       assert.equal(res.status(), 200, "Fixture login failed (Retry-After: " + res.headers()["retry-after"] + ")");
       const csrf = (await res.json() as {csrfToken:string}).csrfToken;
-      return {request:client.request, headers:{Origin:origin, "X-CSRFToken":csrf}};
+      return {context:client,request:client.request, headers:{Origin:origin, "X-CSRFToken":csrf}};
     }
     const admin = await login("offers-admin@staging.invalid", "Synthetic-Offers-Admin-72!");
     const directory = await admin.request.get(origin + "/v2/admin/representatives");
@@ -102,6 +102,12 @@ try {
     assert.equal(result.status(), 201);
     const {id} = await result.json() as {id:number};
     await page.locator("#bookingsList").getByText(/Synthetic note for the doctor/).waitFor();
+    const clinician = await doctor.context.newPage();
+    await clinician.goto(origin + "/portal/rep-visits");
+    await clinician.getByText("Synthetic Original Representative",{exact:true}).waitFor();
+    await clinician.getByText("Synthetic note for the doctor",{exact:true}).waitFor();
+    await clinician.getByText("2",{exact:true}).waitFor();
+    await clinician.close();
     assert.equal((await doctor.request.patch(origin + "/v2/representatives/visits/" + id, {
       headers:doctor.headers, data:{status:"approved",entry_time:"10:15"},
     })).status(), 204);

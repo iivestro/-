@@ -182,6 +182,15 @@ function render() {
         };
         if (status === "approved") {
             action("تعليق الحساب", "suspended", "suspend");
+            if (nativeRep) {
+                if (r.subscription_started_at && r.subscription_expires_at) {
+                    meta.append(node("div", "بداية الاشتراك: " + r.subscription_started_at), node("div", "نهاية الاشتراك: " + r.subscription_expires_at));
+                }
+                const renew = node("button", "تجديد الاشتراك 30 يوماً");
+                renew.type = "button";
+                renew.addEventListener("click", () => { void renewMembership(r, renew); });
+                actions.append(renew);
+            }
         }
         else if (status !== "pending_email") {
             action(status === "pending" ? "قبول المندوب" : "إعادة تفعيل الحساب", "approved");
@@ -191,6 +200,24 @@ function render() {
         return card;
     });
     $("list").replaceChildren(...cards);
+}
+async function renewMembership(row, button) {
+    if (!nativeRep || !/^[0-9a-f-]{36}$/i.test(row.profile_id) || !confirm("هل تريد تجديد الاشتراك لمدة 30 يوماً؟"))
+        return;
+    button.disabled = true;
+    $("message").textContent = "";
+    $("error").textContent = "";
+    try {
+        await nativeAdmin();
+        await nativeRep.request("/v2/admin/representatives/" + row.profile_id + "/renew", "POST", { expected_ends: row.subscription_expires_at ?? null });
+        await loadRepresentatives();
+        $("message").textContent = "تم تجديد اشتراك المندوب.";
+    }
+    catch {
+        await loadRepresentatives();
+        $("error").textContent = "تعذر تجديد الاشتراك. تحقق من الحالة والتواريخ الحالية قبل المحاولة مجدداً.";
+        button.disabled = false;
+    }
 }
 async function changeStatus(id, status, button) {
     const prompts = {

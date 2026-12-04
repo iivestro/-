@@ -300,5 +300,19 @@
     "paths": ["/v2/queue/candidates", "/v2/queue", "/v2/queue/checkin/{id}",
               "/v2/bookings/reminders", "/v2/notifications"],
     "behaviour": "The original services page guides a clinician through eligible check-in, calling and completing the queue. The patient sees the correct number, remaining wait, reminder and call notification from Django."
+  },
+  {
+    "contracts": ["action/admin_renew_representative_subscription", "rpc/admin_renew_representative_subscription"],
+    "scope": "original_browser",
+    "test": "web/portals/home-admin.test.mts",
+    "paths": ["/v2/admin/representatives", "/v2/admin/representatives/{id}/renew"],
+    "behaviour": "The administrator renews an approved representative for 30 days and sees the resulting dates on the original directory. The Django API separately checks expiry, role, approval and stale replay."
+  },
+  {
+    "contracts": ["action/doctor_rep_appointment_details_v2", "rpc/doctor_rep_appointment_details_v2"],
+    "scope": "independent_api",
+    "test": "services/booking-api/native/tests.py::test_representative_visit",
+    "paths": ["/portal/rep-visits", "/v2/representatives/visits"],
+    "behaviour": "The assigned clinician sees the representative's name, age, employer and slot capacity in the visit details. An unrelated clinician sees no visit and the representative's side receives only its existing visit fields."
   }
 ]

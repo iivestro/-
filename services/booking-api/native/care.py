@@ -84,8 +84,20 @@ class Visits(APIView):
         rows = RepVisit.objects.filter(doctor=request.user) if request.user.role == "doctor" else (
             RepVisit.objects.filter(representative=request.user))
         rows = rows.annotate(doctor_name=F("doctor__full_name"), starts=F("slot__starts"), ends=F("slot__ends"))
-        return listing(request, rows, "id", "slot_id", "doctor_id", "representative_id", "day", "status",
-                       "entry_time", "notes", "doctor_name", "starts", "ends")
+        columns = ("id", "slot_id", "doctor_id", "representative_id", "day", "status",
+                   "entry_time", "notes", "doctor_name", "starts", "ends")
+        if request.user.role == "doctor":
+            rows = rows.annotate(
+                representative_name=F("representative__full_name"),
+                representative_age=F("representative__age"),
+                governorate=F("representative__governorate"),
+                employer_name=F("representative__representativeprofile__employer_name"),
+                employer_type=F("representative__representativeprofile__employer_type"),
+                capacity=F("slot__capacity"),
+            )
+            columns += ("representative_name", "representative_age", "governorate",
+                        "employer_name", "employer_type", "capacity")
+        return listing(request, rows, *columns)
 
     @transaction.atomic
     def post(self, request):

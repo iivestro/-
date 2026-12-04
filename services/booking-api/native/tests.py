@@ -116,7 +116,11 @@ class CareIntegrationTests(TestCase):
 
     def test_representative_visit(self):
         doctor = Account.objects.create_user("d", role="doctor")
-        rep = Account.objects.create_user("r", role="representative")
+        from .models import RepresentativeProfile
+        rep = Account.objects.create_user("r", role="representative", full_name="Representative",
+                                          age=23, governorate="Najaf")
+        RepresentativeProfile.objects.create(account=rep, employer_name="Synthetic firm",
+                                            employer_type="company", status="approved")
         root = "representatives/"
         slot = self.call(doctor, "post", root + "slots", {"starts": "09:00", "ends": "12:00", "capacity": 3})
         self.assertEqual(slot.status_code, 201)
@@ -128,6 +132,12 @@ class CareIntegrationTests(TestCase):
         url = root + "visits/" + str(visit.json()["id"])
         unrelated = Account.objects.create_user("unrelated-clinician", role="doctor")
         self.assertEqual(self.call(unrelated, "patch", url, decision).status_code, 404)
+        self.assertEqual(self.call(unrelated, "get", root + "visits").json()["results"], [])
+        doctor_visit = self.call(doctor, "get", root + "visits").json()["results"][0]
+        self.assertEqual((doctor_visit["representative_name"], doctor_visit["representative_age"],
+                          doctor_visit["employer_name"], doctor_visit["capacity"]),
+                         ("Representative", 23, "Synthetic firm", 3))
+        self.assertNotIn("employer_name", self.call(rep, "get", root + "visits").json()["results"][0])
         self.assertEqual(self.call(doctor, "patch", url, decision).status_code, 204)
         self.assertEqual(self.call(rep, "get", root + "visits").json()["results"][0]["entry_time"], "10:00:00")
 

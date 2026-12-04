@@ -36,6 +36,30 @@ class PortalCompatibilityTests(TestCase):
         self.call(self.admin,"post","offers",{"audience":"center","body":"Center example"})
         self.assertEqual(len(self.call(self.doctor,"get","offers").json()["results"]),1)
 
+    def test_representative_renewal_preserves_current_period_and_rejects_stale_retries(self):
+        from .models import Membership, RepresentativeProfile
+
+        representative = Account.objects.create_user("renew-representative", role="representative")
+        profile = RepresentativeProfile.objects.create(account=representative, employer_type="company",
+                                                       employer_name="Synthetic employer", status="pending")
+        route = f"admin/representatives/{representative.pk}/renew"
+        self.assertEqual(self.call(self.patient, "post", route, {"expected_ends": None}).status_code, 403)
+        self.assertEqual(self.call(self.admin, "post", route, {"expected_ends": None}).status_code, 409)
+        profile.status = "approved"
+        profile.save(update_fields=["status"])
+        today = timezone.localdate()
+        expired = today - timedelta(days=1)
+        Membership.objects.create(account=representative, starts=today - timedelta(days=31), ends=expired)
+        expired_request = {"expected_ends": expired.isoformat()}
+        self.assertEqual(self.call(representative, "get", "representatives/visits").status_code, 403)
+        self.assertEqual(self.call(self.admin, "post", route, expired_request).status_code, 204)
+        self.assertEqual(self.call(self.admin, "post", route, expired_request).status_code, 409)
+        self.assertEqual(self.call(representative, "get", "representatives/visits").status_code, 200)
+        first_end = today + timedelta(days=30)
+        self.assertEqual(self.call(self.admin, "post", route, {"expected_ends": first_end.isoformat()}).status_code, 204)
+        period = Membership.objects.get(account=representative)
+        self.assertEqual((period.starts, period.ends), (today, today + timedelta(days=60)))
+
     def test_home_queue_counts_only_active_same_provider_and_baghdad_day(self):
         from datetime import datetime, time
         from booking.contracts import BAGHDAD

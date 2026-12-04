@@ -36,6 +36,7 @@ FORMS = {
     "Invite.post": operations.InviteData, "Activate.post": operations.ActivationData,
     "Subscriptions.put": operations.MembershipData, "Locations.put": directory.Point,
     "Nearby.post": directory.Point, "Phones.put": directory.PhoneForm,
+    "RepresentativeRenewal.post": directory.RepresentativeRenewalForm,
     "RepresentativeRegistration.post": representative_registration.RepresentativeForm,
     "ProviderAdmin.post": home_admin.ProviderForm, "ProviderAdmin.patch": home_admin.ApprovalForm,
 }
