@@ -13,5 +13,5 @@ for email, role, password, name in (
 
 other = Account.objects.create_user("home-queue-other", full_name="Other synthetic patient")
 lab = HomeProvider.objects.get(account__username="lab-home@staging.invalid")
-HomeRequest.objects.create(patient=other, provider=lab, description="Earlier synthetic lab visit",
+HomeRequest.objects.create(patient=other, provider=lab, description="Private preceding appointment",
                            status="confirmed", arrival=datetime.combine(datetime.now(BAGHDAD).date(), time(11), BAGHDAD))

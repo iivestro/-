@@ -63,7 +63,7 @@ async function main() {
     await patientCard.getByRole("button",{name:"قبول العرض",exact:true}).click();
     await patientCard.getByText("مؤكد",{exact:false}).waitFor();
     await patientCard.getByText("دورك رقم 2 — قبلك 1 مراجع.",{exact:true}).waitFor();
-    assert.equal(await patient.page.getByText("Earlier synthetic lab visit").count(),0);
+    assert.equal(await patient.page.getByText("Private preceding appointment").count(),0);
     await lab.page.locator("#refresh").click();
     for (const label of ["الانطلاق","تم الوصول","إكمال الزيارة"])
       await labCard.getByRole("button",{name:label,exact:true}).click();
