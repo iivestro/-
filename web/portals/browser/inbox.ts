@@ -1,5 +1,6 @@
 (() => {
-  if (HADER_SUPABASE_CONFIG.nativeNotifications === true) {
+  if (document.documentElement.dataset.haderEngine === "django" ||
+      HADER_SUPABASE_CONFIG.nativeNotifications === true) {
     const el = <K extends keyof PageElements>(id: K) => document.getElementById(id);
     const transport = new HaderNativeTransport(location.origin);
     let owner = "";

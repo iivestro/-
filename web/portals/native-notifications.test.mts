@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import path from "node:path";
 import {chromium} from "playwright-core";
 
 const origin = "https://localhost:18443";
-const root = path.resolve(import.meta.dirname, "../..");
-const browser = await chromium.launch();
+const fingerprint = process.env.HADER_STAGE_TLS_SPKI;
+assert.match(fingerprint ?? "", /^[A-Za-z0-9+/]{43}=$/, "Provide the disposable staging TLS fingerprint.");
+const browser = await chromium.launch({args: ["--ignore-certificate-errors-spki-list=" + fingerprint]});
 try {
   const context = await browser.newContext({ignoreHTTPSErrors: true});
   const {csrfToken} = await (await context.request.get(origin + "/v2/session")).json() as {csrfToken: string};
@@ -15,17 +14,15 @@ try {
   });
   assert.equal(login.status(), 200);
   const page = await context.newPage();
-  await page.route("**/*", async route => {
-    const url = new URL(route.request().url());
-    if (url.origin !== origin) return route.abort();
-    if (url.pathname.startsWith("/v2/")) return route.continue();
-    if (url.pathname === "/assets/js/supabase-config.js")
-      return route.fulfill({contentType:"application/javascript", body:"window.HADER_SUPABASE_CONFIG={nativeNotifications:true};"});
-    const file = path.resolve(root, "." + url.pathname);
-    if (file.startsWith(root + path.sep) && (await fs.stat(file).catch(() => null))?.isFile())
-      return route.fulfill({path: file});
-    return route.abort();
+  const offOrigin: string[] = [];
+  const errors: string[] = [];
+  context.on("request", request => {
+    const url = request.url();
+    if (new URL(url).origin !== origin) offOrigin.push(url);
   });
+  page.on("pageerror", error => errors.push(error.message));
+  await context.route("**/*", route => new URL(route.request().url()).origin === origin
+    ? route.continue() : route.abort());
   await page.addInitScript(() => {
     // Stub only the browser's push provider. All account and subscription API calls go to Django.
     let subscription: {toJSON(): unknown; unsubscribe(): Promise<boolean>} | null = null;
@@ -44,12 +41,34 @@ try {
         return subscription;
       },
     };
+    const register = navigator.serviceWorker.register.bind(navigator.serviceWorker);
     Object.defineProperty(navigator.serviceWorker, "register", {
-      value: async () => ({active: true, pushManager}),
+      value: async (script: string) => {
+        await register(script);
+        return {active: true, pushManager};
+      },
     });
     Object.defineProperty(Notification, "requestPermission", {value: async () => "granted"});
   });
-  await page.goto(origin + "/notifications.html");
+  const shell = await page.goto(origin + "/notifications.html?from=patient");
+  assert.equal(shell?.status(), 200);
+  assert.match(shell?.headers()["content-security-policy"] ?? "", /worker-src 'self'/);
+  assert.equal(await page.locator("#haderNotificationBack").getAttribute("href"), "./patients.html");
+  const more = page.getByRole("button", {name: "عرض المزيد"});
+  await more.click();
+  const oldest = page.locator("#list article").filter({hasText: "تنبيه الاختبار الأول"});
+  await oldest.waitFor();
+  assert.equal(await page.locator("#list article").filter({hasText: /تنبيه الاختبار الأول|تنبيه اصطناعي/}).count(), 51);
+  assert.equal(await page.getByText("تنبيه خاص بحساب آخر", {exact:true}).count(), 0);
+  const marked = page.waitForResponse(res => /\/v2\/notifications\/\d+\/read$/.test(res.url())
+    && res.request().method() === "PUT");
+  await oldest.getByRole("button", {name: "تحديد كمقروء"}).click();
+  assert.equal((await marked).status(), 204);
+  await oldest.waitFor({state:"detached"});
+  await more.click();
+  await oldest.waitFor();
+  assert.equal(await oldest.getByRole("button", {name: "تحديد كمقروء"}).count(), 0);
+
   const enable = page.getByRole("button", {name: "تفعيل إشعارات الهاتف"});
   const put = page.waitForResponse(res => res.url().endsWith("/v2/notifications/devices") && res.request().method() === "PUT");
   await enable.click();
@@ -58,7 +77,12 @@ try {
   await page.getByRole("button", {name: "إيقاف إشعارات هذا الهاتف"}).click();
   assert.equal((await remove).status(), 204);
   await page.getByText("توقفت إشعارات هذا الهاتف.", {exact:true}).waitFor();
-  console.log("PASS original notification UI: VAPID key, Django device registration and revocation");
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+  assert.equal(scope, origin + "/");
+  assert.deepEqual(offOrigin, []);
+  assert.deepEqual(errors, []);
+  console.log("PASS original notifications served by Django: pagination, per-account read state, real service worker, enrollment and revocation");
+
 } finally {
   await browser.close();
 }

@@ -107,18 +107,6 @@ async function main() {
       if (url.pathname.startsWith("/v2/") && r.status() >= 400)
         console.error("Original page API failure:", r.request().method(), url.pathname, r.status());
     });
-    await inbox.route("**/*", async route => {
-      const url = new URL(route.request().url());
-      if (url.origin !== origin) return route.abort();
-      if (url.pathname.startsWith("/v2/")) return route.continue();
-      if (url.pathname === "/assets/js/supabase-config.js")
-        return route.fulfill({contentType:"application/javascript",
-          body:'window.HADER_SUPABASE_CONFIG={url:"https://legacy.invalid",publishableKey:"synthetic",nativeNotifications:true,nativeVisitServices:true};'});
-      const file = path.resolve(root, "." + url.pathname);
-      if (file.startsWith(root + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile())
-        return route.fulfill({path:file});
-      return route.abort();
-    });
     await inbox.goto(origin + "/notifications.html");
     const notice = inbox.locator("#list article").filter({hasText:"حان دورك"});
     await notice.getByRole("button",{name:"تحديد كمقروء"}).waitFor();
