@@ -100,10 +100,24 @@ docker compose exec -T api python manage.py shell -v 0 -c 'from native.models im
 docker compose exec -T db psql -U hader -d hader_stage -c "SELECT current_setting('max_connections') AS max_connections, count(*) AS observed_connections FROM pg_stat_activity"
 docker stats --no-stream --format '{{.Name}} CPU={{.CPUPerc}} memory={{.MemUsage}}' $(docker compose ps -q --status running)
 
-# Bounded authenticated HTTPS burst diagnostics on the disposable CI host.
-# Keep the 10,000-connection release target separate from this initial gate.
+# Measure both burst sizes even when an earlier latency gate fails.
+load_failed=0
 for clients in 500 1000; do
-  docker compose exec -T -e HADER_LOAD_SESSIONS="$clients" api python manage.py shell -v 0 \
-    < load_sessions.py > "$scratch/burst-sessions"
-  node connection-load.mts --mode cold --clients "$clients" --sessions "$scratch/burst-sessions" --ca "$CERT_DIR/tls.crt"
+  docker compose exec -T -e HADER_LOAD_SESSIONS="$clients" api python manage.py shell -v 0 < load_sessions.py > "$scratch/burst-sessions"
+  (
+    while true; do
+      date -u
+      docker stats --no-stream --format '{{.Name}} CPU={{.CPUPerc}} memory={{.MemUsage}}' $(docker compose ps -q --status running)
+      docker compose exec -T db psql -U hader -d hader_stage -c "SELECT state, wait_event_type, wait_event, count(*) FROM pg_stat_activity WHERE datname=current_database() GROUP BY 1,2,3"
+      docker compose exec -T cache redis-cli INFO stats | grep -E '^(instantaneous_ops_per_sec|rejected_connections|keyspace_hits|keyspace_misses):'
+      sleep 1
+    done
+  ) > "$scratch/load-metrics" 2>&1 &
+  monitor=$!
+  node connection-load.mts --mode cold --clients "$clients" --sessions "$scratch/burst-sessions" --ca "$CERT_DIR/tls.crt" || load_failed=1
+  kill "$monitor" 2>/dev/null || true
+  wait "$monitor" 2>/dev/null || true
+  cat "$scratch/load-metrics"
+  node connection-load.mts --mode reuse --clients "$clients" --sockets 32 --sessions "$scratch/burst-sessions" --ca "$CERT_DIR/tls.crt" || load_failed=1
 done
+exit "$load_failed"
