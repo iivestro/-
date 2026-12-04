@@ -122,6 +122,20 @@
   },
   {
     "contracts": [
+      "action/doctor_list",
+      "action/doctor_get"
+    ],
+    "scope": "original_browser",
+    "test": "web/portals/booking-browser.test.mts",
+    "paths": [
+      "/v2/emergency/chats",
+      "/v2/emergency/chats/{id}/messages",
+      "/v2/emergency/chats/{id}/images/{message}"
+    ],
+    "behaviour": "The original clinician page lists conversations, claims the selected chat and reads its protected image from Django without injected assets."
+  },
+  {
+    "contracts": [
       "action/support_create",
       "action/support_list",
       "action/support_reply"
