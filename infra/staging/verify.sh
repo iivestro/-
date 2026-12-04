@@ -101,6 +101,14 @@ docker compose exec -T api python manage.py shell -v 0 -c 'from native.models im
 docker compose exec -T db psql -U hader -d hader_stage -c "SELECT current_setting('max_connections') AS max_connections, count(*) AS observed_connections FROM pg_stat_activity"
 docker stats --no-stream --format '{{.Name}} CPU={{.CPUPerc}} memory={{.MemUsage}}' $(docker compose ps -q --status running)
 
+# Sustained launch target: 100 requests/sec, 60 minutes, distinct sessions per batch.
+# Preserve the existing latency and zero-error gates.
+docker compose exec -T -e HADER_LOAD_SESSIONS=6000 api python manage.py shell -v 0 < load_sessions.py > "$scratch/sustained-sessions"
+for minute in $(seq 1 60); do
+  echo "SUSTAINED LAUNCH minute=$minute"
+  node connection-load.mts --mode reuse --clients 6000 --sockets 64 --rate 100 --sessions "$scratch/sustained-sessions" --ca "$CERT_DIR/tls.crt"
+done
+
 # Measure both burst sizes even when an earlier latency gate fails.
 load_failed=0
 for replicas in 1 2; do
