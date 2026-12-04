@@ -65,6 +65,23 @@ class SchedulePortalTests(TestCase):
         self.assertEqual(self.browser.get("/portal/clinic-schedules").status_code, 403)
         self.assertEqual(self.browser.get(f"/portal/clinic-schedules/{self.clinic.pk}").status_code, 403)
 
+    def test_center_schedule_is_saved_and_limited_to_available_catalog(self):
+        path = f"/v2/clinics/{self.center_clinic.pk}/schedule"
+        self.browser.force_login(self.center)
+        saved = self.save(self.center_clinic, **{"form-INITIAL_FORMS": "0"})
+        self.assertEqual(saved.status_code, 302)
+        self.assertContains(self.browser.get(saved.url), "حُفظ جدول المواعيد")
+        self.browser.force_login(self.patient)
+        schedule = self.browser.get(path).json()
+        self.assertEqual(schedule["daily_limit"], 1)
+        self.assertEqual(schedule["shifts"][0]["ends"], "13:00:00")
+        self.assertEqual(self.browser.get(f"/v2/clinics/{self.clinic.pk}/schedule").status_code, 200)
+        self.center.is_active = False
+        self.center.save(update_fields=["is_active"])
+        self.assertEqual(self.browser.get(path).status_code, 404)
+        self.browser.force_login(self.center_doctor)
+        self.assertEqual(self.browser.get(path).status_code, 200)
+
     def test_rejected_or_overlapping_hours_preserve_previous_schedule(self):
         self.browser.force_login(self.doctor)
         invalid = self.save(self.clinic, **{"form-1-weekday": str(self.weekday), "form-1-starts": "10:00",

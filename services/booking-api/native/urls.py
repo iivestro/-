@@ -11,7 +11,7 @@ from .account_access import AccountAccess
 from .appointments import Bookings, Decide, ManagedClinics, Schedules
 from django.urls import path
 from .http import health, ready
-from . import admin_accounts_portal, care, clinical_portal, operations, portal_pages, portal_registration, portrait_portal
+from . import admin_accounts_portal, admin_bookings, care, clinical_portal, operations, portal_pages, portal_registration, portrait_portal
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 from . import visit_portal
@@ -28,6 +28,7 @@ urlpatterns = [
     path("portal/home-files/<int:pk>", clinical_portal.visit_files, name="portal-home-files"),
     path("portal/charts/<uuid:patient_id>", clinical_portal.patient_chart, name="portal-patient-chart"),
     *[path(alias, portal_pages.portal, {"alias": alias}) for alias in portal_pages.ALIASES],
+    path("portal/admin/bookings", admin_bookings.bookings_page, name="portal-admin-bookings"),
     path("portal/admin/metrics", dashboard, name="portal-admin-metrics"),
     path("portal/admin/accounts", admin_accounts_portal.accounts, name="portal-accounts"),
     path("portal/admin/center-profile/<uuid:account_id>", admin_accounts_portal.center_profile,
@@ -58,6 +59,7 @@ urlpatterns = [
     path("visit-services.html", visit_portal.visit_services, name="portal-visit-services"),
     path("visit-assets/<str:name>", visit_portal.visit_asset),
     path("openapi.json", schema_view),
+    path("v2/admin/bookings", admin_bookings.AdminBookings.as_view()),
     path("v2/admin/home/providers", ProviderAdmin.as_view(http_method_names=["get", "post"])),
     path("v2/admin/home/providers/<uuid:pk>", ProviderAdmin.as_view(http_method_names=["patch"])),
     path("v2/admin/home/providers/<uuid:pk>/renew", Renew.as_view()),

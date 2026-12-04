@@ -20,13 +20,18 @@ class BookingData(serializers.ModelSerializer):
     provider_name = serializers.CharField(source="clinic.doctor.full_name", read_only=True)
     kind = serializers.SerializerMethodField()
     patients_ahead = serializers.IntegerField(read_only=True)
+    patient_age = serializers.IntegerField(read_only=True)
+    patient_governorate = serializers.CharField(read_only=True)
+    provider_specialty = serializers.CharField(read_only=True)
+    center_name = serializers.CharField(read_only=True)
 
     def get_kind(self, obj):
         return "center" if obj.clinic.center_id else "doctor"
     class Meta:
         model = Appointment
         fields = ["id", "clinic_id", "patient_id", "requested_date", "appointment_at", "status",
-                  "notes", "rejection_reason", "patient_name", "provider_name", "kind", "patients_ahead"]
+                  "notes", "rejection_reason", "patient_name", "provider_name", "kind", "patients_ahead",
+                  "patient_age", "patient_governorate", "provider_specialty", "center_name"]
 
 
 class BookingPages(CursorPagination):
@@ -88,6 +93,12 @@ class Bookings(APIView):
         rows = Appointment.objects.filter(scope).select_related("patient", "clinic__doctor")
         if account.role == "patient":
             rows = with_scheduled_position(rows)
+        else:
+            rows = rows.annotate(
+                patient_age=F("patient__age"), patient_governorate=F("patient__governorate"),
+                provider_specialty=Coalesce("clinic__specialty__name_ar", "clinic__specialty_name"),
+                center_name=Coalesce("clinic__center__centerprofile__name", "clinic__center__full_name"),
+            )
         return pages.get_paginated_response(BookingData(pages.paginate_queryset(rows, request), many=True).data)
 
     @transaction.atomic
@@ -207,7 +218,10 @@ class ManagedClinics(APIView):
 
 class Schedules(APIView):
     def get(self, request, pk):
-        clinic = Clinic.objects.filter(pk=pk, doctor__is_active=True).first()
+        rows = Clinic.objects.filter(pk=pk, doctor__is_active=True)
+        owner = Q(doctor_id=request.user.pk) | Q(center_id=request.user.pk)
+        bookable = available("doctor__") & (Q(center__isnull=True) | available("center__"))
+        clinic = rows.filter(owner | bookable).first()
         if not clinic:
             raise NotFound()
         return Response({"daily_limit": clinic.daily_limit,

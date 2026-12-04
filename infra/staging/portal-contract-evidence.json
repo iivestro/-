@@ -351,5 +351,59 @@
       "/doctor-portraits/{id}"
     ],
     "behaviour": "An administrator uploads, displays, replaces and removes a portrait through Django. An invalid update leaves the previous portrait intact."
+  },
+  {
+    "contracts": [
+      "from/appointments",
+      "from/center_appointments"
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_admin_bookings.py::test_admin_searches_both_booking_kinds_without_opening_clinical_access",
+    "paths": [
+      "/portal/admin/bookings",
+      "/v2/admin/bookings"
+    ],
+    "behaviour": "The administrator searches both booking kinds by telephone, filters by role-specific kind and status, and sees names and center labels. Other roles cannot open the administrative listing."
+  },
+  {
+    "contracts": [
+      "rpc/center_appointment_dashboard_data",
+      "rpc/independent_doctor_appointment_dashboard_data"
+    ],
+    "scope": "independent_api",
+    "test": "services/booking-api/native/test_admin_bookings.py::test_clinicians_only_see_assigned_bookings_with_patient_summary",
+    "paths": [
+      "/v2/bookings",
+      "/portal/bookings"
+    ],
+    "behaviour": "Each clinician and center sees only assigned bookings. The clinician summary includes names, age, governorate, and specialty. The patient's booking listing omits clinician-only fields."
+  },
+  {
+    "contracts": [
+      "from/center_doctor_schedules",
+      "from/doctor_schedules",
+      "from/dynamic: center ? \"center_doctor_schedules\" : \"doctor_schedules\""
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_schedule_portal.py::test_center_schedule_is_saved_and_limited_to_available_catalog",
+    "paths": [
+      "/portal/clinic-schedules/{id}",
+      "/v2/clinics/{id}/schedule"
+    ],
+    "behaviour": "A center saves its clinician's schedule and daily capacity. The patient can read an available independent or center schedule. A suspended center's schedule is hidden from the patient and retained for its clinician."
+  },
+  {
+    "contracts": [
+      "rpc/is_admin",
+      "from/home_service_providers"
+    ],
+    "scope": "original_browser",
+    "test": "web/portals/home-admin.test.mts",
+    "paths": [
+      "/v2/session",
+      "/v2/admin/home/providers",
+      "/v2/admin/home/providers/{id}/renew"
+    ],
+    "behaviour": "The original Django home-administration portal verifies the admin session, creates, lists, approves and renews a provider. The patient cannot open the administration route."
   }
 ]
