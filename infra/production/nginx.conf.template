@@ -18,7 +18,7 @@ server {
 }
 
 server {
-    listen 443 ssl default_server;
+    listen 443 ssl default_server reuseport backlog=8192;
     server_name ${HADER_PUBLIC_HOST};
     ssl_certificate /certs/fullchain.pem;
     ssl_certificate_key /certs/privkey.pem;

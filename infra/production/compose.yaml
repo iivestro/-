@@ -106,12 +106,15 @@ services:
   proxy:
     logging: *logs
     image: nginx:stable-alpine
+    ulimits:
+      nofile: {soft: 32768, hard: 32768}
     restart: unless-stopped
     environment:
       HADER_PUBLIC_HOST: ${HADER_PUBLIC_HOST:?}
       NGINX_ENVSUBST_FILTER: '^HADER_PUBLIC_HOST$'
     ports: ["80:80", "443:443"]
     volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ${TLS_CERT_DIRECTORY:?}:/certs:ro
     depends_on: [api]
