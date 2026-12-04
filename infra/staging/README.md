@@ -66,3 +66,28 @@ python manage.py rehearse_transfer snapshot.json --files /path/to/exported-objec
 ثم تنزيلها ومقارنة بايتاتها من جلسة المالك. تُعرض نتائج كل عملية منفردة.
 احتفظ بملف الجلسات في مجلد مؤقت خاص واحذفه مع بيئة الاختبار. قاعدة البيانات
 المؤقتة يجب أن تكون جديدة لكل إعادة تشغيل تعتمد على الكتابة.
+
+## HTTP connection capacity
+
+Use the disposable loopback Compose deployment and a private temporary session
+file. Load `capacity.sql` into that database before generating the sessions.
+
+```sh
+umask 077
+docker compose exec -T -e HADER_LOAD_SESSIONS=10000 api \
+  python manage.py shell -v 0 < load_sessions.py > "$scratch/connections"
+node connection-load.mts --ca "$CERT_DIR/tls.crt" --mode tls
+node connection-load.mts --ca "$CERT_DIR/tls.crt" --mode cold --sessions "$scratch/connections"
+node connection-load.mts --ca "$CERT_DIR/tls.crt" --mode reuse --sockets 256 --rate 167 \
+  --sessions "$scratch/connections"
+```
+
+TLS mode makes 10,000 handshakes without sending an HTTP request. Cold mode
+starts 10,000 HTTPS requests with fresh TLS connections. Reuse mode runs 10,000
+authenticated operations at the requested start rate and reuses existing
+connections. It reports socket wait plus handshake, time to response headers, total
+latency, errors for each operation, and event-loop delay for the generator.
+A non-zero exit means a request failed or an operation missed the one-second p95
+budget. When the generator is saturated, report the run as a shared-host
+diagnostic. Run the generator separately for a release capacity measurement.
+Do not copy the temporary cookie file to reports or artifacts.

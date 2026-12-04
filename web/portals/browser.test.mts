@@ -2,6 +2,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { chromium } from "playwright-core";
 const root = path.resolve(import.meta.dirname, "../..");
 const origin = "https://hader.test";
@@ -18,6 +19,9 @@ const mime: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".webmanifest": "application/manifest+json",
 };
+const tracePath = process.env.HADER_CONTROL_TRACE;
+const instrumentedPages = new Map<string, string>();
+const actions = new Map<string, Set<string>>();
 let browser: import("playwright-core").Browser;
 before(async () => {
   browser = await chromium.launch({
@@ -26,6 +30,8 @@ before(async () => {
 });
 after(async () => {
   await browser?.close();
+  if (tracePath) fs.writeFileSync(tracePath,
+    JSON.stringify(Object.fromEntries([...actions].sort().map(([id, tests]) => [id, [...tests].sort()])), null, 2));
 });
 
 type RequestEntry = {path: string; method: string; body: Record<string, string>};
@@ -44,6 +50,30 @@ async function fixture(t: import("node:test").TestContext, { role, respond, vari
     viewport: { width: 390, height: 844 },
     serviceWorkers: "block",
   });
+  if (tracePath && !variant) {
+    await context.exposeBinding("recordHaderControl", ({frame}, id: unknown) => {
+      const url = new URL(frame.url());
+      if (url.origin !== origin || !/^\/[a-z-]+\.html$/.test(url.pathname) ||
+        typeof id !== "string" || !/^\d+$/.test(id)) return;
+      const key = url.pathname.slice(1) + ":" + id;
+      const exercised = actions.get(key) ?? new Set<string>();
+      exercised.add(t.name);
+      actions.set(key, exercised);
+    });
+    await context.addInitScript(() => {
+      const note = (event: Event) => {
+        if (!event.isTrusted || !(event.target instanceof Element)) return;
+        const control = event.target.closest("[data-hader-test-control]");
+        if (!control || event.type === "click" && control.tagName === "FORM") return;
+        const ordinal = control.getAttribute("data-hader-test-control");
+        if (ordinal) {
+          const target = window as Window & {recordHaderControl?: (id: string) => Promise<void>};
+          void target.recordHaderControl?.(ordinal).catch(() => {});
+        }
+      };
+      for (const event of ["click", "input", "change", "submit"]) document.addEventListener(event, note, true);
+    });
+  }
   const page = await context.newPage();
   const errors: string[] = [],
     requests: RequestEntry[] = [];
@@ -126,6 +156,16 @@ async function fixture(t: import("node:test").TestContext, { role, respond, vari
         errors.push("Missing local asset " + url.pathname);
         return route.fulfill({ status: 404, body: "" });
       }
+      if (tracePath && !variant && path.dirname(file) === root && file.endsWith(".html")) {
+        const name = path.basename(file);
+        let body = instrumentedPages.get(name);
+        if (!body) {
+          body = execFileSync("python3", [path.join(root, "infra/staging/portal_controls.py"), "--instrument", name],
+            {encoding: "utf8"});
+          instrumentedPages.set(name, body);
+        }
+        return route.fulfill({body, contentType:"text/html; charset=utf-8"});
+      }
       return route.fulfill({
         path: file,
         contentType: mime[path.extname(file)] || "application/octet-stream",
@@ -198,6 +238,23 @@ for (const variant of ["", "balsam-demo", "hader-preview"]) {
     );
   }
 }
+
+test("public portal navigation opens each role entry point", async (t) => {
+  const { page, open } = await fixture(t);
+  const destinations = [
+    "patients.html", "home-provider.html", "doctor.html", "emergency-chat.html",
+    "emergency.html", "representatives.html", "medical-center.html",
+  ];
+  for (const destination of destinations) {
+    await open("index.html");
+    const link = page.getByRole("navigation", { name:"بوابات المنصة" }).locator(`a[href="${destination}"]`);
+    const response = page.waitForResponse(reply => reply.url() === origin + "/" + destination && reply.request().isNavigationRequest());
+    await link.click();
+    assert.equal((await response).status(), 200);
+    await page.waitForURL(origin + "/" + destination);
+    assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+  }
+});
 
 test("patient opens offers and submits one independent booking through the existing RPC", async (t) => {
   const { page, requests, open } = await fixture(t, {

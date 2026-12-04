@@ -90,6 +90,9 @@ node ../../web/portals/representative-browser.test.mts booking
 # The session file is written with the restrictive umask and removed by cleanup.
 docker compose exec -T api python manage.py shell -v 0 < load_sessions.py > "$scratch/load-sessions"
 python3 concurrent_reads.py --ca "$CERT_DIR/tls.crt" --sessions "$scratch/load-sessions"
+head -16 "$scratch/load-sessions" > "$scratch/connection-sessions"
+node connection-load.mts --mode tls --clients 16 --ca "$CERT_DIR/tls.crt"
+node connection-load.mts --mode reuse --clients 16 --sockets 4 --sessions "$scratch/connection-sessions" --ca "$CERT_DIR/tls.crt"
 docker compose exec -T -e HADER_LOAD_MIXED=1 -e HADER_LOAD_SESSIONS=24 api python manage.py shell -v 0 \
   < load_sessions.py > "$scratch/write-sessions"
 python3 concurrent_reads.py --mixed --clients 8 16 --cycles 1 --ca "$CERT_DIR/tls.crt" --sessions "$scratch/write-sessions"

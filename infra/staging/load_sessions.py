@@ -10,14 +10,14 @@ from native.models import Account, Clinic, Shift
 
 
 count = int(os.environ.get("HADER_LOAD_SESSIONS", "120"))
-if settings.DATABASES["default"]["NAME"] != "hader_stage" or not 1 <= count <= 4096:
+mixed = os.environ.get("HADER_LOAD_MIXED") == "1"
+if settings.DATABASES["default"]["NAME"] != "hader_stage" or not 1 <= count <= (4096 if mixed else 10000):
     raise RuntimeError("A disposable staging database and a bounded number of sessions are required.")
 
 usernames = [f"fixture-{index}" for index in range(1, count + 1)]
 users = Account.objects.filter(username__in=usernames, role="patient", password="!", is_active=True).order_by("username")
 if users.count() != count:
     raise RuntimeError("Load fixtures are missing or have been changed.")
-mixed = os.environ.get("HADER_LOAD_MIXED") == "1"
 clinics = []
 if mixed:
     for index in range(16):
