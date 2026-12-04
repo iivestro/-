@@ -69,6 +69,35 @@ class HTMLPortalTests(TestCase):
         self.assertEqual(booking.status, "cancelled")
         self.assertEqual(self.client.post("/portal/support", {"operation":0}, secure=True).status_code, 403)
 
+    def test_confirmed_booking_shows_schedule_position_before_check_in(self):
+        center = self.accounts["medical_center"]
+        center_clinic = Clinic.objects.create(doctor=self.accounts["center_doctor"], center=center,
+                                              daily_limit=10)
+        patient = self.accounts["patient"]
+        arrival = datetime.combine(self.day, time(0, 20), BAGHDAD)
+        other = Account.objects.create_user("booking-queue-peer", full_name="Private queue peer")
+        for index, clinic in enumerate((self.clinic, center_clinic)):
+            tie = arrival - timedelta(minutes=5)
+            for offset, state in ((-25, "confirmed"), (-10, "cancelled"), (-5, "confirmed"), (0, "confirmed")):
+                peer = Account.objects.create_user(f"booking-peer-{index}-{offset}")
+                time_at = arrival + timedelta(minutes=offset)
+                Appointment.objects.create(clinic=clinic, patient=peer, appointment_at=time_at,
+                                           requested_date=time_at.date(), created_at=tie, status=state)
+            Appointment.objects.create(clinic=clinic, patient=patient, appointment_at=arrival,
+                                       requested_date=self.day, created_at=arrival, status="confirmed")
+            Appointment.objects.create(clinic=clinic, patient=other, appointment_at=arrival,
+                                       requested_date=self.day, created_at=arrival + timedelta(seconds=2),
+                                       status="confirmed")
+
+        self.as_role("patient")
+        rows = self.client.get("/v2/bookings").json()["results"]
+        self.assertEqual({row["kind"]: row["patients_ahead"] for row in rows}, {"doctor": 2, "center": 2})
+        self.assertEqual(self.client.get("/v2/queue").json()["results"], [])
+        self.assertContains(self.client.get("/portal/bookings"), "المواعيد المؤكدة قبلك", count=2)
+        self.assertNotContains(self.client.get("/portal/bookings"), "Private queue peer")
+        self.as_role("doctor")
+        self.assertNotIn("patients_ahead", self.client.get("/v2/bookings").json()["results"][0])
+
     def test_center_booking_can_be_confirmed_and_rescheduled_from_portal(self):
         center = self.accounts["medical_center"]
         clinician = self.accounts["center_doctor"]

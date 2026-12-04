@@ -314,5 +314,12 @@
     "test": "services/booking-api/native/tests.py::test_representative_visit",
     "paths": ["/portal/rep-visits", "/v2/representatives/visits"],
     "behaviour": "The assigned clinician sees the representative's name, age, employer and slot capacity in the visit details. An unrelated clinician sees no visit and the representative's side receives only its existing visit fields."
+  },
+  {
+    "contracts": ["rpc/patient_appointment_queue_data"],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_portal_pages.py::test_confirmed_booking_shows_schedule_position_before_check_in",
+    "paths": ["/portal/bookings", "/v2/bookings", "/v2/queue"],
+    "behaviour": "Before check-in, the signed-in patient sees scheduled positions for both an independent doctor and a center doctor, with Baghdad dates, chronological order, cancellation exclusion and a stable tie-break. Other patients' details are absent."
   }
 ]
