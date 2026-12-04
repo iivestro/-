@@ -1,0 +1,54 @@
+"""Probe the independent service over HTTPS without credentials or redirects."""
+
+import json
+import os
+import time
+from contextlib import closing
+from http.client import HTTPSConnection, HTTPException
+from urllib.parse import urlsplit
+
+
+ENDPOINTS = (
+    ("/health", {"service": "hader-native", "status": "ok"}),
+    ("/ready", {"status": "ready"}),
+)
+
+
+def check(origin):
+    host = urlsplit(origin)
+    if (host.scheme != "https" or not host.hostname or host.username is not None
+            or host.path not in ("", "/") or host.query or host.fragment):
+        raise ValueError("Set the monitor origin to the public HTTPS origin.")
+    success = True
+    for path, expected in ENDPOINTS:
+        start = time.monotonic()
+        status = 0
+        passed = False
+        try:
+            with closing(HTTPSConnection(host.hostname, port=host.port, timeout=8)) as conn:
+                conn.request("GET", path, headers={"Accept": "application/json"})
+                response = conn.getresponse()
+                status = response.status
+                if status == 200:
+                    data = json.loads(response.read(4096))
+                    passed = isinstance(data, dict) and all(data.get(key) == value for key, value in expected.items())
+        except (HTTPException, OSError, ValueError):
+            pass
+        elapsed_ms = round((time.monotonic() - start) * 1000)
+        print(f"| `{path}` | {status or '—'} | {elapsed_ms} | {'PASS' if passed else 'FAIL'} |")
+        success &= passed
+    return success
+
+
+def main():
+    print("| Endpoint | HTTP | ms | Result |")
+    print("| --- | ---: | ---: | --- |")
+    try:
+        return 0 if check(os.environ.get("HADER_PUBLIC_MONITOR_ORIGIN", "")) else 1
+    except ValueError as error:
+        print(error)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
