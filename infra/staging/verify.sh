@@ -110,7 +110,7 @@ for replicas in 1 2; do
     curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/ready
   fi
   echo "CAPACITY COMPARISON replicas=$replicas"
-for clients in 500 1000; do
+for clients in 100 250 500 1000; do
   docker compose exec -T -e HADER_LOAD_SESSIONS="$clients" api python manage.py shell -v 0 < load_sessions.py > "$scratch/burst-sessions"
   (
     while true; do
@@ -127,6 +127,9 @@ for clients in 500 1000; do
   wait "$monitor" 2>/dev/null || true
   cat "$scratch/load-metrics"
   node connection-load.mts --mode reuse --clients "$clients" --sockets 32 --sessions "$scratch/burst-sessions" --ca "$CERT_DIR/tls.crt" || load_failed=1
+  # Separate transport-only and paced diagnostics from the unchanged burst gate.
+  node connection-load.mts --mode tls --clients "$clients" --ca "$CERT_DIR/tls.crt" || load_failed=1
+  node connection-load.mts --mode reuse --clients "$clients" --sockets 32 --rate 250 --sessions "$scratch/burst-sessions" --ca "$CERT_DIR/tls.crt" || load_failed=1
 done
 done
 exit "$load_failed"
