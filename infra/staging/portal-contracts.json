@@ -155,7 +155,8 @@
     "web/portals/admin/30-representatives-emergency.ts"
   ],
   "from/home-service-documents": [
-    "web/portals/pages/home-documents.ts"
+    "web/portals/pages/home-documents.ts",
+    "web/portals/pages/home-services-inline-01.ts"
   ],
   "from/home_service_locations": [
     "web/portals/pages/home-services-inline-01.ts"
