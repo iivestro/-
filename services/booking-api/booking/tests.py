@@ -2,7 +2,7 @@ import json
 from datetime import datetime
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
-from django.test import SimpleTestCase
+from django.test import Client, SimpleTestCase
 from .upstream import ApiError
 
 UID = "12345678-1234-1234-1234-123456789abc"
@@ -83,6 +83,20 @@ class BookingTests(SimpleTestCase):
 
     def test_health(self):
         self.assertEqual(self.client.get("/health").status_code, 200)
+
+    def test_legacy_api_requires_bearer_even_with_cookies(self):
+        client = Client(enforce_csrf_checks=True)
+        client.cookies["sessionid"] = "synthetic-session"
+        self.assertEqual(client.post("/v1/bookings", self.body, content_type="application/json").status_code, 401)
+        self.assertEqual(client.get("/v1/bookings").status_code, 405)
+        self.assertEqual(client.options("/v1/bookings", HTTP_ORIGIN="https://iivestro.github.io").status_code, 200)
+
+    @patch("booking.views.upstream.authenticate", return_value=(UID, "patient"))
+    @patch("booking.views.upstream.request", side_effect=[True, {"success": True}])
+    def test_legacy_bearer_without_csrf_cookie_remains_supported(self, req, auth):
+        client = Client(enforce_csrf_checks=True)
+        result = client.post("/v1/bookings", self.body, content_type="application/json", **AUTH)
+        self.assertEqual(result.status_code, 200)
 
 
 class DomainContractTests(SimpleTestCase):
