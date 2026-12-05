@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 from functools import lru_cache
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
@@ -197,9 +198,15 @@ class PatientRecords(APIView):
         return Response(RecordForm(row).data, status=201)
 
 
+def clinical_booking_cutoff():
+    from django.utils.timezone import localdate
+    return localdate() - timedelta(days=settings.HADER_CLINICAL_RECORD_ACCESS_DAYS)
+
+
 def clinical_owner(request, patient_id):
     if request.user.role not in ("doctor", "center_doctor") or not Appointment.objects.filter(
-            clinic__doctor=request.user, patient_id=patient_id, status__in=["pending","confirmed","completed"]).exists():
+            clinic__doctor=request.user, patient_id=patient_id, requested_date__gte=clinical_booking_cutoff(),
+            status__in=["pending","confirmed","completed"]).exists():
         raise NotFound()
     return patient_id
 
