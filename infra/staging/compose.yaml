@@ -16,6 +16,7 @@ x-api: &api
     PGUSER: hader
     PGPASSWORD: ${PGPASSWORD:?}
     REDIS_URL: redis://cache:6379/0
+    CELERY_BROKER_URL: redis://task-broker:6379/0
     S3_ENDPOINT: http://objects:8333
     S3_BUCKET: hader-stage-medical
     AWS_ACCESS_KEY_ID: hader_stage
@@ -45,6 +46,27 @@ services:
       interval: 3s
       timeout: 3s
       retries: 30
+  task-broker:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [task-queue:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  task-worker:
+    <<: *api
+    command: ["celery", "-A", "native.celery_app:app", "worker", "--concurrency=2", "--loglevel=INFO"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      task-broker: {condition: service_healthy}
+  scheduler:
+    <<: *api
+    command: ["celery", "-A", "native.celery_app:app", "beat", "--schedule=/tmp/celerybeat-schedule", "--loglevel=INFO"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      task-broker: {condition: service_healthy}
   objects:
     image: chrislusf/seaweedfs:4.22
     command: mini -dir=/data -ip.bind=0.0.0.0
@@ -92,3 +114,4 @@ networks:
 volumes:
   database:
   objects:
+  task-queue:
