@@ -48,6 +48,10 @@ S3_ENDPOINT = os.environ.get("S3_ENDPOINT")
 # Limits apply to private patient records, independently of the individual file cap.
 HADER_PATIENT_RECORD_MAX_BYTES = int(os.environ.get("HADER_PATIENT_RECORD_MAX_BYTES", str(1024**3)))
 HADER_PATIENT_RECORD_MAX_COUNT = int(os.environ.get("HADER_PATIENT_RECORD_MAX_COUNT", "1000"))
+# Bounded lookback for the existing booking-based clinical authorization.
+HADER_CLINICAL_RECORD_ACCESS_DAYS = int(os.environ.get("HADER_CLINICAL_RECORD_ACCESS_DAYS", "30"))
+if not 1 <= HADER_CLINICAL_RECORD_ACCESS_DAYS <= 3650:
+    raise ValueError("Clinical access lookback must be between 1 and 3650 days.")
 if min(HADER_PATIENT_RECORD_MAX_BYTES, HADER_PATIENT_RECORD_MAX_COUNT) < 1:
     raise ValueError("Patient record quotas must be positive.")
 # API has no published port. The staging proxy overwrites this header.
