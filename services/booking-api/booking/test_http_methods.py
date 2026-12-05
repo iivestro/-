@@ -1,4 +1,5 @@
-from django.test import SimpleTestCase
+from django.test import Client, SimpleTestCase
+from unittest.mock import patch
 
 from .views import ORIGIN
 
@@ -28,3 +29,21 @@ class LegacyMethodContractTests(SimpleTestCase):
                 self.assertEqual(foreign.json(), {"error": "origin_denied"})
                 self.assertEqual(self.client.post(path, data={}, content_type="application/json",
                                                   HTTP_ORIGIN=ORIGIN).status_code, 401)
+
+    def test_explicit_bearer_required_even_with_cookie_and_csrf_enforced(self):
+        browser = Client(enforce_csrf_checks=True)
+        browser.cookies["sessionid"] = "synthetic-cookie"
+        with patch("booking.views.upstream.authenticate", return_value=("fixture", "patient")) as authenticate, \
+                patch("booking.views.schedules", return_value={"results": []}):
+            for path in self.paths:
+                self.assertEqual(browser.post(path, data={}, content_type="application/json",
+                                              HTTP_ORIGIN=ORIGIN).status_code, 401)
+            authenticate.assert_not_called()
+            denied = browser.post("/v1/read/schedules", data={}, content_type="application/json",
+                                  HTTP_ORIGIN="https://example.invalid", HTTP_AUTHORIZATION="Bearer a.b.c")
+            self.assertEqual(denied.status_code, 403)
+            authenticate.assert_not_called()
+            allowed = browser.post("/v1/read/schedules", data={}, content_type="application/json",
+                                   HTTP_ORIGIN=ORIGIN, HTTP_AUTHORIZATION="Bearer a.b.c")
+            self.assertEqual(allowed.status_code, 200)
+            authenticate.assert_called_once_with("a.b.c")

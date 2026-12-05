@@ -30,7 +30,7 @@ class HomeFiles(APIView):
             return Response(list(files.order_by("id").values("id","kind","name","mime","size")[:100]))
         row = one(files, pk=document)
         try:
-            obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{visit.patient_id}/{row.pk}")
+            obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{visit.patient_id}/{row.pk}", **settings.S3_OWNER_PARAMETERS)
         except (BotoCoreError, ClientError) as exc:
             raise RecordStorageUnavailable() from exc
         response = FileResponse(obj["Body"], as_attachment=True, filename=row.name, content_type="application/octet-stream")
@@ -57,7 +57,8 @@ class HomeFiles(APIView):
             raise ValidationError("Too many documents.")
         row = HomeDocument(request=visit, kind=kind, name=file.name, size=file.size, mime=validate_upload(file, ("JPEG", "PNG")))
         try:
-            storage().upload_fileobj(file, settings.S3_BUCKET, f"{visit.patient_id}/{row.pk}")
+            storage().upload_fileobj(file, settings.S3_BUCKET, f"{visit.patient_id}/{row.pk}",
+                                     **({"ExtraArgs": settings.S3_OWNER_PARAMETERS} if settings.S3_OWNER_PARAMETERS else {}))
         except (BotoCoreError, ClientError) as exc:
             raise RecordStorageUnavailable() from exc
         row.save(force_insert=True)
