@@ -1,0 +1,28 @@
+name: Prepare shared Baghdad calendar
+on:
+  push:
+    branches: [fix/shared-booking-date-format]
+    paths: ['.github/workflows/hader-prepare-baghdad-dates.yml']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --prefix web/portals
+      - run: npm run build --prefix web/portals
+      - run: npm test --prefix web/portals
+      - run: node --test tests/baghdad-dates.test.mts
+      - run: python3 infra/staging/contracts.py --check
+      - run: python3 tests/check_javascript.py
+      - name: Commit generated calendar assets
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add assets/js/api/baghdad-dates.js assets/js/patient/27-appointment-dates.js assets/js/doctor/20-representatives.js assets/js/medical-center/22-appointment-decisions.js
+          git diff --cached --exit-code || git commit -m "Generate shared Baghdad calendar runtime"
+          git push origin HEAD:fix/shared-booking-date-format

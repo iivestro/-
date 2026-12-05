@@ -50,6 +50,7 @@ for (const [name, dest, page] of [
     "assets/js/api/" + name + ".js",
   ]),
   ["native-home", "assets/js/api/native-home.js"],
+  ["baghdad-dates", "assets/js/api/baghdad-dates.js"],
   ["push", "push-worker.js"],
 ]) {
   jobs.push({
@@ -149,6 +150,9 @@ for (const { html, sources, outputs, worker } of jobs) {
           shared,
           ...(hasControls ? [controls] : []),
           ...sources,
+          ...(html.includes("./assets/js/api/baghdad-dates.js")
+            ? [path.join(__dirname, "browser/baghdad-dates.ts")]
+            : []),
           ...(sources.some((source) => /\/(visit-services|emergency|home-services|home-provider|home-admin|representatives?|admin-representatives)-inline-01\.ts$/.test(source) || /\/browser\/(offers|native-home|stage-bookings)\.ts$/.test(source))
             ? [path.join(root, "src/shared/api/native-session.ts")]
             : []),
