@@ -24,8 +24,10 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - name: Verify installed Expo CLI (no on-demand downloads)
+        run: test -x node_modules/.bin/expo
       - run: npm run typecheck --workspace ${{ matrix.app }}
-      - run: npx expo install --check
+      - run: ../node_modules/.bin/expo install --check
         working-directory: apps/${{ matrix.app }}
       - name: Verify default, QA and production application manifests
         working-directory: apps/${{ matrix.app }}
@@ -33,16 +35,16 @@ jobs:
         run: |
           export EXPO_PUBLIC_HADER_STAGE_ORIGIN=https://stage.hader.invalid
           export HADER_PRODUCTION_ORIGIN=https://hader.example.invalid
-          npx expo config --type public --json > /tmp/hader-default.json
-          HADER_QA_BUILD=1 npx expo config --type public --json > /tmp/hader-qa.json
-          HADER_PRODUCTION_BUILD=1 npx expo config --type public --json > /tmp/hader-production.json
-          if HADER_QA_BUILD=1 HADER_PRODUCTION_BUILD=1 npx expo config --type public --json >/dev/null 2>&1; then
+          ../node_modules/.bin/expo config --type public --json > /tmp/hader-default.json
+          HADER_QA_BUILD=1 ../node_modules/.bin/expo config --type public --json > /tmp/hader-qa.json
+          HADER_PRODUCTION_BUILD=1 ../node_modules/.bin/expo config --type public --json > /tmp/hader-production.json
+          if HADER_QA_BUILD=1 HADER_PRODUCTION_BUILD=1 ../node_modules/.bin/expo config --type public --json >/dev/null 2>&1; then
             exit 1
           fi
-          if HADER_PRODUCTION_BUILD=1 HADER_PRODUCTION_ORIGIN= npx expo config --type public --json >/dev/null 2>&1; then
+          if HADER_PRODUCTION_BUILD=1 HADER_PRODUCTION_ORIGIN= ../node_modules/.bin/expo config --type public --json >/dev/null 2>&1; then
             exit 1
           fi
-          if HADER_PRODUCTION_BUILD=1 HADER_PRODUCTION_ORIGIN="$EXPO_PUBLIC_HADER_STAGE_ORIGIN" npx expo config --type public --json >/dev/null 2>&1; then
+          if HADER_PRODUCTION_BUILD=1 HADER_PRODUCTION_ORIGIN="$EXPO_PUBLIC_HADER_STAGE_ORIGIN" ../node_modules/.bin/expo config --type public --json >/dev/null 2>&1; then
             exit 1
           fi
           python - <<'PY'
@@ -66,19 +68,19 @@ jobs:
           assert qa["android"]["package"] == release["android"]["package"] + ".qa"
           assert qa["scheme"] != release["scheme"]
           PY
-      - run: npx expo export --platform ios --output-dir dist/ios
+      - run: ../node_modules/.bin/expo export --platform ios --output-dir dist/ios
         env:
           HADER_QA_BUILD: "1"
           EXPO_PUBLIC_HADER_STAGE_ORIGIN: https://stage.hader.invalid
         working-directory: apps/${{ matrix.app }}
-      - run: npx expo export --platform android --output-dir dist/android
+      - run: ../node_modules/.bin/expo export --platform android --output-dir dist/android
         env:
           HADER_QA_BUILD: "1"
           EXPO_PUBLIC_HADER_STAGE_ORIGIN: https://stage.hader.invalid
         working-directory: apps/${{ matrix.app }}
       - run: |
-          npx expo export --platform ios --output-dir dist/production/ios
-          npx expo export --platform android --output-dir dist/production/android
+          ../node_modules/.bin/expo export --platform ios --output-dir dist/production/ios
+          ../node_modules/.bin/expo export --platform android --output-dir dist/production/android
         env:
           HADER_PRODUCTION_BUILD: "1"
           HADER_PRODUCTION_ORIGIN: https://hader.example.invalid
