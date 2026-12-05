@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "build": "node build.mts --write",
-    "test": "tsc -p tsconfig.build.json && node build.mts"
+    "test": "tsc -p tsconfig.build.json && node build.mts",
+    "build:load": "tsc -p tsconfig.load.json"
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.119.2",
