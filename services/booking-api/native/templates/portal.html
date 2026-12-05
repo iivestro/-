@@ -17,7 +17,7 @@
       {% for form in forms %}<section class="card">{% include "portal_form.html" %}</section>{% endfor %}
       {% for row in rows %}
         <section class="card">
-          {% if row.photo %}<div class="preview"><img src="{{ row.photo }}" alt="صورة الطبيب"></div>{% endif %}
+          {% if row.photo %}<div class="preview"><img src="{{ row.photo }}" alt="صورة مقدم الخدمة"></div>{% endif %}
           <dl>{% for label, cell in row.cells %}{% if cell != None and cell != "" %}
             <dt>{{ label }}</dt><dd>{{ cell }}</dd>
           {% endif %}{% endfor %}</dl>

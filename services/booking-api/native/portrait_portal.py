@@ -18,7 +18,7 @@ from rest_framework.throttling import SimpleRateThrottle
 from .admin_mfa import complete_login
 from .chat_images import Upload
 from .directory import available
-from .models import Clinic, DoctorPortrait
+from .models import CenterPortrait, Clinic, DoctorPortrait
 
 
 CLINICS = Clinic.objects.filter(center__isnull=True, doctor__role="doctor")
@@ -64,6 +64,20 @@ def portrait(request, pk):
             Q(clinic__center__isnull=True) | available("clinic__center__"))
     photo = get_object_or_404(photos, pk=pk)
     return HttpResponse(bytes(photo.content), content_type=photo.mime)
+
+
+@never_cache
+@require_safe
+def center_portrait(request, pk):
+    if not request.user.is_authenticated:
+        return HttpResponseForbidden()
+    photos = CenterPortrait.objects.filter(center__account__role="medical_center")
+    if request.user.role != "admin":
+        photos = photos.filter(available("center__account__"))
+    photo = get_object_or_404(photos, pk=pk)
+    response = HttpResponse(bytes(photo.content), content_type=photo.mime)
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 def page(request, *, error="", status=200):

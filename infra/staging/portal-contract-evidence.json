@@ -438,5 +438,77 @@
     "test": "services/booking-api/native/test_portal_pages.py::test_clinician_private_phone_is_read_from_own_database_account",
     "paths": ["/portal/private-phone", "/v2/profile/phone"],
     "behaviour": "Independent and center clinicians log in through Django and read only their own stored contact phone. The private page is not cached, patient access to the clinician page is denied, and the administrative lookup remains restricted. Legacy static callers remain unchanged."
+  },
+  {
+    "contracts": [
+      "from/dynamic: IMAGE_BUCKET"
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_admin_accounts_portal.py::test_center_image_lifecycle_and_permissions",
+    "paths": [
+      "/portal/admin/center-profile/{id}",
+      "/portal/centers",
+      "/center-portraits/{id}"
+    ],
+    "behaviour": "Administrator uploads, replaces and deletes the center portrait in PostgreSQL; patient sees the approved center image; invalid images and unauthorized mutations are denied. Suspended centers are not served to patients."
+  },
+  {
+    "contracts": [
+      "from/dynamic: BUCKET"
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_portrait_portal.py::test_no_script_and_portrait_lifecycle",
+    "paths": [
+      "/admin-doctor-photos.html",
+      "/doctor-portraits/{id}"
+    ],
+    "behaviour": "The dynamic BUCKET is doctor-photos; the existing independent portal replaces its upload, lookup, replacement and removal through Django without the storage SDK."
+  },
+  {
+    "contracts": [
+      "from/dynamic: table"
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_schedule_portal.py::test_center_schedule_is_saved_and_limited_to_available_catalog",
+    "paths": [
+      "/portal/clinic-schedules/{id}",
+      "/v2/clinics/{id}/schedule"
+    ],
+    "behaviour": "The legacy dynamic table selects doctor or center schedules; the independent API reads both and restricts unavailable center schedules. This is schedule behaviour evidence, not deletion of legacy callers."
+  },
+  {
+    "contracts": [
+      "rpc/dynamic: center"
+    ],
+    "scope": "independent_api",
+    "test": "services/booking-api/native/test_admin_bookings.py::test_clinicians_only_see_assigned_bookings_with_patient_summary",
+    "paths": [
+      "/v2/bookings",
+      "/portal/bookings"
+    ],
+    "behaviour": "The legacy center selector chooses the two dashboard RPCs; independent doctor, center and center doctor receive only assigned bookings with appropriate fields."
+  },
+  {
+    "contracts": [
+      "rpc/dynamic: kind === \"center\""
+    ],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_portal_pages.py::test_center_booking_can_be_confirmed_and_rescheduled_from_portal",
+    "paths": [
+      "/portal/bookings",
+      "/v2/bookings/decision"
+    ],
+    "behaviour": "The center decision path uses Django directly and enforces ownership, schedule capacity and rescheduling. The independent-doctor dashboard and decision are covered by other registered tests; legacy conditional callers are not removed."
+  },
+  {
+    "contracts": [
+      "invoke/balsam-push"
+    ],
+    "scope": "independent_api",
+    "test": "services/booking-api/native/test_delivery.py::test_web_push_signed_encrypted_and_expired",
+    "paths": [
+      "/v2/notifications/devices"
+    ],
+    "behaviour": "The legacy invocation retrieves a VAPID public key. Django provides that key from its own configuration and verifies signed encrypted web push with a mocked delivery endpoint; no external push delivery is certified."
   }
 ]
