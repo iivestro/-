@@ -44,4 +44,4 @@ db.auth.onAuthStateChange((event, session) => {
         showLogin();
     }
 });
-initializePage();
+void initializePage();

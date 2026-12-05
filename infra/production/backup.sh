@@ -21,5 +21,5 @@ docker compose exec -T api python -m native.archive backup - | seal "$partial/re
 (cd "$partial" && sha256sum database.dump.cms records.tar.cms > SHA256SUMS)
 target="$destination/$(date -u +%Y%m%dT%H%M%SZ)-$(openssl rand -hex 8)"
 mv -T --no-clobber -- "$partial" "$target"
-test ! -e "$partial"
+[[ ! -e "$partial" ]]
 printf '%s\n' "$target"

@@ -97,8 +97,6 @@ function representativeCard(row: AdminRepresentative) {
     actions = `<button class="approve-btn" onclick="changeRepresentativeStatus('${row.profile_id}','approved')">إعادة التفعيل</button><button class="reject-btn" onclick="changeRepresentativeStatus('${row.profile_id}','rejected')">رفض الحساب</button>`;
   else if (status === "rejected")
     actions = `<button class="approve-btn" onclick="changeRepresentativeStatus('${row.profile_id}','approved')">قبول الحساب</button>`;
-  else if (status === "approved")
-    actions = `<button class="reject-btn" onclick="changeRepresentativeStatus('${row.profile_id}','suspended')">إيقاف الحساب</button><button type="button" onclick="rpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63('${row.profile_id}')">تجديد الاشتراك</button>`;
   return `<article class="admin-record-card representative-record">
   <div class="admin-record-head"><div class="admin-avatar"><span>${escapeHTML(name.trim().slice(0, 1) || "م")}</span></div><div class="admin-record-title"><strong>${escapeHTML(name)}</strong><span>${escapeHTML(representativeEmployerLabel(row.employer_type))}</span></div><span class="rep-status ${escapeHTML(status)}">${escapeHTML(representativeStatusLabel(status))}</span></div>
   <div class="representative-info-block"><h4>المعلومات الشخصية</h4><div class="admin-record-details">

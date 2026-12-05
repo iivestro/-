@@ -56,10 +56,13 @@ async function showDashboard(user) {
         if (bookings && !bookings.classList.contains("hidden"))
             jobs.push(loadAppointments());
         if (jobs.length)
-            await Promise.all(jobs);
+            await Promise.all(jobs).catch(() => console.warn("Dashboard refresh failed"));
     }, 30000);
 }
 /* تم إصلاح التنقل: صفحة المراكز تدخل ضمن الأقسام التي يتم إخفاؤها */
+function reportAdminLoadFailure() {
+    alert("تعذر تحميل البيانات. حاول مجدداً.");
+}
 function showSection(id, button) {
     [
         "homeSection",
@@ -86,17 +89,17 @@ function showSection(id, button) {
     if (id === "homeSection")
         renderCharts();
     if (id === "patientsSection")
-        loadBalsams();
+        loadBalsams().catch(reportAdminLoadFailure);
     if (id === "bookingsSection")
-        loadAppointments();
+        loadAppointments().catch(reportAdminLoadFailure);
     if (id === "doctorsSection")
-        loadDoctorOptions();
+        loadDoctorOptions().catch(reportAdminLoadFailure);
     if (id === "manageDoctorsSection")
-        loadDoctors();
+        loadDoctors().catch(reportAdminLoadFailure);
     if (id === "representativesSection")
-        loadRepresentatives();
+        loadRepresentatives().catch(reportAdminLoadFailure);
     if (id === "emergencyDoctorSection")
-        loadEmergencyDoctor();
+        loadEmergencyDoctor().catch(reportAdminLoadFailure);
     if (id === "medicalCentersAdminSection")
-        window.loadMedicalCenters?.();
+        window.loadMedicalCenters?.().catch(reportAdminLoadFailure);
 }
