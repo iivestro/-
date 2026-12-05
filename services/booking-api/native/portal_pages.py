@@ -215,9 +215,9 @@ def portal(request, item=None, alias=None, chat=None):
             link = reverse("portal-patient-chart", args=[row["patient_id"]])
         row_actions = [form for idx, action in enumerate(feature.row_actions, len(feature.actions))
                        if (form := action_for(action, idx, role, row))]
-        portrait = row.get("photo_url", "")
-        photo = portrait if item == "doctors" and isinstance(portrait, str) and portrait.startswith(
-            "/doctor-portraits/") else ""
+        portrait = row.get("image_url" if item == "centers" else "photo_url", "")
+        prefix = "/center-portraits/" if item == "centers" else "/doctor-portraits/"
+        photo = portrait if item in ("doctors", "centers") and isinstance(portrait, str) and portrait.startswith(prefix) else ""
         map_url = None
         if item == "doctors":
             row["specialty_name"] = row["specialty__name_ar"] or row["specialty_name"]
