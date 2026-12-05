@@ -17,11 +17,12 @@ try {
   await page.goto(origin);
   const portals = page.getByRole("navigation", {name: "بوابات المنصة"});
   assert.deepEqual(await portals.getByRole("link").evaluateAll(links =>
-    links.map(link => link.getAttribute("href"))), [
-    "/patients.html", "/doctor.html", "/medical-center.html", "/home-provider.html",
-    "/representatives.html", "/emergency.html", "/emergency-chat.html",
+    links.map(link => new URL((link as HTMLAnchorElement).href).pathname)), [
+    "/patients.html", "/home-provider.html", "/doctor.html", "/emergency-chat.html",
+    "/emergency.html", "/representatives.html", "/medical-center.html",
   ]);
-  await portals.getByRole("link", {name: "بوابة المراجعين"}).click();
+  await page.locator(".portal-grid").waitFor();
+  await portals.getByRole("link", {name: /بوابة المراجع/}).click();
   await page.waitForURL(origin + "/patients.html");
   await page.getByRole("link", {name: "إنشاء حساب مراجع"}).click();
   await page.getByLabel("الاسم الكامل").fill("Synthetic patient registration");
@@ -42,7 +43,7 @@ try {
   await page.getByText("Synthetic record").waitFor();
   await page.getByRole("link", {name: "العودة إلى البوابة"}).click();
   await page.getByRole("button", {name: "تسجيل الخروج"}).click();
-  await page.getByRole("button", {name: "تسجيل الدخول"}).waitFor();
+  await page.locator(".portal-grid").waitFor();
   await page.goto(origin + "/admin.html");
   await page.locator("#identifier").fill("offers-admin@staging.invalid");
   await page.getByLabel("كلمة المرور").fill("Synthetic-Offers-Admin-72!");
