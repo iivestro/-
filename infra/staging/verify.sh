@@ -29,8 +29,10 @@ origin=https://localhost:18443
 client=(curl -fsS --cacert "$CERT_DIR/tls.crt" -b "$scratch/cookies" -c "$scratch/cookies")
 csrf=$("${client[@]}" "$origin/v2/session" | jq -er .csrfToken)
 headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: application/json')
-"${client[@]}" "${headers[@]}" -d '{"phone":"07700000002","password":"staging-fixture-A21","age":24,"full_name":"Synthetic Patient","governorate":"Najaf"}' "$origin/v2/patients"
-"${client[@]}" "${headers[@]}" -d '{"identifier":"07700000002","password":"staging-fixture-A21"}' "$origin/v2/session" | jq -e '.role == "patient"'
+fixture_password=$(openssl rand -hex 24)
+"${client[@]}" "${headers[@]}" -d "$(jq -nc --arg value "$fixture_password" '{phone:"07700000002",password:$value,age:24,full_name:"Synthetic Patient",governorate:"Najaf"}')" "$origin/v2/patients"
+"${client[@]}" "${headers[@]}" -d "$(jq -nc --arg value "$fixture_password" '{identifier:"07700000002",password:$value}')" "$origin/v2/session" | jq -e '.role == "patient"'
+unset fixture_password
 "${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
 docker compose exec -T api python manage.py shell < booking_browser_fixture.py
 node ../../web/portals/emergency-browser.test.mts
