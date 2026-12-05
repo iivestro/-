@@ -11,7 +11,15 @@ on:
       - 'tests/build_public_site.py'
       - 'tests/reconstruct_runtime.py'
       - '.github/workflows/hader-public-site-package.yml'
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified site after Pages source is switched to GitHub Actions
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 jobs:
@@ -37,3 +45,36 @@ jobs:
           path: _site/
           include-hidden-files: true
           if-no-files-found: error
+
+      - name: Upload verified Pages artifact
+        if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.HADER_PAGES_ARTIFACT_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish))
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site/
+  deploy:
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.HADER_PAGES_ARTIFACT_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: hader-pages-deploy
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish verified artifact
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify published entry and generated runtime
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          test -n "$SITE_URL"
+          case "$SITE_URL" in https://*) ;; *) exit 1 ;; esac
+          for path in index.html patients.html doctor.html assets/js/supabase-config.js assets/js/api/service-gateway.js manifest.webmanifest; do
+            curl --fail --silent --show-error --location --retry 4 --retry-delay 3 --max-time 30 --output /dev/null "${SITE_URL%/}/$path"
+          done
