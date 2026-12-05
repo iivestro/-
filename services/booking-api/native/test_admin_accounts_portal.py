@@ -1,4 +1,5 @@
 from io import BytesIO
+from unittest.mock import patch
 
 from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -196,6 +197,9 @@ class AdminAccountsPortalTests(TestCase):
         self.assertEqual(upload(first).status_code, 302)
         self.assertEqual(bytes(CenterPortrait.objects.get(pk=self.center.pk).content), first)
         self.assertEqual(upload(b"invalid").status_code, 400)
+        from .medical_files import MedicalScannerUnavailable
+        with patch("native.chat_images.scan", side_effect=MedicalScannerUnavailable()):
+            self.assertEqual(upload(second).status_code, 503)
         self.assertEqual(self.client.get(image_url, secure=True).content, first)
         self.assertEqual(upload(second).status_code, 302)
         self.client.force_login(self.patient)
