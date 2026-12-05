@@ -51,10 +51,19 @@ def request_sample(connection, method, route, headers, expected, body=None, veri
     return (label, result, (perf_counter() - start) * 1000, result == f"http:{expected}"), value
 
 
+def staging_connection(context, port, timeout):
+    """Only the two dedicated loopback staging listeners are supported."""
+    if port == 18443:
+        return HTTPSConnection("localhost", 18443, timeout=timeout, context=context)
+    if port == 18449:
+        return HTTPSConnection("localhost", 18449, timeout=timeout, context=context)
+    raise ValueError("Unsupported staging port")
+
+
 def read_client(context, port, session, cycles, offset):
     routes = ROUTES[offset:] + ROUTES[:offset]
     headers = {"Cookie": f"hader_native_session={session}"}
-    with closing(HTTPSConnection("localhost", port, timeout=12, context=context)) as connection:
+    with closing(staging_connection(context, port, 12)) as connection:
         return [request_sample(connection, "GET", route, headers, 200)[0] for route in routes * cycles]
 
 
@@ -63,7 +72,7 @@ def mixed_client(context, port, fixture, cycles, offset):
     headers = {"Cookie": f"hader_native_session={session}; csrftoken={csrf}",
                "X-CSRFToken": csrf, "Origin": f"https://localhost:{port}"}
     json_headers = {**headers, "Content-Type": "application/json"}
-    with closing(HTTPSConnection("localhost", port, timeout=12, context=context)) as connection:
+    with closing(staging_connection(context, port, 12)) as connection:
         routes = ROUTES[offset:] + ROUTES[:offset]
         samples = [request_sample(connection, "GET", route, headers, 200)[0] for route in routes * cycles]
         booking, _ = request_sample(connection, "POST", "bookings", json_headers, 201, json.dumps({
@@ -151,7 +160,7 @@ def main():
     if len(identities) != sum(args.clients) or len(set(identities)) != len(identities):
         parser.error("Supply one distinct staging session per client, with no reuse between phases.")
     context = ssl.create_default_context(cafile=args.ca)
-    with closing(HTTPSConnection("localhost", args.port, timeout=8, context=context)) as connection:
+    with closing(staging_connection(context, args.port, 8)) as connection:
         connection.request("GET", "/health")
         response = connection.getresponse()
         if response.status != 200 or json.loads(response.read()).get("service") != "hader-native":

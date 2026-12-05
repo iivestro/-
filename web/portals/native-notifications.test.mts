@@ -6,8 +6,8 @@ import {chromium} from "playwright-core";
 
 const origin = "https://localhost:18443";
 const fingerprint = process.env.HADER_STAGE_TLS_SPKI;
-assert.match(fingerprint ?? "", /^[A-Za-z0-9+/]{43}=$/, "Provide the disposable staging TLS fingerprint.");
 await test("Notification enrollment and revocation", async () => {
+  assert.match(fingerprint ?? "", /^[A-Za-z0-9+/]{43}=$/, "Provide the disposable staging TLS fingerprint.");
   const browser = await chromium.launch({args: ["--ignore-certificate-errors-spki-list=" + fingerprint]});
   try {
     const context = await browser.newContext({ignoreHTTPSErrors: true});
