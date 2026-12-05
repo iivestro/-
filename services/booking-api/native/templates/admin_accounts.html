@@ -1,12 +1,6 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>إدارة الحسابات والاشتراكات | حاضر</title>
-  <link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
-</head>
-<body><main>
+{% extends "admin_base.html" %}
+{% block title %}إدارة الحسابات والاشتراكات{% endblock %}
+{% block content %}
   <a href="{% url 'portal-start' %}">بوابة الإدارة</a>
   <h1>إدارة الحسابات والاشتراكات</h1>
   <p><a href="{% url 'portal-specialties' %}">إدارة التخصصات</a></p>
@@ -70,4 +64,4 @@
   {% empty %}<p>لا توجد حسابات مطابقة.</p>{% endfor %}
   {% if page.has_previous %}<a href="?q={{ query|urlencode }}&amp;role={{ role|urlencode }}&amp;page={{ page.previous_page_number }}">السابق</a>{% endif %}
   {% if page.has_next %}<a href="?q={{ query|urlencode }}&amp;role={{ role|urlencode }}&amp;page={{ page.next_page_number }}">التالي</a>{% endif %}
-</main></body></html>
+{% endblock %}
