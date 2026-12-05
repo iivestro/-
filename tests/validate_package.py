@@ -8,7 +8,6 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGING = ROOT / "balsam-demo"
 PROD_REF = "oejkeqlqkwdfropylxsv"
 STAGING_REF = "sfaatbfiwwbvobpvhwxo"
 PROD_KEY = "sb_publishable_Ue8nsJFsLpDLFUgSTB24cw_rckeqWag"
@@ -21,72 +20,49 @@ def fail(message: str) -> None:
 
 
 prod_config_path = ROOT / "assets/js/supabase-config.js"
-staging_config_path = STAGING / "assets/js/supabase-config.js"
 if not prod_config_path.exists():
     fail("production Supabase browser config is missing")
     prod_config = ""
 else:
     prod_config = prod_config_path.read_text(encoding="utf-8")
-if not staging_config_path.exists():
-    fail("staging Supabase browser config is missing")
-    staging_config = ""
-else:
-    staging_config = staging_config_path.read_text(encoding="utf-8")
 if PROD_REF not in prod_config or PROD_KEY not in prod_config:
     fail("production browser config does not target the production project")
-if STAGING_REF not in staging_config or STAGING_KEY not in staging_config:
-    fail("staging browser config does not target the staging project")
-if PROD_REF in staging_config or PROD_KEY in staging_config:
-    fail("production connection leaked into staging browser config")
 if STAGING_REF in prod_config or STAGING_KEY in prod_config:
     fail("staging connection leaked into production browser config")
 
 pages = sorted(ROOT.glob("*.html"))
 for production_page in pages:
-    staging_page = STAGING / production_page.name
-    if not staging_page.exists():
-        fail(f"missing staging page: {production_page.name}")
-        continue
     source = production_page.read_text(encoding="utf-8")
-    copy = staging_page.read_text(encoding="utf-8")
     config_tag = '<script src="./assets/js/supabase-config.js"></script>'
     if "@supabase/supabase-js" in source and config_tag not in source:
         fail(f"production Supabase config is not loaded: {production_page.name}")
-    if "@supabase/supabase-js" in copy and config_tag not in copy:
-        fail(f"staging Supabase config is not loaded: {production_page.name}")
-    if PROD_REF in copy or PROD_KEY in copy:
-        fail(f"production connection leaked into staging HTML: {production_page.name}")
     if STAGING_REF in source or STAGING_KEY in source:
         fail(f"staging connection leaked into production HTML: {production_page.name}")
-    if "نسخة تدريب منفصلة" not in copy:
-        fail(f"missing training banner: {production_page.name}")
-    if "location.replace(\"../" in copy or "url=../index.html" in copy:
-        fail(f"staging route redirects out of its folder: {production_page.name}")
-    if "SERVICE_ROLE_KEY" in copy or "SUPABASE_SECRET_KEY" in copy:
-        fail(f"server secret name appears in staging HTML: {production_page.name}")
+    if "balsam-demo/" in source or "hader-preview/" in source:
+        fail(f"retired portal referenced: {production_page.name}")
+    if "SERVICE_ROLE_KEY" in source or "SUPABASE_SECRET_KEY" in source:
+        fail(f"server secret name appears in production HTML: {production_page.name}")
+    for href in re.findall(r'<link\b[^>]*\bhref="([^"]+)"', source, re.I):
+        relative = href.split("?", 1)[0]
+        if relative.startswith(("http://", "https://", "//", "data:")) or not relative.endswith(".css"):
+            continue
+        if not (ROOT / relative).is_file():
+            fail(f"missing stylesheet: {production_page.name} -> {relative}")
 
-manifest = json.loads((STAGING / "manifest.webmanifest").read_text(encoding="utf-8"))
-if manifest.get("scope") != "./" or manifest.get("start_url") != "./index.html":
-    fail("PWA manifest points outside staging")
-if "location.replace" in (STAGING / "sw.js").read_text(encoding="utf-8"):
-    fail("staging service worker redirects users")
-if not (STAGING / "supabase/migrations/20261127223300_patient_medical_records.sql").exists():
-    fail("staging medical-report storage migration is missing")
+manifest = json.loads((ROOT / "manifest.webmanifest").read_text(encoding="utf-8"))
+if manifest.get("scope") != "./" or manifest.get("start_url") not in ("./", "./index.html"):
+    fail("PWA manifest points outside HADER")
+for icon in manifest.get("icons", []):
+    if not (ROOT / icon["src"]).is_file():
+        fail("PWA icon is missing")
+if not (ROOT / "visual/hader-theme.css").is_file():
+    fail("shared HADER theme is missing")
 
 prod_close = (ROOT / "supabase/functions/emergency-chat/index.ts").read_text(encoding="utf-8")
-stage_close = (STAGING / "supabase/functions/emergency-chat/index.ts").read_text(encoding="utf-8")
-for label, source, storage_remove in (
-    ("production", prod_close, "attachmentPaths"),
-    ("staging", stage_close, "paths"),
-):
-    if 'action === "doctor_close"' not in source:
-        fail(f"{label} chat close action is missing")
-    if f".remove({storage_remove})" not in source:
-        fail(f"{label} chat close does not remove stored images")
-    if '.from("emergency_chat_messages").delete()' not in source:
-        # Production deletes through the emergency_chats cascade.
-        if label == "staging":
-            fail("staging chat close does not delete message rows")
+if 'action === "doctor_close"' not in prod_close:
+    fail("production chat close action is missing")
+if ".remove(attachmentPaths)" not in prod_close:
+    fail("production chat close does not remove stored images")
 
 def page_sources(page: Path) -> list[tuple[str, str]]:
     html = page.read_text(encoding="utf-8")
@@ -109,16 +85,16 @@ def page_sources(page: Path) -> list[tuple[str, str]]:
     return sources
 
 
-patient_page = "\n".join(source for _, source in page_sources(STAGING / "patients.html"))
-if 'functions.invoke("patient-username-auth"' not in patient_page:
-    fail("staging patient page does not use its username-auth function")
-if 'functions.invoke("patient-auth"' in patient_page:
-    fail("staging patient page calls the production auth function")
+patient_page = "\n".join(source for _, source in page_sources(ROOT / "patients.html"))
+if 'functions.invoke("patient-auth"' not in patient_page:
+    fail("production patient page does not use its patient-auth function")
+if 'functions.invoke("patient-username-auth"' in patient_page:
+    fail("production patient page calls the retired staging auth function")
 if 'includes("انتهت المحادثة")' not in patient_page and "غير صالح|غير صالحة|المحادثة مغلقة" not in patient_page:
     fail("patient UI does not clear a session after chat deletion")
 
 
-for tree, html_files in ((ROOT / "supabase/functions", pages), (STAGING / "supabase/functions", sorted(STAGING.glob("*.html")))):
+for tree, html_files in ((ROOT / "supabase/functions", pages),):
     slugs = {p.name for p in tree.iterdir() if p.is_dir()}
     called: set[str] = set()
     for page in html_files:
@@ -130,7 +106,6 @@ for tree, html_files in ((ROOT / "supabase/functions", pages), (STAGING / "supab
         fail(f"missing {tree.parent.parent.name} function sources: {', '.join(missing)}")
 
 for relative in (
-    "balsam-demo/supabase/migrations/20261127223244_enable_visit_services_and_schedule_reminders.sql",
     "sql/visit-services-release.sql",
 ):
     sql = (ROOT / relative).read_text(encoding="utf-8")
@@ -142,11 +117,8 @@ for relative in (
 
 for name in ("00-core.js", "10-patients-appointments.js", "20-doctors.js", "30-representatives-emergency.js", "40-center-management.js"):
     production_script = ROOT / "assets/js/admin" / name
-    staging_script = STAGING / "assets/js/admin" / name
-    if not production_script.is_file() or not staging_script.is_file():
-        fail(f"admin script missing in one environment: {name}")
-    elif production_script.read_text(encoding="utf-8") != staging_script.read_text(encoding="utf-8"):
-        fail(f"admin production and training scripts differ: {name}")
+    if not production_script.is_file():
+        fail(f"production admin script missing: {name}")
 
 node_errors = []
 def check_js(code, description):
@@ -159,7 +131,7 @@ def check_js(code, description):
     if result.returncode:
         node_errors.append(f"{description}: {result.stderr.strip()}")
 
-for page in pages + sorted(STAGING.glob("*.html")):
+for page in pages:
     for label, source in page_sources(page):
         if label == str(page.relative_to(ROOT)):
             scripts = re.finditer(r"<script\b([^>]*)>(.*?)</script\s*>", source, re.I | re.S)
@@ -175,7 +147,7 @@ for page in pages + sorted(STAGING.glob("*.html")):
             code, description = source, f"{label} external script"
             check_js(code, description)
 
-for script in (STAGING / "sw.js", ROOT / "tests/load/staging-journeys.js"):
+for script in (ROOT / "push-worker.js", ROOT / "tests/load/functional.js", ROOT / "tests/load/smoke.js"):
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8") as temp:
         temp.write(script.read_text(encoding="utf-8"))
         temp.flush()
@@ -183,14 +155,17 @@ for script in (STAGING / "sw.js", ROOT / "tests/load/staging-journeys.js"):
     if result.returncode:
         failures.append(f"{script.relative_to(ROOT)} syntax: {result.stderr.strip()}")
 
-journey_script = (ROOT / "tests/load/staging-journeys.js").read_text(encoding="utf-8")
-if PROD_REF in journey_script or "patient_request_doctor_appointment" in journey_script:
-    fail("staging load scenario is not isolated and read-only")
+for name in ("functional.js", "smoke.js"):
+    source = (ROOT / "tests/load" / name).read_text(encoding="utf-8")
+    if PROD_REF in source or "patient_request_doctor_appointment" in source:
+        fail(f"legacy staging safety probe is not isolated and read-only: {name}")
+
+failures.extend(node_errors)
 
 if failures:
     print("FAIL")
     print("\n".join(f"- {item}" for item in failures))
     raise SystemExit(1)
 
-print(f"PASS: {len(pages)} production pages, {len(list(STAGING.glob('*.html')))} staging pages, API separation, close/delete handlers, feature activation, PWA metadata, and local JavaScript syntax.")
+print(f"PASS: {len(pages)} production pages, production/staging API separation, close/delete handlers, feature activation, PWA metadata, and local JavaScript syntax.")
 
