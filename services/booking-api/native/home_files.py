@@ -1,3 +1,4 @@
+from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.db import transaction
 from django.http import FileResponse
@@ -8,7 +9,7 @@ from rest_framework.views import APIView
 from .care import one, require
 from .models import HomeDocument, HomeRequest
 from .medical_files import validate_upload
-from .views import storage
+from .views import RecordStorageUnavailable, storage
 
 
 class HomeFiles(APIView):
@@ -28,7 +29,10 @@ class HomeFiles(APIView):
         if document is None:
             return Response(list(files.order_by("id").values("id","kind","name","mime","size")[:100]))
         row = one(files, pk=document)
-        obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{visit.patient_id}/{row.pk}")
+        try:
+            obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{visit.patient_id}/{row.pk}")
+        except (BotoCoreError, ClientError) as exc:
+            raise RecordStorageUnavailable() from exc
         response = FileResponse(obj["Body"], as_attachment=True, filename=row.name, content_type="application/octet-stream")
         response["Content-Length"] = obj["ContentLength"]
         response["Cache-Control"] = "private, no-store"
@@ -52,6 +56,9 @@ class HomeFiles(APIView):
         if HomeDocument.objects.filter(request=visit).count() >= 100:
             raise ValidationError("Too many documents.")
         row = HomeDocument(request=visit, kind=kind, name=file.name, size=file.size, mime=validate_upload(file, ("JPEG", "PNG")))
-        storage().upload_fileobj(file, settings.S3_BUCKET, f"{visit.patient_id}/{row.pk}")
+        try:
+            storage().upload_fileobj(file, settings.S3_BUCKET, f"{visit.patient_id}/{row.pk}")
+        except (BotoCoreError, ClientError) as exc:
+            raise RecordStorageUnavailable() from exc
         row.save(force_insert=True)
         return Response({"id":row.pk}, 201)
