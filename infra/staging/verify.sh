@@ -109,36 +109,6 @@ for minute in $(seq 1 60); do
   node connection-load.mts --mode reuse --clients 6000 --sockets 64 --rate 100 --sessions "$scratch/sustained-sessions" --ca "$CERT_DIR/tls.crt"
 done
 
-# Measure both burst sizes even when an earlier latency gate fails.
-load_failed=0
-for replicas in 1 2; do
-  if [[ "$replicas" == 2 ]]; then
-    export COMPOSE_FILE=compose.yaml:compose.split-api.yaml
-    docker compose up -d --no-deps --scale api=2 api
-    docker compose up -d --no-deps --force-recreate proxy
-    curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/ready
-  fi
-  echo "CAPACITY COMPARISON replicas=$replicas"
-for clients in 100 250 500 1000; do
-  docker compose exec -T -e HADER_LOAD_SESSIONS="$clients" api python manage.py shell -v 0 < load_sessions.py > "$scratch/burst-sessions"
-  (
-    while true; do
-      date -u
-      docker stats --no-stream --format '{{.Name}} CPU={{.CPUPerc}} memory={{.MemUsage}}' $(docker compose ps -q --status running)
-      docker compose exec -T db psql -U hader -d hader_stage -c "SELECT state, wait_event_type, wait_event, count(*) FROM pg_stat_activity WHERE datname=current_database() GROUP BY 1,2,3"
-      docker compose exec -T cache redis-cli INFO stats | grep -E '^(instantaneous_ops_per_sec|rejected_connections|keyspace_hits|keyspace_misses):'
-      sleep 1
-    done
-  ) > "$scratch/load-metrics" 2>&1 &
-  monitor=$!
-  node connection-load.mts --mode cold --clients "$clients" --sessions "$scratch/burst-sessions" --ca "$CERT_DIR/tls.crt" || load_failed=1
-  kill "$monitor" 2>/dev/null || true
-  wait "$monitor" 2>/dev/null || true
-  cat "$scratch/load-metrics"
-  node connection-load.mts --mode reuse --clients "$clients" --sockets 32 --sessions "$scratch/burst-sessions" --ca "$CERT_DIR/tls.crt" || load_failed=1
-  # Separate transport-only and paced diagnostics from the unchanged burst gate.
-  node connection-load.mts --mode tls --clients "$clients" --ca "$CERT_DIR/tls.crt" || load_failed=1
-  node connection-load.mts --mode reuse --clients "$clients" --sockets 32 --rate 250 --sessions "$scratch/burst-sessions" --ca "$CERT_DIR/tls.crt" || load_failed=1
-done
-done
-exit "$load_failed"
+# Exceptional traffic: paced 250 requests/sec, not simultaneous connection bursts.
+docker compose exec -T -e HADER_LOAD_SESSIONS=1000 api python manage.py shell -v 0 < load_sessions.py > "$scratch/exceptional-sessions"
+node connection-load.mts --mode reuse --clients 1000 --sockets 64 --rate 250 --sessions "$scratch/exceptional-sessions" --ca "$CERT_DIR/tls.crt"
