@@ -1,3 +1,4 @@
+"use strict";
 function renderSchedule(records) {
     const container = document.getElementById("scheduleList");
     container.innerHTML = "";

@@ -1,3 +1,4 @@
+"use strict";
 function medicalSection(panel, title) {
     const section = document.createElement("section");
     const heading = document.createElement("h4");

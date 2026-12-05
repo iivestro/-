@@ -1,3 +1,4 @@
+"use strict";
 let selectedDoctorPhoto = null, doctorPhotoPreviewUrl = null;
 document.getElementById("doctorPhoto").addEventListener("change", (event) => {
     if (!(event.target instanceof HTMLInputElement))

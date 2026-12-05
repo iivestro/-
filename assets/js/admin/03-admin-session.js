@@ -1,3 +1,4 @@
+"use strict";
 async function verifyAdmin(user) {
     const { data, error } = await db
         .from("profiles")

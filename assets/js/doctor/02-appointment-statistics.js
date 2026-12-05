@@ -1,3 +1,4 @@
+"use strict";
 function statusArabic(status) {
     const labels = {
         pending: "قيد الانتظار",

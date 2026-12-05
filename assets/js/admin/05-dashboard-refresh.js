@@ -1,3 +1,4 @@
+"use strict";
 async function refreshAll() {
     const visible = (id) => {
         const section = document.getElementById(id);

@@ -1,3 +1,4 @@
+"use strict";
 function scheduleInput(id) {
     const input = document.getElementById(id);
     if (!(input instanceof HTMLInputElement))
