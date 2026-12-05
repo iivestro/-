@@ -8,7 +8,7 @@ from django.utils import timezone
 
 LOGGER = logging.getLogger("hader.security_audit")
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-AUTH_ROUTES = {"", "v2/session", "v2/activate", "v2/patients", "portal/activate",
+AUTH_ROUTES = {"", "v2/session", "v2/activate", "v2/patients", "portal/activate", "portal/login",
                "portal/register/<str:kind>", "portal/representative-verify", "v2/representatives/register", "v2/representatives/verify", "patients.html", "doctor.html",
                "medical-center.html", "representative.html", "representatives.html", "home-provider.html",
                "admin.html", "emergency.html"}
@@ -27,6 +27,8 @@ def category(route, method, role):
     if (route.startswith(("v2/admin/", "portal/admin/", "admin-")) or
             role == "admin" and method not in SAFE_METHODS and route.startswith(("v2/", "portal/"))):
         return "administration"
+    if route == "v2/medical/history":
+        return "medical_history"
     if (route.startswith(("v2/medical/records", "v2/clinical/patients/", "portal/charts/",
                           "portal/home-files/"))
             or route.startswith("v2/home/requests/") and "/files" in route
