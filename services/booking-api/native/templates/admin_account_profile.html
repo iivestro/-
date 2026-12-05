@@ -1,12 +1,6 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>الملف الشخصي | حاضر</title>
-<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
-</head>
-<body><main>
+{% extends "admin_base.html" %}
+{% block title %}الملف الشخصي{% endblock %}
+{% block content %}
 <a href="{% url 'portal-accounts' %}">إدارة الحسابات</a>
 <h1>تعديل الملف الشخصي</h1>
 {% if updated %}<p class="msg" role="status">تم حفظ الملف الشخصي.</p>{% endif %}
@@ -15,4 +9,4 @@
 {{ form.as_p }}
 <button type="submit">حفظ البيانات</button>
 </form>
-</main></body></html>
+{% endblock %}
