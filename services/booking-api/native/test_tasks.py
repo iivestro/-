@@ -90,3 +90,23 @@ class MembershipExpiryTests(TestCase):
         self.assertEqual(Notice.objects.count(), 1)
         self.assertEqual(Notice.objects.get().recipient.username, "expired")
         self.assertTrue(Account.objects.get(username="expired").is_active)
+
+
+    def test_expired_membership_denied_and_renewal_restores_permission(self):
+        from types import SimpleNamespace
+        from .models import Membership
+        from .permissions import CurrentMembership
+        today = timezone.localdate()
+        account = Account.objects.create(username="renewal-doctor", role="doctor")
+        Membership.objects.create(account=account, starts=today-timedelta(days=30),
+                                  ends=today-timedelta(days=1))
+        permission = CurrentMembership()
+        def allowed():
+            return permission.has_permission(
+                SimpleNamespace(user=Account.objects.get(pk=account.pk)), None)
+        self.assertFalse(allowed())
+        Membership.objects.filter(account=account).update(ends=today)
+        self.assertTrue(allowed())
+        Membership.objects.filter(account=account).update(ends=today+timedelta(days=30))
+        self.assertTrue(allowed())
+        self.assertTrue(Account.objects.get(pk=account.pk).is_active)
