@@ -4,7 +4,6 @@ function portalErrorMessage(reason) {
         ? String(reason.message)
         : "";
 }
-"use strict";
 const independent = document.documentElement.dataset.haderEngine === "django";
 const legacyConfig = independent ? undefined : HADER_SUPABASE_CONFIG;
 const FUNCTION_URL = legacyConfig ? legacyConfig.url + "/functions/v1/emergency-chat" : "";

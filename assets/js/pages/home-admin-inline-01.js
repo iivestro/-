@@ -4,7 +4,6 @@ function portalErrorMessage(reason) {
         ? String(reason.message)
         : "";
 }
-"use strict";
 const independentHomeAdmin = document.documentElement.dataset.haderEngine === "django";
 const nativeAdmin = independentHomeAdmin || HADER_SUPABASE_CONFIG.nativeHomeAdmin ? new HaderNativeTransport(location.origin) : undefined;
 const db = nativeAdmin ? undefined : supabase.createClient(HADER_SUPABASE_CONFIG.url, HADER_SUPABASE_CONFIG.publishableKey);

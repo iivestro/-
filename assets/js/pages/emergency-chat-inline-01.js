@@ -4,7 +4,6 @@ function portalErrorMessage(reason) {
         ? String(reason.message)
         : "";
 }
-"use strict";
 // إعدادات المشروع
 const INDEPENDENT = document.documentElement.dataset.haderEngine === "django";
 const LEGACY_CONFIG = INDEPENDENT ? undefined : HADER_SUPABASE_CONFIG;
