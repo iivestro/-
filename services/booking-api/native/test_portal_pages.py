@@ -51,6 +51,34 @@ class HTMLPortalTests(TestCase):
                     else:
                         self.assertEqual(response.status_code, 403)
 
+    def test_four_original_entry_paths_share_database_session_without_legacy_fallback(self):
+        aliases = {"patient": "/patients.html", "doctor": "/doctor.html",
+                   "center_doctor": "/doctor.html", "medical_center": "/medical-center.html",
+                   "admin": "/admin.html"}
+        for role, path in aliases.items():
+            with self.subTest(role=role):
+                self.client.logout()
+                # Login through the actual public alias, not a staging-only path.
+                self.assertContains(self.client.get(path, secure=True), 'data-hader-engine="django"')
+                response = self.client.post(path, {"identifier": self.accounts[role].username,
+                    "password": "Test-Portal-Only-28!",
+                    "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value},
+                    secure=True, HTTP_ORIGIN="https://testserver")
+                self.assertRedirects(response, "/", fetch_redirect_response=False)
+                identity = self.client.get("/v2/session", secure=True).json()
+                self.assertEqual(identity["role"], role)
+                self.assertEqual(identity["account"]["id"], str(self.accounts[role].pk))
+                for entry in ("/", "/index.html", path):
+                    page = self.client.get(entry, secure=True)
+                    self.assertContains(page, "تسجيل الخروج")
+                    self.assertNotContains(page, "<script")
+                    self.assertNotContains(page, "supabase")
+                unrelated = "/admin.html" if role != "admin" else "/patients.html"
+                self.assertEqual(self.client.get(unrelated, secure=True).status_code, 403)
+                self.post_form(path, "logout")
+                self.assertIsNone(self.client.get("/v2/session", secure=True).json()["account"])
+                self.assertContains(self.client.get("/", secure=True), 'class="portal-grid"')
+
     def test_form_login_booking_and_cancel(self):
         self.client.get("/patients.html", secure=True)
         csrf = self.client.cookies["csrftoken"].value
