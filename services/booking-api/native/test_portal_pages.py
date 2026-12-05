@@ -7,7 +7,7 @@ from django.test import Client, TestCase
 from PIL import Image
 
 from booking.contracts import BAGHDAD
-from .models import Account, Appointment, CenterProfile, Clinic, EmergencyChat, HomeProvider, HomeRequest, Notice, NoticeRead, RepSlot, RepVisit, Shift
+from .models import Account, Appointment, CenterProfile, Clinic, Contact, EmergencyChat, HomeProvider, HomeRequest, Notice, NoticeRead, RepSlot, RepVisit, Shift
 from .portal_features import FEATURES
 
 
@@ -177,3 +177,33 @@ class HTMLPortalTests(TestCase):
         self.assertContains(self.client.get(path), "رسالة اختبار")
         self.post_form(path, 1)
         self.assertFalse(EmergencyChat.objects.exists())
+
+    def test_clinician_private_phone_is_read_from_own_database_account(self):
+        doctor = self.accounts["doctor"]
+        center_doctor = self.accounts["center_doctor"]
+        Contact.objects.create(account=doctor, phone="07700000181")
+        Contact.objects.create(account=center_doctor, phone="07700000182")
+        path = "/portal/private-phone"
+        for role, own, other in (("doctor", "07700000181", "07700000182"),
+                                 ("center_doctor", "07700000182", "07700000181")):
+            with self.subTest(role=role):
+                self.client.logout()
+                self.client.get("/doctor.html", secure=True)
+                response = self.client.post("/doctor.html", {
+                    "identifier": self.accounts[role].username,
+                    "password": "Test-Portal-Only-28!",
+                    "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value,
+                }, secure=True, HTTP_ORIGIN="https://testserver")
+                self.assertEqual(response.status_code, 302)
+                self.assertContains(self.client.get("/doctor.html", secure=True), path)
+                response = self.client.get(path, secure=True)
+                self.assertContains(response, own)
+                self.assertNotContains(response, other)
+                self.assertIn("no-store", response["Cache-Control"])
+                self.assertEqual(self.client.get("/v2/profile/phone", secure=True).json(), {"phone": own})
+                self.assertEqual(self.client.get(f"/v2/admin/profiles/{doctor.pk}/phone", secure=True).status_code, 403)
+        self.as_role("patient")
+        self.assertEqual(self.client.get(path, secure=True).status_code, 403)
+        self.client.logout()
+        self.assertNotContains(self.client.get(path, secure=True), "07700000181")
+        self.assertEqual(self.client.get("/v2/profile/phone", secure=True).status_code, 403)
