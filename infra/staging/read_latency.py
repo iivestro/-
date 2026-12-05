@@ -1,4 +1,5 @@
 """Authenticated HTTPS latency on the loopback-only disposable Compose deployment."""
+import os
 import argparse
 import concurrent.futures
 import http.cookiejar
@@ -45,7 +46,7 @@ def main():
     with setup_request(ORIGIN + "/v2/session") as response:
         csrf = json.load(response)["csrfToken"]
     login = urllib.request.Request(ORIGIN + "/v2/session",
-        data=json.dumps({"identifier": "07700000002", "password": "staging-fixture-A21"}).encode(),
+        data=json.dumps({"identifier": "07700000002", "password": os.environ["HADER_TEST_PATIENT_PASSWORD"]}).encode(),
         headers={"X-CSRFToken": csrf, "Origin": ORIGIN, "Content-Type": "application/json"})
     with setup_request(login) as response:
         session = json.load(response)
