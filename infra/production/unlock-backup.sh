@@ -6,8 +6,8 @@ umask 077
 snapshot=$(realpath -e -- "${1:?Provide the encrypted snapshot directory}")
 target=$(realpath -m -- "${2:?Provide a new destination on a private encrypted volume}")
 parent=$(dirname -- "$target")
-test ! -e "$target"
-test -d "$parent"
+[[ ! -e "$target" ]]
+[[ -d "$parent" ]]
 
 # Compare a fresh manifest of the two known filenames rather than reading paths from an untrusted manifest.
 (cd "$snapshot" && sha256sum database.dump.cms records.tar.cms | cmp - SHA256SUMS)
@@ -19,5 +19,5 @@ for name in database.dump records.tar; do
 done
 (cd "$partial" && sha256sum database.dump records.tar > SHA256SUMS)
 mv -T --no-clobber -- "$partial" "$target"
-test ! -e "$partial"
+[[ ! -e "$partial" ]]
 printf '%s\n' "$target"
