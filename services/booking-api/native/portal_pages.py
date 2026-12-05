@@ -10,7 +10,7 @@ from django.shortcuts import redirect, render
 from django.test.client import RequestFactory
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 
 from booking.contracts import BAGHDAD
@@ -150,6 +150,18 @@ def submit(request, feature, chat):
     except (KeyError, ValueError, OverflowError):
         return 400
     return api_call(request, action.view, action.method, payload, **params).status_code
+
+
+@never_cache
+@ensure_csrf_cookie
+@require_http_methods(["GET", "POST"])
+def start(request):
+    # The public homepage keeps the original design. A signed-in visitor stays
+    # in the same database-backed role workspace. No static-host fallback.
+    if request.method == "GET" and not request.user.is_authenticated:
+        from .visit_portal import landing
+        return landing(request)
+    return portal(request)
 
 
 @never_cache
