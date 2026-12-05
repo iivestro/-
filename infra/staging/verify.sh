@@ -2,7 +2,7 @@
 # Run on a disposable runner with no production credentials.
 set -euo pipefail
 cd "$(dirname "$0")"
-python3 -m unittest -v test_representative_link
+python3 -m unittest -v test_representative_link test_read_latency
 umask 077
 scratch=$(mktemp -d)
 project="hader-test-$(openssl rand -hex 6)"
