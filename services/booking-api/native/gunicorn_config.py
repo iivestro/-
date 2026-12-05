@@ -5,7 +5,8 @@ import tempfile
 
 bind = "0.0.0.0:8000"
 timeout = 45
-# Each server uses its own owner-only temporary directory.\nworker_tmp_dir = tempfile.mkdtemp(prefix="hader-gunicorn-")
+# Each server uses its own owner-only temporary directory.
+worker_tmp_dir = tempfile.mkdtemp(prefix="hader-gunicorn-")
 
 
 def positive_setting(name, default):
