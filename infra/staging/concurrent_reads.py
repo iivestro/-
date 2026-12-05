@@ -9,7 +9,12 @@ import json
 import math
 import re
 import ssl
-from time import perf_counter
+from time import perf_counter, sleep
+from threading import Lock
+
+RATE = 0
+NEXT_SLOT = 0.0
+RATE_LOCK = Lock()
 from uuid import UUID
 
 
@@ -27,6 +32,13 @@ ATTACHMENT = (
 
 
 def request_sample(connection, method, route, headers, expected, body=None, verify=None):
+    global NEXT_SLOT
+    if RATE:
+        with RATE_LOCK:
+            now = perf_counter()
+            slot = max(now, NEXT_SLOT)
+            NEXT_SLOT = slot + 1 / RATE
+        sleep(max(0, slot - perf_counter()))
     start = perf_counter()
     label = route if method == "GET" and verify is None else f"{method} {route}"
     value = None
@@ -121,16 +133,19 @@ def summary(samples, elapsed, workers):
 
 
 def main():
+    global RATE
     parser = argparse.ArgumentParser()
     parser.add_argument("--ca", required=True)
     parser.add_argument("--sessions", type=argparse.FileType(), required=True)
     parser.add_argument("--port", type=int, choices=(18443, 18449), default=18443)
     parser.add_argument("--clients", type=int, nargs="+", default=[8, 16, 32, 64])
     parser.add_argument("--cycles", type=int, choices=range(1, 7), default=3)
+    parser.add_argument("--rate", type=int, choices=range(1, 251), default=0)
     parser.add_argument("--mixed", action="store_true", help="Use synthetic write sessions and upload a generated image.")
     parser.add_argument("--operation-p95-ms", type=int, default=1000,
                         help="Exclusive p95 limit applied independently to every operation (default: 1000).")
     args = parser.parse_args()
+    RATE = args.rate
     if args.operation_p95_ms < 1:
         parser.error("The operation p95 limit must be positive.")
     if args.clients != sorted(set(args.clients)) or not 1 <= min(args.clients) <= max(args.clients) <= 2048:
@@ -162,7 +177,7 @@ def main():
     passed = True
     for workers in args.clients:
         start = perf_counter()
-        with ThreadPoolExecutor(max_workers=workers) as pool:
+        with ThreadPoolExecutor(max_workers=min(workers, 64) if RATE else workers) as pool:
             batch = [pool.submit(run_client, context, args.port, session, args.cycles, idx % len(ROUTES))
                      for idx, session in enumerate(sessions[offset:offset + workers])]
             samples = [sample for job in batch for sample in job.result()]

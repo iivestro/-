@@ -89,13 +89,26 @@ sleep 61
 node ../../web/portals/representative-browser.test.mts booking
 # The session file is written with the restrictive umask and removed by cleanup.
 docker compose exec -T api python manage.py shell -v 0 < load_sessions.py > "$scratch/load-sessions"
+docker compose exec -T api python manage.py shell -v 0 -c 'from django.test import Client; from django.db import connection; from django.test.utils import CaptureQueriesContext; from native.models import Account; c=Client(HTTP_HOST="localhost", secure=True); c.force_login(Account.objects.filter(username__startswith="fixture-").first()); routes=["/v2/catalog/doctors","/v2/bookings","/v2/medical/history","/v2/notifications","/v2/queue"]; exec("for route in routes:\n with CaptureQueriesContext(connection) as q:\n  response=c.get(route, secure=True)\n print(route, response.status_code, len(q), sum(float(x[\"time\"]) for x in q.captured_queries))")'
 python3 concurrent_reads.py --ca "$CERT_DIR/tls.crt" --sessions "$scratch/load-sessions"
 head -16 "$scratch/load-sessions" > "$scratch/connection-sessions"
 node connection-load.mts --mode tls --clients 16 --ca "$CERT_DIR/tls.crt"
 node connection-load.mts --mode reuse --clients 16 --sockets 4 --sessions "$scratch/connection-sessions" --ca "$CERT_DIR/tls.crt"
-docker compose exec -T -e HADER_LOAD_MIXED=1 -e HADER_LOAD_SESSIONS=24 api python manage.py shell -v 0 \
+docker compose exec -T -e HADER_LOAD_MIXED=1 -e HADER_LOAD_SESSIONS=4001 api python manage.py shell -v 0 \
   < load_sessions.py > "$scratch/write-sessions"
-python3 concurrent_reads.py --mixed --clients 8 16 --cycles 1 --ca "$CERT_DIR/tls.crt" --sessions "$scratch/write-sessions"
-docker compose exec -T api python manage.py shell -v 0 -c 'from native.models import Appointment, History, Record; assert Appointment.objects.filter(clinic__doctor__username__startswith="load-clinic-").count() == 24; assert History.objects.filter(patient__username__startswith="fixture-").count() == 24; assert Record.objects.filter(patient__username__startswith="fixture-").count() == 24; print("PASS mixed load persisted 24 bookings, 24 histories and 24 patient attachments")'
+python3 concurrent_reads.py --mixed --clients 1000 1500 1501 --cycles 1 --rate 100 --ca "$CERT_DIR/tls.crt" --sessions "$scratch/write-sessions"
+docker compose exec -T api python manage.py shell -v 0 -c 'from native.models import Appointment, History, Record; assert Appointment.objects.filter(clinic__doctor__username__startswith="load-clinic-").count() == 4001; assert History.objects.filter(patient__username__startswith="fixture-").count() == 4001; assert Record.objects.filter(patient__username__startswith="fixture-").count() == 4001; print("PASS mixed load persisted 4001 bookings, 4001 histories and 4001 patient attachments")'
 docker compose exec -T db psql -U hader -d hader_stage -c "SELECT current_setting('max_connections') AS max_connections, count(*) AS observed_connections FROM pg_stat_activity"
 docker stats --no-stream --format '{{.Name}} CPU={{.CPUPerc}} memory={{.MemUsage}}' $(docker compose ps -q --status running)
+
+# Sustained launch target: 100 requests/sec, 60 minutes, distinct sessions per batch.
+# Preserve the existing latency and zero-error gates.
+docker compose exec -T -e HADER_LOAD_SESSIONS=6000 api python manage.py shell -v 0 < load_sessions.py > "$scratch/sustained-sessions"
+for minute in $(seq 1 60); do
+  echo "SUSTAINED LAUNCH minute=$minute"
+  node connection-load.mts --mode reuse --clients 6000 --sockets 64 --rate 100 --sessions "$scratch/sustained-sessions" --ca "$CERT_DIR/tls.crt"
+done
+
+# Exceptional traffic: paced 250 requests/sec, not simultaneous connection bursts.
+docker compose exec -T -e HADER_LOAD_SESSIONS=1000 api python manage.py shell -v 0 < load_sessions.py > "$scratch/exceptional-sessions"
+node connection-load.mts --mode reuse --clients 1000 --sockets 64 --rate 250 --sessions "$scratch/exceptional-sessions" --ca "$CERT_DIR/tls.crt"

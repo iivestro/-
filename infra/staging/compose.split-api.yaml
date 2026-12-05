@@ -1,0 +1,9 @@
+# Experimental overlay: keep total Gunicorn workers and threads unchanged.
+# Start with: docker compose -f compose.yaml -f compose.split-api.yaml up -d --scale api=2
+# Baseline: docker compose -f compose.yaml up -d --scale api=1
+# Recreate proxy after changing replica count so upstream DNS is resolved again.
+services:
+  api:
+    environment:
+      HADER_WEB_WORKERS: "2"
+      HADER_WEB_THREADS: "4"
