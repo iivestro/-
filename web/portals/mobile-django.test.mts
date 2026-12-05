@@ -1,4 +1,10 @@
 import assert from "node:assert/strict";
+
+function fixturePassword(name: string): string {
+  const value = process.env[name];
+  assert(value, "Missing disposable staging credential: " + name);
+  return value;
+}
 import {execFileSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -128,8 +134,8 @@ try {
     }
   }
 
-  await check("patient", "07700000002", "staging-fixture-A21", "/v2/medical/history");
-  await check("doctor", "booking-browser@staging.invalid", "Synthetic-Stage-Clinician-724!", "/v2/bookings");
+  await check("patient", "07700000002", fixturePassword("HADER_TEST_PATIENT_PASSWORD"), "/v2/medical/history");
+  await check("doctor", "booking-browser@staging.invalid", fixturePassword("HADER_TEST_CLINICIAN_PASSWORD"), "/v2/bookings");
   console.log("PASS patient and pro session transport: HTTPS, cookies, restored session, scoped private PDF and logout");
 } finally {
   globalThis.fetch = realFetch;
