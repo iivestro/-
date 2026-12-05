@@ -11,7 +11,6 @@ function bindPortalControls(actions) {
         control.addEventListener(event, () => { handle(control); });
     }
 }
-"use strict";
 bindPortalControls({
     "loadDashboard": ["click", () => loadDashboard()],
     "logout": ["click", () => logout()],

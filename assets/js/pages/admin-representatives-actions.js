@@ -11,7 +11,6 @@ function bindPortalControls(actions) {
         control.addEventListener(event, () => { handle(control); });
     }
 }
-"use strict";
 bindPortalControls({
     "login": ["click", () => login()],
     "loadRepresentatives": ["click", () => loadRepresentatives()],

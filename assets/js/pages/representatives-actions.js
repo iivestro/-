@@ -11,7 +11,6 @@ function bindPortalControls(actions) {
         control.addEventListener(event, () => { handle(control); });
     }
 }
-"use strict";
 bindPortalControls({
     "showTab-signup": ["click", () => showTab('signup')],
     "showTab-login": ["click", () => showTab('login')],

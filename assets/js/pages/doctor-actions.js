@@ -11,7 +11,6 @@ function bindPortalControls(actions) {
         control.addEventListener(event, () => { handle(control); });
     }
 }
-"use strict";
 bindPortalControls({
     "loadAppointments": ["click", () => loadAppointments()],
     "loadRepManagement": ["click", () => loadRepManagement()],
