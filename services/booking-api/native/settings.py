@@ -45,6 +45,11 @@ AUTH_PASSWORD_VALIDATORS = [{"NAME": "django.contrib.auth.password_validation." 
                  "UserAttributeSimilarityValidator")]
 S3_BUCKET = os.environ["S3_BUCKET"]
 S3_ENDPOINT = os.environ.get("S3_ENDPOINT")
+# Limits apply to private patient records, independently of the individual file cap.
+HADER_PATIENT_RECORD_MAX_BYTES = int(os.environ.get("HADER_PATIENT_RECORD_MAX_BYTES", str(1024**3)))
+HADER_PATIENT_RECORD_MAX_COUNT = int(os.environ.get("HADER_PATIENT_RECORD_MAX_COUNT", "1000"))
+if min(HADER_PATIENT_RECORD_MAX_BYTES, HADER_PATIENT_RECORD_MAX_COUNT) < 1:
+    raise ValueError("Patient record quotas must be positive.")
 # API has no published port. The staging proxy overwrites this header.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # Mail remains in memory in disposable staging. Production SMTP is not configured.
