@@ -4,6 +4,11 @@ on:
     paths:
       - 'apps/**'
       - '.github/workflows/hader-mobile-validation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - '.github/workflows/hader-mobile-validation.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -98,14 +103,24 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run test:contracts
+      - name: Verify patched plist dependency
+        run: |
+          npm ls plist --all
+          node -e "const p=require('./package-lock.json').packages;const v=Object.entries(p).filter(([k])=>k==='node_modules/plist'||k.endsWith('/node_modules/plist'));if(!v.length||v.some(([,x])=>x.version!=='5.0.1'))throw new Error(JSON.stringify(v))"
+          node -e "const p=require('simple-plist');const s=p.stringify({name:'hader'});if(p.parse(s).name!=='hader')throw new Error('plist round trip failed')"
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=moderate --json > audit-report.json
+      - name: Audit full dependency graph including development dependencies
+        if: always()
+        run: npm audit --audit-level=moderate --json > audit-full-report.json
       - name: Print audit severity counts
         if: always()
-        run: node -e "const fs=require('fs');if(fs.existsSync('audit-report.json')){const r=JSON.parse(fs.readFileSync('audit-report.json','utf8'));console.log(JSON.stringify(r.metadata?.vulnerabilities??{error:'No audit counts available'}))}"
+        run: node -e "const fs=require('fs');if(fs.existsSync('audit-report.json')){for(const file of ['audit-report.json','audit-full-report.json'])if(fs.existsSync(file)){const r=JSON.parse(fs.readFileSync(file,'utf8'));console.log(file,JSON.stringify(r.metadata?.vulnerabilities??{error:'No audit counts available'}))}}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: mobile-dependency-audit
-          path: apps/audit-report.json
+          path: |
+            apps/audit-report.json
+            apps/audit-full-report.json
           if-no-files-found: ignore
