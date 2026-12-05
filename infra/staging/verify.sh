@@ -9,6 +9,12 @@ export COMPOSE_PROJECT_NAME="$project"
 export DJANGO_SECRET_KEY=$(openssl rand -hex 48)
 export PGPASSWORD=$(openssl rand -hex 32)
 export S3_PASSWORD=$(openssl rand -hex 32)
+# Per-run, disposable test accounts only; never use production credentials.
+export HADER_TEST_CLINICIAN_PASSWORD="Aa9!$(openssl rand -hex 24)"
+export HADER_TEST_EMERGENCY_PASSWORD="Aa9!$(openssl rand -hex 24)"
+export HADER_TEST_OFFERS_ADMIN_PASSWORD="Aa9!$(openssl rand -hex 24)"
+export HADER_TEST_OFFERS_PATIENT_PASSWORD="Aa9!$(openssl rand -hex 24)"
+export HADER_TEST_PATIENT_PASSWORD="Aa9!$(openssl rand -hex 24)"
 # Isolated signing credential for the browser enrollment test.
 export VAPID_PRIVATE_KEY=$(python3 -c 'import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="))')
 export CERT_DIR="$scratch/certs"
@@ -29,10 +35,10 @@ origin=https://localhost:18443
 client=(curl -fsS --cacert "$CERT_DIR/tls.crt" -b "$scratch/cookies" -c "$scratch/cookies")
 csrf=$("${client[@]}" "$origin/v2/session" | jq -er .csrfToken)
 headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: application/json')
-"${client[@]}" "${headers[@]}" -d '{"phone":"07700000002","password":"staging-fixture-A21","age":24,"full_name":"Synthetic Patient","governorate":"Najaf"}' "$origin/v2/patients"
-"${client[@]}" "${headers[@]}" -d '{"identifier":"07700000002","password":"staging-fixture-A21"}' "$origin/v2/session" | jq -e '.role == "patient"'
+jq -nc '{phone:"07700000002",password:env.HADER_TEST_PATIENT_PASSWORD,age:24,full_name:"Synthetic Patient",governorate:"Najaf"}' | "${client[@]}" "${headers[@]}" --data-binary @- "$origin/v2/patients"
+jq -nc '{identifier:"07700000002",password:env.HADER_TEST_PATIENT_PASSWORD}' | "${client[@]}" "${headers[@]}" --data-binary @- "$origin/v2/session" | jq -e '.role == "patient"'
 "${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
-docker compose exec -T api python manage.py shell < booking_browser_fixture.py
+docker compose exec -T -e HADER_TEST_CLINICIAN_PASSWORD -e HADER_TEST_EMERGENCY_PASSWORD api python manage.py shell < booking_browser_fixture.py
 node ../../web/portals/emergency-browser.test.mts
 # The authenticated booking-browser suite starts with fresh anonymous sessions.
 # All browser contexts and curl share the same forwarded runner IP behind Nginx.
@@ -44,7 +50,7 @@ docker compose exec -T api python manage.py makemigrations --check --dry-run
 docker compose exec -T api python manage.py test native
 docker compose exec -T api python manage.py shell < home_browser_fixture.py
 node ../../web/portals/home-browser.test.mts
-docker compose exec -T api python manage.py shell < offers_browser_fixture.py
+docker compose exec -T -e HADER_TEST_OFFERS_ADMIN_PASSWORD -e HADER_TEST_OFFERS_PATIENT_PASSWORD api python manage.py shell < offers_browser_fixture.py
 node ../../web/portals/offers-browser.test.mts
 # The browser suites share a loopback IP. Start this additional anonymous login
 # in a fresh DRF throttle window, preserving the deployed limits.
