@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html data-hader-engine="django" lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -38,6 +38,7 @@
       <form method="post">{% csrf_token %}<button name="operation" value="logout">تسجيل الخروج</button></form>
     {% endif %}
   {% else %}
+    <p><a href="{% url 'portal-start' %}">الصفحة الرئيسية</a></p>
     {% if show_portal_links %}
       <nav class="card" aria-label="بوابات المنصة">
         <ul>
