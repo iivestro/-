@@ -1,5 +1,11 @@
 import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
+
+function fixturePassword(name: string): string {
+  const value = process.env[name];
+  assert(value, "Missing disposable staging credential: " + name);
+  return value;
+}
 import { chromium } from "playwright-core";
 
 const origin = "https://localhost:18443";
@@ -12,7 +18,7 @@ try {
   const csrf = (await session.json() as {csrfToken:string}).csrfToken;
   const login = await context.request.post(origin + "/v2/session", {
     headers:{Origin:origin, "X-CSRFToken":csrf},
-    data:{identifier:"offers-admin@staging.invalid",password:"Synthetic-Offers-Admin-72!"}
+    data:{identifier:"offers-admin@staging.invalid",password:fixturePassword("HADER_TEST_OFFERS_ADMIN_PASSWORD")}
   });
   assert.equal(login.status(), 200);
   const page = await context.newPage();
@@ -109,7 +115,7 @@ try {
   const patient = await patientContext.newPage();
   await patient.goto(origin + "/patients.html");
   await patient.locator("#identifier").fill("07700000002");
-  await patient.getByLabel("كلمة المرور").fill("staging-fixture-A21");
+  await patient.getByLabel("كلمة المرور").fill(fixturePassword("HADER_TEST_PATIENT_PASSWORD"));
   await patient.getByRole("button", {name:"تسجيل الدخول"}).click();
   await patient.getByRole("link", {name:"خدمات حاضر",exact:true}).click();
   await patient.getByRole("button", {name:"الأطباء والمراكز بالقرب مني"}).click();
