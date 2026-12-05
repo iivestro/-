@@ -1,11 +1,11 @@
 async function loadAppointments() {
-  if ((!currentDoctorId && !currentCenterDoctorId) || appointmentsLoading)
+  if ((!doctorState.currentDoctorId && !doctorState.currentCenterDoctorId) || doctorState.appointmentsLoading)
     return;
-  if (isCenterDoctor) {
+  if (doctorState.isCenterDoctor) {
     await loadCenterDoctorAppointments();
     return;
   }
-  appointmentsLoading = true;
+  doctorState.appointmentsLoading = true;
   const list = document.getElementById("appointmentsList");
   try {
     list.innerHTML = "";
@@ -109,13 +109,13 @@ async function loadAppointments() {
       "تعذر تحميل الحجوزات: " + portalErrorMessage(error),
     );
   } finally {
-    appointmentsLoading = false;
+    doctorState.appointmentsLoading = false;
   }
 }
 
 async function loadCenterDoctorAppointments() {
-  if (appointmentsLoading) return;
-  appointmentsLoading = true;
+  if (doctorState.appointmentsLoading) return;
+  doctorState.appointmentsLoading = true;
   const list = document.getElementById("appointmentsList");
   try {
     showMessage("appointmentsStatus", "جارٍ تحميل حجوزات المركز...");
@@ -125,7 +125,7 @@ async function loadCenterDoctorAppointments() {
     );
     if (error) throw error;
     const mine = (rows || []).filter(
-      (x) => x.center_doctor_id === currentCenterDoctorId,
+      (x) => x.center_doctor_id === doctorState.currentCenterDoctorId,
     );
     updateStatistics([]);
     list.innerHTML = "";
@@ -216,7 +216,7 @@ async function loadCenterDoctorAppointments() {
       "تعذر تحميل حجوزات المركز: " + portalErrorMessage(error),
     );
   } finally {
-    appointmentsLoading = false;
+    doctorState.appointmentsLoading = false;
   }
 }
 
@@ -357,7 +357,7 @@ async function updateAppointment(
   newStatus: string,
   requestedDate = "",
 ) {
-  if (!currentDoctorId) return;
+  if (!doctorState.currentDoctorId) return;
   const action =
     newStatus === "approved"
       ? "confirm"

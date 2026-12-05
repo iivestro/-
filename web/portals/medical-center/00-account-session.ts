@@ -7,7 +7,6 @@ const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let currentCenterData = null;
 let isBusy = false;
 
 const $ = <K extends keyof PageElements>(id: K) => document.getElementById(id);

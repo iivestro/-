@@ -16,8 +16,8 @@ async function loadDoctors() {
         tbody.innerHTML = '<div class="admin-empty">تعذر تحميل الأطباء.</div>';
         return;
     }
-    managedDoctors = data || [];
-    const ids = managedDoctors.map((d) => d.profile_id).filter(Boolean);
+    adminState.managedDoctors = data || [];
+    const ids = adminState.managedDoctors.map((d) => d.profile_id).filter(Boolean);
     let profiles = [];
     if (ids.length) {
         const result = await db
@@ -39,11 +39,11 @@ async function loadDoctors() {
         const phoneMap = new Map((phoneResult.data || []).map((x) => [x.profile_id, x.phone]));
         profiles = profiles.map((p) => ({ ...p, phone: phoneMap.get(p.id) || "" }));
     }
-    managedDoctors = managedDoctors.map((d) => ({
+    adminState.managedDoctors = adminState.managedDoctors.map((d) => ({
         ...d,
         profile: profiles.find((p) => p.id === d.profile_id) || {},
     }));
-    if (!managedDoctors.length) {
+    if (!adminState.managedDoctors.length) {
         tbody.innerHTML =
             '<div class="admin-empty">لا توجد سجلات أطباء حتى الآن.</div>';
         const stats = document.getElementById("doctorsStats");
@@ -51,13 +51,13 @@ async function loadDoctors() {
             stats.innerHTML = "";
         return;
     }
-    const activeCount = managedDoctors.filter((d) => d.admin_is_active !== false &&
+    const activeCount = adminState.managedDoctors.filter((d) => d.admin_is_active !== false &&
         d.subscription_expires_at &&
         new Date(d.subscription_expires_at) > new Date()).length;
     const stats = document.getElementById("doctorsStats");
     if (stats)
-        stats.innerHTML = `<div class="admin-mini-stat"><span>إجمالي الأطباء</span><strong>${managedDoctors.length}</strong></div><div class="admin-mini-stat"><span>اشتراكات فعالة</span><strong>${activeCount}</strong></div><div class="admin-mini-stat"><span>موقوفون / منتهية</span><strong>${managedDoctors.length - activeCount}</strong></div>`;
-    tbody.innerHTML = managedDoctors
+        stats.innerHTML = `<div class="admin-mini-stat"><span>إجمالي الأطباء</span><strong>${adminState.managedDoctors.length}</strong></div><div class="admin-mini-stat"><span>اشتراكات فعالة</span><strong>${activeCount}</strong></div><div class="admin-mini-stat"><span>موقوفون / منتهية</span><strong>${adminState.managedDoctors.length - activeCount}</strong></div>`;
+    tbody.innerHTML = adminState.managedDoctors
         .map((d) => {
         const adminActive = d.admin_is_active !== false, subscriptionDate = d.subscription_expires_at
             ? new Date(d.subscription_expires_at)
@@ -88,7 +88,7 @@ async function loadDoctors() {
         .join("");
 }
 async function updateClinicCoordinates(doctorId) {
-    const d = managedDoctors.find((x) => x.id === doctorId);
+    const d = adminState.managedDoctors.find((x) => x.id === doctorId);
     if (!d?.clinic_id) {
         setText("manageDoctorsError", "لا توجد عيادة مرتبطة بهذا الطبيب.");
         return;
@@ -151,7 +151,7 @@ function captureClinicLocation() {
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 }
 async function editDoctor(id) {
-    const d = managedDoctors.find((x) => x.id === id);
+    const d = adminState.managedDoctors.find((x) => x.id === id);
     if (!d)
         return;
     const name = prompt("اسم الطبيب:", d.profile?.full_name || "");
@@ -240,7 +240,7 @@ async function editDoctor(id) {
     await loadDoctors();
 }
 async function toggleDoctorActive(id, currentAdminActive) {
-    const d = managedDoctors.find((x) => x.id === id);
+    const d = adminState.managedDoctors.find((x) => x.id === id);
     if (!d)
         return;
     const action = currentAdminActive
@@ -270,7 +270,7 @@ async function toggleDoctorActive(id, currentAdminActive) {
     await Promise.all([loadDoctors(), refreshDashboard()]);
 }
 async function renewDoctorSubscription(id) {
-    const d = managedDoctors.find((x) => x.id === id);
+    const d = adminState.managedDoctors.find((x) => x.id === id);
     if (!d)
         return;
     if (!confirm("تأكيد تجديد اشتراك الطبيب " +
@@ -387,7 +387,7 @@ document
         const session = sessionData.session;
         if (!session?.access_token)
             throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
-        const photoFile = selectedDoctorPhoto;
+        const photoFile = adminPhotoState.selectedDoctorPhoto;
         if (photoFile && photoFile.size > 5 * 1024 * 1024)
             throw new Error("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.");
         const clinicName = document.getElementById("clinicName").value.trim();
@@ -450,10 +450,10 @@ document
         }
         setText("doctorMessage", successMessage);
         document.getElementById("doctorForm").reset();
-        selectedDoctorPhoto = null;
-        if (doctorPhotoPreviewUrl) {
-            URL.revokeObjectURL(doctorPhotoPreviewUrl);
-            doctorPhotoPreviewUrl = null;
+        adminPhotoState.selectedDoctorPhoto = null;
+        if (adminPhotoState.doctorPhotoPreviewUrl) {
+            URL.revokeObjectURL(adminPhotoState.doctorPhotoPreviewUrl);
+            adminPhotoState.doctorPhotoPreviewUrl = null;
         }
         document.getElementById("doctorPhotoInfo").textContent =
             "ستظهر معاينة الصورة المختارة هنا.";

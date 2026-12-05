@@ -4,9 +4,9 @@ function checkSelectedDay() {
     if (!date)
         return;
     const day = new Date(date + "T12:00:00").getDay();
-    const schedule = selectedSchedules.find((s) => Number(s.day_of_week) === day && s.is_available === true);
+    const schedule = patientState.selectedSchedules.find((s) => Number(s.day_of_week) === day && s.is_available === true);
     if (!schedule) {
-        if (selectedSchedules.length === 0) {
+        if (patientState.selectedSchedules.length === 0) {
             el("scheduleMessage").textContent =
                 "لم يحدد الطبيب ساعات دوام منشورة بعد. يمكنك إرسال طلب، وسيحدد الطبيب موعد الحضور عند الموافقة.";
             el("bookButton").disabled = false;
@@ -32,7 +32,7 @@ function checkSelectedDay() {
     el("bookButton").disabled = false;
 }
 async function bookAppointment() {
-    if (!selectedDoctor)
+    if (!patientState.selectedDoctor)
         return;
     const date = el("appointmentDate").value;
     const notes = el("appointmentNotes").value.trim();
@@ -41,8 +41,8 @@ async function bookAppointment() {
         return;
     }
     const day = new Date(date + "T12:00:00").getDay();
-    if (selectedSchedules.length &&
-        !selectedSchedules.some((s) => Number(s.day_of_week) === day && s.is_available === true)) {
+    if (patientState.selectedSchedules.length &&
+        !patientState.selectedSchedules.some((s) => Number(s.day_of_week) === day && s.is_available === true)) {
         el("bookingMessage").textContent = "لا يوجد دوام للطبيب في هذا اليوم.";
         return;
     }
@@ -54,7 +54,7 @@ async function bookAppointment() {
     const button = el("bookButton");
     button.disabled = true;
     el("bookingMessage").textContent = "جارٍ إرسال طلب الحجز...";
-    const { data, error } = await haderCreateBooking(db, "doctor", user.id, selectedDoctor.id, null, date, notes);
+    const { data, error } = await haderCreateBooking(db, "doctor", user.id, patientState.selectedDoctor.id, null, date, notes);
     button.disabled = false;
     if (error || !data?.success) {
         el("bookingMessage").textContent =

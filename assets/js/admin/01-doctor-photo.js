@@ -1,15 +1,18 @@
 "use strict";
-let selectedDoctorPhoto = null, doctorPhotoPreviewUrl = null;
+const adminPhotoState = {
+    selectedDoctorPhoto: null,
+    doctorPhotoPreviewUrl: null,
+};
 document.getElementById("doctorPhoto").addEventListener("change", (event) => {
     if (!(event.target instanceof HTMLInputElement))
         return;
     const file = event.target.files?.[0] || null;
     const preview = document.getElementById("doctorPhotoPreview");
     const info = document.getElementById("doctorPhotoInfo");
-    selectedDoctorPhoto = null;
-    if (doctorPhotoPreviewUrl) {
-        URL.revokeObjectURL(doctorPhotoPreviewUrl);
-        doctorPhotoPreviewUrl = null;
+    adminPhotoState.selectedDoctorPhoto = null;
+    if (adminPhotoState.doctorPhotoPreviewUrl) {
+        URL.revokeObjectURL(adminPhotoState.doctorPhotoPreviewUrl);
+        adminPhotoState.doctorPhotoPreviewUrl = null;
     }
     if (!file) {
         info.textContent = "ستظهر معاينة الصورة المختارة هنا.";
@@ -25,9 +28,9 @@ document.getElementById("doctorPhoto").addEventListener("change", (event) => {
         info.textContent = "حجم الصورة أكبر من 5 ميغابايت.";
         return;
     }
-    selectedDoctorPhoto = file;
-    doctorPhotoPreviewUrl = URL.createObjectURL(file);
-    preview.src = doctorPhotoPreviewUrl;
+    adminPhotoState.selectedDoctorPhoto = file;
+    adminPhotoState.doctorPhotoPreviewUrl = URL.createObjectURL(file);
+    preview.src = adminPhotoState.doctorPhotoPreviewUrl;
     info.textContent =
         file.name + " — " + (file.size / 1024 / 1024).toFixed(2) + " MB";
 });

@@ -8,23 +8,25 @@ const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const el = (id) => document.getElementById(id);
-let selectedDoctor = null;
-let selectedCenterDoctor = null;
-let selectedSchedules = [];
-let currentCenterId = null;
-let patientLocation = null;
-let medicalCentersCache = [];
-let previousView = "portals";
-let portalRefreshBusy = false;
-let currentPatientId = "";
-let currentPatientName = "";
-let patientEmergencyChatId = "";
-let patientEmergencyAccessToken = "";
-let patientEmergencyPoll = null;
-let patientEmergencyBusy = false;
-let patientEmergencyRefreshBusy = false;
-let patientEmergencyPreviewUrl = "";
-let patientEmergencyMessagesSignature = "";
+const patientState = {
+    selectedDoctor: null,
+    selectedCenterDoctor: null,
+    selectedSchedules: [],
+    currentCenterId: null,
+    patientLocation: null,
+    medicalCentersCache: [],
+    previousView: "portals",
+    portalRefreshBusy: false,
+    currentPatientId: "",
+    currentPatientName: "",
+    patientEmergencyChatId: "",
+    patientEmergencyAccessToken: "",
+    patientEmergencyPoll: null,
+    patientEmergencyBusy: false,
+    patientEmergencyRefreshBusy: false,
+    patientEmergencyPreviewUrl: "",
+    patientEmergencyMessagesSignature: "",
+};
 const DEFAULT_DOCTOR_PHOTO = "data:image/svg+xml;charset=UTF-8," +
     encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">
@@ -148,8 +150,8 @@ async function loadAccount() {
         el("statusText").textContent = "هذا الحساب ليس حساب مراجع.";
         return;
     }
-    currentPatientId = user.id;
-    currentPatientName = profile.full_name || "المراجع";
+    patientState.currentPatientId = user.id;
+    patientState.currentPatientName = profile.full_name || "المراجع";
     if (profile.approval_status === "rejected") {
         el("statusText").innerHTML =
             '<div class="status-box status-rejected">تم رفض طلب الحساب. يرجى التواصل مع الإدارة.</div>';

@@ -2,13 +2,23 @@ const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let currentDoctorId: string | null = null;
-let currentCenterDoctorId: string | null = null;
-let isCenterDoctor = false;
-let doctorFee: number | string | null = null;
-let appointmentsRefreshTimer: number | null = null;
-let appointmentsLoading = false;
-let repManagementLoading = false;
+const doctorState: {
+  currentDoctorId: string | null;
+  currentCenterDoctorId: string | null;
+  isCenterDoctor: boolean;
+  doctorFee: number | string | null;
+  appointmentsRefreshTimer: number | null;
+  appointmentsLoading: boolean;
+  repManagementLoading: boolean;
+} = {
+  currentDoctorId: null,
+  currentCenterDoctorId: null,
+  isCenterDoctor: false,
+  doctorFee: null,
+  appointmentsRefreshTimer: null,
+  appointmentsLoading: false,
+  repManagementLoading: false,
+};
 
 const days = [
   { number: 6, name: "السبت" },
@@ -22,7 +32,7 @@ const days = [
 
 function showDoctorPanel(name: string) {
   const allowed = ["appointments", "approvals", "reps", "schedule"];
-  if (!allowed.includes(name) || (name === "reps" && isCenterDoctor)) return;
+  if (!allowed.includes(name) || (name === "reps" && doctorState.isCenterDoctor)) return;
   const actual = name === "approvals" ? "appointments" : name;
   const list = document.getElementById("appointmentsList");
   list.classList.toggle("hader-pending-only", name === "approvals");
@@ -51,16 +61,16 @@ function showMessage(id: string, message: string) {
 }
 
 function stopDoctorSession(message: string) {
-  currentCenterDoctorId = null;
-  isCenterDoctor = false;
-  if (appointmentsRefreshTimer) {
-    clearInterval(appointmentsRefreshTimer);
-    appointmentsRefreshTimer = null;
+  doctorState.currentCenterDoctorId = null;
+  doctorState.isCenterDoctor = false;
+  if (doctorState.appointmentsRefreshTimer) {
+    clearInterval(doctorState.appointmentsRefreshTimer);
+    doctorState.appointmentsRefreshTimer = null;
   }
-  currentDoctorId = null;
-  doctorFee = null;
-  appointmentsLoading = false;
-  repManagementLoading = false;
+  doctorState.currentDoctorId = null;
+  doctorState.doctorFee = null;
+  doctorState.appointmentsLoading = false;
+  doctorState.repManagementLoading = false;
   document.getElementById("app").style.display = "none";
   document.getElementById("login").style.display = "block";
   document.getElementById("headerActions").style.display = "none";
@@ -76,9 +86,9 @@ async function blockInactiveDoctor() {
 }
 
 function startAppointmentsAutoRefresh() {
-  if (appointmentsRefreshTimer) clearInterval(appointmentsRefreshTimer);
-  appointmentsRefreshTimer = setInterval(() => {
-    if (currentDoctorId || currentCenterDoctorId) {
+  if (doctorState.appointmentsRefreshTimer) clearInterval(doctorState.appointmentsRefreshTimer);
+  doctorState.appointmentsRefreshTimer = setInterval(() => {
+    if (doctorState.currentDoctorId || doctorState.currentCenterDoctorId) {
       loadAppointments().catch(() => console.warn("Appointment refresh failed"));
       loadRepManagement().catch(() => console.warn("Representative refresh failed"));
     }
@@ -165,10 +175,10 @@ async function loadDoctor() {
       await blockInactiveDoctor();
       return;
     }
-    isCenterDoctor = true;
-    currentCenterDoctorId = centerDoctor.id;
-    currentDoctorId = null;
-    doctorFee = centerDoctor.consultation_fee;
+    doctorState.isCenterDoctor = true;
+    doctorState.currentCenterDoctorId = centerDoctor.id;
+    doctorState.currentDoctorId = null;
+    doctorState.doctorFee = centerDoctor.consultation_fee;
     doctor = {
       id: null,
       qualification: centerDoctor.qualification,
@@ -196,10 +206,10 @@ async function loadDoctor() {
       return;
     }
     doctor = independentDoctor;
-    isCenterDoctor = false;
-    currentCenterDoctorId = null;
-    currentDoctorId = doctor.id;
-    doctorFee = doctor.consultation_fee;
+    doctorState.isCenterDoctor = false;
+    doctorState.currentCenterDoctorId = null;
+    doctorState.currentDoctorId = doctor.id;
+    doctorState.doctorFee = doctor.consultation_fee;
   }
 
   const { data: privatePhone, error: phoneError } = phoneResult;
@@ -210,8 +220,8 @@ async function loadDoctor() {
     );
     return;
   }
-  if (!isCenterDoctor) currentDoctorId = doctor.id;
-  doctorFee = doctor.consultation_fee;
+  if (!doctorState.isCenterDoctor) doctorState.currentDoctorId = doctor.id;
+  doctorState.doctorFee = doctor.consultation_fee;
 
   const fullName = profile.full_name || "دكتور";
   document.getElementById("welcomeName").textContent = fullName;
@@ -222,9 +232,9 @@ async function loadDoctor() {
   await Promise.all([
     loadSchedule(),
     loadAppointments(),
-    ...(isCenterDoctor ? [] : [loadRepManagement()]),
+    ...(doctorState.isCenterDoctor ? [] : [loadRepManagement()]),
   ]);
-  if (isCenterDoctor) {
+  if (doctorState.isCenterDoctor) {
     document.getElementById("panel-reps").style.display = "none";
     document.getElementById("repNavButton").style.display = "none";
     const nav = document.querySelector<HTMLElement>(".doctor-nav");

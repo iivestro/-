@@ -1,7 +1,7 @@
 async function selectCenterDoctor(doctor: DirectoryCenterDoctor) {
-  selectedCenterDoctor = doctor;
-  selectedDoctor = null;
-  selectedSchedules = [];
+  patientState.selectedCenterDoctor = doctor;
+  patientState.selectedDoctor = null;
+  patientState.selectedSchedules = [];
   const old = el("booking");
   if (old) old.remove();
   const panel = document.createElement("div");
@@ -40,20 +40,20 @@ async function selectCenterDoctor(doctor: DirectoryCenterDoctor) {
     button.disabled = true;
     return;
   }
-  selectedSchedules = data || [];
+  patientState.selectedSchedules = data || [];
   if (
-    !selectedSchedules.some(
+    !patientState.selectedSchedules.some(
       (s) =>
         Number(s.day_of_week) === new Date(date.value + "T12:00:00").getDay(),
     ) &&
-    selectedSchedules.some(
+    patientState.selectedSchedules.some(
       (s) =>
         Number(s.day_of_week) ===
         new Date(baghdadDateOffset(1) + "T12:00:00").getDay(),
     )
   )
     date.value = baghdadDateOffset(1);
-  if (!selectedSchedules.length) {
+  if (!patientState.selectedSchedules.length) {
     msg.textContent = "لم يحدد الطبيب أيام دوام متاحة حالياً.";
     button.disabled = true;
     return;
@@ -66,7 +66,7 @@ function checkCenterSelectedDay() {
   const date = el("appointmentDate")?.value;
   if (!date) return;
   const day = new Date(date + "T12:00:00").getDay();
-  const schedule = selectedSchedules.find((s) => Number(s.day_of_week) === day);
+  const schedule = patientState.selectedSchedules.find((s) => Number(s.day_of_week) === day);
   if (!schedule) {
     el("scheduleMessage").textContent = "لا يوجد دوام متاح في هذا اليوم.";
     el("bookButton").disabled = true;
@@ -87,7 +87,7 @@ function checkCenterSelectedDay() {
 }
 
 async function bookCenterAppointment() {
-  if (!selectedCenterDoctor) return;
+  if (!patientState.selectedCenterDoctor) return;
   const date = el("appointmentDate").value,
     notes = el("appointmentNotes").value.trim();
   if (!date) {
@@ -95,7 +95,7 @@ async function bookCenterAppointment() {
     return;
   }
   const day = new Date(date + "T12:00:00").getDay();
-  if (!selectedSchedules.some((s) => Number(s.day_of_week) === day)) {
+  if (!patientState.selectedSchedules.some((s) => Number(s.day_of_week) === day)) {
     el("bookingMessage").textContent = "لا يوجد دوام في اليوم المحدد.";
     return;
   }
@@ -114,8 +114,8 @@ async function bookCenterAppointment() {
     db,
     "center",
     user.id,
-    selectedCenterDoctor.id,
-    selectedCenterDoctor.center_id,
+    patientState.selectedCenterDoctor.id,
+    patientState.selectedCenterDoctor.center_id,
     date,
     notes,
   );

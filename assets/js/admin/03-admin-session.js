@@ -43,9 +43,9 @@ async function showDashboard(user) {
     document.getElementById("topActions").classList.remove("hidden");
     // Start with the visible dashboard only; load large tables when their section opens.
     await refreshDashboard();
-    if (bookingsRefreshTimer)
-        clearInterval(bookingsRefreshTimer);
-    bookingsRefreshTimer = setInterval(async () => {
+    if (adminState.bookingsRefreshTimer)
+        clearInterval(adminState.bookingsRefreshTimer);
+    adminState.bookingsRefreshTimer = setInterval(async () => {
         if (document.hidden)
             return;
         const jobs = [];

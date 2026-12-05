@@ -8,7 +8,6 @@ function portalErrorMessage(reason) {
 const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-let currentCenterData = null;
 let isBusy = false;
 const $ = (id) => document.getElementById(id);
 function escapeHTML(value) {

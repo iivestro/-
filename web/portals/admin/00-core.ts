@@ -72,17 +72,26 @@ const EMERGENCY_DOCTOR_URL =
   SUPABASE_URL + "/functions/v1/admin-manage-emergency-doctor";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let patientList: AdminPatient[] = [];
-let appointmentList: AdminBooking[] = [];
-let managedDoctors: AdminDoctor[] = [];
-let managedRepresentatives: AdminRepresentative[] = [];
-let bookingsRefreshTimer: number | null = null;
-let chartData: Record<
+const adminState: {
+  patientList: AdminPatient[];
+  appointmentList: AdminBooking[];
+  managedDoctors: AdminDoctor[];
+  managedRepresentatives: AdminRepresentative[];
+  bookingsRefreshTimer: number | null;
+  chartData: Record<
   "patients" | "appointments" | "doctors",
   { created_at: string }[]
-> = { patients: [], appointments: [], doctors: [] };
-let emergencyDoctorAccount: { is_active: boolean; profile_id: string } | null =
-  null;
+>;
+  emergencyDoctorAccount: { is_active: boolean; profile_id: string } | null;
+} = {
+  patientList: [],
+  appointmentList: [],
+  managedDoctors: [],
+  managedRepresentatives: [],
+  bookingsRefreshTimer: null,
+  chartData: { patients: [], appointments: [], doctors: [] },
+  emergencyDoctorAccount: null,
+};
 
 function setText(id: string, value: string | number) {
   const el = document.getElementById(id);

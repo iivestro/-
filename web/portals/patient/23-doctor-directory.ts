@@ -29,7 +29,7 @@ async function loadDoctors(centerId: string | null = null) {
     return;
   }
   let locatedCount = 0;
-  const origin = patientLocation;
+  const origin = patientState.patientLocation;
   if (origin) {
     visible.sort((first, second) => {
       const firstCoordinates = clinicCoordinates(first.clinics),
@@ -81,8 +81,8 @@ async function loadDoctors(centerId: string | null = null) {
     subline.className = "doctor-subline";
     const clinicLocation = clinicCoordinates(d.clinics);
     const distance =
-      patientLocation && clinicLocation
-        ? distanceBetweenKm(patientLocation, clinicLocation)
+      patientState.patientLocation && clinicLocation
+        ? distanceBetweenKm(patientState.patientLocation, clinicLocation)
         : null;
     subline.textContent =
       distance !== null

@@ -58,7 +58,7 @@ function formatRepTime(timeValue) {
     return timeValue ? timeValue.slice(0, 5) : "غير محدد";
 }
 async function addRepVisitSlot() {
-    if (!currentDoctorId)
+    if (!doctorState.currentDoctorId)
         return;
     const start = document.getElementById("repSlotStart").value;
     const end = document.getElementById("repSlotEnd").value;
@@ -93,18 +93,18 @@ async function addRepVisitSlot() {
     }
 }
 async function loadRepManagement() {
-    if (!currentDoctorId || repManagementLoading)
+    if (!doctorState.currentDoctorId || doctorState.repManagementLoading)
         return;
-    repManagementLoading = true;
+    doctorState.repManagementLoading = true;
     try {
         await Promise.all([loadRepVisitSlots(), loadRepBookings()]);
     }
     finally {
-        repManagementLoading = false;
+        doctorState.repManagementLoading = false;
     }
 }
 async function loadRepVisitSlots() {
-    if (!currentDoctorId)
+    if (!doctorState.currentDoctorId)
         return;
     const container = document.getElementById("repSlotsList");
     container.innerHTML =
@@ -112,7 +112,7 @@ async function loadRepVisitSlots() {
     const { data: slots, error } = await db
         .from("rep_visit_slots")
         .select("id,doctor_id,visit_date,start_time,end_time,capacity,is_open,created_at")
-        .eq("doctor_id", currentDoctorId)
+        .eq("doctor_id", doctorState.currentDoctorId)
         .eq("visit_date", baghdadDateOffset(0))
         .order("start_time", { ascending: true });
     if (error) {
@@ -164,7 +164,7 @@ async function loadRepVisitSlots() {
     });
 }
 async function toggleRepSlot(slotId, openState) {
-    if (!currentDoctorId)
+    if (!doctorState.currentDoctorId)
         return;
     if (!confirm(openState
         ? "هل تريد فتح هذا الموعد لاستقبال طلبات المندوبين؟"
@@ -175,7 +175,7 @@ async function toggleRepSlot(slotId, openState) {
         .from("rep_visit_slots")
         .update({ is_open: openState })
         .eq("id", slotId)
-        .eq("doctor_id", currentDoctorId)
+        .eq("doctor_id", doctorState.currentDoctorId)
         .select("id");
     if (error) {
         showMessage("repSlotStatus", "تعذر تحديث الموعد: " + error.message);
@@ -190,7 +190,7 @@ async function toggleRepSlot(slotId, openState) {
 }
 /* إدارة طلبات زيارات المندوبين */
 async function loadRepBookings() {
-    if (!currentDoctorId)
+    if (!doctorState.currentDoctorId)
         return;
     const container = document.getElementById("repBookingsList");
     container.innerHTML = "";
@@ -319,7 +319,7 @@ function openRepVisitTimePicker(date, startValue, endValue) {
     });
 }
 async function updateRepAppointment(item, newStatus) {
-    if (!currentDoctorId)
+    if (!doctorState.currentDoctorId)
         return;
     let visitAt = null;
     if (newStatus === "approved") {
@@ -356,11 +356,11 @@ async function updateRepAppointment(item, newStatus) {
     await loadRepManagement();
 }
 async function logoutDoctor() {
-    if (appointmentsRefreshTimer) {
-        clearInterval(appointmentsRefreshTimer);
-        appointmentsRefreshTimer = null;
+    if (doctorState.appointmentsRefreshTimer) {
+        clearInterval(doctorState.appointmentsRefreshTimer);
+        doctorState.appointmentsRefreshTimer = null;
     }
-    currentDoctorId = null;
+    doctorState.currentDoctorId = null;
     await db.auth.signOut();
     location.reload();
 }

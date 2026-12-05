@@ -11,7 +11,7 @@ function normalizeCenterSearch(value) {
 }
 function filterMedicalCenters() {
     const query = normalizeCenterSearch(el("centerSearch")?.value || "");
-    const filtered = medicalCentersCache.filter((center) => {
+    const filtered = patientState.medicalCentersCache.filter((center) => {
         const searchable = [center.name, center.address, center.city, center.phone]
             .map(normalizeCenterSearch)
             .join(" ");
@@ -23,11 +23,11 @@ function renderMedicalCenters(centers) {
     const list = el("centerList"), empty = el("centerSearchEmpty"), info = el("centerSearchInfo");
     list.innerHTML = "";
     if (info)
-        info.textContent = medicalCentersCache.length
+        info.textContent = patientState.medicalCentersCache.length
             ? "عدد المراكز المطابقة: " +
                 centers.length +
                 " من " +
-                medicalCentersCache.length
+                patientState.medicalCentersCache.length
             : "";
     if (!centers.length) {
         list.classList.add("hidden");
@@ -108,12 +108,12 @@ async function loadMedicalCenters() {
         .eq("is_active", true)
         .order("name", { ascending: true });
     if (error) {
-        medicalCentersCache = [];
+        patientState.medicalCentersCache = [];
         list.textContent = "تعذر تحميل المراكز الطبية: " + error.message;
         return;
     }
-    medicalCentersCache = centers || [];
-    if (!medicalCentersCache.length) {
+    patientState.medicalCentersCache = centers || [];
+    if (!patientState.medicalCentersCache.length) {
         list.textContent = "لا توجد مراكز طبية متاحة حالياً.";
         return;
     }
@@ -121,8 +121,8 @@ async function loadMedicalCenters() {
 }
 async function openCenterDoctors(centerId, centerName) {
     el("patientDoctorOfferLabel").textContent = "عروض المراكز الطبية";
-    currentCenterId = centerId;
-    previousView = "centers";
+    patientState.currentCenterId = centerId;
+    patientState.previousView = "centers";
     el("centers").classList.add("hidden");
     el("doctors").classList.remove("hidden");
     el("doctorsTitle").textContent = "أطباء " + centerName;

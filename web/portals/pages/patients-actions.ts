@@ -17,7 +17,7 @@ bindPortalControls({
   "openPatientOffers-medical_center": ["click", () => openPatientOffers('medical_center')],
   "filterMedicalCenters": ["input", () => filterMedicalCenters()],
   "backFromDoctors": ["click", () => backFromDoctors()],
-  "openPatientOffers": ["click", () => openPatientOffers(currentCenterId ? 'medical_center' : 'doctor')],
+  "openPatientOffers": ["click", () => openPatientOffers(patientState.currentCenterId ? 'medical_center' : 'doctor')],
   "findNearestDoctor": ["click", () => findNearestDoctor()],
   "backToPrevious": ["click", () => backToPrevious()],
   "backFromMedicalRecord": ["click", () => backFromMedicalRecord()],

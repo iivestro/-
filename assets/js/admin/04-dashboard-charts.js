@@ -84,7 +84,7 @@ function drawLineChart(canvasId, labels, values) {
 }
 function renderCharts() {
     const days = last30Days();
-    drawLineChart("patientsChart", days, buildSeries(chartData.patients, days));
-    drawLineChart("appointmentsChart", days, buildSeries(chartData.appointments, days));
-    drawLineChart("doctorsChart", days, buildSeries(chartData.doctors, days));
+    drawLineChart("patientsChart", days, buildSeries(adminState.chartData.patients, days));
+    drawLineChart("appointmentsChart", days, buildSeries(adminState.chartData.appointments, days));
+    drawLineChart("doctorsChart", days, buildSeries(adminState.chartData.doctors, days));
 }

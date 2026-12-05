@@ -16,7 +16,7 @@ function hideAllViews() {
 
 function backToPortals() {
   stopPatientEmergencyPolling();
-  currentCenterId = null;
+  patientState.currentCenterId = null;
   el("emergencyChat").classList.add("hidden");
   el("centers").classList.add("hidden");
   el("doctors").classList.add("hidden");
@@ -27,7 +27,7 @@ function backToPortals() {
 }
 
 function openPatientMedicalRecord() {
-  currentCenterId = null;
+  patientState.currentCenterId = null;
   el("portalChoices").classList.add("hidden");
   el("emergencyChat").classList.add("hidden");
   el("centers").classList.add("hidden");
@@ -46,8 +46,8 @@ function backFromMedicalRecord() {
 
 function openDoctorsPortal() {
   el("patientDoctorOfferLabel").textContent = "عروض الأطباء";
-  currentCenterId = null;
-  previousView = "doctors";
+  patientState.currentCenterId = null;
+  patientState.previousView = "doctors";
   el("portalChoices").classList.add("hidden");
   el("centers").classList.add("hidden");
   el("doctors").classList.remove("hidden");
@@ -61,7 +61,7 @@ function openDoctorsPortal() {
 }
 
 function openCentersPortal() {
-  previousView = "centers";
+  patientState.previousView = "centers";
   el("portalChoices").classList.add("hidden");
   el("doctors").classList.add("hidden");
   el("centers").classList.remove("hidden");
@@ -70,8 +70,8 @@ function openCentersPortal() {
 }
 
 function backFromDoctors() {
-  if (currentCenterId) {
-    currentCenterId = null;
+  if (patientState.currentCenterId) {
+    patientState.currentCenterId = null;
     el("doctors").classList.add("hidden");
     el("centers").classList.remove("hidden");
   } else {
