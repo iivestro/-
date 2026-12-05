@@ -1,0 +1,39 @@
+name: HADER reproducible public site package
+on:
+  pull_request:
+    paths:
+      - '*.html'
+      - 'assets/**'
+      - 'visual/**'
+      - 'app-icons/**'
+      - 'web/portals/**'
+      - 'src/**'
+      - 'tests/build_public_site.py'
+      - 'tests/reconstruct_runtime.py'
+      - '.github/workflows/hader-public-site-package.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --prefix web/portals
+      - name: Reconstruct and verify all runtime files
+        run: python3 tests/reconstruct_runtime.py
+      - name: Assemble the public-only package
+        run: python3 tests/build_public_site.py
+      - name: Publish verified site package for inspection (not deployment)
+        uses: actions/upload-artifact@v4
+        with:
+          name: hader-public-site
+          path: _site/
+          include-hidden-files: true
+          if-no-files-found: error

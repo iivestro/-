@@ -196,7 +196,10 @@ for (const { html, sources, outputs, worker } of jobs) {
             )
       )
         code = helpers + code.replace(/^"use strict";\n/, "");
-      if (process.argv.includes("--write")) fs.writeFileSync(dest, code);
+      if (process.argv.includes("--write")) {
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, code);
+      }
       else if (fs.readFileSync(dest, "utf8") !== code) {
         console.error("Rebuild " + dest);
         process.exitCode = 1;
