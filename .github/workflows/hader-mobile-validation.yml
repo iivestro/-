@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify installed Expo CLI (no on-demand downloads)
         run: test -x node_modules/.bin/expo
       - run: npm run typecheck --workspace ${{ matrix.app }}
@@ -96,7 +96,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run test:contracts
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=moderate --json > audit-report.json
