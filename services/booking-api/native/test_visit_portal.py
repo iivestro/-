@@ -16,3 +16,18 @@ class VisitPortalTests(SimpleTestCase):
             self.assertEqual(asset["X-Content-Type-Options"], "nosniff")
             asset.close()
         self.assertEqual(self.client.get("/visit-assets/supabase-config.js").status_code, 404)
+
+    def test_independent_service_pages_exclude_legacy_dynamic_gateway(self):
+        for path in ("/visit-services.html", "/home-services.html", "/home-provider.html",
+                     "/representatives.html", "/representative.html", "/emergency.html",
+                     "/emergency-chat.html", "/notifications.html"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertContains(response, 'data-hader-engine="django"')
+                self.assertNotContains(response, "service-gateway")
+                self.assertNotContains(response, "supabase-config")
+                self.assertNotContains(response, "cdn.jsdelivr.net/npm/@supabase")
+                self.assertIn("connect-src 'self'", response["Content-Security-Policy"])
+        for path in ("/visit-assets/service-gateway.js", "/visit-assets/supabase-config.js",
+                     "/rpc/arbitrary", "/v2/rpc/arbitrary", "/rest/v1/rpc/arbitrary"):
+            self.assertEqual(self.client.get(path).status_code, 404)
