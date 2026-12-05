@@ -41,6 +41,11 @@ jobs:
           for (const group of groups) {
             const dir = path.join(root, group.directory);
             const files = fs.readdirSync(dir).filter(f => f.endsWith(".ts")).sort().map(f => path.join(dir,f));
+            const actionFile = {admin:"admin-actions.ts",patient:"patients-actions.ts",doctor:"doctor-actions.ts"}[group.directory];
+            if (actionFile) {
+              const actionPath = path.join(root,"pages",actionFile);
+              if (fs.existsSync(actionPath)) files.push(actionPath);
+            }
             const program = ts.createProgram(files, { strict: true, target: ts.ScriptTarget.ES2022, types: [], skipLibCheck: true });
             const checker = program.getTypeChecker();
             const symbols = new Map<ts.Symbol, string>();
@@ -135,7 +140,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add web/portals/admin web/portals/patient web/portals/doctor web/portals/medical-center assets/js/admin assets/js/patient assets/js/doctor assets/js/medical-center
+          git add web/portals/admin web/portals/patient web/portals/doctor web/portals/medical-center web/portals/pages assets/js/admin assets/js/patient assets/js/doctor assets/js/medical-center assets/js/pages
           git diff --cached --stat
           git commit -m 'Own shared portal state in explicit typed objects and remove unused center cache'
           git push origin HEAD:refs/heads/fix/explicit-portal-state-ownership
