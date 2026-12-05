@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
+from unittest.mock import patch
 from .models import Account
 from .views import storage
 
@@ -52,7 +53,9 @@ class NativeIntegrationTests(TestCase):
         self.csrf = self.browser.get("/v2/session").json()["csrfToken"]
         Account.objects.create_user("+9647700000002", role="patient",
                                     full_name="Synthetic Patient", password=self.password)
-        self.assertEqual(self.post("/v2/session", payload).status_code, 403)
+        with patch.object(Account, "check_password", autospec=True) as check:
+            self.assertEqual(self.post("/v2/session", payload).status_code, 403)
+            check.assert_not_called()
         self.assertIsNone(self.browser.get("/v2/session").json()["account"])
         self.assertEqual(self.post("/v2/session", {"identifier": "07700000001",
                                                     "password": self.password}).status_code, 200)
@@ -90,6 +93,26 @@ class NativeIntegrationTests(TestCase):
         self.assertEqual(self.client.get("/v2/medical/records").json()["results"], [])
         self.assertEqual(self.browser.delete("/v2/session", HTTP_X_CSRFTOKEN=self.csrf).status_code, 204)
         self.assertEqual(self.browser.get(url).status_code, 403)
+
+    @patch("native.views.storage")
+    def test_patient_record_quota_rejects_excess_before_storage(self, storage_mock):
+        patient = self.sign_in()
+        data = sample_pdf()
+        def upload(browser):
+            return browser.post("/v2/medical/records", {"title": "quota fixture",
+                "file": SimpleUploadedFile("report.pdf", data)}, HTTP_X_CSRFTOKEN=self.csrf)
+
+        with self.settings(HADER_PATIENT_RECORD_MAX_BYTES=len(data), HADER_PATIENT_RECORD_MAX_COUNT=2):
+            self.assertEqual(upload(self.browser).status_code, 201)
+            self.assertEqual(upload(self.browser).status_code, 413)
+            self.assertEqual(storage_mock.return_value.put_object.call_count, 1)
+            self.client.force_login(Account.objects.create_user("quota-other"))
+            self.assertEqual(upload(self.client).status_code, 201)
+        with self.settings(HADER_PATIENT_RECORD_MAX_BYTES=len(data)*10, HADER_PATIENT_RECORD_MAX_COUNT=1):
+            self.assertEqual(upload(self.browser).status_code, 413)
+            self.assertEqual(storage_mock.return_value.put_object.call_count, 2)
+        from .models import Record
+        self.assertEqual(Record.objects.filter(patient=patient).count(), 1)
 
     def test_shared_login_throttle(self):
         for _ in range(14):

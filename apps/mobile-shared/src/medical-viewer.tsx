@@ -13,6 +13,19 @@ type Props = {
 };
 
 let sequence = 0;
+const activeFolders = new Set<string>();
+
+// Remove only our own abandoned cache directories. A live share is excluded;
+// normal completion removes it in finally. Retry on the next startup/open.
+export async function cleanupMedicalCache() {
+  if (Platform.OS === 'web' || !FS.cacheDirectory) return;
+  const root = FS.cacheDirectory;
+  for (const name of await FS.readDirectoryAsync(root)) {
+    if (!/^hader-medical-\d+-\d+$/.test(name)) continue;
+    const folder = root + name;
+    if (!activeFolders.has(folder)) await FS.deleteAsync(folder, {idempotent: true});
+  }
+}
 
 export function MedicalViewer({mime, load, assertSession, disabled}: Props) {
   const [image, setImage] = useState('');
@@ -55,9 +68,11 @@ export function MedicalViewer({mime, load, assertSession, disabled}: Props) {
     if (Platform.OS === 'web' || !FS.cacheDirectory || !await Sharing.isAvailableAsync()) {
       throw new Error('Device file viewer unavailable');
     }
+    await cleanupMedicalCache();
     const folder = FS.cacheDirectory + 'hader-medical-' + Date.now() + '-' + sequence++;
-    await FS.makeDirectoryAsync(folder);
+    activeFolders.add(folder);
     try {
+      await FS.makeDirectoryAsync(folder);
       const uri = folder + '/medical-report.pdf';
       await FS.writeAsStringAsync(uri, document.base64, {encoding: FS.EncodingType.Base64});
       await assertSession();
@@ -66,7 +81,8 @@ export function MedicalViewer({mime, load, assertSession, disabled}: Props) {
           dialogTitle: 'فتح التقرير الطبي'});
       }
     } finally {
-      await FS.deleteAsync(folder, {idempotent: true});
+      try { await FS.deleteAsync(folder, {idempotent: true}); }
+      finally { activeFolders.delete(folder); }
     }
   }
 

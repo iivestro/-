@@ -2,7 +2,7 @@
 from datetime import timedelta
 from django.core.cache import cache
 from django.test import TestCase, Client
-from django.utils.timezone import localdate
+from django.utils.timezone import localdate, now
 from .models import Account, Appointment, Clinic, History, Membership, Notice, Record
 
 
@@ -47,6 +47,55 @@ class SecurityBoundaryTests(TestCase):
         self.booking.save(update_fields=["status"])
         self.client.force_login(self.doctor)
         self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_clinical_record_access_expires_for_old_bookings(self):
+        path = f"/v2/clinical/patients/{self.patient.pk}/records"
+        self.client.force_login(self.doctor)
+        with self.settings(HADER_CLINICAL_RECORD_ACCESS_DAYS=30):
+            self.booking.created_at = now()-timedelta(days=31)
+            # Even a recent scheduling date cannot restore expired clinical access.
+            self.booking.requested_date = localdate()
+            for status in ("pending", "confirmed", "completed"):
+                self.booking.status = status
+                self.booking.save(update_fields=["created_at", "requested_date", "status"])
+                self.assertEqual(self.client.get(path).status_code, 404)
+                self.assertEqual(self.client.get(path + "/" + str(self.record.pk)).status_code, 404)
+            self.booking.created_at = now()-timedelta(days=29)
+            self.booking.save(update_fields=["created_at"])
+            self.assertEqual(self.client.get(path).status_code, 200)
+            self.booking.created_at = None
+            self.booking.save(update_fields=["created_at"])
+            self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_expired_booking_cannot_restore_chart_through_decision(self):
+        from booking.contracts import BAGHDAD
+        from .models import Shift
+        from datetime import time
+        stamp = (now().astimezone(BAGHDAD) + timedelta(days=1)).replace(hour=12, minute=0, second=0, microsecond=0)
+        Shift.objects.create(clinic=self.clinic, weekday=stamp.date().isoweekday() % 7,
+                             starts=time(8), ends=time(18), is_available=True)
+        self.client.force_login(self.doctor)
+        chart = f"/portal/charts/{self.patient.pk}"
+        path = f"/v2/clinical/patients/{self.patient.pk}/records"
+        with self.settings(HADER_CLINICAL_RECORD_ACCESS_DAYS=30):
+            old = now()-timedelta(days=31)
+            for state, action in (("pending", "confirm"), ("confirmed", "reschedule")):
+                Appointment.objects.filter(pk=self.booking.pk).update(created_at=old, requested_date=localdate()-timedelta(days=31), status=state)
+                payload = {"kind": "doctor", "action": action, "appointment_id": str(self.booking.pk), "appointment_at": stamp.isoformat()}
+                response = self.client.post("/v2/bookings/decision", payload, "application/json")
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(self.client.get(path).status_code, 404)
+                self.assertEqual(self.client.get(path + "/" + str(self.record.pk)).status_code, 404)
+                self.assertNotContains(self.client.get("/portal/bookings"), chart)
+                self.booking.refresh_from_db()
+                self.assertEqual(self.booking.created_at, old)
+                self.assertEqual(self.booking.status, state)
+            # A recent booking still supports a normal scheduling decision.
+            Appointment.objects.filter(pk=self.booking.pk).update(created_at=now(), requested_date=localdate(), status="pending")
+            payload["action"] = "confirm"
+            self.assertEqual(self.client.post("/v2/bookings/decision", payload, "application/json").status_code, 200)
+            self.assertEqual(self.client.get(path).status_code, 200)
+            self.assertContains(self.client.get("/portal/bookings"), chart)
 
     def test_patient_cannot_use_admin_operations_or_modify_others(self):
         self.client.force_login(self.patient)

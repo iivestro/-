@@ -1,3 +1,4 @@
+import {cleanupMedicalCache} from '@hader/mobile-shared/medical-viewer';
 import {backendOrigin,productionBuild} from "@hader/mobile-shared/backend-build";
 import {useCallback,useState} from 'react';
 import {useRestoreSession,useSessionGuard} from '@hader/mobile-shared/session-guard';
@@ -16,14 +17,14 @@ export function PatientAuthPreview(){
  const [province,setProvince]=useState('');
  const [expanded,setExpanded]=useState(false);
  const [name,setName]=useState(''),[phone,setPhone]=useState(''),[age,setAge]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[account,setAccount]=useState<{id:string;full_name:string}|null>(null);
- const invalidate=useCallback(()=>{setAccount(null);setPassword('');setMessage('انتهت الجلسة أو تعذر التحقق منها. سجل الدخول مجدداً.')},[]);
+ const invalidate=useCallback(()=>{setAccount(null);void cleanupMedicalCache().catch(()=>{});setPassword('');setMessage('انتهت الجلسة أو تعذر التحقق منها. سجل الدخول مجدداً.')},[]);
  const verified=useSessionGuard(origin,account?.id,['patient'],invalidate);
  const restoring=useRestoreSession(origin,["patient"],setAccount);
- async function submit(){if(!origin||busy||restoring)return;setBusy(true);setMessage('');try{const api=stageSession(origin,['patient']);if(account){await api.signOut();setAccount(null);return}if(!password||(mode==='signup'?!name.trim():!phone.trim()))throw new Error('Missing credentials');if(mode==='signup'){if(!/^07[0-9]{9}$/.test(phone.trim())||!province||!/^\d{1,3}$/.test(age)||Number(age)<1||Number(age)>120||password.length<8)throw new Error('Invalid form');await api.register({full_name:name.trim(),phone:phone.trim(),age:Number(age),governorate:province,password});setMode('login');setMessage('تم إنشاء حسابك. سجّل الدخول.')}else{const a=await api.login(phone,password);setAccount(a);setMessage('تم تسجيل الدخول.')}}catch{setMessage('تعذر إكمال الطلب. تحقق من البيانات واتصال الخادم.')}finally{setPassword('');setBusy(false)}}
+ async function submit(){if(!origin||busy||restoring)return;setBusy(true);setMessage('');try{const api=stageSession(origin,['patient']);if(account){await api.signOut();setAccount(null);void cleanupMedicalCache().catch(()=>{});return}if(!password||(mode==='signup'?!name.trim():!phone.trim()))throw new Error('Missing credentials');if(mode==='signup'){if(!/^07[0-9]{9}$/.test(phone.trim())||!province||!/^\d{1,3}$/.test(age)||Number(age)<1||Number(age)>120||password.length<8)throw new Error('Invalid form');await api.register({full_name:name.trim(),phone:phone.trim(),age:Number(age),governorate:province,password});setMode('login');setMessage('تم إنشاء حسابك. سجّل الدخول.')}else{const a=await api.login(phone,password);setAccount(a);setMessage('تم تسجيل الدخول.')}}catch{setMessage('تعذر إكمال الطلب. تحقق من البيانات واتصال الخادم.')}finally{setPassword('');setBusy(false)}}
 
  if(demo&&__DEV__&&!origin)return <PatientDashboard demo={demo} account={demoAccount} onLogout={async()=>{setDemo(null);setMode('login');setMessage('')}}/>;
  if(restoring||account&&origin&&!verified)return <View style={{flex:1,padding:24}}><Text>جاري التحقق من الجلسة...</Text></View>;
- if(account&&origin&&verified)return <PatientDashboard origin={origin} account={account} onLogout={async()=>{await stageSession(origin,['patient']).signOut();setAccount(null);setName('');setPhone('');setAge('');setProvince('');setMessage('');setMode('login')}}/>;
+ if(account&&origin&&verified)return <PatientDashboard origin={origin} account={account} onLogout={async()=>{await stageSession(origin,['patient']).signOut();setAccount(null);void cleanupMedicalCache().catch(()=>{});setName('');setPhone('');setAge('');setProvince('');setMessage('');setMode('login')}}/>;
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
  <LinearGradient colors={['#0b737e','#073b4c']} style={s.hero}><View style={{alignSelf:'flex-end',backgroundColor:'#ffffff25',borderRadius:17,padding:12}}><MedicalIcon name="doctors" color="#d1f7ec" size={30}/></View><Text style={s.heroTitle}>أهلاً بك في حاضر</Text><Text style={s.heroText}>رعايتك الطبية تبدأ من هنا</Text><Text style={s.heroText}>اكتشف الأطباء والمراكز الطبية واحجز موعدك بسهولة.</Text></LinearGradient>
  <View style={s.card}><Text style={s.heading}>بوابة المراجع</Text>

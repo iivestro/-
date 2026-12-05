@@ -9,11 +9,13 @@ class PortalBackend(ModelBackend):
             return account
         if "@" in username or username.startswith(("+", "07")):
             return None
-        matches = list(Account.objects.filter(role="patient", full_name__iexact=" ".join(username.split()))[:21])
-        if len(matches) > 20:
+        matches = list(Account.objects.filter(role="patient", full_name__iexact=" ".join(username.split()))[:2])
+        # Ambiguous names must use the unique phone identifier. Never hash a password
+        # against an attacker-selected list of accounts.
+        if len(matches) != 1:
             return None
-        valid = [user for user in matches if user.check_password(password)]
-        return valid[0] if len(valid) == 1 and self.user_can_authenticate(valid[0]) else None
+        user = matches[0]
+        return user if user.check_password(password) and self.user_can_authenticate(user) else None
 
 
 from django.contrib.auth.hashers import BCryptPasswordHasher
