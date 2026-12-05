@@ -113,12 +113,12 @@ jobs:
           for (const [filename,old] of [
             ["00-account-session.ts","let currentCenterData = null;\n"],
             ["10-dashboard.ts","    currentCenterData = { center, doctors: doctors || [], appointments };\n"],
-            ["25-center-session.ts","  currentCenterData = null;\n"],
+            ["25-center-session.ts","currentCenterData = null;\n"],
           ]) {
             const file = path.join(center,filename!);
             const source = fs.readFileSync(file,"utf8");
-            if (source.split(old!).length !== 2) throw Error("Unexpected unused cache: "+filename);
-            fs.writeFileSync(file,source.replace(old!,""));
+            if (source.split(old!).length !== (filename === "25-center-session.ts" ? 3 : 2)) throw Error("Unexpected unused cache: "+filename);
+            fs.writeFileSync(file,source.replaceAll(old!,""));
           }
           for (const name of fs.readdirSync(center).filter(f=>f.endsWith(".ts")))
             if (/\bcurrentCenterData\b/.test(fs.readFileSync(path.join(center,name),"utf8"))) throw Error("Remaining cache reference: "+name);
