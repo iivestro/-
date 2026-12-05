@@ -79,7 +79,7 @@ docker compose --profile medical-scan run --rm -T --no-deps -e MEDICAL_CLAMAV_HO
 # Run last in this disposable Compose project. Committed fixtures are visible to
 # the API's other connections; the EXIT trap removes the project's database volume.
 docker compose exec -T db psql -v ephemeral_load_test=on -U hader -d hader_stage < capacity.sql
-python3 read_latency.py --ca "$CERT_DIR/tls.crt"
+python3 read_latency.py --ca "$CERT_DIR/tls.crt" --fixture-session "$scratch/cookies"
 node ../../web/portals/public-registration.test.mts
 # Anonymous browser requests share the runner IP and DRF's 12/minute budget.
 # Keep signup and mailbox verification together, then let their requests expire
