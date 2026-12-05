@@ -31,6 +31,8 @@ urlpatterns = [
     path("portal/admin/bookings", admin_bookings.bookings_page, name="portal-admin-bookings"),
     path("portal/admin/metrics", dashboard, name="portal-admin-metrics"),
     path("portal/admin/accounts", admin_accounts_portal.accounts, name="portal-accounts"),
+    path("portal/admin/account-profile/<uuid:account_id>", admin_accounts_portal.account_profile,
+         name="portal-account-profile"),
     path("portal/admin/center-profile/<uuid:account_id>", admin_accounts_portal.center_profile,
          name="portal-center-profile"),
     path("portal/admin/clinic-profile/<uuid:account_id>", admin_accounts_portal.clinic_profile,
