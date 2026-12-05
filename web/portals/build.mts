@@ -8,7 +8,6 @@ interface PortalBuild {
   sources: string[];
   outputs: string[];
   worker?: boolean;
-  variant?: string;
 }
 const root = path.resolve(__dirname, "../..");
 const options: ts.CompilerOptions = {
@@ -64,49 +63,6 @@ for (const [name, dest, page] of [
     worker: name === "push",
   });
 }
-for (const variant of ["balsam-demo"]) {
-  const base = path.join(root, variant);
-  for (const page of groups) {
-    const html = fs.readFileSync(path.join(base, page), "utf8");
-    const scripts = [
-      ...html.matchAll(
-        /<script\b[^>]*\bsrc="\.\/assets\/js\/([^"?]+)(?:\?[^"]*)?"/gi,
-      ),
-    ]
-      .map((match) => match[1]!)
-      .filter((name) => name !== "supabase-config.js");
-    if (!scripts.length) continue;
-    const sources = scripts.map((name) => {
-      const file = name.replace(/\.js$/, ".ts");
-      const local = path.join(__dirname, variant, file);
-      if (fs.existsSync(local)) return local;
-      const training = path.join(__dirname, "training", file);
-      if (fs.existsSync(training)) return training;
-      return path.join(
-        __dirname,
-        file === "api/service-gateway.ts" ? "browser/service-gateway.ts" : file,
-      );
-    });
-    const outputs = scripts.map((name) => path.join(base, "assets/js", name));
-    const api = scripts.indexOf("api/service-gateway.js");
-    if (api >= 0) {
-      jobs.push({
-        html: "",
-        sources: sources.splice(api, 1),
-        outputs: outputs.splice(api, 1),
-        variant,
-      });
-    }
-    jobs.push({ html, sources, outputs, variant });
-  }
-  jobs.push({
-    html: "",
-    sources: [path.join(__dirname, variant, "sw.ts")],
-    outputs: [path.join(base, "sw.js")],
-    worker: true,
-    variant,
-  });
-}
 const stage = path.join(root, "services/booking-api/native/stage_portals");
 jobs.push({
   html: ["patients.html", "doctor.html"].map(name => fs.readFileSync(path.join(stage, name), "utf8")).join("\n"),
@@ -115,18 +71,12 @@ jobs.push({
 });
 // Every local script loaded by a production page must have a strict compilation job.
 
-const pages: string[] = [];
-for (const variant of ["", "balsam-demo"]) {
-  jobs.push({
-    html: "",
-    sources: [path.join(__dirname, "config", (variant || "production") + ".ts")],
-    outputs: [path.join(root, variant, "assets/js/supabase-config.js")],
-  });
-  for (const name of fs
-    .readdirSync(path.join(root, variant))
-    .filter((name) => name.endsWith(".html")))
-    pages.push(path.join(variant, name));
-}
+const pages = groups;
+jobs.push({
+  html: "",
+  sources: [path.join(__dirname, "config", "production.ts")],
+  outputs: [path.join(root, "assets/js/supabase-config.js")],
+});
 const covered = new Set(jobs.flatMap((job) => job.outputs));
 if (process.argv.includes("--outputs")) {
   console.log(JSON.stringify([...covered].map(file => path.relative(root, file))));
@@ -154,7 +104,7 @@ for (const file of pages) {
       throw new Error("Missing TypeScript entry for " + file + " -> " + src);
   }
 }
-for (const { html, sources, outputs, worker, variant } of jobs) {
+for (const { html, sources, outputs, worker } of jobs) {
   const ids = [...html.matchAll(/<([\w-]+)\b[^<>]*?\sid="([^"]+)"/gi)].map(
     (m) => [m[2]!, m[1]!.toLowerCase()],
   );
@@ -240,9 +190,7 @@ for (const { html, sources, outputs, worker, variant } of jobs) {
     program.emit(program.getSourceFile(source), (_file, code) => {
       if (source.endsWith("-actions.ts")) code = controlHelpers + code;
       if (
-        variant && !dest.includes("/assets/js/admin/")
-          ? fs.readFileSync(source, "utf8").includes("portalErrorMessage(")
-          : index === 0 &&
+        index === 0 &&
             sources.some((file) =>
               fs.readFileSync(file, "utf8").includes("portalErrorMessage("),
             )

@@ -11,6 +11,8 @@ class VisitPortalTests(SimpleTestCase):
             self.assertContains(response, 'class="portal-grid"')
             self.assertContains(response, 'data-hader-engine="django"')
             self.assertContains(response, "/visit-assets/index-1.css")
+            self.assertContains(response, "/visit-assets/hader-theme.css")
+            self.assertNotContains(response, "balsam-demo/")
             self.assertNotContains(response, "<script")
             self.assertIn("script-src 'none'", response["Content-Security-Policy"])
             for alias in ("patients.html", "doctor.html", "medical-center.html", "home-provider.html",
@@ -22,7 +24,7 @@ class VisitPortalTests(SimpleTestCase):
             self.assertContains(page, 'data-hader-engine="django"')
             self.assertNotContains(page, "supabase-config")
             self.assertNotContains(page, "@supabase/supabase-js")
-        for name in ("index-1.css", "balsam-theme.css", "atelier.css", "hader-unified.css", "hader-logo.webp"):
+        for name in ("index-1.css", "hader-theme.css", "atelier.css", "hader-unified.css", "hader-logo.webp"):
             asset = self.client.get("/visit-assets/" + name, secure=True)
             self.assertEqual(asset.status_code, 200)
             asset.close()

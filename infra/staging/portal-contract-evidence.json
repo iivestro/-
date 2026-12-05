@@ -35,8 +35,7 @@
       "action/queue_checkin",
       "action/queue_update",
       "action/queue_my",
-      "rpc/patient_request_doctor_appointment",
-      "rpc/doctor_decide_appointment"
+      "rpc/patient_request_doctor_appointment"
     ],
     "scope": "independent_browser",
     "test": "web/portals/booking-browser.test.mts",
@@ -299,7 +298,6 @@
   },
   {
     "contracts": [
-      "rpc/center_decide_appointment",
       "rpc/center_update_appointment"
     ],
     "scope": "independent_html",
@@ -442,19 +440,6 @@
   },
   {
     "contracts": [
-      "rpc/center_appointment_dashboard_data",
-      "rpc/independent_doctor_appointment_dashboard_data"
-    ],
-    "scope": "independent_api",
-    "test": "services/booking-api/native/test_admin_bookings.py::test_clinicians_only_see_assigned_bookings_with_patient_summary",
-    "paths": [
-      "/v2/bookings",
-      "/portal/bookings"
-    ],
-    "behaviour": "Each clinician and center sees only assigned bookings. The clinician summary includes names, age, governorate, and specialty. The patient's booking listing omits clinician-only fields."
-  },
-  {
-    "contracts": [
       "from/center_doctor_schedules",
       "from/doctor_schedules"
     ],
@@ -590,18 +575,6 @@
       "/v2/session"
     ],
     "behaviour": "Admin reads and edits patient name, age and governorate and clinician name on Django accounts; non-admin edits and admin profile edits are denied; extra role, password or activation fields cannot change privileges. The current session reads the updated account. This does not certify every legacy profile operation."
-  },
-  {
-    "contracts": [
-      "invoke/patient-username-auth"
-    ],
-    "scope": "independent_api",
-    "test": "services/booking-api/native/tests.py::test_registered_patient_can_login_by_name_without_legacy_lookup",
-    "paths": [
-      "/v2/patients",
-      "/v2/session"
-    ],
-    "behaviour": "Registration requires the current phone-based policy; after registration the patient can authenticate by normalized name and password without legacy lookup or generated email, ambiguous credentials fail and phone login remains available. Training-only phone-free registration is not reproduced."
   },
   {
     "contracts": [

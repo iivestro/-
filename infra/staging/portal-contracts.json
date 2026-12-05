@@ -104,27 +104,19 @@
   "from/appointments": [
     "web/portals/admin/00-core.ts",
     "web/portals/admin/10-patients-appointments.ts",
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/patient/20-directory-booking.ts"
   ],
   "from/center_appointments": [
     "web/portals/admin/10-patients-appointments.ts",
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/browser/booking-write.ts",
     "web/portals/patient/20-directory-booking.ts"
   ],
   "from/center_doctor_schedules": [
-    "web/portals/balsam-demo/doctor/00-session-schedule.ts",
-    "web/portals/balsam-demo/medical-center/20-center-management.ts",
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/doctor/00-session-schedule.ts",
     "web/portals/medical-center/20-center-management.ts"
   ],
   "from/center_doctors": [
     "web/portals/admin/40-center-management.ts",
-    "web/portals/balsam-demo/doctor/00-session-schedule.ts",
-    "web/portals/balsam-demo/medical-center/10-dashboard.ts",
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/doctor/00-session-schedule.ts",
     "web/portals/medical-center/10-dashboard.ts",
     "web/portals/patient/20-directory-booking.ts"
@@ -137,21 +129,15 @@
     "web/portals/admin/40-center-management.ts"
   ],
   "from/doctor_schedules": [
-    "web/portals/balsam-demo/doctor/00-session-schedule.ts",
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/doctor/00-session-schedule.ts"
   ],
   "from/doctors": [
     "web/portals/admin/00-core.ts",
     "web/portals/admin/20-doctors.ts",
-    "web/portals/balsam-demo/doctor/00-session-schedule.ts",
-    "web/portals/balsam-demo/pages/representative-inline-01.ts",
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/doctor/00-session-schedule.ts",
     "web/portals/pages/admin-doctor-photos-inline-01.ts",
     "web/portals/pages/representative-inline-01.ts",
-    "web/portals/patient/20-directory-booking.ts",
-    "web/portals/training/pages/representative-inline-01.ts"
+    "web/portals/patient/20-directory-booking.ts"
   ],
   "from/dynamic: BUCKET": [
     "web/portals/pages/admin-doctor-photos-inline-01.ts"
@@ -169,61 +155,39 @@
     "web/portals/admin/30-representatives-emergency.ts"
   ],
   "from/home-service-documents": [
-    "web/portals/balsam-demo/pages/home-provider-inline-01.ts",
-    "web/portals/balsam-demo/pages/home-services-inline-01.ts",
     "web/portals/pages/home-provider-inline-01.ts",
-    "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/training/pages/home-provider-inline-01.ts",
-    "web/portals/training/pages/home-services-inline-01.ts"
+    "web/portals/pages/home-services-inline-01.ts"
   ],
   "from/home_service_locations": [
-    "web/portals/balsam-demo/pages/home-services-inline-01.ts",
-    "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/training/pages/home-services-inline-01.ts"
+    "web/portals/pages/home-services-inline-01.ts"
   ],
   "from/home_service_providers": [
-    "web/portals/balsam-demo/pages/home-provider-inline-01.ts",
     "web/portals/pages/home-admin-inline-01.ts",
-    "web/portals/pages/home-provider-inline-01.ts",
-    "web/portals/training/pages/home-admin-inline-01.ts",
-    "web/portals/training/pages/home-provider-inline-01.ts"
+    "web/portals/pages/home-provider-inline-01.ts"
   ],
   "from/home_service_requests": [
-    "web/portals/balsam-demo/pages/home-services-inline-01.ts",
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/patient/20-directory-booking.ts",
-    "web/portals/training/pages/home-services-inline-01.ts"
+    "web/portals/patient/20-directory-booking.ts"
   ],
   "from/medical_centers": [
     "web/portals/admin/40-center-management.ts",
-    "web/portals/balsam-demo/medical-center/10-dashboard.ts",
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/medical-center/10-dashboard.ts",
     "web/portals/patient/20-directory-booking.ts"
   ],
   "from/notifications": [
-    "web/portals/balsam-demo/pages/representative-inline-01.ts",
     "web/portals/browser/bell.ts",
     "web/portals/browser/inbox.ts",
-    "web/portals/pages/representative-inline-01.ts",
-    "web/portals/training/pages/representative-inline-01.ts",
-    "web/portals/training/pages/training-notifications.ts"
+    "web/portals/pages/representative-inline-01.ts"
   ],
   "from/patient-medical-records": [
-    "web/portals/balsam-demo/doctor/00-session-schedule.ts",
-    "web/portals/balsam-demo/patient/30-records-navigation.ts",
     "web/portals/doctor/00-session-schedule.ts",
     "web/portals/patient/30-records-navigation.ts"
   ],
   "from/patient_medical_history": [
-    "web/portals/balsam-demo/patient/30-records-navigation.ts",
     "web/portals/browser/service-gateway.ts",
     "web/portals/doctor/00-session-schedule.ts"
   ],
   "from/patient_medical_records": [
-    "web/portals/balsam-demo/doctor/00-session-schedule.ts",
-    "web/portals/balsam-demo/patient/30-records-navigation.ts",
     "web/portals/doctor/00-session-schedule.ts",
     "web/portals/patient/30-records-navigation.ts"
   ],
@@ -235,12 +199,6 @@
     "web/portals/admin/10-patients-appointments.ts",
     "web/portals/admin/20-doctors.ts",
     "web/portals/admin/40-center-management.ts",
-    "web/portals/balsam-demo/doctor/00-session-schedule.ts",
-    "web/portals/balsam-demo/pages/home-services-inline-01.ts",
-    "web/portals/balsam-demo/pages/representative-inline-01.ts",
-    "web/portals/balsam-demo/pages/representatives-inline-01.ts",
-    "web/portals/balsam-demo/pages/visit-services-inline-01.ts",
-    "web/portals/balsam-demo/patient/30-records-navigation.ts",
     "web/portals/doctor/00-session-schedule.ts",
     "web/portals/medical-center/00-account-session.ts",
     "web/portals/pages/admin-doctor-photos-inline-01.ts",
@@ -250,47 +208,28 @@
     "web/portals/pages/representatives-inline-01.ts",
     "web/portals/pages/visit-services-inline-01.ts",
     "web/portals/patient/00-core-auth.ts",
-    "web/portals/patient/30-records-navigation.ts",
-    "web/portals/training/medical-center/00-account-session.ts",
-    "web/portals/training/pages/admin-representatives-inline-01.ts",
-    "web/portals/training/pages/home-services-inline-01.ts",
-    "web/portals/training/pages/representative-inline-01.ts",
-    "web/portals/training/pages/visit-services-inline-01.ts",
-    "web/portals/training/patient/00-core-auth.ts"
+    "web/portals/patient/30-records-navigation.ts"
   ],
   "from/rep_accounts": [
     "web/portals/admin/30-representatives-emergency.ts",
-    "web/portals/balsam-demo/pages/representative-inline-01.ts",
-    "web/portals/balsam-demo/pages/representatives-inline-01.ts",
     "web/portals/pages/admin-representatives-inline-01.ts",
     "web/portals/pages/representative-inline-01.ts",
-    "web/portals/pages/representatives-inline-01.ts",
-    "web/portals/training/pages/admin-representatives-inline-01.ts",
-    "web/portals/training/pages/representative-inline-01.ts"
+    "web/portals/pages/representatives-inline-01.ts"
   ],
   "from/rep_appointments": [
-    "web/portals/balsam-demo/doctor/20-representatives.ts",
-    "web/portals/balsam-demo/pages/representative-inline-01.ts",
     "web/portals/doctor/20-representatives.ts",
-    "web/portals/pages/representative-inline-01.ts",
-    "web/portals/training/pages/representative-inline-01.ts"
+    "web/portals/pages/representative-inline-01.ts"
   ],
   "from/rep_visit_slots": [
-    "web/portals/balsam-demo/doctor/20-representatives.ts",
-    "web/portals/balsam-demo/pages/representative-inline-01.ts",
     "web/portals/doctor/20-representatives.ts",
-    "web/portals/pages/representative-inline-01.ts",
-    "web/portals/training/pages/representative-inline-01.ts"
+    "web/portals/pages/representative-inline-01.ts"
   ],
   "from/specialties": [
     "web/portals/admin/20-doctors.ts",
-    "web/portals/balsam-demo/pages/representative-inline-01.ts",
-    "web/portals/pages/representative-inline-01.ts",
-    "web/portals/training/pages/representative-inline-01.ts"
+    "web/portals/pages/representative-inline-01.ts"
   ],
   "invoke/admin-add-home-service-provider": [
-    "web/portals/pages/home-admin-inline-01.ts",
-    "web/portals/training/pages/home-admin-inline-01.ts"
+    "web/portals/pages/home-admin-inline-01.ts"
   ],
   "invoke/balsam-push": [
     "web/portals/browser/inbox.ts"
@@ -301,15 +240,11 @@
   "invoke/patient-auth": [
     "web/portals/patient/00-core-auth.ts"
   ],
-  "invoke/patient-username-auth": [
-    "web/portals/training/patient/00-core-auth.ts"
-  ],
   "rpc/admin_get_profile_phones": [
     "web/portals/admin/10-patients-appointments.ts",
     "web/portals/admin/20-doctors.ts",
     "web/portals/admin/30-representatives-emergency.ts",
-    "web/portals/pages/admin-representatives-inline-01.ts",
-    "web/portals/training/pages/admin-representatives-inline-01.ts"
+    "web/portals/pages/admin-representatives-inline-01.ts"
   ],
   "rpc/admin_renew_clinical_subscription": [
     "web/portals/admin/20-doctors.ts",
@@ -320,8 +255,7 @@
   ],
   "rpc/admin_set_representative_status": [
     "web/portals/admin/30-representatives-emergency.ts",
-    "web/portals/pages/admin-representatives-inline-01.ts",
-    "web/portals/training/pages/admin-representatives-inline-01.ts"
+    "web/portals/pages/admin-representatives-inline-01.ts"
   ],
   "rpc/admin_update_profile_phone": [
     "web/portals/admin/10-patients-appointments.ts",
@@ -334,37 +268,18 @@
     "web/portals/browser/inbox.ts"
   ],
   "rpc/book_rep_visit": [
-    "web/portals/balsam-demo/pages/representative-inline-01.ts",
-    "web/portals/pages/representative-inline-01.ts",
-    "web/portals/training/pages/representative-inline-01.ts"
-  ],
-  "rpc/center_appointment_dashboard_data": [
-    "web/portals/balsam-demo/doctor/10-patient-appointments.ts",
-    "web/portals/balsam-demo/medical-center/10-dashboard.ts"
-  ],
-  "rpc/center_decide_appointment": [
-    "web/portals/balsam-demo/doctor/10-patient-appointments.ts",
-    "web/portals/balsam-demo/medical-center/20-center-management.ts",
-    "web/portals/balsam-demo/patient/30-records-navigation.ts"
+    "web/portals/pages/representative-inline-01.ts"
   ],
   "rpc/center_update_appointment": [
-    "web/portals/balsam-demo/medical-center/20-center-management.ts",
     "web/portals/medical-center/20-center-management.ts"
   ],
   "rpc/doctor_create_rep_visit_slot": [
-    "web/portals/balsam-demo/doctor/20-representatives.ts",
     "web/portals/doctor/20-representatives.ts"
   ],
-  "rpc/doctor_decide_appointment": [
-    "web/portals/balsam-demo/doctor/10-patient-appointments.ts",
-    "web/portals/balsam-demo/patient/30-records-navigation.ts"
-  ],
   "rpc/doctor_rep_appointment_details_v2": [
-    "web/portals/balsam-demo/doctor/20-representatives.ts",
     "web/portals/doctor/20-representatives.ts"
   ],
   "rpc/doctor_update_rep_appointment": [
-    "web/portals/balsam-demo/doctor/20-representatives.ts",
     "web/portals/doctor/20-representatives.ts"
   ],
   "rpc/dynamic: kind === \"center\"": [
@@ -375,78 +290,48 @@
     "web/portals/browser/service-gateway.ts"
   ],
   "rpc/get_my_private_phone": [
-    "web/portals/balsam-demo/doctor/00-session-schedule.ts",
     "web/portals/doctor/00-session-schedule.ts"
   ],
   "rpc/home_service_accept": [
-    "web/portals/balsam-demo/pages/home-services-inline-01.ts",
-    "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/training/pages/home-services-inline-01.ts"
+    "web/portals/pages/home-services-inline-01.ts"
   ],
   "rpc/home_service_accept_saved": [
-    "web/portals/balsam-demo/pages/home-services-inline-01.ts",
-    "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/training/pages/home-services-inline-01.ts"
+    "web/portals/pages/home-services-inline-01.ts"
   ],
   "rpc/home_service_book_location": [
-    "web/portals/balsam-demo/pages/home-services-inline-01.ts",
-    "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/training/pages/home-services-inline-01.ts"
+    "web/portals/pages/home-services-inline-01.ts"
   ],
   "rpc/home_service_directory": [
-    "web/portals/balsam-demo/pages/home-services-inline-01.ts",
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/patient/20-directory-booking.ts",
-    "web/portals/training/pages/home-services-inline-01.ts"
+    "web/portals/patient/20-directory-booking.ts"
   ],
   "rpc/home_service_patient_queue_positions": [
-    "web/portals/balsam-demo/pages/home-services-inline-01.ts",
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/patient/20-directory-booking.ts",
-    "web/portals/training/pages/home-services-inline-01.ts"
+    "web/portals/patient/20-directory-booking.ts"
   ],
   "rpc/home_service_progress": [
-    "web/portals/balsam-demo/pages/home-provider-inline-01.ts",
-    "web/portals/pages/home-provider-inline-01.ts",
-    "web/portals/training/pages/home-provider-inline-01.ts"
+    "web/portals/pages/home-provider-inline-01.ts"
   ],
   "rpc/home_service_provider_requests_v2": [
-    "web/portals/balsam-demo/pages/home-provider-inline-01.ts",
-    "web/portals/pages/home-provider-inline-01.ts",
-    "web/portals/training/pages/home-provider-inline-01.ts"
+    "web/portals/pages/home-provider-inline-01.ts"
   ],
   "rpc/home_service_publish_results": [
-    "web/portals/balsam-demo/pages/home-provider-inline-01.ts",
-    "web/portals/balsam-demo/pages/home-services-inline-01.ts",
     "web/portals/pages/home-provider-inline-01.ts",
-    "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/training/pages/home-provider-inline-01.ts",
-    "web/portals/training/pages/home-services-inline-01.ts"
+    "web/portals/pages/home-services-inline-01.ts"
   ],
   "rpc/home_service_renew": [
-    "web/portals/pages/home-admin-inline-01.ts",
-    "web/portals/training/pages/home-admin-inline-01.ts"
-  ],
-  "rpc/independent_doctor_appointment_dashboard_data": [
-    "web/portals/balsam-demo/doctor/10-patient-appointments.ts"
+    "web/portals/pages/home-admin-inline-01.ts"
   ],
   "rpc/is_admin": [
-    "web/portals/pages/home-admin-inline-01.ts",
-    "web/portals/training/pages/home-admin-inline-01.ts"
+    "web/portals/pages/home-admin-inline-01.ts"
   ],
   "rpc/patient_appointment_queue_data": [
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/patient/20-directory-booking.ts"
   ],
   "rpc/patient_request_doctor_appointment": [
-    "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/browser/booking-write.ts"
   ],
   "rpc/patient_visit_action": [
-    "web/portals/balsam-demo/pages/visit-services-inline-01.ts",
-    "web/portals/pages/visit-services-inline-01.ts",
-    "web/portals/training/pages/visit-services-inline-01.ts"
+    "web/portals/pages/visit-services-inline-01.ts"
   ]
 }

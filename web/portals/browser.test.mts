@@ -222,7 +222,7 @@ async function fixture(t: import("node:test").TestContext, { role, respond, vari
   };
 }
 
-for (const variant of ["", "balsam-demo"]) {
+for (const variant of [""]) {
   for (const file of fs
     .readdirSync(path.join(root, variant))
     .filter((name) => name.endsWith(".html"))) {
@@ -298,7 +298,7 @@ test("patient opens offers and submits one independent booking through the exist
   );
 });
 
-for (const variant of ["", "balsam-demo"]) {
+for (const variant of [""]) {
   test(
     [
       variant,
@@ -534,55 +534,6 @@ for (const variant of ["", "balsam-demo"]) {
       );
       await page.evaluate(() => refreshAll());
       assert.equal(await page.locator("#mcTotal").textContent(), "1");
-    },
-  );
-}
-for (const variant of ["balsam-demo"]) {
-  test(
-    variant + " books the selected doctor once through its existing transport",
-    async (t) => {
-      const { page, open, requests } = await fixture(t, {
-        variant,
-        role: "patient",
-        respond: (req) => {
-          if (req.path === "/rest/v1/doctors")
-            return [
-              {
-                id: "d1",
-                profiles: {
-                  role: "doctor",
-                  approval_status: "approved",
-                  full_name: "طبيب تجريبي",
-                },
-                specialties: { name_ar: "عام" },
-              },
-            ];
-          if (req.path === "/rest/v1/doctor_schedules")
-            return Array.from({ length: 7 }, (_, day_of_week) => ({
-              day_of_week,
-              is_available: true,
-              start_time: "09:00",
-              end_time: "12:00",
-              unlimited_daily: true,
-            }));
-          if (req.path.endsWith("/patient_request_doctor_appointment"))
-            return { success: true };
-        },
-      });
-      await open("patients.html");
-      await page.locator('button[data-hader-action="openDoctorsPortal"]').click();
-      await page.locator("#doctorList .doctor-toggle").click();
-      await page.locator("#doctorList .doctor-details button").click();
-      await page.locator("#bookButton").click();
-      await page.waitForFunction(() =>
-        document
-          .getElementById("bookingMessage")
-          ?.textContent?.includes("تم إرسال"),
-      );
-      const rpcs = requests.filter((r) =>
-        r.path.endsWith("/patient_request_doctor_appointment"),
-      );
-      assert.equal(rpcs.length, 1);
     },
   );
 }
