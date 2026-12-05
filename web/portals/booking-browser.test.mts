@@ -1,14 +1,10 @@
+import { requireFixtureCredential } from "./staging-credentials.mts";
 import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
 // Never run this fixture against an external host or a production deployment.
 const origin = "https://localhost:18443";
-function requireFixtureCredential(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error("Missing disposable fixture credential: " + name);
-  return value;
-}
 const HADER_CI_CLINICIAN_PASSWORD = requireFixtureCredential("HADER_CI_CLINICIAN_PASSWORD");
 const HADER_CI_EMERGENCY_PASSWORD = requireFixtureCredential("HADER_CI_EMERGENCY_PASSWORD");
 const local = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Baghdad", year:"numeric",month:"2-digit",

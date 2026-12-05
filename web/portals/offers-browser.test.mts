@@ -1,3 +1,4 @@
+import { requireFixtureCredential } from "./staging-credentials.mts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,11 +10,6 @@ declare class HaderNativeTransport {
 }
 const root = path.resolve(import.meta.dirname, "../..");
 const origin = "https://localhost:18443";
-function requireFixtureCredential(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error("Missing disposable fixture credential: " + name);
-  return value;
-}
 const HADER_CI_OFFERS_ADMIN_PASSWORD = requireFixtureCredential("HADER_CI_OFFERS_ADMIN_PASSWORD");
 const HADER_CI_OFFERS_PATIENT_PASSWORD = requireFixtureCredential("HADER_CI_OFFERS_PATIENT_PASSWORD");
 

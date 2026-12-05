@@ -55,7 +55,7 @@ node ../../web/portals/emergency-browser.test.mts
 # keep the same throttle settings used by the deployed service.
 sleep 61
 node ../../web/portals/booking-browser.test.mts
-unset HADER_CI_CLINICIAN_PASSWORD HADER_CI_EMERGENCY_PASSWORD
+unset HADER_CI_EMERGENCY_PASSWORD
 docker compose exec -T api python manage.py makemigrations --check --dry-run
 docker compose exec -T api python manage.py test native
 docker compose exec -T api python manage.py shell < home_browser_fixture.py
@@ -64,7 +64,7 @@ export HADER_CI_OFFERS_ADMIN_PASSWORD="Aa!$(openssl rand -hex 24)"
 export HADER_CI_OFFERS_PATIENT_PASSWORD="Aa!$(openssl rand -hex 24)"
 docker compose exec -T -e HADER_CI_OFFERS_ADMIN_PASSWORD -e HADER_CI_OFFERS_PATIENT_PASSWORD api python manage.py shell < offers_browser_fixture.py
 node ../../web/portals/offers-browser.test.mts
-unset HADER_CI_OFFERS_ADMIN_PASSWORD HADER_CI_OFFERS_PATIENT_PASSWORD
+unset HADER_CI_OFFERS_PATIENT_PASSWORD
 # The browser suites share a loopback IP. Start this additional anonymous login
 # in a fresh DRF throttle window, preserving the deployed limits.
 sleep 61
@@ -108,6 +108,7 @@ HADER_REP_MAIL_LINK="$representative_link" node ../../web/portals/representative
 unset representative_link
 sleep 61
 node ../../web/portals/representative-browser.test.mts booking
+unset HADER_CI_CLINICIAN_PASSWORD HADER_CI_OFFERS_ADMIN_PASSWORD
 # The session file is written with the restrictive umask and removed by cleanup.
 docker compose exec -T api python manage.py shell -v 0 < load_sessions.py > "$scratch/load-sessions"
 python3 concurrent_reads.py --ca "$CERT_DIR/tls.crt" --sessions "$scratch/load-sessions"

@@ -1,3 +1,4 @@
+import { requireFixtureCredential } from "./staging-credentials.mts";
 import { stagingPatientPassword } from "./staging-patient-fixture.mts";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
@@ -130,7 +131,7 @@ try {
   }
 
   await check("patient", "07700000002", stagingPatientPassword(), "/v2/medical/history");
-  await check("doctor", "booking-browser@staging.invalid", "Synthetic-Stage-Clinician-724!", "/v2/bookings");
+  await check("doctor", "booking-browser@staging.invalid", requireFixtureCredential("HADER_CI_CLINICIAN_PASSWORD"), "/v2/bookings");
   console.log("PASS patient and pro session transport: HTTPS, cookies, restored session, scoped private PDF and logout");
 } finally {
   globalThis.fetch = realFetch;

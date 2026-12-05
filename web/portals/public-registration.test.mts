@@ -1,3 +1,4 @@
+import { requireFixtureCredential } from "./staging-credentials.mts";
 import assert from "node:assert/strict";
 import {chromium} from "playwright-core";
 
@@ -46,7 +47,7 @@ try {
   await page.locator(".portal-grid").waitFor();
   await page.goto(origin + "/admin.html");
   await page.locator("#identifier").fill("offers-admin@staging.invalid");
-  await page.getByLabel("كلمة المرور").fill("Synthetic-Offers-Admin-72!");
+  await page.getByLabel("كلمة المرور").fill(requireFixtureCredential("HADER_CI_OFFERS_ADMIN_PASSWORD"));
   await page.getByRole("button", {name: "تسجيل الدخول"}).click();
   await page.getByRole("link", {name: "الحسابات والاشتراكات"}).click();
   await page.locator("#q").fill("07700000623");
