@@ -1,3 +1,50 @@
+function createDirectoryDoctorDetails(
+  photoUrl: string | null | undefined,
+  name: string | null | undefined,
+  specialtyName: string | null | undefined,
+  subtitle: string,
+  doctor: { qualification: unknown; experience_years: unknown; consultation_fee: unknown },
+) {
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "doctor-toggle";
+  const photo = document.createElement("img");
+  photo.className = "doctor-photo";
+  photo.alt = "صورة الطبيب";
+  photo.loading = "lazy";
+  photo.src = photoUrl || DEFAULT_DOCTOR_PHOTO;
+  photo.onerror = () => {
+    photo.onerror = null;
+    photo.src = DEFAULT_DOCTOR_PHOTO;
+  };
+  const area = document.createElement("div"),
+    title = document.createElement("strong"),
+    specialty = document.createElement("div"),
+    subline = document.createElement("span");
+  area.className = "doctor-summary";
+  title.className = "doctor-name";
+  title.textContent = name || "طبيب";
+  specialty.className = "doctor-specialty";
+  specialty.textContent = specialtyName || "اختصاص غير محدد";
+  subline.className = "doctor-subline";
+  subline.textContent = subtitle;
+  area.append(title, specialty, subline);
+  toggle.append(photo, area);
+  toggle.setAttribute("aria-expanded", "false");
+  const details = document.createElement("div");
+  details.className = "doctor-details hidden";
+  const info = (label: string, value: unknown) => {
+    const p = document.createElement("div");
+    p.className = "info";
+    p.textContent = label + ": " + (value ?? "غير محدد");
+    details.append(p);
+  };
+  info("المؤهل العلمي", doctor.qualification);
+  info("سنوات الخبرة", doctor.experience_years);
+  info("أجور الاستشارة", doctor.consultation_fee);
+  return { toggle, details, info };
+}
+
 async function loadDoctors(centerId: string | null = null) {
   if (centerId) {
     await loadCenterDoctors(centerId);
@@ -57,51 +104,16 @@ async function loadDoctors(centerId: string | null = null) {
     item.className = "doctor";
     item.dataset.name = normalizeSearch(profile.full_name || "");
     item.dataset.specialty = normalizeSearch(d.specialties?.name_ar || "");
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "doctor-toggle";
-    const photo = document.createElement("img");
-    photo.className = "doctor-photo";
-    photo.alt = "صورة الطبيب";
-    photo.loading = "lazy";
-    photo.src = d.photo_url || DEFAULT_DOCTOR_PHOTO;
-    photo.onerror = () => {
-      photo.onerror = null;
-      photo.src = DEFAULT_DOCTOR_PHOTO;
-    };
-    const area = document.createElement("div"),
-      title = document.createElement("strong"),
-      specialty = document.createElement("div"),
-      subline = document.createElement("span");
-    area.className = "doctor-summary";
-    title.className = "doctor-name";
-    title.textContent = profile.full_name || "طبيب";
-    specialty.className = "doctor-specialty";
-    specialty.textContent = d.specialties?.name_ar || "اختصاص غير محدد";
-    subline.className = "doctor-subline";
     const clinicLocation = clinicCoordinates(d.clinics);
     const distance =
       patientState.patientLocation && clinicLocation
         ? distanceBetweenKm(patientState.patientLocation, clinicLocation)
         : null;
-    subline.textContent =
-      distance !== null
-        ? "يبعد عنك " + formatDistance(distance) + " · طبيب معتمد"
-        : "طبيب معتمد";
-    area.append(title, specialty, subline);
-    toggle.append(photo, area);
-    toggle.setAttribute("aria-expanded", "false");
-    const details = document.createElement("div");
-    details.className = "doctor-details hidden";
-    const info = (label: string, value: unknown) => {
-      const p = document.createElement("div");
-      p.className = "info";
-      p.textContent = label + ": " + (value ?? "غير محدد");
-      details.append(p);
-    };
-    info("المؤهل العلمي", d.qualification);
-    info("سنوات الخبرة", d.experience_years);
-    info("أجور الاستشارة", d.consultation_fee);
+    const { toggle, details, info } = createDirectoryDoctorDetails(
+      d.photo_url, profile.full_name, d.specialties?.name_ar,
+      distance !== null ? "يبعد عنك " + formatDistance(distance) + " · طبيب معتمد" : "طبيب معتمد",
+      d,
+    );
     info("العيادة", d.clinics?.name);
     info("العنوان", d.clinics?.address);
     if (d.clinics?.maps_url) {

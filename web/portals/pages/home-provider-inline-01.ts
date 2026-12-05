@@ -17,26 +17,6 @@ const labels: Record<string, string> = {
   results_ready: "النتائج جاهزة",
   cancelled: "ملغي",
 };
-function baghdadDateOffset(offset = 0) {
-  const p = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Baghdad",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  })
-    .formatToParts(new Date())
-    .reduce<Record<string, string>>((o, x) => ((o[x.type] = x.value), o), {});
-  const d = new Date(
-    Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) + offset),
-  );
-  return (
-    d.getUTCFullYear() +
-    "-" +
-    String(d.getUTCMonth() + 1).padStart(2, "0") +
-    "-" +
-    String(d.getUTCDate()).padStart(2, "0")
-  );
-}
 async function action(
   id: string,
   status: string,

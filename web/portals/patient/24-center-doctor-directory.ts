@@ -34,43 +34,9 @@ async function loadCenterDoctors(centerId: string) {
     item.className = "doctor";
     item.dataset.name = normalizeSearch(d.full_name || "");
     item.dataset.specialty = normalizeSearch(d.specialty || "");
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "doctor-toggle";
-    const photo = document.createElement("img");
-    photo.className = "doctor-photo";
-    photo.alt = "صورة الطبيب";
-    photo.loading = "lazy";
-    photo.src = d.photo_url || DEFAULT_DOCTOR_PHOTO;
-    photo.onerror = () => {
-      photo.onerror = null;
-      photo.src = DEFAULT_DOCTOR_PHOTO;
-    };
-    const area = document.createElement("div"),
-      title = document.createElement("strong"),
-      specialty = document.createElement("div"),
-      subline = document.createElement("span");
-    area.className = "doctor-summary";
-    title.className = "doctor-name";
-    title.textContent = d.full_name || "طبيب";
-    specialty.className = "doctor-specialty";
-    specialty.textContent = d.specialty || "اختصاص غير محدد";
-    subline.className = "doctor-subline";
-    subline.textContent = "ضمن كادر المركز";
-    area.append(title, specialty, subline);
-    toggle.append(photo, area);
-    toggle.setAttribute("aria-expanded", "false");
-    const details = document.createElement("div");
-    details.className = "doctor-details hidden";
-    const info = (label: string, value: unknown) => {
-      const p = document.createElement("div");
-      p.className = "info";
-      p.textContent = label + ": " + (value ?? "غير محدد");
-      details.append(p);
-    };
-    info("المؤهل العلمي", d.qualification);
-    info("سنوات الخبرة", d.experience_years);
-    info("أجور الاستشارة", d.consultation_fee);
+    const { toggle, details } = createDirectoryDoctorDetails(
+      d.photo_url, d.full_name, d.specialty, "ضمن كادر المركز", d,
+    );
     if (d.bio) {
       const p = document.createElement("p");
       p.className = "muted";

@@ -1,3 +1,25 @@
+function appendAppointmentCardDetails(
+  card: HTMLElement,
+  content: HTMLElement[],
+  appointmentStatus: string,
+  patientId: string,
+  rejectionReason: string | null | undefined,
+) {
+  const status = document.createElement("span");
+  status.className = "tag";
+  status.textContent = statusArabic(appointmentStatus);
+  card.append(...content, status);
+  addBalsamMedicalRecordsButton(card, patientId);
+  if (rejectionReason) {
+    const reason = document.createElement("p");
+    reason.textContent = "سبب الرفض: " + rejectionReason;
+    card.append(reason);
+  }
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  return actions;
+}
+
 async function loadAppointments() {
   if ((!doctorState.currentDoctorId && !doctorState.currentCenterDoctorId) || doctorState.appointmentsLoading)
     return;
@@ -54,18 +76,7 @@ async function loadAppointments() {
       const notes = document.createElement("p");
       notes.textContent =
         "ملاحظات: " + (item.appointment_notes || "لا توجد ملاحظات");
-      const status = document.createElement("span");
-      status.className = "tag";
-      status.textContent = statusArabic(item.appointment_status);
-      card.append(title, date, patient, notes, status);
-      addBalsamMedicalRecordsButton(card, item.patient_id);
-      if (item.rejection_reason) {
-        const reason = document.createElement("p");
-        reason.textContent = "سبب الرفض: " + item.rejection_reason;
-        card.append(reason);
-      }
-      const actions = document.createElement("div");
-      actions.className = "actions";
+      const actions = appendAppointmentCardDetails(card, [title, date, patient, notes], item.appointment_status, item.patient_id, item.rejection_reason);
       if (item.appointment_status === "pending") {
         actions.appendChild(
           makeActionButton("تأكيد وتحديد الساعة", "", () =>
@@ -159,18 +170,7 @@ async function loadCenterDoctorAppointments() {
         (item.patient_governorate || "غير محددة");
       const notes = document.createElement("p");
       notes.textContent = "ملاحظات: " + (item.appointment_notes || "لا توجد");
-      const status = document.createElement("span");
-      status.className = "tag";
-      status.textContent = statusArabic(item.appointment_status);
-      card.append(title, date, patient, notes, status);
-      addBalsamMedicalRecordsButton(card, item.patient_id);
-      if (item.rejection_reason) {
-        const reason = document.createElement("p");
-        reason.textContent = "سبب الرفض: " + item.rejection_reason;
-        card.append(reason);
-      }
-      const actions = document.createElement("div");
-      actions.className = "actions";
+      const actions = appendAppointmentCardDetails(card, [title, date, patient, notes], item.appointment_status, item.patient_id, item.rejection_reason);
       if (item.appointment_status === "pending") {
         actions.appendChild(
           makeActionButton("تأكيد وتحديد الساعة", "", () =>
