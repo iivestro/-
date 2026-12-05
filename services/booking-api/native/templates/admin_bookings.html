@@ -1,12 +1,6 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>حجوزات المراجعين | حاضر</title>
-<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
-</head>
-<body><main>
+{% extends "admin_base.html" %}
+{% block title %}حجوزات المراجعين{% endblock %}
+{% block content %}
   <a href="{% url 'portal-start' %}">بوابة الإدارة</a>
   <h1>حجوزات المراجعين</h1>
   <form class="card" method="get">
@@ -39,4 +33,4 @@
   {% empty %}{% if not error %}<p>لا توجد حجوزات مطابقة للبحث.</p>{% endif %}{% endfor %}
   {% if first != None %}<a href="?{{ first }}">الصفحة الأولى</a>{% endif %}
   {% if later %}<a href="?{{ later }}">التالي</a>{% endif %}
-</main></body></html>
+{% endblock %}
