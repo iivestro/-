@@ -225,6 +225,7 @@ class AdminAccountsPortalTests(TestCase):
         path = f"/portal/admin/account-profile/{patient.pk}"
         self.assertEqual(self.client.get(path, secure=True).status_code, 403)
         self.client.force_login(self.patient)
+        self.client.get("/", secure=True)
         self.assertEqual(self.post_form(path, full_name="Untrusted", age=25).status_code, 403)
         self.client.force_login(self.admin)
         self.assertContains(self.client.get("/portal/admin/accounts?role=patient"), path)
