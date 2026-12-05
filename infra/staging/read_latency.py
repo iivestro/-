@@ -20,6 +20,25 @@ ORIGIN = "https://localhost:18443"
 ROUTES = ("catalog/doctors", "bookings", "medical/history", "notifications", "queue")
 
 
+def load_fixture_session(path):
+    # curl writes Netscape session cookies with expiry 0; urllib expects None.
+    # urllib also represents host-only localhost cookies as localhost.local.
+    source = http.cookiejar.MozillaCookieJar(str(path))
+    source.load(ignore_discard=True, ignore_expires=True)
+    jar = http.cookiejar.CookieJar()
+    for cookie in source:
+        if cookie.domain != "localhost" or cookie.domain_specified or not cookie.secure:
+            continue
+        if cookie.expires == 0:
+            cookie.expires = None
+            cookie.discard = True
+        if cookie.is_expired():
+            continue
+        cookie.domain = "localhost.local"
+        jar.set_cookie(cookie)
+    return jar
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ca", required=True)
@@ -27,8 +46,7 @@ def main():
                         help="Cookie jar from the disposable smoke test")
     args = parser.parse_args()
     context = ssl.create_default_context(cafile=args.ca)
-    jar = http.cookiejar.MozillaCookieJar(str(args.fixture_session))
-    jar.load(ignore_discard=True)
+    jar = load_fixture_session(args.fixture_session)
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}),
         urllib.request.HTTPSHandler(context=context), urllib.request.HTTPCookieProcessor(jar))
     # All browser suites use this runner's loopback IP. Respect the existing
