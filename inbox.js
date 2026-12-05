@@ -320,15 +320,18 @@
             phone.disabled = false;
         }
     };
+    function reportInboxFailure() {
+        el("status").textContent = "تعذر تحميل التنبيهات. حاول تحديث الصفحة.";
+    }
     el("more").onclick = () => {
         limit += 25;
-        inbox();
+        inbox().catch(reportInboxFailure);
     };
     db.auth.onAuthStateChange((event) => {
         if (event === "SIGNED_OUT")
             localStorage.removeItem(marker);
         setTimeout(() => {
-            inbox().then(phoneLabel);
+            inbox().then(phoneLabel).catch(reportInboxFailure);
         }, 0);
     });
     inbox()
@@ -338,6 +341,6 @@
     });
     setInterval(() => {
         if (!document.hidden)
-            inbox();
+            inbox().catch(reportInboxFailure);
     }, 30000);
 })();
