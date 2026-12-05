@@ -25,18 +25,17 @@ jobs:
           trap 'docker compose --env-file "$scratch/env" down --volumes; rm -rf "$scratch"' EXIT
           cat > "$scratch/env" <<'ENV'
           HADER_PUBLIC_HOST=hader.example.invalid
-          HADER_DB_PASSWORD=synthetic-db-validation-only
-          POSTGRES_BOOTSTRAP_PASSWORD=synthetic-bootstrap-validation-only
           S3_ENDPOINT=https://storage.example.invalid
           S3_BUCKET=synthetic-private
           AWS_ACCESS_KEY_ID=synthetic-validation
-          AWS_SECRET_ACCESS_KEY=synthetic-validation-only
           AWS_DEFAULT_REGION=us-east-1
           SMTP_HOST=mail.example.invalid
           SMTP_USERNAME=synthetic-validation
-          SMTP_PASSWORD=synthetic-validation-only
           SMTP_FROM=synthetic@example.invalid
           ENV
+          for key in HADER_DB_PASSWORD POSTGRES_BOOTSTRAP_PASSWORD AWS_SECRET_ACCESS_KEY SMTP_PASSWORD; do
+            printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >> "$scratch/env"
+          done
           echo "DJANGO_SECRET_KEY=$(openssl rand -hex 32)" >> "$scratch/env"
           echo "TLS_CERT_DIRECTORY=$scratch" >> "$scratch/env"
           echo "HADER_ADMIN_MFA_KEY=$(python3 -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')" >> "$scratch/env"
