@@ -1,12 +1,6 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>إدارة مواعيد العيادة | حاضر</title>
-<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
-</head>
-<body><main>
+{% extends "admin_base.html" %}
+{% block title %}إدارة مواعيد العيادة{% endblock %}
+{% block content %}
   <h1>إدارة مواعيد العيادة</h1>
   <p><a href="{% url 'portal-start' %}">العودة إلى البوابة</a></p>
   {% if unavailable %}
@@ -45,4 +39,4 @@
       {% endfor %}
     </ul>
   {% endif %}
-</main></body></html>
+{% endblock %}
