@@ -4,10 +4,13 @@ import { chromium } from "playwright-core";
 
 // Never run this fixture against an external host or a production deployment.
 const origin = "https://localhost:18443";
-const HADER_CI_CLINICIAN_PASSWORD = process.env.HADER_CI_CLINICIAN_PASSWORD;
-assert(HADER_CI_CLINICIAN_PASSWORD, "Missing disposable fixture credential: HADER_CI_CLINICIAN_PASSWORD");
-const HADER_CI_EMERGENCY_PASSWORD = process.env.HADER_CI_EMERGENCY_PASSWORD;
-assert(HADER_CI_EMERGENCY_PASSWORD, "Missing disposable fixture credential: HADER_CI_EMERGENCY_PASSWORD");
+function requireFixtureCredential(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error("Missing disposable fixture credential: " + name);
+  return value;
+}
+const HADER_CI_CLINICIAN_PASSWORD = requireFixtureCredential("HADER_CI_CLINICIAN_PASSWORD");
+const HADER_CI_EMERGENCY_PASSWORD = requireFixtureCredential("HADER_CI_EMERGENCY_PASSWORD");
 const local = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Baghdad", year:"numeric",month:"2-digit",
   day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 function parts(time: number | Date) {

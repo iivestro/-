@@ -9,10 +9,13 @@ declare class HaderNativeTransport {
 }
 const root = path.resolve(import.meta.dirname, "../..");
 const origin = "https://localhost:18443";
-const HADER_CI_OFFERS_ADMIN_PASSWORD = process.env.HADER_CI_OFFERS_ADMIN_PASSWORD;
-assert(HADER_CI_OFFERS_ADMIN_PASSWORD, "Missing disposable fixture credential: HADER_CI_OFFERS_ADMIN_PASSWORD");
-const HADER_CI_OFFERS_PATIENT_PASSWORD = process.env.HADER_CI_OFFERS_PATIENT_PASSWORD;
-assert(HADER_CI_OFFERS_PATIENT_PASSWORD, "Missing disposable fixture credential: HADER_CI_OFFERS_PATIENT_PASSWORD");
+function requireFixtureCredential(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error("Missing disposable fixture credential: " + name);
+  return value;
+}
+const HADER_CI_OFFERS_ADMIN_PASSWORD = requireFixtureCredential("HADER_CI_OFFERS_ADMIN_PASSWORD");
+const HADER_CI_OFFERS_PATIENT_PASSWORD = requireFixtureCredential("HADER_CI_OFFERS_PATIENT_PASSWORD");
 
 async function main() {
   const browser = await chromium.launch();
