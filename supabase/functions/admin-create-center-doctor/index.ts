@@ -1,5 +1,6 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isLegacyEmailFormat } from "../_shared/email-format.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://iivestro.github.io",
@@ -125,7 +126,7 @@ Deno.serve(async (req: Request) => {
     return reply({ error: "أدخل تخصص الطبيب." }, 400);
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!isLegacyEmailFormat(email)) {
     return reply({ error: "البريد الإلكتروني غير صحيح." }, 400);
   }
 

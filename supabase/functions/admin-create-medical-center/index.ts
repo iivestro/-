@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import { isLegacyEmailFormat } from "../_shared/email-format.ts";
 
 const ALLOWED_ORIGINS = ["https://iivestro.github.io"];
 
@@ -131,7 +132,7 @@ Deno.serve(async (req: Request) => {
   if (name.length < 2 || name.length > 180) return reply({ error: "اسم المركز غير صالح." }, 400);
   if (!city || city.length > 100) return reply({ error: "يرجى إدخال المحافظة بصورة صحيحة." }, 400);
   if (phone.length > 30 || address.length > 500) return reply({ error: "بيانات الهاتف أو العنوان طويلة أكثر من اللازم." }, 400);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "البريد الإلكتروني غير صالح." }, 400);
+  if (!isLegacyEmailFormat(email)) return reply({ error: "البريد الإلكتروني غير صالح." }, 400);
   if (password.length < 10 || password.length > 128) return reply({ error: "كلمة المرور يجب أن تكون بين 10 و128 حرفاً." }, 400);
 
   if (mapsUrl) {
