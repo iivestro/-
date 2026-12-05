@@ -8,5 +8,5 @@ cp "$here/App.tsx" "$here/navigation.ts" "$dest/"
 mkdir -p "$dest/modules"
 cp -R "$here/modules/hader-share" "$dest/modules/"
 cd "$dest"
-npx expo install react-native-webview react-native-safe-area-context expo-modules-core
-npx tsc --noEmit --strict --noUncheckedIndexedAccess
+./node_modules/.bin/expo install react-native-webview react-native-safe-area-context expo-modules-core
+./node_modules/.bin/tsc --noEmit --strict --noUncheckedIndexedAccess
