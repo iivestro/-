@@ -1,4 +1,7 @@
-from django.test import SimpleTestCase
+from django.core.cache import cache
+from django.test import SimpleTestCase, TestCase
+
+from .models import Account
 
 
 class VisitPortalTests(SimpleTestCase):
@@ -31,3 +34,40 @@ class VisitPortalTests(SimpleTestCase):
         for path in ("/visit-assets/service-gateway.js", "/visit-assets/supabase-config.js",
                      "/rpc/arbitrary", "/v2/rpc/arbitrary", "/rest/v1/rpc/arbitrary"):
             self.assertEqual(self.client.get(path).status_code, 404)
+
+
+class ExplicitServiceRouteTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.accounts = {role: Account.objects.create_user("route-fixture-" + role, role=role)
+                         for role in ("patient", "doctor", "representative", "home_service_provider", "admin")}
+
+    def test_explicit_native_routes_replace_dynamic_service_gateway(self):
+        patient = self.accounts["patient"]
+        admin_routes = ("/v2/admin/locations", "/v2/admin/representatives",
+                        f"/v2/admin/profiles/{patient.pk}/phone")
+        routes_by_role = {
+            "patient": ("/v2/home/providers", "/v2/home/requests", "/v2/queue", "/v2/notifications",
+                        "/v2/support", "/v2/bookings/reminders", "/v2/medical/history"),
+            "doctor": ("/v2/representatives/slots", "/v2/representatives/visits", "/v2/queue"),
+            "representative": ("/v2/representatives/slots", "/v2/representatives/visits"),
+            "home_service_provider": ("/v2/home/requests",),
+            "admin": admin_routes,
+        }
+        for role, paths in routes_by_role.items():
+            self.client.force_login(self.accounts[role])
+            for path in paths:
+                with self.subTest(role=role, path=path):
+                    self.assertEqual(self.client.get(path).status_code, 200)
+            self.assertEqual(self.client.get("/v2/rpc/arbitrary").status_code, 404)
+            if role != "admin":
+                for path in admin_routes:
+                    self.assertEqual(self.client.get(path).status_code, 403)
+        self.client.force_login(patient)
+        self.assertEqual(self.client.post("/v2/providers/nearby", {"latitude": 32, "longitude": 44},
+                                          content_type="application/json").status_code, 200)
+        self.assertEqual(self.client.post("/v2/representatives/slots", {"starts": "09:00", "ends": "10:00",
+                                          "capacity": 2}, content_type="application/json").status_code, 403)
+        self.client.logout()
+        for path in routes_by_role["patient"]:
+            self.assertEqual(self.client.get(path).status_code, 403)
