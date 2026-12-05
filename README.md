@@ -24,7 +24,7 @@ npm ci --prefix web/portals
 npm run build --prefix web/portals
 npm test --prefix web/portals
 web/portals/node_modules/.bin/playwright-core install --only-shell chromium
-node --test web/portals/browser.test.cjs
+node --test web/portals/browser.test.mts
 ```
 
 تستخدم اختبارات المتصفح جلسات وطلبات محلية محاكية. يُفحص ملف إعداد الاتصال المستقل عن عملية البناء بواسطة `python3 tests/validate_package.py`.
@@ -32,3 +32,7 @@ node --test web/portals/browser.test.cjs
 ### إيقاف نسخة المعاينة القديمة
 
 حُذفت نسختا المعاينة `hader-preview` والتدريب القديم `balsam-demo` ومصادرهما من شجرة التطوير النشطة. نُقل ملف التصميم المشترك كما هو إلى `visual/hader-theme.css`. تبقى ملفات الإنتاج وتطبيقات `apps/`، ويُختبر Django على PostgreSQL اصطناعي داخل `infra/staging` عبر `bash infra/staging/verify.sh`. أُزيلت مراجع الاعتماديات التي تخص النسخ المتقاعدة حصراً؛ اختبارات Django المقابلة باقية. لم يُوقف Supabase الإنتاجي أو تُحذف ترحيلاته الحالية. تاريخ Git يحتفظ بالإصدارات السابقة لأغراض التدقيق.
+
+### حزمة الويب المستقلة عن المخرجات المحفوظة
+
+يفحص سير العمل `HADER reproducible public site package` إعادة توليد ملفات التشغيل من TypeScript ثم يجمع صفحات الإنتاج ومواردها العامة فقط داخل `_site/`. لا ينشر هذا السير على الموقع الفعلي ولا يغير إعدادات GitHub Pages. يجب التحقق من الحزمة ومن نشرها عبر GitHub Actions قبل إزالة المخرجات المتولدة من Git؛ إذ تعتمد النسخة الحالية على ملفاتها المنشورة. لا تُستبعد المصادر الأصلية من فحص التكرار أو فحوص الأمان.
