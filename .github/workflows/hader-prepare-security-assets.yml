@@ -30,7 +30,7 @@ jobs:
           trap 'rm -rf "$scratch"' EXIT
           npm pack --ignore-scripts --pack-destination "$scratch" @supabase/supabase-js@2.119.2
           tar -xzf "$scratch/supabase-supabase-js-2.119.2.tgz" -C "$scratch"
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2' -o "$scratch/cdn.js"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js' -o "$scratch/cdn.js"
           python3 - "$scratch" <<'PY'
           import base64, hashlib, json, pathlib, sys
           scratch = pathlib.Path(sys.argv[1])
@@ -43,7 +43,7 @@ jobs:
               raise SystemExit("CDN response does not match an exact npm package file; do not change HTML")
           digest = "sha384-" + base64.b64encode(hashlib.sha384(body).digest()).decode()
           old = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2">'
-          new = old[:-1] + ' integrity="' + digest + '" crossorigin="anonymous">'
+          new = old[:-1].replace('@2.119.2"', '@2.119.2/dist/umd/supabase.js"') + ' integrity="' + digest + '" crossorigin="anonymous">'
           changed = []
           for path in pathlib.Path(".").glob("*.html"):
               source = path.read_text()
