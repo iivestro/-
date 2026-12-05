@@ -48,6 +48,7 @@
       {% if account.role == "doctor" or account.role == "center_doctor" %}
         <a href="{% url 'portal-clinic-profile' account.pk %}">تعديل بيانات الطبيب والعيادة</a>
       {% endif %}
+      {% if account.may_edit_profile %}<a href="{% url 'portal-account-profile' account.pk %}">تعديل الملف الشخصي</a>{% endif %}
       {% if account.may_toggle_access %}
         <form method="post" action="{% url 'portal-account-access' account.pk %}">
           {% csrf_token %}

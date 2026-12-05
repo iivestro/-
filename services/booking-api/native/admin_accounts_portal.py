@@ -23,6 +23,7 @@ from .portal_pages import api_call
 
 
 INVITABLE = ("doctor", "center_doctor", "medical_center", "emergency_doctor")
+EDITABLE_PROFILES = ("patient", "doctor", "center_doctor")
 
 
 def admin_template(request, template, status=200, **context):
@@ -76,6 +77,7 @@ def accounts(request):
     page = Paginator(rows, 40).get_page(request.GET.get("page"))
     for account in page.object_list:
         account.portal_role_label = ROLE_LABELS[account.role]
+        account.may_edit_profile = account.role in EDITABLE_PROFILES
         account.may_edit_membership = account.role not in ("admin", "patient")
         account.may_toggle_access = account.role in MANAGED_ROLES and account.has_usable_password()
     return admin_template(request, "admin_accounts.html", status=status, page=page, query=q, role=role,
@@ -112,6 +114,48 @@ def patient_phone(request, account_id):
     updated = request.session.pop("portal_phone_updated", None) == str(account_id)
     return admin_template(request, "admin_patient_phone.html", status=status, patient=patient,
                           phone=phone, updated=updated, error=error)
+
+
+class AccountProfileForm(forms.Form):
+    full_name = forms.CharField(label="الاسم الكامل", max_length=150)
+    age = forms.IntegerField(label="العمر", min_value=1, max_value=120, required=False)
+    governorate = forms.CharField(label="المحافظة", max_length=80, required=False)
+
+    def __init__(self, *args, patient=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not patient:
+            self.fields.pop("age")
+            self.fields.pop("governorate")
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def account_profile(request, account_id):
+    if not request.user.is_authenticated or request.user.role != "admin":
+        return HttpResponseForbidden()
+    accounts = Account.objects.filter(role__in=EDITABLE_PROFILES)
+    if request.method == "POST":
+        accounts = accounts.select_for_update()
+    account = get_object_or_404(accounts, pk=account_id)
+    form = AccountProfileForm(
+        request.POST if request.method == "POST" else None,
+        patient=account.role == "patient",
+        initial={"full_name": account.full_name, "age": account.age, "governorate": account.governorate},
+    )
+    status = 200
+    if request.method == "POST":
+        # Explicit form fields only: no role, approval, credentials or membership edits.
+        if form.is_valid():
+            for key, value in form.cleaned_data.items():
+                setattr(account, key, value)
+            account.save(update_fields=list(form.cleaned_data))
+            request.session["portal_profile_updated"] = str(account.pk)
+            return redirect("portal-account-profile", account_id=account.pk)
+        status = 400
+    return admin_template(request, "admin_account_profile.html", status=status, account=account,
+                          form=form, updated=request.session.pop("portal_profile_updated", None) == str(account.pk))
 
 
 class CenterProfileForm(forms.Form):
