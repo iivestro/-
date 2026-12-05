@@ -404,4 +404,4 @@ el("logout").onclick = async () => {
         await db?.auth.signOut();
     location.reload();
 };
-boot();
+boot().catch(() => say("تعذر تحميل بيانات الحساب. حاول مجدداً."));

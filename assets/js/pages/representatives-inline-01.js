@@ -293,4 +293,4 @@ async function initialize() {
         await checkAccount();
     }
 }
-initialize();
+initialize().catch(() => setMessage("تعذر التحقق من جلسة الدخول."));

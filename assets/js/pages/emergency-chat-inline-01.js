@@ -108,7 +108,7 @@ async function refreshMessages() {
 // تحديث الرسائل تلقائياً
 function startPolling() {
     stopPolling();
-    refreshMessages();
+    void refreshMessages();
     pollHandle = setInterval(refreshMessages, 3500);
 }
 function stopPolling() {
