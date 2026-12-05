@@ -48,3 +48,24 @@ class SecurityAuditTests(TestCase):
         self.assertEqual(event["event"], "administration")
         self.assertEqual(event["actor_role"], "admin")
         self.assertNotIn("private@fixture.invalid", logs.records[0].getMessage())
+
+    def test_generic_html_login_is_audited_without_credentials(self):
+        with self.assertLogs("hader.security_audit", level="INFO") as logs:
+            res = self.client.post("/portal/login", {"identifier": self.patient.username,
+                "password": "Synthetic-Session-302!"})
+        event = self.event(logs.records)
+        self.assertEqual(res.status_code, 302)
+        self.assertEqual(event["event"], "authentication")
+        self.assertEqual(event["actor_id"], str(self.patient.pk))
+        self.assertNotIn("Synthetic-Session-302!", logs.records[0].getMessage())
+
+    def test_medical_history_access_is_audited_without_content(self):
+        self.client.force_login(self.patient)
+        with self.assertLogs("hader.security_audit", level="INFO") as logs:
+            res = self.client.put("/v2/medical/history", {"chronic_conditions": "private-fixture-history",
+                "current_complaints": ""}, content_type="application/json")
+        event = self.event(logs.records)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(event["event"], "medical_history")
+        self.assertEqual(event["actor_id"], str(self.patient.pk))
+        self.assertNotIn("private-fixture-history", logs.records[0].getMessage())
