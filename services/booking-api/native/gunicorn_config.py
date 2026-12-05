@@ -1,10 +1,12 @@
 """Container defaults for the independent HADER API."""
 import os
+import tempfile
 
 
 bind = "0.0.0.0:8000"
 timeout = 45
-worker_tmp_dir = "/tmp"
+_worker_temp = tempfile.TemporaryDirectory(prefix="hader-worker-")
+worker_tmp_dir = _worker_temp.name
 
 
 def positive_setting(name, default):
