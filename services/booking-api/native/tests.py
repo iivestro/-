@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
+from unittest.mock import patch
 from .models import Account
 from .views import storage
 
@@ -52,7 +53,9 @@ class NativeIntegrationTests(TestCase):
         self.csrf = self.browser.get("/v2/session").json()["csrfToken"]
         Account.objects.create_user("+9647700000002", role="patient",
                                     full_name="Synthetic Patient", password=self.password)
-        self.assertEqual(self.post("/v2/session", payload).status_code, 403)
+        with patch.object(Account, "check_password", autospec=True) as check:
+            self.assertEqual(self.post("/v2/session", payload).status_code, 403)
+            check.assert_not_called()
         self.assertIsNone(self.browser.get("/v2/session").json()["account"])
         self.assertEqual(self.post("/v2/session", {"identifier": "07700000001",
                                                     "password": self.password}).status_code, 200)
