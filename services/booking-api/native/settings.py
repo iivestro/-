@@ -5,7 +5,8 @@ from booking.settings import *  # noqa: F403
 ROOT_URLCONF = "native.urls"
 INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
                   "rest_framework", "native"]
-MIDDLEWARE += ["native.http.PrivateAPIResponses",
+MIDDLEWARE = ["django.middleware.security.SecurityMiddleware",
+               "native.http.PrivateAPIResponses",
                "django.contrib.sessions.middleware.SessionMiddleware",
                "django.middleware.csrf.CsrfViewMiddleware",
                "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -45,6 +46,8 @@ AUTH_PASSWORD_VALIDATORS = [{"NAME": "django.contrib.auth.password_validation." 
                  "UserAttributeSimilarityValidator")]
 S3_BUCKET = os.environ["S3_BUCKET"]
 S3_ENDPOINT = os.environ.get("S3_ENDPOINT")
+from .storage_owner import bucket_owner_parameters
+S3_OWNER_PARAMETERS = bucket_owner_parameters(S3_ENDPOINT)
 # API has no published port. The staging proxy overwrites this header.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # Mail remains in memory in disposable staging. Production SMTP is not configured.

@@ -3,6 +3,7 @@ import re
 from functools import wraps
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
+from django.views.decorators.csrf import csrf_exempt
 from django.core.exceptions import RequestDataTooBig
 from . import upstream
 from .upstream import ApiError
@@ -40,7 +41,9 @@ def legacy_method_response(view):
         if result.has_header("Allow"):
             denied["Allow"] = result["Allow"]
         return denied
-    return checked
+    # Legacy endpoints authenticate exclusively via an explicit bearer JWT.
+    # They never accept session cookies as credentials; endpoint() also checks Origin.
+    return csrf_exempt(checked)
 
 
 def health(request):
