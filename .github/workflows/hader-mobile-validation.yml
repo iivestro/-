@@ -84,12 +84,40 @@ jobs:
           EXPO_PUBLIC_HADER_STAGE_ORIGIN: https://stage.hader.invalid
         working-directory: apps/${{ matrix.app }}
       - run: |
-          ../node_modules/.bin/expo export --platform ios --output-dir dist/production/ios
-          ../node_modules/.bin/expo export --platform android --output-dir dist/production/android
+          ../node_modules/.bin/expo export --platform ios --source-maps --output-dir dist/production/ios
+          ../node_modules/.bin/expo export --platform android --source-maps --output-dir dist/production/android
         env:
           HADER_PRODUCTION_BUILD: "1"
           HADER_PRODUCTION_ORIGIN: https://hader.example.invalid
         working-directory: apps/${{ matrix.app }}
+      - name: Verify build-only picomatch is absent from production bundles
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          def source_paths(source_map):
+              sources = source_map.get("sources", [])
+              yield from sources
+              for section in source_map.get("sections", []):
+                  if "map" not in section:
+                      raise SystemExit("Unsupported external source-map section")
+                  yield from source_paths(section["map"])
+
+          for platform in ("ios", "android"):
+              maps = list((Path("dist/production") / platform).rglob("*.map"))
+              if not maps:
+                  raise SystemExit(f"{platform}: no source maps produced")
+              sources = [str(source).replace(chr(92), "/") for path in maps
+                         for source in source_paths(json.loads(path.read_text()))]
+              if not sources:
+                  raise SystemExit(f"{platform}: source maps have no source paths")
+              matched = [source for source in sources if "picomatch" in source.split("/")]
+              if matched:
+                  raise SystemExit(f"{platform}: picomatch included in runtime bundle: {matched}")
+              print(f"{platform}: {len(sources)} mapped sources checked; no picomatch")
+          PY
   contracts-and-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -108,6 +136,8 @@ jobs:
           npm ls plist --all
           node -e "const p=require('./package-lock.json').packages;const v=Object.entries(p).filter(([k])=>k==='node_modules/plist'||k.endsWith('/node_modules/plist'));if(!v.length||v.some(([,x])=>x.version!=='5.0.1'))throw new Error(JSON.stringify(v))"
           node -e "const p=require('simple-plist');const s=p.stringify({name:'hader'});if(p.parse(s).name!=='hader')throw new Error('plist round trip failed')"
+      - name: Report picomatch dependency paths
+        run: npm ls picomatch --all
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=moderate --json > audit-report.json
       - name: Audit full dependency graph including development dependencies
