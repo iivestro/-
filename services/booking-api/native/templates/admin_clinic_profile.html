@@ -1,12 +1,6 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>بيانات الطبيب والعيادة | حاضر</title>
-<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
-</head>
-<body><main>
+{% extends "admin_base.html" %}
+{% block title %}بيانات الطبيب والعيادة{% endblock %}
+{% block content %}
   <a href="{% url 'portal-accounts' %}">إدارة الحسابات</a>
   <h1>بيانات {{ clinic.doctor.full_name|default:"الطبيب" }}</h1>
   {% if updated %}<p class="msg" role="status">تم حفظ بيانات الطبيب والعيادة.</p>{% endif %}
@@ -17,4 +11,4 @@
     {{ location.as_p }}
     <button type="submit">حفظ البيانات</button>
   </form>
-</main></body></html>
+{% endblock %}
