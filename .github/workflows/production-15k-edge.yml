@@ -1,11 +1,6 @@
 name: Production 15k read-only edge capacity
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/production-15k-edge.yml'
-      - 'tests/load/production-15k-edge.js'
 permissions:
   contents: read
 concurrency:
