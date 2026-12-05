@@ -22,7 +22,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY services/booking-api/requirements*.txt ./
 # http-ece 1.2.1 is source-only; retain a narrow exception for Web Push.
-RUN pip install --no-cache-dir --only-binary=:all: --no-binary=http-ece -r requirements-native.txt && useradd --uid 10001 --create-home hader
+RUN pip install --no-cache-dir --only-binary=:all: --no-binary=http-ece --no-deps -r requirements-native.txt && pip check && useradd --uid 10001 --create-home hader
 COPY services/booking-api/manage.py .
 COPY services/booking-api/booking ./booking
 COPY services/booking-api/native ./native

@@ -1,6 +1,8 @@
 import json
 import re
+from functools import wraps
 from django.http import JsonResponse
+from django.views.decorators.http import require_http_methods
 from django.core.exceptions import RequestDataTooBig
 from . import upstream
 from .upstream import ApiError
@@ -22,6 +24,23 @@ def response(request, status, payload):
         result["Access-Control-Allow-Methods"] = "POST, OPTIONS"
         result["Access-Control-Allow-Headers"] = "Authorization, Content-Type"
     return result
+
+
+def legacy_method_response(view):
+    """Preserve the v1 JSON/CORS contract for requests rejected by method guards."""
+    @wraps(view)
+    def checked(request, *args, **kwargs):
+        result = view(request, *args, **kwargs)
+        if result.status_code != 405:
+            return result
+        origin = request.headers.get("Origin")
+        if origin and origin != ORIGIN:
+            return response(request, 403, {"error": "origin_denied"})
+        denied = response(request, 405, {"error": "method_not_allowed"})
+        if result.has_header("Allow"):
+            denied["Allow"] = result["Allow"]
+        return denied
+    return checked
 
 
 def health(request):
@@ -82,42 +101,62 @@ def endpoint(request, operation, max_bytes=8192, provider=False):
         return response(request, 400, {"error": "invalid_request"})
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def create_booking(request):
     return endpoint(request, create)
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def decide_booking(request):
     return endpoint(request, decide)
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def visit_service(request):
     return endpoint(request, visit_action)
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def home_service_directory(request):
     return endpoint(request, home_directory)
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def representative_service(request):
     return endpoint(request, representative_action)
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def patient_history(request):
     return endpoint(request, medical_history, max_bytes=200000)
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def patient_records(request):
     return endpoint(request, medical_records)
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def emergency_service(request):
     return endpoint(request, emergency_doctor, max_bytes=16384)
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def patient_home_service(request):
     return endpoint(request, patient_home, max_bytes=50000)
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def provider_home_service(request):
     return endpoint(request, provider_home, provider=True)
 
@@ -125,13 +164,19 @@ def provider_home_service(request):
 from .read_services import schedules, appointment_dashboard
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def read_schedules(request):
     return endpoint(request, schedules)
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def read_appointments(request):
     return endpoint(request, appointment_dashboard)
 
 
+@legacy_method_response
+@require_http_methods(["POST", "OPTIONS"])
 def administrative_service(request):
     return endpoint(request, admin_action, max_bytes=50000)
