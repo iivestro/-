@@ -9,6 +9,7 @@ from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from .chat_images import Upload
+from .medical_files import MedicalScannerUnavailable
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods, require_POST
@@ -146,11 +147,17 @@ def center_profile(request, account_id):
             return HttpResponseForbidden()
         if photo_action == "save":
             upload = Upload(data=request.FILES)
-            if upload.is_valid():
+            try:
+                valid = upload.is_valid()
+            except MedicalScannerUnavailable:
+                valid = False
+                photo_error = "خدمة فحص الصور غير متاحة حالياً. حاول مجدداً."
+                status = 503
+            if valid:
                 mime, content = upload.validated_data["image"]
                 CenterPortrait.objects.update_or_create(center=profile, defaults={"mime": mime, "content": content})
                 profile.image_url = reverse("center-portrait", args=[profile.pk]) + f"?v={uuid4().hex}"
-            else:
+            elif not photo_error:
                 photo_error = "اختر صورة JPG أو PNG أو WebP صالحة لا تتجاوز 5 ميغابايت."
                 status = 400
         else:
