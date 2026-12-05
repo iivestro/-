@@ -283,7 +283,7 @@ function choose(a) {
         return;
     setup(a);
     if (!["support_create", "nearby"].includes(a))
-        run(a);
+        void run(a);
 }
 function render(rows) {
     const box = $("results");
@@ -331,7 +331,7 @@ function render(rows) {
                 state: r.state === "waiting" ? "called" : "completed",
             }, "queue_provider"), true), button("إلغاء الدور", () => {
                 if (confirm("إلغاء هذا الدور؟"))
-                    run("queue_update", { id: r.id, state: "cancelled" }, "queue_provider");
+                    void run("queue_update", { id: r.id, state: "cancelled" }, "queue_provider");
             }));
         }
         if (selected === "geo_providers") {
@@ -409,4 +409,4 @@ db?.auth.onAuthStateChange((event, session) => {
         location.reload();
     }
 });
-start();
+void start();
