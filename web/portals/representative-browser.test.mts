@@ -8,8 +8,8 @@ const origin = "https://localhost:18443";
 const email = "original-representative@staging.invalid";
 const password = "Synthetic-Original-Rep-724!";
 const phase = process.argv[2];
-assert(phase === "signup" || phase === "verify" || phase === "booking", "Expected signup, verify or booking phase");
 await test("Representative signup, verification or booking", async () => {
+  assert(phase === "signup" || phase === "verify" || phase === "booking", "Expected signup, verify or booking phase");
   const browser = await chromium.launch();
   try {
     const offOrigin: string[] = [];

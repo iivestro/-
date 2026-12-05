@@ -2,7 +2,7 @@
 # Run on a disposable runner with no production credentials.
 set -euo pipefail
 cd "$(dirname "$0")"
-python3 -m unittest -v test_representative_link test_read_latency
+python3 -m unittest -v test_representative_link test_read_latency test_staging_connection
 umask 077
 scratch=$(mktemp -d)
 # Generate strong, distinct credentials for disposable test accounts only.
@@ -128,8 +128,8 @@ unset HADER_CI_CLINICIAN_PASSWORD HADER_CI_OFFERS_ADMIN_PASSWORD
 docker compose exec -T api python manage.py shell -v 0 < load_sessions.py > "$scratch/load-sessions"
 python3 concurrent_reads.py --ca "$CERT_DIR/tls.crt" --sessions "$scratch/load-sessions"
 head -16 "$scratch/load-sessions" > "$scratch/connection-sessions"
-node connection-load.mts --mode tls --clients 16 --ca "$CERT_DIR/tls.crt"
-node connection-load.mts --mode reuse --clients 16 --sockets 4 --sessions "$scratch/connection-sessions" --ca "$CERT_DIR/tls.crt"
+node connection-load.mts --mode tls --clients 16 3< "$CERT_DIR/tls.crt"
+node connection-load.mts --mode reuse --clients 16 --sockets 4 3< "$CERT_DIR/tls.crt" 4< "$scratch/connection-sessions"
 docker compose exec -T -e HADER_LOAD_MIXED=1 -e HADER_LOAD_SESSIONS=24 api python manage.py shell -v 0 \
   < load_sessions.py > "$scratch/write-sessions"
 python3 concurrent_reads.py --mixed --clients 8 16 --cycles 1 --ca "$CERT_DIR/tls.crt" --sessions "$scratch/write-sessions"

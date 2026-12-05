@@ -7,30 +7,29 @@ import { parseArgs } from "node:util";
 
 const { values } = parseArgs({
   options: {
-    ca: { type: "string" },
     clients: { type: "string", default: "10000" },
     mode: { type: "string", default: "cold" },
-    sessions: { type: "string" },
     sockets: { type: "string", default: "256" },
     rate: { type: "string", default: "0" },
   },
 });
-const { ca, mode } = values;
+const { mode } = values;
 const clients = Number(values.clients);
 const sockets = Number(values.sockets);
 const rate = Number(values.rate);
-assert(ca, "--ca is required");
 assert(mode === "tls" || mode === "cold" || mode === "reuse", "Expected tls, cold or reuse");
 assert(Number.isInteger(clients) && clients >= 1 && clients <= 10000);
 assert(Number.isInteger(sockets) && sockets >= 1 && sockets <= 4096);
 assert(Number.isInteger(rate) && rate >= 0 && rate <= 10000);
 assert(rate === 0 || mode === "reuse", "--rate requires reuse mode");
 
-const secureContext = createSecureContext({ca:readFileSync(ca)});
+// The caller opens the certificate on FD 3 and the synthetic sessions on FD 4.
+// No CLI-supplied pathname is opened by the load generator.
+const secureContext = createSecureContext({ca:readFileSync(3)});
 const origin = {host:"127.0.0.1", servername:"localhost", port:18443, secureContext};
 const timeout = 12000;
 const routes = ["/v2/catalog/doctors", "/v2/bookings", "/v2/medical/history", "/v2/notifications", "/v2/queue"];
-const sessions = values.sessions ? readFileSync(values.sessions, "utf8").trim().split(/\r?\n/) : [];
+const sessions = mode === "tls" ? [] : readFileSync(4, "utf8").trim().split(/\r?\n/);
 if (mode !== "tls") {
   assert(sessions.length === clients && new Set(sessions).size === clients && sessions.every(id => /^[a-z0-9]{32}$/.test(id)),
     "Supply one distinct synthetic session per client");

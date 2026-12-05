@@ -76,10 +76,11 @@ file. Load `capacity.sql` into that database before generating the sessions.
 umask 077
 docker compose exec -T -e HADER_LOAD_SESSIONS=10000 api \
   python manage.py shell -v 0 < load_sessions.py > "$scratch/connections"
-node connection-load.mts --ca "$CERT_DIR/tls.crt" --mode tls
-node connection-load.mts --ca "$CERT_DIR/tls.crt" --mode cold --sessions "$scratch/connections"
-node connection-load.mts --ca "$CERT_DIR/tls.crt" --mode reuse --sockets 256 --rate 167 \
-  --sessions "$scratch/connections"
+# Open the certificate on FD 3, and synthetic sessions on FD 4 for HTTP modes.
+node connection-load.mts --mode tls 3< "$CERT_DIR/tls.crt"
+node connection-load.mts --mode cold 3< "$CERT_DIR/tls.crt" 4< "$scratch/connections"
+node connection-load.mts --mode reuse --sockets 256 --rate 167 \
+  3< "$CERT_DIR/tls.crt" 4< "$scratch/connections"
 ```
 
 TLS mode makes 10,000 handshakes without sending an HTTP request. Cold mode
