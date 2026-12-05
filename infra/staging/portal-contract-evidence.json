@@ -431,5 +431,12 @@
       "from/emergency-chat-attachments"
     ],
     "behaviour": "The guest token authorizes the private image, the original bytes are served without caching, and a doctor's close removes both the conversation and the image."
+  },
+  {
+    "contracts": ["rpc/get_my_private_phone"],
+    "scope": "independent_html",
+    "test": "services/booking-api/native/test_portal_pages.py::test_clinician_private_phone_is_read_from_own_database_account",
+    "paths": ["/portal/private-phone", "/v2/profile/phone"],
+    "behaviour": "Independent and center clinicians log in through Django and read only their own stored contact phone. The private page is not cached, patient access to the clinician page is denied, and the administrative lookup remains restricted. Legacy static callers remain unchanged."
   }
 ]

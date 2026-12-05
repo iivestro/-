@@ -49,6 +49,8 @@ class Feature:
 
 
 FEATURES = {
+    "private-phone": Feature("رقم هاتفي الخاص", directory.Phones, (("phone", "رقم الهاتف"),),
+                             ("doctor", "center_doctor")),
     "notifications": Feature("التنبيهات", operations.Inbox, (
         ("title", "العنوان"), ("body", "التنبيه"), ("created_at", "التاريخ")),
         row_actions=(Action("تحديد كمقروء", operations.Inbox, "PUT", tuple(ROLE_LABELS),
