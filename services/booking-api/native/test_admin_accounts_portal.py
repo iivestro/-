@@ -1,8 +1,12 @@
+from io import BytesIO
+
+from PIL import Image
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core import mail
 from django.core.cache import cache
 from django.test import Client, TestCase
 
-from .models import Account, CenterProfile, Clinic, Membership, Practice, Specialty
+from .models import Account, CenterPortrait, CenterProfile, Clinic, Membership, Practice, Specialty
 
 
 class AdminAccountsPortalTests(TestCase):
@@ -169,3 +173,43 @@ class AdminAccountsPortalTests(TestCase):
         self.client.logout()
         result = self.post_form("/patients.html", identifier="07700000006", password="Synthetic-phone-update-826!")
         self.assertEqual(result.status_code, 302)
+
+    def test_center_image_lifecycle_and_permissions(self):
+        CenterProfile.objects.create(account=self.center, name="Synthetic Center")
+        path = f"/portal/admin/center-profile/{self.center.pk}"
+        image_url = f"/center-portraits/{self.center.pk}"
+
+        def picture(color):
+            buffer = BytesIO()
+            Image.new("RGB", (4, 4), color).save(buffer, "PNG")
+            return buffer.getvalue()
+
+        def upload(data):
+            return self.post_form(path, photo_action="save",
+                                  image=SimpleUploadedFile("center.png", data, "image/png"))
+
+        first, second = picture("blue"), picture("green")
+        self.client.force_login(self.patient)
+        self.client.get("/", secure=True)
+        self.assertEqual(upload(first).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(upload(first).status_code, 302)
+        self.assertEqual(bytes(CenterPortrait.objects.get(pk=self.center.pk).content), first)
+        self.assertEqual(upload(b"invalid").status_code, 400)
+        self.assertEqual(self.client.get(image_url, secure=True).content, first)
+        self.assertEqual(upload(second).status_code, 302)
+        self.client.force_login(self.patient)
+        response = self.client.get(image_url, secure=True)
+        self.assertEqual(response.content, second)
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertContains(self.client.get("/portal/centers", secure=True), image_url)
+        self.assertEqual(self.post_form(path, photo_action="delete").status_code, 403)
+        self.center.is_active = False
+        self.center.save(update_fields=["is_active"])
+        self.assertEqual(self.client.get(image_url, secure=True).status_code, 404)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.post_form(path, photo_action="delete").status_code, 302)
+        self.assertFalse(CenterPortrait.objects.exists())
+        self.assertEqual(CenterProfile.objects.get(account=self.center).image_url, "")
+        self.assertEqual(self.client.get(image_url, secure=True).status_code, 404)
