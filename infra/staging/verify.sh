@@ -10,11 +10,11 @@ export DJANGO_SECRET_KEY=$(openssl rand -hex 48)
 export PGPASSWORD=$(openssl rand -hex 32)
 export S3_PASSWORD=$(openssl rand -hex 32)
 # Per-run, disposable test accounts only; never use production credentials.
-export HADER_TEST_CLINICIAN_PASSWORD="Aa9!$(openssl rand -hex 24)"
-export HADER_TEST_EMERGENCY_PASSWORD="Aa9!$(openssl rand -hex 24)"
-export HADER_TEST_OFFERS_ADMIN_PASSWORD="Aa9!$(openssl rand -hex 24)"
-export HADER_TEST_OFFERS_PATIENT_PASSWORD="Aa9!$(openssl rand -hex 24)"
-export HADER_TEST_PATIENT_PASSWORD="Aa9!$(openssl rand -hex 24)"
+export HADER_TEST_CLINICIAN_PASSWORD=$(openssl rand -hex 32)
+export HADER_TEST_EMERGENCY_PASSWORD=$(openssl rand -hex 32)
+export HADER_TEST_OFFERS_ADMIN_PASSWORD=$(openssl rand -hex 32)
+export HADER_TEST_OFFERS_PATIENT_PASSWORD=$(openssl rand -hex 32)
+export HADER_TEST_PATIENT_PASSWORD=$(openssl rand -hex 32)
 # Isolated signing credential for the browser enrollment test.
 export VAPID_PRIVATE_KEY=$(python3 -c 'import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="))')
 export CERT_DIR="$scratch/certs"
