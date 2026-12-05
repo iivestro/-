@@ -1,0 +1,29 @@
+name: Prepare shared home calendar runtime
+on:
+  push:
+    branches: [refactor/shared-home-calendar]
+    paths: ['.github/workflows/hader-prepare-home-calendar.yml']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --prefix web/portals
+      - run: npm run build --prefix web/portals
+      - run: npm test --prefix web/portals
+      - run: node --test tests/baghdad-dates.test.mts
+      - run: python3 infra/staging/contracts.py --check
+      - run: python3 infra/staging/portal_controls.py | diff -u infra/staging/portal-controls.csv -
+      - run: python3 tests/check_javascript.py
+      - name: Commit generated runtime
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add assets/js/pages/home-services-inline-01.js assets/js/pages/home-provider-inline-01.js
+          git diff --cached --quiet || git commit -m "Generate shared home calendar runtimes"
+          git push origin HEAD:refactor/shared-home-calendar
