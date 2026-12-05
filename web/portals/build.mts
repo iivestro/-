@@ -77,7 +77,9 @@ jobs.push({
   sources: [path.join(__dirname, "config", "production.ts")],
   outputs: [path.join(root, "assets/js/supabase-config.js")],
 });
+const stageSession = path.join(stage, "native-session.js");
 const covered = new Set(jobs.flatMap((job) => job.outputs));
+covered.add(stageSession);
 if (process.argv.includes("--outputs")) {
   console.log(JSON.stringify([...covered].map(file => path.relative(root, file))));
   process.exit(0);
@@ -205,5 +207,15 @@ for (const { html, sources, outputs, worker } of jobs) {
         process.exitCode = 1;
       }
     });
+  }
+}
+
+if (!process.exitCode) {
+  const browserSession = path.join(root, "assets/js/api/native-session.js");
+  if (process.argv.includes("--write")) {
+    fs.copyFileSync(browserSession, stageSession);
+  } else if (!fs.readFileSync(browserSession).equals(fs.readFileSync(stageSession))) {
+    console.error("Rebuild stage native-session.js");
+    process.exitCode = 1;
   }
 }

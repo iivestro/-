@@ -34,7 +34,12 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --prefix web/portals
+      - name: Fetch the migration baseline for byte parity
+        if: github.event_name == 'pull_request' && github.head_ref == 'refactor/source-only-browser-runtime'
+        run: git fetch --no-tags --depth=1 origin 27af7cc3e94146f122bd61435bb282fbb697c67e
       - name: Reconstruct and verify all runtime files
+        env:
+          HADER_RUNTIME_BASELINE: ${{ github.event_name == 'pull_request' && github.head_ref == 'refactor/source-only-browser-runtime' && '27af7cc3e94146f122bd61435bb282fbb697c67e' || '' }}
         run: python3 tests/reconstruct_runtime.py
       - name: Assemble the public-only package
         run: python3 tests/build_public_site.py

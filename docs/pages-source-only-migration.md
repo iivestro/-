@@ -15,3 +15,7 @@ The public site currently depends on generated browser files committed alongside
 This preparation does not alter the Pages setting, publish automatically unless explicitly enabled, change Supabase/Django configuration, or exclude source files from Sonar analysis.
 
 GitHub documentation: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
+
+## Source-only branch merge gate
+
+The source-only migration must stay draft until the previous tracked-runtime main revision has been successfully published using GitHub Actions, the actual site URL verified, and HADER_PAGES_ARTIFACT_DEPLOY set to true. Do not merge if Pages still publishes from a branch. The source-only CI regenerates every runtime twice and compares all previous tracked runtime bytes (except the comment-only stage transport copy, tested against compiler tokens) to the pinned pre-migration revision. After removal, rollback requires reverting the source-only merge before restoring branch publishing.

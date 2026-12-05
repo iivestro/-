@@ -15,8 +15,7 @@ COPY src/ ./src/
 COPY *.html ./
 COPY services/booking-api/native/stage_portals/*.html ./services/booking-api/native/stage_portals/
 RUN mkdir -p assets/js/admin assets/js/patient assets/js/doctor assets/js/medical-center assets/js/pages assets/js/api visual \
-    && npm run build --prefix web/portals \
-    && cp assets/js/api/native-session.js services/booking-api/native/stage_portals/native-session.js
+    && npm run build --prefix web/portals
 
 FROM python:3.12-slim
 WORKDIR /app

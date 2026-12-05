@@ -53,6 +53,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --prefix web/portals
       - run: web/portals/node_modules/.bin/tsc --project tsconfig.core.json
+      - run: npm run build --prefix web/portals
       - run: npm run build:load --prefix web/portals
       - run: python3 tests/check_javascript.py
       - run: npm test --prefix web/portals
