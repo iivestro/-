@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'assets/js/**'
+      - 'web/portals/**'
+      - 'src/**'
+      - '*.html'
       - 'services/booking-api/**'
       - 'tests/production-booking-read.test.mts'
       - 'tests/production-booking-write.test.mts'
@@ -12,6 +15,9 @@ on:
   pull_request:
     paths:
       - 'assets/js/**'
+      - 'web/portals/**'
+      - 'src/**'
+      - '*.html'
       - 'services/booking-api/**'
       - 'tests/production-booking-read.test.mts'
       - 'tests/production-booking-write.test.mts'
@@ -23,7 +29,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,6 +37,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts --prefix web/portals
+      - run: npm run build --prefix web/portals
       - run: node --check assets/js/api/booking-read.js
       - run: node --check assets/js/patient/20-directory-booking.js
       - run: node --check assets/js/doctor/10-patient-appointments.js
