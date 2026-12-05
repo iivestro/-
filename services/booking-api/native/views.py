@@ -199,13 +199,18 @@ class PatientRecords(APIView):
 
 
 def clinical_booking_cutoff():
-    from django.utils.timezone import localdate
-    return localdate() - timedelta(days=settings.HADER_CLINICAL_RECORD_ACCESS_DAYS)
+    from django.utils.timezone import now
+    return now() - timedelta(days=settings.HADER_CLINICAL_RECORD_ACCESS_DAYS)
+
+
+def clinical_booking_current(appointment):
+    # Scheduling changes must never extend authorization granted by the original booking.
+    return appointment.created_at is not None and appointment.created_at >= clinical_booking_cutoff()
 
 
 def clinical_owner(request, patient_id):
     if request.user.role not in ("doctor", "center_doctor") or not Appointment.objects.filter(
-            clinic__doctor=request.user, patient_id=patient_id, requested_date__gte=clinical_booking_cutoff(),
+            clinic__doctor=request.user, patient_id=patient_id, created_at__gte=clinical_booking_cutoff(),
             status__in=["pending","confirmed","completed"]).exists():
         raise NotFound()
     return patient_id
