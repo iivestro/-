@@ -5,6 +5,32 @@ from .models import Account
 
 
 class VisitPortalTests(SimpleTestCase):
+    def test_original_landing_and_every_public_portal_share_native_origin(self):
+        for path in ("/", "/index.html"):
+            response = self.client.get(path, secure=True)
+            self.assertContains(response, 'class="portal-grid"')
+            self.assertContains(response, 'data-hader-engine="django"')
+            self.assertContains(response, "/visit-assets/index-1.css")
+            self.assertNotContains(response, "<script")
+            self.assertIn("script-src 'none'", response["Content-Security-Policy"])
+            for alias in ("patients.html", "doctor.html", "medical-center.html", "home-provider.html",
+                          "emergency.html", "emergency-chat.html", "representatives.html"):
+                self.assertContains(response, f'href="{alias}"')
+        for alias in ("patients.html", "doctor.html", "medical-center.html", "admin.html",
+                      "home-provider.html", "emergency.html", "emergency-chat.html", "representatives.html"):
+            page = self.client.get("/" + alias, secure=True)
+            self.assertContains(page, 'data-hader-engine="django"')
+            self.assertNotContains(page, "supabase-config")
+            self.assertNotContains(page, "@supabase/supabase-js")
+        for name in ("index-1.css", "balsam-theme.css", "atelier.css", "hader-unified.css", "hader-logo.webp"):
+            asset = self.client.get("/visit-assets/" + name, secure=True)
+            self.assertEqual(asset.status_code, 200)
+            asset.close()
+        for path in ("/assets/js/supabase-config.js", "/assets/js/api/service-gateway.js",
+                     "/visit-assets/supabase-config.js", "/visit-assets/service-gateway.js"):
+            self.assertEqual(self.client.get(path, secure=True).status_code, 404)
+
+
     def test_original_page_uses_local_assets_without_legacy_sdk(self):
         response = self.client.get("/visit-services.html")
         self.assertContains(response, 'data-hader-engine="django"')
