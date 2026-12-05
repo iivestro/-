@@ -43,6 +43,7 @@ urlpatterns = [
     path("admin-doctor-photos.html", portrait_portal.doctor_portraits, name="doctor-portrait-admin"),
     path("portal-assets/<str:name>", portrait_portal.asset, name="portrait-asset"),
     path("doctor-portraits/<uuid:pk>", portrait_portal.portrait, name="doctor-portrait"),
+    path("center-portraits/<uuid:pk>", portrait_portal.center_portrait, name="center-portrait"),
     path("home-services.html", visit_portal.home_services, name="portal-original-home-services"),
     path("home-provider.html", visit_portal.home_provider, name="portal-original-home-provider"),
     path("representatives.html", visit_portal.representative_login, name="portal-original-representative-login"),
