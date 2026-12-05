@@ -3,6 +3,8 @@
 !services/booking-api/requirements*.txt
 !services/booking-api/booking/**
 !services/booking-api/native/**
+!index.html
+!assets/css/index-1.css
 !home-admin.html
 !assets/css/home-admin-1.css
 !assets/css/home-admin-2.css
