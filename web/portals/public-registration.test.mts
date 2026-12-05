@@ -1,4 +1,10 @@
 import assert from "node:assert/strict";
+
+function fixturePassword(name: string): string {
+  const value = process.env[name];
+  assert(value, "Missing disposable staging credential: " + name);
+  return value;
+}
 import {chromium} from "playwright-core";
 
 const origin = "https://localhost:18443";
@@ -46,7 +52,7 @@ try {
   await page.locator(".portal-grid").waitFor();
   await page.goto(origin + "/admin.html");
   await page.locator("#identifier").fill("offers-admin@staging.invalid");
-  await page.getByLabel("كلمة المرور").fill("Synthetic-Offers-Admin-72!");
+  await page.getByLabel("كلمة المرور").fill(fixturePassword("HADER_TEST_OFFERS_ADMIN_PASSWORD"));
   await page.getByRole("button", {name: "تسجيل الدخول"}).click();
   await page.getByRole("link", {name: "الحسابات والاشتراكات"}).click();
   await page.locator("#q").fill("07700000623");

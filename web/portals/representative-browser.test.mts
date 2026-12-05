@@ -1,5 +1,11 @@
 import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
+
+function fixturePassword(name: string): string {
+  const value = process.env[name];
+  assert(value, "Missing disposable staging credential: " + name);
+  return value;
+}
 import { chromium } from "playwright-core";
 
 const origin = "https://localhost:18443";
@@ -75,7 +81,7 @@ try {
       const csrf = (await res.json() as {csrfToken:string}).csrfToken;
       return {context:client,request:client.request, headers:{Origin:origin, "X-CSRFToken":csrf}};
     }
-    const admin = await login("offers-admin@staging.invalid", "Synthetic-Offers-Admin-72!");
+    const admin = await login("offers-admin@staging.invalid", fixturePassword("HADER_TEST_OFFERS_ADMIN_PASSWORD"));
     const directory = await admin.request.get(origin + "/v2/admin/representatives");
     const {results} = await directory.json() as {results: {profile_id:string;full_name:string;status:string}[]};
     const rep = results.find(account => account.full_name === "Synthetic Original Representative");
@@ -84,7 +90,7 @@ try {
       headers:admin.headers, data:{status:"approved"},
     })).status(), 204);
 
-    const doctor = await login("booking-browser@staging.invalid", "Synthetic-Stage-Clinician-724!");
+    const doctor = await login("booking-browser@staging.invalid", fixturePassword("HADER_TEST_CLINICIAN_PASSWORD"));
     assert.equal((await doctor.request.post(origin + "/v2/representatives/slots", {
       headers:doctor.headers, data:{starts:"09:00", ends:"12:00", capacity:2},
     })).status(), 201);
