@@ -1,0 +1,66 @@
+name: HADER mobile SonarQube Cloud
+
+# Run manually after creating the two SonarQube Cloud projects.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Analyze ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: HADER
+            project: iivestro_hader_patient
+            app: apps/hader-patient
+            token: SONAR_TOKEN_HADER_PATIENT
+          - name: HADER PRO
+            project: iivestro_hader_pro
+            app: apps/hader-pro
+            token: SONAR_TOKEN_HADER_PRO
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/package-lock.json
+      - name: Install mobile workspace dependencies
+        working-directory: apps
+        run: npm ci
+      - name: Typecheck mobile workspace
+        working-directory: apps
+        run: npm run typecheck
+      - name: Run shared contract tests
+        working-directory: apps
+        run: npm run test:contracts
+      - name: Check SonarQube credential is configured
+        env:
+          SONAR_TOKEN: ${{ secrets[matrix.token] || secrets.SONAR_TOKEN }}
+        run: |
+          if [ -z "$SONAR_TOKEN" ]; then
+            echo "::error::Configure the SonarQube Cloud analysis secret before running."
+            exit 1
+          fi
+      - name: SonarQube Cloud scan
+        uses: SonarSource/sonarqube-scan-action@v7
+        env:
+          SONAR_TOKEN: ${{ secrets[matrix.token] || secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.host.url=https://sonarcloud.io
+            -Dsonar.organization=iivestro
+            -Dsonar.projectKey=${{ matrix.project }}
+            -Dsonar.sources=${{ matrix.app }},apps/mobile-shared
+            -Dsonar.tests=apps/tests
+            -Dsonar.exclusions=**/node_modules/**,**/.expo/**,**/.test-build/**,**/dist/**,**/build/**,**/coverage/**
+            -Dsonar.sourceEncoding=UTF-8
+            -Dsonar.qualitygate.wait=true
