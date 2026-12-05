@@ -20,23 +20,23 @@ case "$*" in
         printf 'Synthetic database\0\n';;
     'compose exec -T api python -m native.archive backup -')
         printf 'Synthetic archived object\0\n'
-        test "${HADER_BACKUP_FAIL_FIXTURE:-}" != 1;;
+        [[ "${HADER_BACKUP_FAIL_FIXTURE:-}" != 1 ]];;
     *) exit 1;;
 esac
 DOCKER
 chmod 700 "$test_root/bin/docker"
 
 snapshot=$(bash backup.sh)
-test -f "$snapshot/database.dump.cms"
-test -f "$snapshot/records.tar.cms"
-test ! -e "$snapshot/database.dump"
-test ! -e "$snapshot/records.tar"
+[[ -f "$snapshot/database.dump.cms" ]]
+[[ -f "$snapshot/records.tar.cms" ]]
+[[ ! -e "$snapshot/database.dump" ]]
+[[ ! -e "$snapshot/records.tar" ]]
 bash unlock-backup.sh "$snapshot" "$test_root/verified"
 cmp "$test_root/verified/database.dump" <(printf 'Synthetic database\0\n')
 cmp "$test_root/verified/records.tar" <(printf 'Synthetic archived object\0\n')
 
 if HADER_BACKUP_FAIL_FIXTURE=1 bash backup.sh; then exit 1; fi
-test "$(find "$BACKUP_DIRECTORY" -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 1
+[[ "$(find "$BACKUP_DIRECTORY" -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 1 ]]
 
 # Inject corruption, recomputing the unkeyed checksum so only authenticated decryption can catch it.
 python3 - "$snapshot/database.dump.cms" <<'PY'
@@ -50,6 +50,6 @@ file.write_bytes(data)
 PY
 (cd "$snapshot" && sha256sum database.dump.cms records.tar.cms > SHA256SUMS)
 if bash unlock-backup.sh "$snapshot" "$test_root/corrupted"; then exit 1; fi
-test ! -e "$test_root/corrupted"
-test -z "$(find "$test_root" -name '.partial-*' -print -quit)"
+[[ ! -e "$test_root/corrupted" ]]
+[[ -z "$(find "$test_root" -name '.partial-*' -print -quit)" ]]
 printf '%s\n' 'PASS encrypted backup round trip, interrupted dump, and authenticated corruption rejection'
