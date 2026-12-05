@@ -16,8 +16,8 @@ async function loadBalsams() {
     return;
   }
 
-  patientList = data || [];
-  const ids = patientList.map((p) => p.id).filter(Boolean);
+  adminState.patientList = data || [];
+  const ids = adminState.patientList.map((p) => p.id).filter(Boolean);
 
   if (ids.length) {
     const result = await haderServiceRpc(db, "admin_get_profile_phones", {
@@ -28,12 +28,12 @@ async function loadBalsams() {
         "errorBalsams",
         "تعذر تحميل أرقام الهواتف: " + result.error.message,
       );
-      patientList = patientList.map((p) => ({ ...p, phone: "" }));
+      adminState.patientList = adminState.patientList.map((p) => ({ ...p, phone: "" }));
     } else {
       const phones = new Map(
         (result.data || []).map((x) => [x.profile_id, x.phone]),
       );
-      patientList = patientList.map((p) => ({
+      adminState.patientList = adminState.patientList.map((p) => ({
         ...p,
         phone: phones.get(p.id) || "",
       }));
@@ -68,7 +68,7 @@ async function loadAppointments() {
   const tbody = document.getElementById("appointmentsTable");
   if (!tbody) return;
   setText("appointmentsError", "");
-  if (!appointmentList.length)
+  if (!adminState.appointmentList.length)
     tbody.innerHTML =
       "<tr><td colspan='6' class='empty-state'>جارٍ تحميل الحجوزات...</td></tr>";
   const [independent, center] = await Promise.all([
@@ -135,9 +135,9 @@ async function loadAppointments() {
       specialty: { name_ar: a.center_doctors?.specialty || "" },
     },
   }));
-  appointmentList = [...(independent.data || []), ...mappedCenter];
+  adminState.appointmentList = [...(independent.data || []), ...mappedCenter];
   const allIds = [
-    ...new Set(appointmentList.map((a) => a.patient_id).filter(Boolean)),
+    ...new Set(adminState.appointmentList.map((a) => a.patient_id).filter(Boolean)),
   ];
   if (allIds.length) {
     const result = await haderServiceRpc(db, "admin_get_profile_phones", {
@@ -152,7 +152,7 @@ async function loadAppointments() {
       const phones = new Map(
         (result.data || []).map((x) => [x.profile_id, x.phone]),
       );
-      appointmentList = appointmentList.map((a) => ({
+      adminState.appointmentList = adminState.appointmentList.map((a) => ({
         ...a,
         patient: {
           ...(a.patient || {}),
@@ -170,7 +170,7 @@ function renderAppointments() {
   const term = (document.getElementById("bookingSearch")?.value || "")
     .trim()
     .toLowerCase();
-  const filtered = appointmentList.filter((a) => {
+  const filtered = adminState.appointmentList.filter((a) => {
     const patient = a.patient || {},
       doctor = a.doctor?.profile || {};
     const specialty = a.doctor?.specialty?.name_ar || "";
@@ -238,7 +238,7 @@ function getStatusLabel(status: string) {
 function renderBalsams() {
   const tbody = document.getElementById("patientsTable");
   const term = document.getElementById("search").value.trim().toLowerCase();
-  const filtered = patientList.filter(
+  const filtered = adminState.patientList.filter(
     (p) =>
       (p.full_name || "").toLowerCase().includes(term) ||
       (p.phone || "").toLowerCase().includes(term) ||
@@ -276,7 +276,7 @@ function renderBalsams() {
 }
 
 async function editBalsam(id: string) {
-  const p = patientList.find((x) => x.id === id);
+  const p = adminState.patientList.find((x) => x.id === id);
   if (!p) return;
   const full_name = prompt("اسم المراجع:", p.full_name || "");
   if (full_name === null) return;

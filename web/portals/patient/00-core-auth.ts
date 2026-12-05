@@ -3,23 +3,43 @@ const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const el = <K extends keyof PageElements>(id: K) => document.getElementById(id);
 
-let selectedDoctor: Pick<DirectoryDoctor, "id"> | null = null;
-let selectedCenterDoctor: DirectoryCenterDoctor | null = null;
-let selectedSchedules: ScheduleRow[] = [];
-let currentCenterId: string | null = null;
-let patientLocation: Coordinates | null = null;
-let medicalCentersCache: DirectoryCenter[] = [];
-let previousView = "portals";
-let portalRefreshBusy = false;
-let currentPatientId = "";
-let currentPatientName = "";
-let patientEmergencyChatId = "";
-let patientEmergencyAccessToken = "";
-let patientEmergencyPoll: number | null = null;
-let patientEmergencyBusy = false;
-let patientEmergencyRefreshBusy = false;
-let patientEmergencyPreviewUrl = "";
-let patientEmergencyMessagesSignature = "";
+const patientState: {
+  selectedDoctor: Pick<DirectoryDoctor, "id"> | null;
+  selectedCenterDoctor: DirectoryCenterDoctor | null;
+  selectedSchedules: ScheduleRow[];
+  currentCenterId: string | null;
+  patientLocation: Coordinates | null;
+  medicalCentersCache: DirectoryCenter[];
+  previousView: string;
+  portalRefreshBusy: boolean;
+  currentPatientId: string;
+  currentPatientName: string;
+  patientEmergencyChatId: string;
+  patientEmergencyAccessToken: string;
+  patientEmergencyPoll: number | null;
+  patientEmergencyBusy: boolean;
+  patientEmergencyRefreshBusy: boolean;
+  patientEmergencyPreviewUrl: string;
+  patientEmergencyMessagesSignature: string;
+} = {
+  selectedDoctor: null,
+  selectedCenterDoctor: null,
+  selectedSchedules: [],
+  currentCenterId: null,
+  patientLocation: null,
+  medicalCentersCache: [],
+  previousView: "portals",
+  portalRefreshBusy: false,
+  currentPatientId: "",
+  currentPatientName: "",
+  patientEmergencyChatId: "",
+  patientEmergencyAccessToken: "",
+  patientEmergencyPoll: null,
+  patientEmergencyBusy: false,
+  patientEmergencyRefreshBusy: false,
+  patientEmergencyPreviewUrl: "",
+  patientEmergencyMessagesSignature: "",
+};
 
 const DEFAULT_DOCTOR_PHOTO =
   "data:image/svg+xml;charset=UTF-8," +
@@ -162,8 +182,8 @@ async function loadAccount() {
     el("statusText").textContent = "هذا الحساب ليس حساب مراجع.";
     return;
   }
-  currentPatientId = user.id;
-  currentPatientName = profile.full_name || "المراجع";
+  patientState.currentPatientId = user.id;
+  patientState.currentPatientName = profile.full_name || "المراجع";
 
   if (profile.approval_status === "rejected") {
     el("statusText").innerHTML =

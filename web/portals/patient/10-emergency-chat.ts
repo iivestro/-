@@ -22,19 +22,19 @@ async function patientEmergencyApi(payload: Record<string, unknown>) {
 }
 
 function patientEmergencyStorageKey() {
-  return "balsam_patient_emergency_chat_" + currentPatientId;
+  return "balsam_patient_emergency_chat_" + patientState.currentPatientId;
 }
 
 function stopPatientEmergencyPolling() {
-  if (patientEmergencyPoll) clearInterval(patientEmergencyPoll);
-  patientEmergencyPoll = null;
+  if (patientState.patientEmergencyPoll) clearInterval(patientState.patientEmergencyPoll);
+  patientState.patientEmergencyPoll = null;
 }
 
 function showPatientEmergencyConversation(chat: { visitor_name?: string }) {
   el("patientEmergencyStart").classList.add("hidden");
   el("patientEmergencyConversation").classList.remove("hidden");
   el("patientEmergencyChatTitle").textContent =
-    "محادثة " + (chat.visitor_name || currentPatientName || "المراجع");
+    "محادثة " + (chat.visitor_name || patientState.currentPatientName || "المراجع");
   patientEmergencyNotice("");
 }
 
@@ -48,25 +48,25 @@ async function openEmergencyChat() {
     if (
       saved?.chat_id &&
       saved?.access_token &&
-      saved?.patient_id === currentPatientId
+      saved?.patient_id === patientState.currentPatientId
     ) {
-      patientEmergencyChatId = saved.chat_id;
-      patientEmergencyAccessToken = saved.access_token;
+      patientState.patientEmergencyChatId = saved.chat_id;
+      patientState.patientEmergencyAccessToken = saved.access_token;
       showPatientEmergencyConversation({ visitor_name: saved.visitor_name });
       await refreshPatientEmergencyMessages();
-      patientEmergencyPoll = setInterval(refreshPatientEmergencyMessages, 4000);
+      patientState.patientEmergencyPoll = setInterval(refreshPatientEmergencyMessages, 4000);
       return;
     }
   } catch {}
   sessionStorage.removeItem(savedKey);
-  patientEmergencyChatId = "";
-  patientEmergencyAccessToken = "";
+  patientState.patientEmergencyChatId = "";
+  patientState.patientEmergencyAccessToken = "";
   el("patientEmergencyStart").classList.remove("hidden");
   el("patientEmergencyConversation").classList.add("hidden");
 }
 
 async function startPatientEmergencyChat() {
-  if (!currentPatientId) {
+  if (!patientState.currentPatientId) {
     patientEmergencyNotice("سجّل الدخول إلى حساب المراجع أولاً.");
     return;
   }
@@ -76,25 +76,25 @@ async function startPatientEmergencyChat() {
   try {
     const result = await patientEmergencyApi({
       action: "create_chat",
-      name: currentPatientName,
-      patient_id: currentPatientId,
+      name: patientState.currentPatientName,
+      patient_id: patientState.currentPatientId,
     });
-    patientEmergencyChatId = result.chat.id;
-    patientEmergencyAccessToken = result.access_token;
+    patientState.patientEmergencyChatId = result.chat.id;
+    patientState.patientEmergencyAccessToken = result.access_token;
     sessionStorage.setItem(
       patientEmergencyStorageKey(),
       JSON.stringify({
-        chat_id: patientEmergencyChatId,
-        access_token: patientEmergencyAccessToken,
-        patient_id: currentPatientId,
+        chat_id: patientState.patientEmergencyChatId,
+        access_token: patientState.patientEmergencyAccessToken,
+        patient_id: patientState.currentPatientId,
         visitor_name: result.chat.visitor_name,
       }),
     );
-    patientEmergencyMessagesSignature = "";
+    patientState.patientEmergencyMessagesSignature = "";
     showPatientEmergencyConversation(result.chat);
     await refreshPatientEmergencyMessages();
     stopPatientEmergencyPolling();
-    patientEmergencyPoll = setInterval(refreshPatientEmergencyMessages, 4000);
+    patientState.patientEmergencyPoll = setInterval(refreshPatientEmergencyMessages, 4000);
   } catch (error) {
     patientEmergencyNotice(portalErrorMessage(error) || "تعذر فتح المحادثة.");
   } finally {
@@ -105,18 +105,18 @@ async function startPatientEmergencyChat() {
 
 async function refreshPatientEmergencyMessages() {
   if (
-    !patientEmergencyChatId ||
-    !patientEmergencyAccessToken ||
-    patientEmergencyRefreshBusy ||
+    !patientState.patientEmergencyChatId ||
+    !patientState.patientEmergencyAccessToken ||
+    patientState.patientEmergencyRefreshBusy ||
     el("emergencyChat").classList.contains("hidden")
   )
     return;
-  patientEmergencyRefreshBusy = true;
+  patientState.patientEmergencyRefreshBusy = true;
   try {
     const result = await patientEmergencyApi({
       action: "visitor_get",
-      chat_id: patientEmergencyChatId,
-      access_token: patientEmergencyAccessToken,
+      chat_id: patientState.patientEmergencyChatId,
+      access_token: patientState.patientEmergencyAccessToken,
     });
     renderPatientEmergencyMessages(result.messages || []);
     if (result.chat?.status === "closed") {
@@ -127,8 +127,8 @@ async function refreshPatientEmergencyMessages() {
   } catch (error) {
     if ((portalErrorMessage(error) || "").includes("انتهت المحادثة")) {
       stopPatientEmergencyPolling();
-      patientEmergencyChatId = "";
-      patientEmergencyAccessToken = "";
+      patientState.patientEmergencyChatId = "";
+      patientState.patientEmergencyAccessToken = "";
       sessionStorage.removeItem(patientEmergencyStorageKey());
       el("patientEmergencyMessages").replaceChildren();
       el("patientEmergencyConnection").textContent = "انتهت المحادثة";
@@ -143,14 +143,14 @@ async function refreshPatientEmergencyMessages() {
       );
     }
   } finally {
-    patientEmergencyRefreshBusy = false;
+    patientState.patientEmergencyRefreshBusy = false;
   }
 }
 
 function renderPatientEmergencyMessages(messages: ChatMessage[]) {
   const signature = messages.map((item) => item.id).join("|");
-  if (signature === patientEmergencyMessagesSignature) return;
-  patientEmergencyMessagesSignature = signature;
+  if (signature === patientState.patientEmergencyMessagesSignature) return;
+  patientState.patientEmergencyMessagesSignature = signature;
   const box = el("patientEmergencyMessages");
   const nearBottom = box.scrollHeight - box.clientHeight - box.scrollTop < 100;
   box.replaceChildren();
@@ -208,9 +208,9 @@ function clearPatientEmergencyPhoto() {
   el("patientEmergencyPhotoName").textContent =
     "JPG أو PNG أو WebP، حتى 5 ميغابايت";
   el("patientEmergencyPreview").classList.add("hidden");
-  if (patientEmergencyPreviewUrl)
-    URL.revokeObjectURL(patientEmergencyPreviewUrl);
-  patientEmergencyPreviewUrl = "";
+  if (patientState.patientEmergencyPreviewUrl)
+    URL.revokeObjectURL(patientState.patientEmergencyPreviewUrl);
+  patientState.patientEmergencyPreviewUrl = "";
 }
 
 el("patientEmergencyPhoto").addEventListener("change", () => {
@@ -230,16 +230,16 @@ el("patientEmergencyPhoto").addEventListener("change", () => {
   patientEmergencyNotice("");
   el("patientEmergencyPhotoName").textContent = file.name;
   const preview = el("patientEmergencyPreview");
-  if (patientEmergencyPreviewUrl)
-    URL.revokeObjectURL(patientEmergencyPreviewUrl);
-  patientEmergencyPreviewUrl = URL.createObjectURL(file);
-  preview.src = patientEmergencyPreviewUrl;
+  if (patientState.patientEmergencyPreviewUrl)
+    URL.revokeObjectURL(patientState.patientEmergencyPreviewUrl);
+  patientState.patientEmergencyPreviewUrl = URL.createObjectURL(file);
+  preview.src = patientState.patientEmergencyPreviewUrl;
   preview.classList.remove("hidden");
 });
 
 el("patientEmergencyForm").addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (patientEmergencyBusy || !patientEmergencyChatId) return;
+  if (patientState.patientEmergencyBusy || !patientState.patientEmergencyChatId) return;
   const message = el("patientEmergencyText").value.trim();
   const file = el("patientEmergencyPhoto").files?.[0] || null;
   if (!message && !file) {
@@ -250,15 +250,15 @@ el("patientEmergencyForm").addEventListener("submit", async (event) => {
     patientEmergencyNotice("يجب ألا تتجاوز الرسالة 2000 حرف.");
     return;
   }
-  patientEmergencyBusy = true;
+  patientState.patientEmergencyBusy = true;
   el("patientEmergencySendButton").disabled = true;
   try {
     let attachment_path = "";
     if (file) {
       const upload = await patientEmergencyApi({
         action: "visitor_upload_url",
-        chat_id: patientEmergencyChatId,
-        access_token: patientEmergencyAccessToken,
+        chat_id: patientState.patientEmergencyChatId,
+        access_token: patientState.patientEmergencyAccessToken,
         content_type: file.type,
       });
       const { error: uploadError } = await db.storage
@@ -274,20 +274,20 @@ el("patientEmergencyForm").addEventListener("submit", async (event) => {
     }
     await patientEmergencyApi({
       action: "visitor_send",
-      chat_id: patientEmergencyChatId,
-      access_token: patientEmergencyAccessToken,
+      chat_id: patientState.patientEmergencyChatId,
+      access_token: patientState.patientEmergencyAccessToken,
       message,
       attachment_path,
     });
     el("patientEmergencyText").value = "";
     clearPatientEmergencyPhoto();
     patientEmergencyNotice("تم إرسال رسالتك للطبيب.", false);
-    patientEmergencyMessagesSignature = "";
+    patientState.patientEmergencyMessagesSignature = "";
     await refreshPatientEmergencyMessages();
   } catch (error) {
     patientEmergencyNotice(portalErrorMessage(error) || "تعذر إرسال الرسالة.");
   } finally {
-    patientEmergencyBusy = false;
+    patientState.patientEmergencyBusy = false;
     el("patientEmergencySendButton").disabled = false;
   }
 });

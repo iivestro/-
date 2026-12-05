@@ -293,7 +293,7 @@ function appointmentStatus(status: string) {
 }
 
 function openMyAppointments() {
-  previousView = currentCenterId
+  patientState.previousView = patientState.currentCenterId
     ? "centerDoctors"
     : el("centers").classList.contains("hidden")
       ? "portals"
@@ -313,9 +313,9 @@ function openMyAppointments() {
 function backToPrevious() {
   el("myAppointments").classList.add("hidden");
 
-  if (previousView === "centerDoctors") {
+  if (patientState.previousView === "centerDoctors") {
     el("doctors").classList.remove("hidden");
-  } else if (previousView === "centers") {
+  } else if (patientState.previousView === "centers") {
     el("centers").classList.remove("hidden");
   } else {
     el("portalChoices").classList.remove("hidden");
@@ -339,8 +339,8 @@ function escapeHTML(value: unknown) {
 }
 
 async function refreshPortal() {
-  if (portalRefreshBusy) return;
-  portalRefreshBusy = true;
+  if (patientState.portalRefreshBusy) return;
+  patientState.portalRefreshBusy = true;
 
   try {
     const {
@@ -376,7 +376,7 @@ async function refreshPortal() {
   } catch (e) {
     console.warn("Portal refresh:", e);
   } finally {
-    portalRefreshBusy = false;
+    patientState.portalRefreshBusy = false;
   }
 }
 
@@ -453,7 +453,7 @@ function haderInfo(title: string, content: string) {
   if (!el("haderInfoDialog").open) el("haderInfoDialog").showModal();
 }
 function haderProfile() {
-  haderInfo("حسابي الشخصي", "اسم المراجع: " + currentPatientName);
+  haderInfo("حسابي الشخصي", "اسم المراجع: " + patientState.currentPatientName);
 }
 const haderObserver = new MutationObserver(haderUpdateNav);
 for (const id of [

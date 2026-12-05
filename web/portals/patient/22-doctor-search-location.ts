@@ -53,7 +53,7 @@ function findNearestDoctor() {
   status.textContent = "جارٍ تحديد موقعك...";
   navigator.geolocation.getCurrentPosition(
     async (position) => {
-      patientLocation = {
+      patientState.patientLocation = {
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
       };

@@ -90,12 +90,12 @@ function drawLineChart(canvasId: string, labels: string[], values: number[]) {
 
 function renderCharts() {
   const days = last30Days();
-  drawLineChart("patientsChart", days, buildSeries(chartData.patients, days));
+  drawLineChart("patientsChart", days, buildSeries(adminState.chartData.patients, days));
   drawLineChart(
     "appointmentsChart",
     days,
-    buildSeries(chartData.appointments, days),
+    buildSeries(adminState.chartData.appointments, days),
   );
-  drawLineChart("doctorsChart", days, buildSeries(chartData.doctors, days));
+  drawLineChart("doctorsChart", days, buildSeries(adminState.chartData.doctors, days));
 }
 

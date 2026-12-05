@@ -51,21 +51,21 @@ function renderSchedule(records: ScheduleRow[]) {
 }
 
 async function loadSchedule() {
-  if (!currentDoctorId && !currentCenterDoctorId) return;
+  if (!doctorState.currentDoctorId && !doctorState.currentCenterDoctorId) return;
   showMessage("scheduleStatus", "جارٍ تحميل الدوام...");
-  const { data, error } = isCenterDoctor
+  const { data, error } = doctorState.isCenterDoctor
     ? await db
         .from("center_doctor_schedules")
         .select(
           "id,center_doctor_id,day_of_week,start_time,end_time,is_available,unlimited_daily,max_daily_patients",
         )
-        .eq("center_doctor_id", currentCenterDoctorId)
+        .eq("center_doctor_id", doctorState.currentCenterDoctorId)
     : await db
         .from("doctor_schedules")
         .select(
           "id,doctor_id,day_of_week,start_time,end_time,is_available,unlimited_daily,max_daily_patients",
         )
-        .eq("doctor_id", currentDoctorId);
+        .eq("doctor_id", doctorState.currentDoctorId);
   if (error) {
     showMessage("scheduleStatus", "تعذر تحميل الدوام: " + error.message);
     return;
@@ -75,7 +75,7 @@ async function loadSchedule() {
 }
 
 async function saveSchedule() {
-  if (!currentDoctorId && !currentCenterDoctorId) return;
+  if (!doctorState.currentDoctorId && !doctorState.currentCenterDoctorId) return;
   const button = document.getElementById("saveScheduleButton");
   button.disabled = true;
   showMessage("scheduleStatus", "جارٍ حفظ الدوام...");
@@ -91,7 +91,7 @@ async function saveSchedule() {
         );
         return;
       }
-      if (isCenterDoctor) {
+      if (doctorState.isCenterDoctor) {
         const unlimited = scheduleInput("unlimited_" + day.number).checked;
         const maxText = scheduleInput("max_" + day.number).value;
         const max = Number(maxText);
@@ -106,13 +106,13 @@ async function saveSchedule() {
         const { data: existing, error: findError } = await db
           .from("center_doctor_schedules")
           .select("id")
-          .eq("center_doctor_id", currentCenterDoctorId)
+          .eq("center_doctor_id", doctorState.currentCenterDoctorId)
           .eq("day_of_week", day.number)
           .limit(1)
           .maybeSingle();
         if (findError) throw findError;
         const values = {
-          center_doctor_id: currentCenterDoctorId,
+          center_doctor_id: doctorState.currentCenterDoctorId,
           day_of_week: day.number,
           start_time: start || "09:00",
           end_time: end || "14:00",
@@ -131,7 +131,7 @@ async function saveSchedule() {
         const { data: existing, error: findError } = await db
           .from("doctor_schedules")
           .select("id")
-          .eq("doctor_id", currentDoctorId)
+          .eq("doctor_id", doctorState.currentDoctorId)
           .eq("day_of_week", day.number)
           .limit(1)
           .maybeSingle();
@@ -148,7 +148,7 @@ async function saveSchedule() {
             "حدد حداً يومياً صحيحاً ليوم " + day.name + " أو اختر غير محدد.",
           );
         const values = {
-          doctor_id: currentDoctorId,
+          doctor_id: doctorState.currentDoctorId,
           day_of_week: day.number,
           start_time: start || "09:00",
           end_time: end || "14:00",

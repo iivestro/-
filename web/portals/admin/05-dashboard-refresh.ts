@@ -43,7 +43,7 @@ async function refreshDashboard() {
     setText("bookedBalsams", booked.size);
     setText("totalDoctors", doctorRows.length);
     setText("totalAppointments", appointmentRows.length);
-    chartData = {
+    adminState.chartData = {
       patients: patientRows,
       doctors: doctorRows,
       appointments: appointmentRows,

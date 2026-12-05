@@ -1,7 +1,7 @@
 async function selectDoctor(doctor: DirectoryDoctor, name: string) {
-  selectedCenterDoctor = null;
-  selectedDoctor = doctor;
-  selectedSchedules = [];
+  patientState.selectedCenterDoctor = null;
+  patientState.selectedDoctor = doctor;
+  patientState.selectedSchedules = [];
   const old = el("booking");
   if (old) old.remove();
   const panel = document.createElement("div");
@@ -52,8 +52,8 @@ async function selectDoctor(doctor: DirectoryDoctor, name: string) {
     book.disabled = true;
     return;
   }
-  selectedSchedules = data || [];
-  const activeSchedules = selectedSchedules.filter(
+  patientState.selectedSchedules = data || [];
+  const activeSchedules = patientState.selectedSchedules.filter(
     (s) => s.is_available === true,
   );
   if (
@@ -69,7 +69,7 @@ async function selectDoctor(doctor: DirectoryDoctor, name: string) {
     )
   )
     dateInput.value = baghdadDateOffset(1);
-  if (!selectedSchedules.length) {
+  if (!patientState.selectedSchedules.length) {
     scheduleMessage.textContent =
       "لم يحدد الطبيب ساعات دوام منشورة بعد. يمكنك إرسال طلب، وسيحدد الطبيب موعد الحضور عند الموافقة.";
     book.disabled = false;

@@ -34,16 +34,16 @@ async function loadRepresentatives() {
       { merge: false }
     >();
   if (error) {
-    managedRepresentatives = [];
+    adminState.managedRepresentatives = [];
     tbody.innerHTML = '<div class="admin-empty">تعذر تحميل المندوبين.</div>';
     setText("representativesError", "تعذر تحميل المندوبين: " + error.message);
     return;
   }
-  managedRepresentatives = (data || []).map((row) => ({
+  adminState.managedRepresentatives = (data || []).map((row) => ({
     ...row,
     profile: row.profiles || {},
   }));
-  const ids = managedRepresentatives
+  const ids = adminState.managedRepresentatives
     .map((row) => row.profile_id)
     .filter(Boolean);
   if (ids.length) {
@@ -60,7 +60,7 @@ async function loadRepresentatives() {
       const phoneMap = new Map(
         (phoneResult.data || []).map((item) => [item.profile_id, item.phone]),
       );
-      managedRepresentatives = managedRepresentatives.map((row) => ({
+      adminState.managedRepresentatives = adminState.managedRepresentatives.map((row) => ({
         ...row,
         phone: phoneMap.get(row.profile_id) || "",
       }));
@@ -120,7 +120,7 @@ function renderRepresentatives() {
   const term = (document.getElementById("representativeSearch")?.value || "")
     .trim()
     .toLowerCase();
-  const matches = managedRepresentatives.filter((row) => {
+  const matches = adminState.managedRepresentatives.filter((row) => {
     const profile = row.profile || {};
     return [
       profile.full_name,
@@ -149,10 +149,10 @@ function renderRepresentatives() {
   const stats = document.getElementById("representativesStats");
   if (stats) {
     const count = (value: string) =>
-      managedRepresentatives.filter(
+      adminState.managedRepresentatives.filter(
         (row) => (row.status || "pending") === value,
       ).length;
-    stats.innerHTML = `<div class="admin-mini-stat"><span>إجمالي الحسابات</span><strong>${managedRepresentatives.length}</strong></div><div class="admin-mini-stat"><span>طلبات تنتظر موافقتك</span><strong>${count("pending")}</strong></div><div class="admin-mini-stat"><span>حسابات مفعّلة</span><strong>${count("approved")}</strong></div><div class="admin-mini-stat"><span>موقوفة أو مرفوضة</span><strong>${count("suspended") + count("rejected")}</strong></div>`;
+    stats.innerHTML = `<div class="admin-mini-stat"><span>إجمالي الحسابات</span><strong>${adminState.managedRepresentatives.length}</strong></div><div class="admin-mini-stat"><span>طلبات تنتظر موافقتك</span><strong>${count("pending")}</strong></div><div class="admin-mini-stat"><span>حسابات مفعّلة</span><strong>${count("approved")}</strong></div><div class="admin-mini-stat"><span>موقوفة أو مرفوضة</span><strong>${count("suspended") + count("rejected")}</strong></div>`;
   }
   const pendingCount = document.getElementById("representativePendingCount");
   if (pendingCount)
@@ -223,7 +223,7 @@ async function loadEmergencyDoctor() {
   const createArea = document.getElementById("emergencyDoctorCreateArea");
   const toggleButton = document.getElementById("toggleEmergencyDoctorButton");
   toggleButton.classList.add("hidden");
-  emergencyDoctorAccount = null;
+  adminState.emergencyDoctorAccount = null;
 
   const { data, error } = await db
     .from("emergency_doctor_accounts")
@@ -262,7 +262,7 @@ async function loadEmergencyDoctor() {
     return;
   }
 
-  emergencyDoctorAccount = data;
+  adminState.emergencyDoctorAccount = data;
   createArea.classList.add("hidden");
   const active = data.is_active === true;
   setText(
@@ -336,8 +336,8 @@ document
   });
 
 async function toggleEmergencyDoctor() {
-  if (!emergencyDoctorAccount) return;
-  const currentlyActive = emergencyDoctorAccount.is_active === true;
+  if (!adminState.emergencyDoctorAccount) return;
+  const currentlyActive = adminState.emergencyDoctorAccount.is_active === true;
   const nextActive = !currentlyActive;
   const question = nextActive
     ? "هل تريد إعادة تفعيل حساب طبيب الطوارئ؟"
@@ -369,7 +369,7 @@ async function toggleEmergencyDoctor() {
 }
 
 async function logout() {
-  if (bookingsRefreshTimer) clearInterval(bookingsRefreshTimer);
+  if (adminState.bookingsRefreshTimer) clearInterval(adminState.bookingsRefreshTimer);
   await db.auth.signOut();
   location.reload();
 }
@@ -441,7 +441,7 @@ db.auth.getSession().then(async ({ data }) => {
       }),
     );
 
-    managedRepresentatives = (managedRepresentatives || []).map(function (row) {
+    adminState.managedRepresentatives = (adminState.managedRepresentatives || []).map(function (row) {
       return Object.assign({}, row, subscriptionMap.get(row.profile_id) || {});
     });
 
@@ -449,7 +449,7 @@ db.auth.getSession().then(async ({ data }) => {
   };
 
   async function renewRepresentativeSubscription(profileId: string) {
-    const row = (managedRepresentatives || []).find(function (item) {
+    const row = (adminState.managedRepresentatives || []).find(function (item) {
       return item.profile_id === profileId;
     });
     if (!row) return;

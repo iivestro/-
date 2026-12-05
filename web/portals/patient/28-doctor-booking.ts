@@ -3,12 +3,12 @@ function checkSelectedDay() {
   if (!date) return;
 
   const day = new Date(date + "T12:00:00").getDay();
-  const schedule = selectedSchedules.find(
+  const schedule = patientState.selectedSchedules.find(
     (s) => Number(s.day_of_week) === day && s.is_available === true,
   );
 
   if (!schedule) {
-    if (selectedSchedules.length === 0) {
+    if (patientState.selectedSchedules.length === 0) {
       el("scheduleMessage").textContent =
         "لم يحدد الطبيب ساعات دوام منشورة بعد. يمكنك إرسال طلب، وسيحدد الطبيب موعد الحضور عند الموافقة.";
       el("bookButton").disabled = false;
@@ -36,7 +36,7 @@ function checkSelectedDay() {
 }
 
 async function bookAppointment() {
-  if (!selectedDoctor) return;
+  if (!patientState.selectedDoctor) return;
   const date = el("appointmentDate").value;
   const notes = el("appointmentNotes").value.trim();
   if (!date) {
@@ -45,8 +45,8 @@ async function bookAppointment() {
   }
   const day = new Date(date + "T12:00:00").getDay();
   if (
-    selectedSchedules.length &&
-    !selectedSchedules.some(
+    patientState.selectedSchedules.length &&
+    !patientState.selectedSchedules.some(
       (s) => Number(s.day_of_week) === day && s.is_available === true,
     )
   ) {
@@ -68,7 +68,7 @@ async function bookAppointment() {
     db,
     "doctor",
     user.id,
-    selectedDoctor.id,
+    patientState.selectedDoctor.id,
     null,
     date,
     notes,

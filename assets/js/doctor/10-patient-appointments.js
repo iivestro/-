@@ -1,12 +1,12 @@
 "use strict";
 async function loadAppointments() {
-    if ((!currentDoctorId && !currentCenterDoctorId) || appointmentsLoading)
+    if ((!doctorState.currentDoctorId && !doctorState.currentCenterDoctorId) || doctorState.appointmentsLoading)
         return;
-    if (isCenterDoctor) {
+    if (doctorState.isCenterDoctor) {
         await loadCenterDoctorAppointments();
         return;
     }
-    appointmentsLoading = true;
+    doctorState.appointmentsLoading = true;
     const list = document.getElementById("appointmentsList");
     try {
         list.innerHTML = "";
@@ -76,20 +76,20 @@ async function loadAppointments() {
         showMessage("appointmentsStatus", "تعذر تحميل الحجوزات: " + portalErrorMessage(error));
     }
     finally {
-        appointmentsLoading = false;
+        doctorState.appointmentsLoading = false;
     }
 }
 async function loadCenterDoctorAppointments() {
-    if (appointmentsLoading)
+    if (doctorState.appointmentsLoading)
         return;
-    appointmentsLoading = true;
+    doctorState.appointmentsLoading = true;
     const list = document.getElementById("appointmentsList");
     try {
         showMessage("appointmentsStatus", "جارٍ تحميل حجوزات المركز...");
         const { data: rows, error } = await haderLoadAppointmentDashboard(db, "center");
         if (error)
             throw error;
-        const mine = (rows || []).filter((x) => x.center_doctor_id === currentCenterDoctorId);
+        const mine = (rows || []).filter((x) => x.center_doctor_id === doctorState.currentCenterDoctorId);
         updateStatistics([]);
         list.innerHTML = "";
         if (!mine.length) {
@@ -145,7 +145,7 @@ async function loadCenterDoctorAppointments() {
         showMessage("appointmentsStatus", "تعذر تحميل حجوزات المركز: " + portalErrorMessage(error));
     }
     finally {
-        appointmentsLoading = false;
+        doctorState.appointmentsLoading = false;
     }
 }
 function openAppointmentDateTimePicker(initialDate, initialTime = "09:00") {
@@ -259,7 +259,7 @@ function makeActionButton(label, className, callback) {
     return button;
 }
 async function updateAppointment(appointmentId, newStatus, requestedDate = "") {
-    if (!currentDoctorId)
+    if (!doctorState.currentDoctorId)
         return;
     const action = newStatus === "approved"
         ? "confirm"

@@ -9,7 +9,6 @@ async function logout() {
         alert("تعذر تسجيل الخروج: " + error.message);
         return;
     }
-    currentCenterData = null;
     $("loginForm").reset();
     clearMessage("loginMessage");
     clearMessage("dashboardMessage");
@@ -40,7 +39,6 @@ async function initializePage() {
 /* متابعة انتهاء الجلسة وتغييرات الدخول */
 db.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_OUT" || !session) {
-        currentCenterData = null;
         showLogin();
     }
 });

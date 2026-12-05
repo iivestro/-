@@ -11,8 +11,7 @@ async function logout() {
     return;
   }
 
-  currentCenterData = null;
-
+  
   $("loginForm").reset();
 
   clearMessage("loginMessage");
@@ -58,8 +57,7 @@ async function initializePage() {
 /* متابعة انتهاء الجلسة وتغييرات الدخول */
 db.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT" || !session) {
-    currentCenterData = null;
-    showLogin();
+        showLogin();
   }
 });
 

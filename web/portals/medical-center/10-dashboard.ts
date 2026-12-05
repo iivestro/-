@@ -50,7 +50,6 @@ async function loadDashboard() {
         patient_age: a.patient_age,
         patient_governorate: a.patient_governorate,
       }));
-    currentCenterData = { center, doctors: doctors || [], appointments };
     renderCenter(center);
     renderCenterManagement(doctors || [], appointments, appointments);
   } catch (error) {

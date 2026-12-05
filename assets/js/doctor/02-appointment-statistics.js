@@ -15,9 +15,9 @@ function updateStatistics(data) {
     document.getElementById("completedVisits").textContent =
         completed.length.toLocaleString("en-US");
     const revenue = document.getElementById("totalRevenue");
-    if (doctorFee === null || doctorFee === undefined || doctorFee === "")
+    if (doctorState.doctorFee === null || doctorState.doctorFee === undefined || doctorState.doctorFee === "")
         revenue.textContent = "غير محدد";
     else
         revenue.textContent =
-            (completed.length * Number(doctorFee)).toLocaleString("en-US") + " د.ع";
+            (completed.length * Number(doctorState.doctorFee)).toLocaleString("en-US") + " د.ع";
 }
