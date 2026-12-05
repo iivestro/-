@@ -76,3 +76,27 @@ class ClinicalPortalTests(TestCase):
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(path).status_code, 404)
         self.assertEqual(HomeDocument.objects.count(), 2)
+
+    @patch("native.home_files.storage")
+    def test_storage_failure_is_private_503_and_upload_is_not_published(self, storage):
+        from botocore.exceptions import EndpointConnectionError
+        self.client.force_login(self.patient)
+        path = f"/v2/home/requests/{self.visit.pk}/files"
+        output = BytesIO()
+        Image.new("RGB", (3, 3), "green").save(output, "PNG")
+        content = output.getvalue()
+        self.client.get("/v2/session", secure=True)
+        token = self.client.cookies["csrftoken"].value
+        storage.return_value.upload_fileobj.side_effect = EndpointConnectionError(endpoint_url="https://storage.invalid")
+        response = self.client.post(path, {"file": SimpleUploadedFile("prescription.png", content, "image/png")},
+            secure=True, HTTP_X_CSRFTOKEN=token, HTTP_ORIGIN="https://testserver")
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(HomeDocument.objects.filter(request=self.visit).exists())
+        self.assertNotContains(response, "storage.invalid", status_code=503)
+        row = HomeDocument.objects.create(request=self.visit, kind="prescription", name="fixture.png",
+                                           mime="image/png", size=len(content))
+        storage.return_value.get_object.side_effect = EndpointConnectionError(endpoint_url="https://storage.invalid")
+        response = self.client.get(f"{path}/{row.pk}", secure=True)
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertNotContains(response, "storage.invalid", status_code=503)
