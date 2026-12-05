@@ -102,42 +102,42 @@
     "services/booking-api/booking/visit_services.py"
   ],
   "from/appointments": [
-    "web/portals/admin/00-core.ts",
+    "web/portals/admin/05-dashboard-refresh.ts",
     "web/portals/admin/10-patients-appointments.ts",
-    "web/portals/patient/20-directory-booking.ts"
+    "web/portals/patient/29-my-appointments.ts"
   ],
   "from/center_appointments": [
     "web/portals/admin/10-patients-appointments.ts",
     "web/portals/browser/booking-write.ts",
-    "web/portals/patient/20-directory-booking.ts"
+    "web/portals/patient/29-my-appointments.ts"
   ],
   "from/center_doctor_schedules": [
-    "web/portals/doctor/00-session-schedule.ts",
-    "web/portals/medical-center/20-center-management.ts"
+    "web/portals/doctor/01-schedule-management.ts",
+    "web/portals/medical-center/21-doctor-schedules.ts"
   ],
   "from/center_doctors": [
     "web/portals/admin/40-center-management.ts",
     "web/portals/doctor/00-session-schedule.ts",
     "web/portals/medical-center/10-dashboard.ts",
-    "web/portals/patient/20-directory-booking.ts"
+    "web/portals/patient/24-center-doctor-directory.ts"
   ],
   "from/clinics": [
     "web/portals/admin/20-doctors.ts"
   ],
   "from/doctor-photos": [
-    "web/portals/admin/00-core.ts",
+    "web/portals/admin/01-doctor-photo.ts",
     "web/portals/admin/40-center-management.ts"
   ],
   "from/doctor_schedules": [
-    "web/portals/doctor/00-session-schedule.ts"
+    "web/portals/doctor/01-schedule-management.ts"
   ],
   "from/doctors": [
-    "web/portals/admin/00-core.ts",
+    "web/portals/admin/01-doctor-photo.ts",
     "web/portals/admin/20-doctors.ts",
     "web/portals/doctor/00-session-schedule.ts",
     "web/portals/pages/admin-doctor-photos-inline-01.ts",
     "web/portals/pages/representative-inline-01.ts",
-    "web/portals/patient/20-directory-booking.ts"
+    "web/portals/patient/23-doctor-directory.ts"
   ],
   "from/dynamic: BUCKET": [
     "web/portals/pages/admin-doctor-photos-inline-01.ts"
@@ -167,12 +167,12 @@
   ],
   "from/home_service_requests": [
     "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/patient/20-directory-booking.ts"
+    "web/portals/patient/29-my-appointments.ts"
   ],
   "from/medical_centers": [
     "web/portals/admin/40-center-management.ts",
     "web/portals/medical-center/10-dashboard.ts",
-    "web/portals/patient/20-directory-booking.ts"
+    "web/portals/patient/21-center-directory.ts"
   ],
   "from/notifications": [
     "web/portals/browser/bell.ts",
@@ -180,22 +180,23 @@
     "web/portals/pages/representative-inline-01.ts"
   ],
   "from/patient-medical-records": [
-    "web/portals/doctor/00-session-schedule.ts",
+    "web/portals/doctor/03-patient-records.ts",
     "web/portals/patient/30-records-navigation.ts"
   ],
   "from/patient_medical_history": [
     "web/portals/browser/service-gateway.ts",
-    "web/portals/doctor/00-session-schedule.ts"
+    "web/portals/doctor/03-patient-records.ts"
   ],
   "from/patient_medical_records": [
-    "web/portals/doctor/00-session-schedule.ts",
+    "web/portals/doctor/03-patient-records.ts",
     "web/portals/patient/30-records-navigation.ts"
   ],
   "from/portal_offers": [
     "web/portals/browser/offers.ts"
   ],
   "from/profiles": [
-    "web/portals/admin/00-core.ts",
+    "web/portals/admin/03-admin-session.ts",
+    "web/portals/admin/05-dashboard-refresh.ts",
     "web/portals/admin/10-patients-appointments.ts",
     "web/portals/admin/20-doctors.ts",
     "web/portals/admin/40-center-management.ts",
@@ -271,7 +272,7 @@
     "web/portals/pages/representative-inline-01.ts"
   ],
   "rpc/center_update_appointment": [
-    "web/portals/medical-center/20-center-management.ts"
+    "web/portals/medical-center/24-appointment-rendering.ts"
   ],
   "rpc/doctor_create_rep_visit_slot": [
     "web/portals/doctor/20-representatives.ts"
@@ -303,11 +304,11 @@
   ],
   "rpc/home_service_directory": [
     "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/patient/20-directory-booking.ts"
+    "web/portals/patient/29-my-appointments.ts"
   ],
   "rpc/home_service_patient_queue_positions": [
     "web/portals/pages/home-services-inline-01.ts",
-    "web/portals/patient/20-directory-booking.ts"
+    "web/portals/patient/29-my-appointments.ts"
   ],
   "rpc/home_service_progress": [
     "web/portals/pages/home-provider-inline-01.ts"
@@ -326,7 +327,7 @@
     "web/portals/pages/home-admin-inline-01.ts"
   ],
   "rpc/patient_appointment_queue_data": [
-    "web/portals/patient/20-directory-booking.ts"
+    "web/portals/patient/29-my-appointments.ts"
   ],
   "rpc/patient_request_doctor_appointment": [
     "web/portals/browser/booking-write.ts"
