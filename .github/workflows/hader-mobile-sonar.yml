@@ -1,8 +1,13 @@
 name: HADER mobile SonarQube Cloud
 
-# Run manually after creating the two SonarQube Cloud projects.
+# Scan the two provisioned projects on main and allow manual re-analysis.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - '.github/workflows/hader-mobile-sonar.yml'
 
 permissions:
   contents: read
