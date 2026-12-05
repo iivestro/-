@@ -1,0 +1,36 @@
+name: HADER plist candidate validation
+on:
+  pull_request:
+    paths:
+      - 'apps/package.json'
+      - 'apps/package-lock.json'
+      - '.github/workflows/hader-plist-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify patched version and legacy plist API
+        run: |
+          npm ls plist --all
+          node -e "const p=require('simple-plist');const s=p.stringify({name:'hader'});if(p.parse(s).name!=='hader')process.exit(1)"
+          node -e "const p=require('./package-lock.json').packages;const v=Object.entries(p).filter(([k])=>k==='node_modules/plist'||k.endsWith('/node_modules/plist'));if(!v.length||v.some(([,x])=>x.version!=='5.0.1'))throw new Error(JSON.stringify(v))"
+      - run: npm run typecheck
+      - run: npm run test:contracts
+      - name: Verify Expo manifests and exports for both applications
+        run: |
+          for app in hader-patient hader-pro; do
+            (cd "$app" && ../node_modules/.bin/expo config --type public --json >/dev/null && ../node_modules/.bin/expo export --platform ios --output-dir dist/ios && ../node_modules/.bin/expo export --platform android --output-dir dist/android)
+          done
