@@ -13,6 +13,11 @@ app.conf.update(
     task_time_limit=90,
     timezone="Asia/Baghdad",
     beat_schedule={
+        "membership-expiry-notices": {
+            "task": "native.tasks.notify_expired_memberships",
+            "schedule": 3600.0,
+            "options": {"expires": 1800},
+        },
         "appointment-reminders": {
             "task": "native.tasks.remind_appointments",
             "schedule": 60.0,

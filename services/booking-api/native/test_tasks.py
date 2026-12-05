@@ -70,3 +70,71 @@ class AppointmentReminderTests(TestCase):
         self.assertEqual(Notice.objects.count(), 501)
         remind_appointments.run()
         self.assertEqual(Notice.objects.count(), 501)
+
+
+class MembershipExpiryTests(TestCase):
+    def test_expiry_notice_once_and_exclusions(self):
+        from zoneinfo import ZoneInfo
+        from .models import Membership
+        from .tasks import notify_expired_memberships
+        today = timezone.localdate(timezone=ZoneInfo("Asia/Baghdad"))
+        for name, role, offset in [
+            ("expired", "doctor", -1), ("valid", "doctor", 0),
+            ("patient", "patient", -1), ("admin", "admin", -1),
+        ]:
+            account = Account.objects.create(username=name, role=role)
+            Membership.objects.create(account=account, starts=today-timedelta(days=30),
+                                      ends=today+timedelta(days=offset))
+        notify_expired_memberships.run()
+        notify_expired_memberships.run()
+        self.assertEqual(Notice.objects.count(), 1)
+        self.assertEqual(Notice.objects.get().recipient.username, "expired")
+        self.assertTrue(Account.objects.get(username="expired").is_active)
+
+
+    def test_expired_membership_denied_and_renewal_restores_permission(self):
+        from types import SimpleNamespace
+        from .models import Membership
+        from .permissions import CurrentMembership
+        today = timezone.localdate()
+        account = Account.objects.create(username="renewal-doctor", role="doctor")
+        Membership.objects.create(account=account, starts=today-timedelta(days=30),
+                                  ends=today-timedelta(days=1))
+        permission = CurrentMembership()
+        def allowed():
+            return permission.has_permission(
+                SimpleNamespace(user=Account.objects.get(pk=account.pk)), None)
+        self.assertFalse(allowed())
+        Membership.objects.filter(account=account).update(ends=today)
+        self.assertTrue(allowed())
+        Membership.objects.filter(account=account).update(ends=today+timedelta(days=30))
+        self.assertTrue(allowed())
+        self.assertTrue(Account.objects.get(pk=account.pk).is_active)
+
+
+class TemporaryUploadCleanupTests(SimpleTestCase):
+    def test_request_close_removes_only_its_temporary_upload(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from django.core.files.uploadedfile import TemporaryUploadedFile
+        from django.http import HttpRequest
+        from django.utils.datastructures import MultiValueDict
+        with TemporaryDirectory() as directory, self.settings(FILE_UPLOAD_TEMP_DIR=directory):
+            upload = TemporaryUploadedFile("report.pdf", "application/pdf", 4, None)
+            other = TemporaryUploadedFile("other.pdf", "application/pdf", 4, None)
+            try:
+                upload.write(b"test")
+                path = Path(upload.temporary_file_path())
+                other_path = Path(other.temporary_file_path())
+                permanent = Path(directory) / "permanent.pdf"
+                permanent.write_bytes(b"keep")
+                request = HttpRequest()
+                request._files = MultiValueDict({"file": [upload]})
+                self.assertTrue(path.exists())
+                request.close()
+                self.assertFalse(path.exists())
+                self.assertTrue(other_path.exists())
+                self.assertEqual(permanent.read_bytes(), b"keep")
+            finally:
+                upload.close()
+                other.close()

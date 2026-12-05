@@ -38,3 +38,35 @@ def remind_appointments():
             )
             if created:
                 enqueue(notice)
+
+
+@shared_task(name="native.tasks.notify_expired_memberships", ignore_result=True)
+def notify_expired_memberships():
+    from uuid import NAMESPACE_URL, uuid5
+    from zoneinfo import ZoneInfo
+    from django.db import transaction
+    from django.utils import timezone
+    from .models import Account, Membership, Notice
+    from .push import enqueue
+
+    today = timezone.localdate(timezone=ZoneInfo("Asia/Baghdad"))
+    accounts = Membership.objects.filter(ends__lt=today, account__is_active=True).exclude(
+        account__role__in=["admin", "patient"]
+    ).values_list("account_id", flat=True)
+    for pk in accounts.iterator(chunk_size=500):
+        with transaction.atomic():
+            account = Account.objects.select_for_update().filter(pk=pk, is_active=True).exclude(
+                role__in=["admin", "patient"]
+            ).first()
+            if account is None:
+                continue
+            membership = Membership.objects.filter(account=account, ends__lt=today).first()
+            if membership is None:
+                continue
+            key = uuid5(NAMESPACE_URL, f"hader:membership-expired:{pk}:{membership.ends.isoformat()}")
+            notice, created = Notice.objects.get_or_create(
+                legacy_id=key, defaults={"recipient": account, "title": "انتهاء العضوية",
+                "body": "انتهت مدة عضويتك. يرجى التواصل مع الإدارة."},
+            )
+            if created:
+                enqueue(notice)
