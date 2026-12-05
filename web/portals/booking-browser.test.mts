@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { requireFixtureCredential } from "./staging-credentials.mts";
 import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
@@ -197,4 +198,4 @@ async function main() {
     console.log("PASS: two patient browsers booked against Django; doctor confirmed, checked in, called and completed; ahead changed from 1 to 0.");
   } finally { await browser.close(); }
 }
-main().catch(error=>{console.error(error);process.exitCode=1;});
+await test("Booking, queue and emergency clinician journey", main);

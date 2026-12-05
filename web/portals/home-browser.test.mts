@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -133,4 +134,4 @@ async function main() {
     await lab.context.close();
   } finally { await browser.close(); }
 }
-main().catch(error=>{console.error(error);process.exitCode=1;});
+await test("Home nursing and laboratory journey", main);
