@@ -1,10 +1,12 @@
 """Container defaults for the independent HADER API."""
 import os
+import tempfile
 
 
 bind = "0.0.0.0:8000"
 timeout = 45
-worker_tmp_dir = "/tmp"
+# Each server uses its own owner-only temporary directory.
+worker_tmp_dir = tempfile.mkdtemp(prefix="hader-gunicorn-")
 
 
 def positive_setting(name, default):
