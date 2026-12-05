@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from django import forms
 from django.core.validators import URLValidator
 from django.core.paginator import Paginator
@@ -5,13 +7,15 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from .chat_images import Upload
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .account_access import AccountAccess, MANAGED_ROLES
 from .directory import Phones
-from .models import Account, CenterProfile, Clinic, Practice, Specialty
+from .models import Account, CenterPortrait, CenterProfile, Clinic, Practice, Specialty
 from .operations import Activate, Invite, Subscriptions
 from .portal_features import ROLE_LABELS
 from .portal_pages import api_call
@@ -122,15 +126,40 @@ class CenterProfileForm(forms.Form):
 @never_cache
 @csrf_protect
 @require_http_methods(["GET", "POST"])
+@transaction.atomic
 def center_profile(request, account_id):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
-    center = get_object_or_404(Account, pk=account_id, role="medical_center")
-    profile = CenterProfile.objects.filter(account=center).values("name", "city", "address", "maps_url").first()
-    initial = profile or {"name": center.full_name}
-    form = CenterProfileForm(request.POST if request.method == "POST" else None, initial=initial)
-    status = 200
+    accounts = Account.objects
     if request.method == "POST":
+        accounts = accounts.select_for_update()
+    center = get_object_or_404(accounts, pk=account_id, role="medical_center")
+    profile = CenterProfile.objects.filter(account=center).first()
+    initial = {key: getattr(profile, key) for key in CenterProfileForm.base_fields} if profile else {"name": center.full_name}
+    photo_action = request.POST.get("photo_action") if request.method == "POST" else None
+    form = CenterProfileForm(request.POST if request.method == "POST" and photo_action is None else None,
+                             initial=initial)
+    status = 200
+    photo_error = ""
+    if photo_action is not None:
+        if profile is None or photo_action not in ("save", "delete"):
+            return HttpResponseForbidden()
+        if photo_action == "save":
+            upload = Upload(data=request.FILES)
+            if upload.is_valid():
+                mime, content = upload.validated_data["image"]
+                CenterPortrait.objects.update_or_create(center=profile, defaults={"mime": mime, "content": content})
+                profile.image_url = reverse("center-portrait", args=[profile.pk]) + f"?v={uuid4().hex}"
+            else:
+                photo_error = "اختر صورة JPG أو PNG أو WebP صالحة لا تتجاوز 5 ميغابايت."
+                status = 400
+        else:
+            CenterPortrait.objects.filter(center=profile).delete()
+            profile.image_url = ""
+        if not photo_error:
+            profile.save(update_fields=["image_url"])
+            return redirect("portal-center-profile", account_id=account_id)
+    elif request.method == "POST":
         if form.is_valid():
             CenterProfile.objects.update_or_create(account=center, defaults=form.cleaned_data)
             request.session["portal_center_updated"] = str(account_id)
@@ -138,7 +167,9 @@ def center_profile(request, account_id):
         status = 400
     updated = request.session.pop("portal_center_updated", None) == str(account_id)
     return admin_template(request, "admin_center_profile.html", status=status, center=center,
-                          form=form, updated=updated)
+                          form=form, updated=updated, photo_error=photo_error,
+                          photo_ready=profile is not None,
+                          has_photo=profile is not None and CenterPortrait.objects.filter(pk=profile.pk).exists())
 
 
 class SpecialtyChoice(forms.ModelChoiceField):
