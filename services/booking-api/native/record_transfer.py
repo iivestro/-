@@ -21,10 +21,10 @@ def rehearsal_bucket():
         with override_settings(S3_BUCKET=target):
             yield
     finally:
-        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=target):
+        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=target, **settings.S3_OWNER_PARAMETERS):
             for item in page.get("Contents", []):
-                s3.delete_object(Bucket=target, Key=item["Key"])
-        s3.delete_bucket(Bucket=target)
+                s3.delete_object(Bucket=target, Key=item["Key"], **settings.S3_OWNER_PARAMETERS)
+        s3.delete_bucket(Bucket=target, **settings.S3_OWNER_PARAMETERS)
 
 
 def import_record(row, root):
@@ -55,8 +55,8 @@ def import_record(row, root):
     Record.objects.filter(pk=record.pk).update(created_at=row["created_at"])
     key = f"{owner.pk}/{record.pk}"
     s3 = storage()
-    s3.put_object(Bucket=settings.S3_BUCKET, Key=key, Body=content, ContentType=record.mime_type)
-    with s3.get_object(Bucket=settings.S3_BUCKET, Key=key)["Body"] as body:
+    s3.put_object(Bucket=settings.S3_BUCKET, Key=key, Body=content, ContentType=record.mime_type, **settings.S3_OWNER_PARAMETERS)
+    with s3.get_object(Bucket=settings.S3_BUCKET, Key=key, **settings.S3_OWNER_PARAMETERS)["Body"] as body:
         if hashlib.sha256(body.read()).hexdigest() != expected:
             raise ValueError("Restored medical file digest mismatch")
 
@@ -92,7 +92,7 @@ def import_home_documents(rows, root):
         obj = HomeDocument.objects.create(pk=row["id"], request=visit, kind=parts[1],
                                           name=parts[-1], size=size, mime=mime)
         key = f"{visit.patient_id}/{obj.pk}"
-        storage().put_object(Bucket=settings.S3_BUCKET,Key=key,Body=data,ContentType=mime)
-        with storage().get_object(Bucket=settings.S3_BUCKET,Key=key)["Body"] as body:
+        storage().put_object(Bucket=settings.S3_BUCKET,Key=key,Body=data,ContentType=mime, **settings.S3_OWNER_PARAMETERS)
+        with storage().get_object(Bucket=settings.S3_BUCKET,Key=key, **settings.S3_OWNER_PARAMETERS)["Body"] as body:
             if hashlib.sha256(body.read()).hexdigest() != digest:
                 raise ValueError("Home document verification failed")

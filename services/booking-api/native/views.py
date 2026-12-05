@@ -175,7 +175,7 @@ class PatientRecords(APIView):
         # The validator caps records at 10 MiB. A single PUT avoids starting
         # a managed transfer and process-local executor for every request.
         try:
-            storage().put_object(Bucket=settings.S3_BUCKET, Key=key, Body=upload, ContentLength=row.file_size)
+            storage().put_object(Bucket=settings.S3_BUCKET, Key=key, Body=upload, ContentLength=row.file_size, **settings.S3_OWNER_PARAMETERS)
         except (BotoCoreError, ClientError) as exc:
             raise RecordStorageUnavailable() from exc
         # Immutable object first. An interrupted insert can leave an unreferenced object,
@@ -209,7 +209,7 @@ class Download(APIView):
         row = Record.objects.filter(patient_id=owner, pk=pk).first()
         if row is None:
             raise NotFound()
-        obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{row.patient_id}/{pk}")
+        obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{row.patient_id}/{pk}", **settings.S3_OWNER_PARAMETERS)
         result = FileResponse(obj["Body"], as_attachment=True, filename=row.file_name or str(pk),
                               content_type="application/octet-stream")
         result.block_size = 64 * 1024

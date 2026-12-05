@@ -29,7 +29,7 @@ def ready(request):
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
         cache.get("readiness-probe")
-        storage().head_bucket(Bucket=settings.S3_BUCKET)
+        storage().head_bucket(Bucket=settings.S3_BUCKET, **settings.S3_OWNER_PARAMETERS)
         if not scanner_ready():
             return JsonResponse({"status": "unavailable"}, status=503)
     except Exception:
