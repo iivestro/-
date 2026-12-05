@@ -21,8 +21,8 @@ def remind_appointments():
     ids = Appointment.objects.filter(
         status="confirmed", patient__is_active=True,
         appointment_at__gt=now, appointment_at__lte=now + timedelta(hours=1),
-    ).order_by("appointment_at", "pk").values_list("pk", flat=True)[:500]
-    for pk in list(ids):
+    ).order_by("appointment_at", "pk").values_list("pk", flat=True)
+    for pk in ids.iterator(chunk_size=500):
         with transaction.atomic():
             booking = Appointment.objects.select_for_update().filter(
                 pk=pk, status="confirmed", patient__is_active=True,
