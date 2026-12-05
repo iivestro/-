@@ -49,18 +49,18 @@
 
   <div id="signupPanel">
    <h3>إنشاء حساب مراجع جديد</h3>
-   <label>الاسم الكامل</label>
+   <label for="name">الاسم الكامل</label>
    <input id="name" maxlength="150" autocomplete="name" placeholder="الاسم الكامل">
-   <label>رقم الهاتف</label>
+   <label for="phone">رقم الهاتف</label>
    <input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="07xxxxxxxxx" aria-label="رقم الهاتف العراقي">
-   <label>العمر</label>
+   <label for="age">العمر</label>
    <input id="age" type="number" min="1" max="120" placeholder="العمر">
-   <label>المحافظة</label>
+   <label for="governorate">المحافظة</label>
    <select id="governorate">
     <option value="">اختر المحافظة</option>
     <option>بغداد</option><option>نينوى</option><option>البصرة</option><option>النجف</option><option>كربلاء</option><option>بابل</option><option>القادسية</option><option>المثنى</option><option>ذي قار</option><option>ميسان</option><option>واسط</option><option>ديالى</option><option>صلاح الدين</option><option>كركوك</option><option>الأنبار</option><option>أربيل</option><option>السليمانية</option><option>دهوك</option><option>حلبجة</option>
    </select>
-   <label>كلمة المرور</label>
+   <label for="signupPassword">كلمة المرور</label>
    <input id="signupPassword" type="password" minlength="8" autocomplete="new-password" placeholder="8 أحرف على الأقل">
    <p class="muted">أدخل رقم هاتف عراقي للتواصل. تسجيل الدخول يبقى بالاسم وكلمة المرور.</p>
    <button type="button" data-hader-action="signup">إنشاء الحساب</button>
@@ -68,9 +68,9 @@
 
   <div id="loginPanel" class="hidden">
    <h3>تسجيل الدخول</h3>
-   <label>الاسم الكامل</label>
+   <label for="loginName">الاسم الكامل</label>
    <input id="loginName" maxlength="150" autocomplete="username" placeholder="الاسم الذي سجلت به">
-   <label>كلمة المرور</label>
+   <label for="password">كلمة المرور</label>
    <input id="password" type="password" autocomplete="current-password" placeholder="كلمة المرور">
    <button type="button" data-hader-action="login">تسجيل الدخول</button>
   </div>
@@ -118,7 +118,7 @@
   <h2>المراكز الطبية</h2>
   <button type="button" class="hader-patient-offer-button" data-hader-action="openPatientOffers-medical_center"><span aria-hidden="true">✦</span> عروض المراكز الطبية <span aria-hidden="true">‹</span></button>
   <p class="muted">ابحث باسم المركز أو المحافظة أو المنطقة أو رقم الهاتف، ثم اختر المركز لعرض أطبائه.</p>
-  <div class="search-wrap"><input id="centerSearch" type="search" placeholder="ابحث عن مركز طبي..." data-hader-action="filterMedicalCenters" autocomplete="off"></div>
+  <div class="search-wrap"><input id="centerSearch" aria-label="البحث عن مركز طبي" type="search" placeholder="ابحث عن مركز طبي..." data-hader-action="filterMedicalCenters" autocomplete="off"></div>
   <p id="centerSearchInfo" class="muted" aria-live="polite"></p>
   <div id="centerList" class="msg">جاري تحميل المراكز...</div>
   <p id="centerSearchEmpty" class="hidden msg">لا توجد مراكز تطابق عبارة البحث.</p>
@@ -130,7 +130,7 @@
   <button type="button" id="patientDoctorOffers" class="hader-patient-offer-button" data-hader-action="openPatientOffers"><span aria-hidden="true">✦</span> <span id="patientDoctorOfferLabel">عروض الأطباء</span> <span aria-hidden="true">‹</span></button>
   <p id="doctorsIntro" class="muted">اختر الطبيب لعرض تفاصيله وحجز موعد معه.</p>
   <div class="search-wrap">
-   <input id="doctorSearch" type="search" placeholder="ابحث باسم الطبيب أو الاختصاص...">
+   <input id="doctorSearch" aria-label="البحث عن طبيب" type="search" placeholder="ابحث باسم الطبيب أو الاختصاص...">
   </div>
   <div id="nearestDoctorToolbar" class="nearest-doctor-toolbar">
    <button id="nearestDoctorButton" type="button" class="secondary" data-hader-action="findNearestDoctor">📍 ابحث عن أقرب طبيب إليّ</button>

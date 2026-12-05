@@ -23,8 +23,8 @@
 <main>
  <section class="card" id="loginBox">
   <h2>دخول المدير</h2>
-  <input id="email" type="email" placeholder="البريد الإلكتروني">
-  <input id="password" type="password" placeholder="كلمة المرور">
+  <input id="email" aria-label="البريد الإلكتروني" type="email" placeholder="البريد الإلكتروني">
+  <input id="password" aria-label="كلمة المرور" type="password" placeholder="كلمة المرور">
   <button id="loginBtn" data-hader-action="login">تسجيل الدخول</button>
   <p id="loginError" class="error"></p>
  </section>
@@ -38,7 +38,7 @@
     </div>
     <button class="light" data-hader-action="loadRepresentatives">تحديث القائمة</button>
    </div>
-   <input id="search" placeholder="ابحث باسم المندوب أو جهة العمل أو المحافظة..." data-hader-action="render">
+   <input id="search" aria-label="البحث عن مندوب" placeholder="ابحث باسم المندوب أو جهة العمل أو المحافظة..." data-hader-action="render">
    <p id="message"></p>
    <p id="error" class="error"></p>
    <div class="grid" id="list"></div>
