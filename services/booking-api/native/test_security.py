@@ -48,6 +48,20 @@ class SecurityBoundaryTests(TestCase):
         self.client.force_login(self.doctor)
         self.assertEqual(self.client.get(path).status_code, 404)
 
+    def test_clinical_record_access_expires_for_old_bookings(self):
+        path = f"/v2/clinical/patients/{self.patient.pk}/records"
+        self.client.force_login(self.doctor)
+        with self.settings(HADER_CLINICAL_RECORD_ACCESS_DAYS=30):
+            self.booking.requested_date = localdate()-timedelta(days=31)
+            for status in ("pending", "confirmed", "completed"):
+                self.booking.status = status
+                self.booking.save(update_fields=["requested_date", "status"])
+                self.assertEqual(self.client.get(path).status_code, 404)
+                self.assertEqual(self.client.get(path + "/" + str(self.record.pk)).status_code, 404)
+            self.booking.requested_date = localdate()-timedelta(days=30)
+            self.booking.save(update_fields=["requested_date"])
+            self.assertEqual(self.client.get(path).status_code, 200)
+
     def test_patient_cannot_use_admin_operations_or_modify_others(self):
         self.client.force_login(self.patient)
         for path in ("/v2/admin/home/providers", "/v2/admin/representatives", "/v2/admin/locations"):
