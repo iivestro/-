@@ -17,7 +17,7 @@ let selectors: Selectors | undefined;
 export async function traceIndependentControls(context: BrowserContext, test: string) {
   const destination = process.env.HADER_DJANGO_CONTROL_TRACE;
   if (!destination) return;
-  const catalog: Selectors = selectors ??= JSON.parse(execFileSync("python3", [helper, "--selectors"], {encoding: "utf8"}));
+  const catalog: Selectors = selectors ??= JSON.parse(execFileSync("/usr/bin/python3", [helper, "--selectors"], {encoding: "utf8"}));
   const allowed = new Set(Object.values(catalog).flatMap(rows => rows.map(row => row.ordinal)));
   await context.exposeBinding("recordIndependentControl", ({frame}, control: unknown) => {
     const url = new URL(frame.url());

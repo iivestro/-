@@ -1,3 +1,4 @@
+import { requireFixtureCredential } from "./staging-credentials.mts";
 import { stagingPatientPassword } from "./staging-patient-fixture.mts";
 import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
@@ -13,7 +14,7 @@ try {
   const csrf = (await session.json() as {csrfToken:string}).csrfToken;
   const login = await context.request.post(origin + "/v2/session", {
     headers:{Origin:origin, "X-CSRFToken":csrf},
-    data:{identifier:"offers-admin@staging.invalid",password:"Synthetic-Offers-Admin-72!"}
+    data:{identifier:"offers-admin@staging.invalid",password:requireFixtureCredential("HADER_CI_OFFERS_ADMIN_PASSWORD")}
   });
   assert.equal(login.status(), 200);
   const page = await context.newPage();
