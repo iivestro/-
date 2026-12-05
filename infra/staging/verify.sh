@@ -2,6 +2,7 @@
 # Run on a disposable runner with no production credentials.
 set -euo pipefail
 cd "$(dirname "$0")"
+python3 -m unittest -v test_representative_link
 umask 077
 scratch=$(mktemp -d)
 project="hader-test-$(openssl rand -hex 6)"
@@ -29,7 +30,7 @@ origin=https://localhost:18443
 client=(curl -fsS --cacert "$CERT_DIR/tls.crt" -b "$scratch/cookies" -c "$scratch/cookies")
 csrf=$("${client[@]}" "$origin/v2/session" | jq -er .csrfToken)
 headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: application/json')
-fixture_password=$(openssl rand -hex 24)
+fixture_password="Aa!$(openssl rand -hex 24)"
 "${client[@]}" "${headers[@]}" -d "$(jq -nc --arg value "$fixture_password" '{phone:"07700000002",password:$value,age:24,full_name:"Synthetic Patient",governorate:"Najaf"}')" "$origin/v2/patients"
 "${client[@]}" "${headers[@]}" -d "$(jq -nc --arg value "$fixture_password" '{identifier:"07700000002",password:$value}')" "$origin/v2/session" | jq -e '.role == "patient"'
 unset fixture_password
