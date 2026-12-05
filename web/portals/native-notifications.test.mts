@@ -1,5 +1,11 @@
 import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
+
+function fixturePassword(name: string): string {
+  const value = process.env[name];
+  assert(value, "Missing disposable staging credential: " + name);
+  return value;
+}
 import {chromium} from "playwright-core";
 
 const origin = "https://localhost:18443";
@@ -12,7 +18,7 @@ try {
   const {csrfToken} = await (await context.request.get(origin + "/v2/session")).json() as {csrfToken: string};
   const login = await context.request.post(origin + "/v2/session", {
     headers: {Origin: origin, "X-CSRFToken": csrfToken},
-    data: {identifier: "07700000002", password: "staging-fixture-A21"},
+    data: {identifier: "07700000002", password: fixturePassword("HADER_TEST_PATIENT_PASSWORD")},
   });
   assert.equal(login.status(), 200);
   const page = await context.newPage();
