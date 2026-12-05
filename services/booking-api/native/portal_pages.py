@@ -222,8 +222,7 @@ def portal(request, item=None, alias=None, chat=None):
             link = reverse("portal-section", args=["doctors"]) + f"?center={row['account_id']}"
         elif item == "home-requests" and row.get("provider_kind") == "lab":
             link = reverse("portal-home-files", args=[row["id"]])
-        elif item == "bookings" and role in ("doctor", "center_doctor") and row["status"] in (
-                "pending", "confirmed", "completed") and str(row["requested_date"]) >= views.clinical_booking_cutoff().isoformat():
+        elif item == "bookings" and role in ("doctor", "center_doctor") and row.get("clinical_access_current") is True:
             link = reverse("portal-patient-chart", args=[row["patient_id"]])
         row_actions = [form for idx, action in enumerate(feature.row_actions, len(feature.actions))
                        if (form := action_for(action, idx, role, row))]
