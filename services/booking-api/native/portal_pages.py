@@ -14,7 +14,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
 from booking.contracts import BAGHDAD
-from . import appointments, care, operations, views
+from . import appointments, care, directory, operations, views
 from .admin_mfa import complete_login
 from .permissions import CurrentMembership
 from .portal_features import CLINICIANS, FEATURES, MESSAGES, ROLE_LABELS
@@ -65,6 +65,10 @@ def menu(role):
     return [(key, feature.label) for key, feature in FEATURES.items() if role in feature.roles]
 
 
+def matches_portal(role, expected):
+    return expected is None or role == expected or (expected == "doctor" and role == "center_doctor")
+
+
 def login_page(request, expected=None):
     admin_mfa = settings.HADER_ADMIN_MFA_REQUIRED and expected in (None, "admin")
     title = ROLE_LABELS.get(expected, "بوابات حاضر")
@@ -76,7 +80,7 @@ def login_page(request, expected=None):
         name, password = request.POST.get("identifier", "").strip(), request.POST.get("password", "")
         account = authenticate(request, username=identifier(name), password=password) if (
             0 < len(name) <= 150 and 0 < len(password) <= 128) else None
-        if account and (expected is None or account.role == expected) and complete_login(request, account, request.POST.get("otp")):
+        if account and matches_portal(account.role, expected) and complete_login(request, account, request.POST.get("otp")):
             return redirect("portal-start")
         return screen(request, 403, error="تعذر الدخول إلى البوابة بهذا الحساب.", **login_context)
     return screen(request, notice=request.session.pop("portal_registration_message", ""), **login_context)
@@ -159,7 +163,7 @@ def portal(request, item=None, alias=None, chat=None):
     if request.method == "POST" and request.POST.get("operation") == "logout":
         logout(request)
         return redirect("portal-start")
-    if expected and expected != role:
+    if not matches_portal(role, expected):
         return HttpResponseForbidden()
     context = {"active": True, "menu": menu(role), "title": ROLE_LABELS[role], "admin": role == "admin", "show_clinic_schedule": role in CLINICIANS}
     if item is None and chat is None:
@@ -190,7 +194,10 @@ def portal(request, item=None, alias=None, chat=None):
         return screen(request, response.status_code, error="تعذر عرض البيانات.", **{
             key:value for key,value in context.items() if key != "error"})
     rows = []
-    data = response.data["results"] if "results" in response.data else [response.data.get("data") or {}]
+    if feature.view is directory.Phones:
+        data = [response.data]
+    else:
+        data = response.data["results"] if "results" in response.data else [response.data.get("data") or {}]
     for row in data:
         link = ""
         if item == "emergency" and (role == "patient" or str(request.user.pk) == str(row["doctor_id"])):
