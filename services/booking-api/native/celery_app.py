@@ -13,6 +13,11 @@ app.conf.update(
     task_time_limit=90,
     timezone="Asia/Baghdad",
     beat_schedule={
+        "appointment-reminders": {
+            "task": "native.tasks.remind_appointments",
+            "schedule": 60.0,
+            "options": {"expires": 55},
+        },
         "clear-expired-sessions": {
             "task": "native.tasks.clear_expired_sessions",
             "schedule": 3600.0,
