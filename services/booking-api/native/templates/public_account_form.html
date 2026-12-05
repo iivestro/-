@@ -8,7 +8,7 @@
 </head>
 <body><main>
   <img width="48" height="48" alt="حاضر" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
-  <a href="{% url 'portal-start' %}">تسجيل الدخول</a>
+  <a href="{% url 'portal-login' %}">تسجيل الدخول</a>
   <h1>{{ title }}</h1>
   {% if message %}<p role="status">{{ message }}</p>{% endif %}
   <form class="card" method="post">

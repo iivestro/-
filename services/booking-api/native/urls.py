@@ -17,7 +17,9 @@ from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Re
 from . import visit_portal
 
 urlpatterns = [
-    path("", portal_pages.portal, name="portal-start"),
+    path("", portal_pages.start, name="portal-start"),
+    path("index.html", portal_pages.start, name="portal-index"),
+    path("portal/login", portal_pages.portal, name="portal-login"),
     path("portal/activate", admin_accounts_portal.activate, name="portal-activate"),
     path("portal/register/<str:kind>", portal_registration.register, name="portal-register"),
     path("portal/representative-verify", portal_registration.verify_representative, name="portal-representative-verify"),

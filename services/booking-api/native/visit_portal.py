@@ -11,6 +11,7 @@ from django.views.decorators.http import require_safe
 PACKAGED = Path(__file__).with_name("visit_assets")
 CHECKOUT = (Path(__file__).resolve().parent / "../../..").resolve()
 SOURCE_ASSETS = {
+    "index-1.css": ("assets/css/index-1.css", "text/css; charset=utf-8"),
     "hader-logo.webp": ("visual/hader-logo.webp", "image/webp"),
     "home-admin-1.css": ("assets/css/home-admin-1.css", "text/css; charset=utf-8"),
     "home-admin-2.css": ("assets/css/home-admin-2.css", "text/css; charset=utf-8"),
@@ -66,7 +67,8 @@ def static_file(name, root_path):
 def page_response(filename, entry, *, scripts=("bell.js",), browser_push=False):
     html = static_file(filename, filename).read_text(encoding="utf8")
     # Keep the original HTML and CSS, removing the legacy SDK, configuration and global portal scripts.
-    local_scripts = {SOURCE_ASSETS[name][0] for name in ("native-session.js", entry, *scripts)}
+    local_scripts = ({SOURCE_ASSETS[name][0] for name in ("native-session.js", entry, *scripts)}
+                     if entry is not None else set())
     html = SCRIPT.sub(lambda match: match[0] if match[1].removeprefix("./") in local_scripts else "", html)
     paths = {info[0]: name for name, info in SOURCE_ASSETS.items()}
 
@@ -83,13 +85,23 @@ def page_response(filename, entry, *, scripts=("bell.js",), browser_push=False):
     response = HttpResponse(html, content_type="text/html; charset=utf-8")
     response["Cache-Control"] = "no-store"
     response["Content-Security-Policy"] = (
-        "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; "
+        "default-src 'none'; "
+        + ("script-src 'none'; " if entry is None else "script-src 'self'; ")
+        + "connect-src 'self'; style-src 'self'; "
         "style-src-attr 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; "
         "frame-ancestors 'none'; form-action 'none'"
         + ("; worker-src 'self'; manifest-src 'self'" if browser_push else "")
     )
     response["Referrer-Policy"] = "same-origin"
     response["X-Frame-Options"] = "DENY"
+    return response
+
+
+@require_safe
+def landing(request):
+    response = page_response("index.html", None, scripts=(), browser_push=True)
+    # The existing manifest uses the packaged 192 and 512 pixel application icons.
+    response.content = response.content.replace(b"./app-icons/balsam-180.png", b"/app-icons/balsam-192.png")
     return response
 
 

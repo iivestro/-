@@ -5,7 +5,7 @@
   <link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
 </head>
 <body><main>
-  <a href="{% url 'portal-start' %}">تسجيل الدخول</a>
+  <a href="{% url 'portal-login' %}">تسجيل الدخول</a>
   <h1>تفعيل حساب حاضر</h1>
   {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
   <form class="card" method="post">
