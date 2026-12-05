@@ -1,12 +1,7 @@
-<!doctype html>
-<html data-hader-engine="django" lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ title|default:"حاضر" }}</title>
-<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
-</head>
-<body><main>
+{% extends "admin_base.html" %}
+{% block html_attributes %}data-hader-engine="django" {% endblock %}
+{% block full_title %}{{ title|default:"حاضر" }}{% endblock %}
+{% block content %}
   <img width="48" height="48" alt="حاضر" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
   <h1>{{ title|default:"حاضر" }}</h1>
   {% if notice %}<p class="msg" role="status">{{ notice }}</p>{% endif %}
@@ -70,4 +65,4 @@
       {% endif %}
     </form>
   {% endif %}
-</main></body></html>
+{% endblock %}
