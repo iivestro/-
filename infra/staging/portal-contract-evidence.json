@@ -1,16 +1,33 @@
 [
   {
-    "contracts": ["invoke/admin-add-home-service-provider", "action/home_service_renew", "rpc/home_service_renew"],
+    "contracts": [
+      "invoke/admin-add-home-service-provider",
+      "action/home_service_renew",
+      "rpc/home_service_renew"
+    ],
     "scope": "original_browser",
     "test": "web/portals/home-admin.test.mts",
-    "paths": ["/v2/admin/home/providers", "/v2/admin/home/providers/{id}", "/v2/admin/home/providers/{id}/renew"],
+    "paths": [
+      "/v2/admin/home/providers",
+      "/v2/admin/home/providers/{id}",
+      "/v2/admin/home/providers/{id}/renew"
+    ],
     "behaviour": "The packaged original admin portal creates a provider, approves the account and renews the subscription through Django; a patient is denied the page."
   },
   {
-    "contracts": ["action/geo_providers", "action/geo_set", "rpc/patient_visit_action"],
+    "contracts": [
+      "action/geo_providers",
+      "action/geo_set",
+      "rpc/patient_visit_action"
+    ],
     "scope": "original_browser",
     "test": "web/portals/home-admin.test.mts",
-    "paths": ["/v2/admin/locations", "/v2/admin/locations/{id}", "/v2/providers/nearby", "/v2/support"],
+    "paths": [
+      "/v2/admin/locations",
+      "/v2/admin/locations/{id}",
+      "/v2/providers/nearby",
+      "/v2/support"
+    ],
     "behaviour": "Django serves the original services layout and assets; an administrator saves a location and a patient finds the nearby clinician and submits a support request with no external requests. Other actions in the legacy dispatcher are not certified by this journey."
   },
   {
@@ -255,71 +272,129 @@
     "behaviour": "Administrator sets clinical subscription dates and an expired clinician is denied bookings; renewal to an active period is not established by this test."
   },
   {
-    "contracts": ["action/admin_get_profile_phones", "action/admin_update_profile_phone",
-                  "rpc/admin_get_profile_phones", "rpc/admin_update_profile_phone"],
+    "contracts": [
+      "action/admin_get_profile_phones",
+      "action/admin_update_profile_phone",
+      "rpc/admin_get_profile_phones",
+      "rpc/admin_update_profile_phone"
+    ],
     "scope": "independent_browser",
     "test": "web/portals/public-registration.test.mts",
-    "paths": ["/v2/admin/profiles/{id}/phone"],
+    "paths": [
+      "/v2/admin/profiles/{id}/phone"
+    ],
     "behaviour": "Administrator finds a patient by local phone, reads and changes the number, and the patient signs in with the new number and keeps the same medical history. Clinical provider and bulk lookup parity are not established."
   },
   {
-    "contracts": ["invoke/patient-auth"],
+    "contracts": [
+      "invoke/patient-auth"
+    ],
     "scope": "independent_browser",
     "test": "web/portals/public-registration.test.mts",
-    "paths": ["/portal/register/patient", "/patients.html"],
+    "paths": [
+      "/portal/register/patient",
+      "/patients.html"
+    ],
     "behaviour": "A patient enters from the new independent landing navigation, creates a phone-based account, signs in, saves private history and signs out without external requests."
   },
   {
-    "contracts": ["rpc/center_decide_appointment", "rpc/center_update_appointment"],
+    "contracts": [
+      "rpc/center_decide_appointment",
+      "rpc/center_update_appointment"
+    ],
     "scope": "independent_html",
     "test": "services/booking-api/native/test_portal_pages.py::test_center_booking_can_be_confirmed_and_rescheduled_from_portal",
-    "paths": ["/portal/centers", "/portal/doctors", "/portal/bookings", "/v2/bookings/decision"],
+    "paths": [
+      "/portal/centers",
+      "/portal/doctors",
+      "/portal/bookings",
+      "/v2/bookings/decision"
+    ],
     "behaviour": "A patient books through a center, the center confirms, and its clinician reschedules. An unrelated doctor is denied. End-of-shift and schedule capacity limits are enforced."
   },
   {
-    "contracts": ["from/medical_centers"],
+    "contracts": [
+      "from/medical_centers"
+    ],
     "scope": "independent_browser",
     "test": "web/portals/public-registration.test.mts",
-    "paths": ["/portal/admin/center-profile/{id}", "/portal/centers"],
+    "paths": [
+      "/portal/admin/center-profile/{id}",
+      "/portal/centers"
+    ],
     "behaviour": "An administrator publishes a center's name, city, address and map URL; the signed-in patient finds the resulting listing through the independent portal."
   },
   {
-    "contracts": ["action/home_service_accept_saved", "rpc/home_service_accept_saved",
-                  "from/home_service_locations", "action/home_service_patient_queue_positions",
-                  "rpc/home_service_patient_queue_positions"],
+    "contracts": [
+      "action/home_service_accept_saved",
+      "rpc/home_service_accept_saved",
+      "from/home_service_locations",
+      "action/home_service_patient_queue_positions",
+      "rpc/home_service_patient_queue_positions"
+    ],
     "scope": "original_browser",
     "test": "web/portals/home-browser.test.mts",
-    "paths": ["/v2/home/requests", "/v2/home/requests/{id}/decision"],
+    "paths": [
+      "/v2/home/requests",
+      "/v2/home/requests/{id}/decision"
+    ],
     "behaviour": "After granting GPS for booking, the patient accepts using saved coordinates with permission cleared. The patient sees their own position behind a same-provider visit, never sees the other patient's request, and loses the position after completion. The address-only nursing and separate provider queue also work."
   },
   {
-    "contracts": ["action/queue_bookings", "action/queue_provider", "action/visit_notifications",
-                  "action/visit_reminders"],
+    "contracts": [
+      "action/queue_bookings",
+      "action/queue_provider",
+      "action/visit_notifications",
+      "action/visit_reminders"
+    ],
     "scope": "original_browser",
     "test": "web/portals/booking-browser.test.mts",
-    "paths": ["/v2/queue/candidates", "/v2/queue", "/v2/queue/checkin/{id}",
-              "/v2/bookings/reminders", "/v2/notifications"],
+    "paths": [
+      "/v2/queue/candidates",
+      "/v2/queue",
+      "/v2/queue/checkin/{id}",
+      "/v2/bookings/reminders",
+      "/v2/notifications"
+    ],
     "behaviour": "The original services page guides a clinician through eligible check-in, calling and completing the queue. The patient sees the correct number, remaining wait, reminder and call notification from Django."
   },
   {
-    "contracts": ["action/admin_renew_representative_subscription", "rpc/admin_renew_representative_subscription"],
+    "contracts": [
+      "action/admin_renew_representative_subscription",
+      "rpc/admin_renew_representative_subscription"
+    ],
     "scope": "original_browser",
     "test": "web/portals/home-admin.test.mts",
-    "paths": ["/v2/admin/representatives", "/v2/admin/representatives/{id}/renew"],
+    "paths": [
+      "/v2/admin/representatives",
+      "/v2/admin/representatives/{id}/renew"
+    ],
     "behaviour": "The administrator renews an approved representative for 30 days and sees the resulting dates on the original directory. The Django API separately checks expiry, role, approval and stale replay."
   },
   {
-    "contracts": ["action/doctor_rep_appointment_details_v2", "rpc/doctor_rep_appointment_details_v2"],
+    "contracts": [
+      "action/doctor_rep_appointment_details_v2",
+      "rpc/doctor_rep_appointment_details_v2"
+    ],
     "scope": "independent_api",
     "test": "services/booking-api/native/tests.py::test_representative_visit",
-    "paths": ["/portal/rep-visits", "/v2/representatives/visits"],
+    "paths": [
+      "/portal/rep-visits",
+      "/v2/representatives/visits"
+    ],
     "behaviour": "The assigned clinician sees the representative's name, age, employer and slot capacity in the visit details. An unrelated clinician sees no visit and the representative's side receives only its existing visit fields."
   },
   {
-    "contracts": ["rpc/patient_appointment_queue_data"],
+    "contracts": [
+      "rpc/patient_appointment_queue_data"
+    ],
     "scope": "independent_html",
     "test": "services/booking-api/native/test_portal_pages.py::test_confirmed_booking_shows_schedule_position_before_check_in",
-    "paths": ["/portal/bookings", "/v2/bookings", "/v2/queue"],
+    "paths": [
+      "/portal/bookings",
+      "/v2/bookings",
+      "/v2/queue"
+    ],
     "behaviour": "Before check-in, the signed-in patient sees scheduled positions for both an independent doctor and a center doctor, with Baghdad dates, chronological order, cancellation exclusion and a stable tie-break. Other patients' details are absent."
   },
   {
@@ -381,8 +456,7 @@
   {
     "contracts": [
       "from/center_doctor_schedules",
-      "from/doctor_schedules",
-      "from/dynamic: center ? \"center_doctor_schedules\" : \"doctor_schedules\""
+      "from/doctor_schedules"
     ],
     "scope": "independent_html",
     "test": "services/booking-api/native/test_schedule_portal.py::test_center_schedule_is_saved_and_limited_to_available_catalog",
@@ -433,10 +507,15 @@
     "behaviour": "The guest token authorizes the private image, the original bytes are served without caching, and a doctor's close removes both the conversation and the image."
   },
   {
-    "contracts": ["rpc/get_my_private_phone"],
+    "contracts": [
+      "rpc/get_my_private_phone"
+    ],
     "scope": "independent_html",
     "test": "services/booking-api/native/test_portal_pages.py::test_clinician_private_phone_is_read_from_own_database_account",
-    "paths": ["/portal/private-phone", "/v2/profile/phone"],
+    "paths": [
+      "/portal/private-phone",
+      "/v2/profile/phone"
+    ],
     "behaviour": "Independent and center clinicians log in through Django and read only their own stored contact phone. The private page is not cached, patient access to the clinician page is denied, and the administrative lookup remains restricted. Legacy static callers remain unchanged."
   },
   {
@@ -475,18 +554,6 @@
       "/v2/clinics/{id}/schedule"
     ],
     "behaviour": "The legacy dynamic table selects doctor or center schedules; the independent API reads both and restricts unavailable center schedules. This is schedule behaviour evidence, not deletion of legacy callers."
-  },
-  {
-    "contracts": [
-      "rpc/dynamic: center"
-    ],
-    "scope": "independent_api",
-    "test": "services/booking-api/native/test_admin_bookings.py::test_clinicians_only_see_assigned_bookings_with_patient_summary",
-    "paths": [
-      "/v2/bookings",
-      "/portal/bookings"
-    ],
-    "behaviour": "The legacy center selector chooses the two dashboard RPCs; independent doctor, center and center doctor receive only assigned bookings with appropriate fields."
   },
   {
     "contracts": [
@@ -538,8 +605,7 @@
   },
   {
     "contracts": [
-      "rpc/dynamic: name",
-      "rpc/dynamic: rpc"
+      "rpc/dynamic: name"
     ],
     "scope": "independent_api",
     "test": "services/booking-api/native/test_visit_portal.py::test_explicit_native_routes_replace_dynamic_service_gateway",

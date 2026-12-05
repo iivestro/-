@@ -105,17 +105,12 @@
     "web/portals/admin/00-core.ts",
     "web/portals/admin/10-patients-appointments.ts",
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
-    "web/portals/hader-preview/admin/10-patients-appointments.ts",
-    "web/portals/hader-preview/patient/20-directory-booking.ts",
     "web/portals/patient/20-directory-booking.ts"
   ],
   "from/center_appointments": [
     "web/portals/admin/10-patients-appointments.ts",
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/browser/booking-write.ts",
-    "web/portals/hader-preview/admin/10-patients-appointments.ts",
-    "web/portals/hader-preview/patient/20-directory-booking.ts",
-    "web/portals/hader-preview/patient/booking-service.ts",
     "web/portals/patient/20-directory-booking.ts"
   ],
   "from/center_doctor_schedules": [
@@ -123,8 +118,6 @@
     "web/portals/balsam-demo/medical-center/20-center-management.ts",
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/medical-center/20-center-management.ts",
     "web/portals/medical-center/20-center-management.ts"
   ],
   "from/center_doctors": [
@@ -133,27 +126,20 @@
     "web/portals/balsam-demo/medical-center/10-dashboard.ts",
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/admin/40-center-management.ts",
-    "web/portals/hader-preview/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/medical-center/10-dashboard.ts",
-    "web/portals/hader-preview/patient/20-directory-booking.ts",
     "web/portals/medical-center/10-dashboard.ts",
     "web/portals/patient/20-directory-booking.ts"
   ],
   "from/clinics": [
-    "web/portals/admin/20-doctors.ts",
-    "web/portals/hader-preview/admin/20-doctors.ts"
+    "web/portals/admin/20-doctors.ts"
   ],
   "from/doctor-photos": [
     "web/portals/admin/00-core.ts",
-    "web/portals/admin/40-center-management.ts",
-    "web/portals/hader-preview/admin/40-center-management.ts"
+    "web/portals/admin/40-center-management.ts"
   ],
   "from/doctor_schedules": [
     "web/portals/balsam-demo/doctor/00-session-schedule.ts",
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
-    "web/portals/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/doctor/00-session-schedule.ts"
+    "web/portals/doctor/00-session-schedule.ts"
   ],
   "from/doctors": [
     "web/portals/admin/00-core.ts",
@@ -162,9 +148,6 @@
     "web/portals/balsam-demo/pages/representative-inline-01.ts",
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
     "web/portals/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/admin/20-doctors.ts",
-    "web/portals/hader-preview/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/patient/20-directory-booking.ts",
     "web/portals/pages/admin-doctor-photos-inline-01.ts",
     "web/portals/pages/representative-inline-01.ts",
     "web/portals/patient/20-directory-booking.ts",
@@ -174,11 +157,7 @@
     "web/portals/pages/admin-doctor-photos-inline-01.ts"
   ],
   "from/dynamic: IMAGE_BUCKET": [
-    "web/portals/admin/40-center-management.ts",
-    "web/portals/hader-preview/admin/40-center-management.ts"
-  ],
-  "from/dynamic: center ? \"center_doctor_schedules\" : \"doctor_schedules\"": [
-    "web/portals/hader-preview/patient/booking-service.ts"
+    "web/portals/admin/40-center-management.ts"
   ],
   "from/dynamic: table": [
     "web/portals/browser/booking-read.ts"
@@ -187,8 +166,7 @@
     "web/portals/patient/10-emergency-chat.ts"
   ],
   "from/emergency_doctor_accounts": [
-    "web/portals/admin/30-representatives-emergency.ts",
-    "web/portals/hader-preview/admin/30-representatives-emergency.ts"
+    "web/portals/admin/30-representatives-emergency.ts"
   ],
   "from/home-service-documents": [
     "web/portals/balsam-demo/pages/home-provider-inline-01.ts",
@@ -213,7 +191,6 @@
   "from/home_service_requests": [
     "web/portals/balsam-demo/pages/home-services-inline-01.ts",
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
-    "web/portals/hader-preview/patient/20-directory-booking.ts",
     "web/portals/pages/home-services-inline-01.ts",
     "web/portals/patient/20-directory-booking.ts",
     "web/portals/training/pages/home-services-inline-01.ts"
@@ -222,9 +199,6 @@
     "web/portals/admin/40-center-management.ts",
     "web/portals/balsam-demo/medical-center/10-dashboard.ts",
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
-    "web/portals/hader-preview/admin/40-center-management.ts",
-    "web/portals/hader-preview/medical-center/10-dashboard.ts",
-    "web/portals/hader-preview/patient/20-directory-booking.ts",
     "web/portals/medical-center/10-dashboard.ts",
     "web/portals/patient/20-directory-booking.ts"
   ],
@@ -240,22 +214,17 @@
     "web/portals/balsam-demo/doctor/00-session-schedule.ts",
     "web/portals/balsam-demo/patient/30-records-navigation.ts",
     "web/portals/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/patient/30-records-navigation.ts",
     "web/portals/patient/30-records-navigation.ts"
   ],
   "from/patient_medical_history": [
     "web/portals/balsam-demo/patient/30-records-navigation.ts",
     "web/portals/browser/service-gateway.ts",
-    "web/portals/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/patient/30-records-navigation.ts"
+    "web/portals/doctor/00-session-schedule.ts"
   ],
   "from/patient_medical_records": [
     "web/portals/balsam-demo/doctor/00-session-schedule.ts",
     "web/portals/balsam-demo/patient/30-records-navigation.ts",
     "web/portals/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/patient/30-records-navigation.ts",
     "web/portals/patient/30-records-navigation.ts"
   ],
   "from/portal_offers": [
@@ -273,12 +242,6 @@
     "web/portals/balsam-demo/pages/visit-services-inline-01.ts",
     "web/portals/balsam-demo/patient/30-records-navigation.ts",
     "web/portals/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/admin/10-patients-appointments.ts",
-    "web/portals/hader-preview/admin/20-doctors.ts",
-    "web/portals/hader-preview/admin/40-center-management.ts",
-    "web/portals/hader-preview/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/pages/representatives-inline-01.ts",
-    "web/portals/hader-preview/patient/30-records-navigation.ts",
     "web/portals/medical-center/00-account-session.ts",
     "web/portals/pages/admin-doctor-photos-inline-01.ts",
     "web/portals/pages/admin-representatives-inline-01.ts",
@@ -299,8 +262,6 @@
     "web/portals/admin/30-representatives-emergency.ts",
     "web/portals/balsam-demo/pages/representative-inline-01.ts",
     "web/portals/balsam-demo/pages/representatives-inline-01.ts",
-    "web/portals/hader-preview/admin/30-representatives-emergency.ts",
-    "web/portals/hader-preview/pages/representatives-inline-01.ts",
     "web/portals/pages/admin-representatives-inline-01.ts",
     "web/portals/pages/representative-inline-01.ts",
     "web/portals/pages/representatives-inline-01.ts",
@@ -311,7 +272,6 @@
     "web/portals/balsam-demo/doctor/20-representatives.ts",
     "web/portals/balsam-demo/pages/representative-inline-01.ts",
     "web/portals/doctor/20-representatives.ts",
-    "web/portals/hader-preview/doctor/20-representatives.ts",
     "web/portals/pages/representative-inline-01.ts",
     "web/portals/training/pages/representative-inline-01.ts"
   ],
@@ -319,14 +279,12 @@
     "web/portals/balsam-demo/doctor/20-representatives.ts",
     "web/portals/balsam-demo/pages/representative-inline-01.ts",
     "web/portals/doctor/20-representatives.ts",
-    "web/portals/hader-preview/doctor/20-representatives.ts",
     "web/portals/pages/representative-inline-01.ts",
     "web/portals/training/pages/representative-inline-01.ts"
   ],
   "from/specialties": [
     "web/portals/admin/20-doctors.ts",
     "web/portals/balsam-demo/pages/representative-inline-01.ts",
-    "web/portals/hader-preview/admin/20-doctors.ts",
     "web/portals/pages/representative-inline-01.ts",
     "web/portals/training/pages/representative-inline-01.ts"
   ],
@@ -350,33 +308,24 @@
     "web/portals/admin/10-patients-appointments.ts",
     "web/portals/admin/20-doctors.ts",
     "web/portals/admin/30-representatives-emergency.ts",
-    "web/portals/hader-preview/admin/10-patients-appointments.ts",
-    "web/portals/hader-preview/admin/20-doctors.ts",
-    "web/portals/hader-preview/admin/30-representatives-emergency.ts",
     "web/portals/pages/admin-representatives-inline-01.ts",
     "web/portals/training/pages/admin-representatives-inline-01.ts"
   ],
   "rpc/admin_renew_clinical_subscription": [
     "web/portals/admin/20-doctors.ts",
-    "web/portals/admin/40-center-management.ts",
-    "web/portals/hader-preview/admin/20-doctors.ts",
-    "web/portals/hader-preview/admin/40-center-management.ts"
+    "web/portals/admin/40-center-management.ts"
   ],
   "rpc/admin_renew_representative_subscription": [
-    "web/portals/admin/30-representatives-emergency.ts",
-    "web/portals/hader-preview/admin/30-representatives-emergency.ts"
+    "web/portals/admin/30-representatives-emergency.ts"
   ],
   "rpc/admin_set_representative_status": [
     "web/portals/admin/30-representatives-emergency.ts",
-    "web/portals/hader-preview/admin/30-representatives-emergency.ts",
     "web/portals/pages/admin-representatives-inline-01.ts",
     "web/portals/training/pages/admin-representatives-inline-01.ts"
   ],
   "rpc/admin_update_profile_phone": [
     "web/portals/admin/10-patients-appointments.ts",
-    "web/portals/admin/20-doctors.ts",
-    "web/portals/hader-preview/admin/10-patients-appointments.ts",
-    "web/portals/hader-preview/admin/20-doctors.ts"
+    "web/portals/admin/20-doctors.ts"
   ],
   "rpc/balsam_notice_read": [
     "web/portals/browser/inbox.ts"
@@ -391,8 +340,7 @@
   ],
   "rpc/center_appointment_dashboard_data": [
     "web/portals/balsam-demo/doctor/10-patient-appointments.ts",
-    "web/portals/balsam-demo/medical-center/10-dashboard.ts",
-    "web/portals/hader-preview/medical-center/10-dashboard.ts"
+    "web/portals/balsam-demo/medical-center/10-dashboard.ts"
   ],
   "rpc/center_decide_appointment": [
     "web/portals/balsam-demo/doctor/10-patient-appointments.ts",
@@ -401,13 +349,11 @@
   ],
   "rpc/center_update_appointment": [
     "web/portals/balsam-demo/medical-center/20-center-management.ts",
-    "web/portals/hader-preview/medical-center/20-center-management.ts",
     "web/portals/medical-center/20-center-management.ts"
   ],
   "rpc/doctor_create_rep_visit_slot": [
     "web/portals/balsam-demo/doctor/20-representatives.ts",
-    "web/portals/doctor/20-representatives.ts",
-    "web/portals/hader-preview/doctor/20-representatives.ts"
+    "web/portals/doctor/20-representatives.ts"
   ],
   "rpc/doctor_decide_appointment": [
     "web/portals/balsam-demo/doctor/10-patient-appointments.ts",
@@ -415,32 +361,22 @@
   ],
   "rpc/doctor_rep_appointment_details_v2": [
     "web/portals/balsam-demo/doctor/20-representatives.ts",
-    "web/portals/doctor/20-representatives.ts",
-    "web/portals/hader-preview/doctor/20-representatives.ts"
+    "web/portals/doctor/20-representatives.ts"
   ],
   "rpc/doctor_update_rep_appointment": [
     "web/portals/balsam-demo/doctor/20-representatives.ts",
-    "web/portals/doctor/20-representatives.ts",
-    "web/portals/hader-preview/doctor/20-representatives.ts"
-  ],
-  "rpc/dynamic: center": [
-    "web/portals/hader-preview/doctor/10-patient-appointments.ts"
+    "web/portals/doctor/20-representatives.ts"
   ],
   "rpc/dynamic: kind === \"center\"": [
     "web/portals/browser/booking-read.ts",
-    "web/portals/browser/booking-write.ts",
-    "web/portals/hader-preview/patient/booking-service.ts"
+    "web/portals/browser/booking-write.ts"
   ],
   "rpc/dynamic: name": [
     "web/portals/browser/service-gateway.ts"
   ],
-  "rpc/dynamic: rpc": [
-    "web/portals/hader-preview/pages/service-gateway.ts"
-  ],
   "rpc/get_my_private_phone": [
     "web/portals/balsam-demo/doctor/00-session-schedule.ts",
-    "web/portals/doctor/00-session-schedule.ts",
-    "web/portals/hader-preview/doctor/00-session-schedule.ts"
+    "web/portals/doctor/00-session-schedule.ts"
   ],
   "rpc/home_service_accept": [
     "web/portals/balsam-demo/pages/home-services-inline-01.ts",
@@ -460,7 +396,6 @@
   "rpc/home_service_directory": [
     "web/portals/balsam-demo/pages/home-services-inline-01.ts",
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
-    "web/portals/hader-preview/patient/20-directory-booking.ts",
     "web/portals/pages/home-services-inline-01.ts",
     "web/portals/patient/20-directory-booking.ts",
     "web/portals/training/pages/home-services-inline-01.ts"
@@ -468,7 +403,6 @@
   "rpc/home_service_patient_queue_positions": [
     "web/portals/balsam-demo/pages/home-services-inline-01.ts",
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
-    "web/portals/hader-preview/patient/20-directory-booking.ts",
     "web/portals/pages/home-services-inline-01.ts",
     "web/portals/patient/20-directory-booking.ts",
     "web/portals/training/pages/home-services-inline-01.ts"
@@ -504,13 +438,11 @@
   ],
   "rpc/patient_appointment_queue_data": [
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
-    "web/portals/hader-preview/patient/20-directory-booking.ts",
     "web/portals/patient/20-directory-booking.ts"
   ],
   "rpc/patient_request_doctor_appointment": [
     "web/portals/balsam-demo/patient/20-directory-booking.ts",
-    "web/portals/browser/booking-write.ts",
-    "web/portals/hader-preview/patient/booking-service.ts"
+    "web/portals/browser/booking-write.ts"
   ],
   "rpc/patient_visit_action": [
     "web/portals/balsam-demo/pages/visit-services-inline-01.ts",

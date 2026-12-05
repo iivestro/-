@@ -64,7 +64,7 @@ for (const [name, dest, page] of [
     worker: name === "push",
   });
 }
-for (const variant of ["balsam-demo", "hader-preview"]) {
+for (const variant of ["balsam-demo"]) {
   const base = path.join(root, variant);
   for (const page of groups) {
     const html = fs.readFileSync(path.join(base, page), "utf8");
@@ -116,7 +116,7 @@ jobs.push({
 // Every local script loaded by a production page must have a strict compilation job.
 
 const pages: string[] = [];
-for (const variant of ["", "balsam-demo", "hader-preview"]) {
+for (const variant of ["", "balsam-demo"]) {
   jobs.push({
     html: "",
     sources: [path.join(__dirname, "config", (variant || "production") + ".ts")],
@@ -183,17 +183,9 @@ for (const { html, sources, outputs, worker, variant } of jobs) {
     "interface PageElements {\n" +
     map +
     "\n}\ninterface Document {getElementById<K extends keyof PageElements>(id: K): PageElements[K]}";
-  const settings =
-    variant === "hader-preview" && !worker
-      ? {
-          ...options,
-          types: ["react", "react-dom"],
-          typeRoots: [path.join(__dirname, "node_modules/@types")],
-          allowUmdGlobalAccess: true,
-        }
-      : worker
-        ? { ...options, lib: ["lib.webworker.d.ts", "lib.es2022.d.ts"] }
-        : options;
+  const settings = worker
+    ? { ...options, lib: ["lib.webworker.d.ts", "lib.es2022.d.ts"] }
+    : options;
   const host = ts.createCompilerHost(settings);
   const original = host.readFile;
   host.readFile = (file) => (file === virtual ? dom : original(file));
@@ -214,7 +206,7 @@ for (const { html, sources, outputs, worker, variant } of jobs) {
             ? [path.join(__dirname, "browser/native-home.ts")]
             : []),
           path.join(__dirname, "browser.d.ts"),
-          ...(variant === "hader-preview" || outputs[0]!.includes("/js/api/")
+          ...(outputs[0]!.includes("/js/api/")
             ? []
             : [path.join(__dirname, "gateway-globals.d.ts")]),
           virtual,

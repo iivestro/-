@@ -222,7 +222,7 @@ async function fixture(t: import("node:test").TestContext, { role, respond, vari
   };
 }
 
-for (const variant of ["", "balsam-demo", "hader-preview"]) {
+for (const variant of ["", "balsam-demo"]) {
   for (const file of fs
     .readdirSync(path.join(root, variant))
     .filter((name) => name.endsWith(".html"))) {
@@ -298,7 +298,7 @@ test("patient opens offers and submits one independent booking through the exist
   );
 });
 
-for (const variant of ["", "balsam-demo", "hader-preview"]) {
+for (const variant of ["", "balsam-demo"]) {
   test(
     [
       variant,
@@ -537,39 +537,7 @@ for (const variant of ["", "balsam-demo", "hader-preview"]) {
     },
   );
 }
-test("preview administrator renders and filters a React booking row", async (t) => {
-  const { page, open } = await fixture(t, {
-    variant: "hader-preview",
-    role: "admin",
-    respond: (req) => {
-      if (req.path === "/rest/v1/appointments")
-        return [
-          {
-            id: "a1",
-            patient_id: "p1",
-            requested_date: "2026-12-02",
-            status: "pending",
-            patient: { full_name: "مراجع تجريبي" },
-            doctor: { profile: { full_name: "طبيب تجريبي" } },
-          },
-        ];
-    },
-  });
-  await open("admin.html");
-  await page.locator("#dashboard").waitFor();
-  await page.evaluate(() => showSection("bookingsSection"));
-  await page
-    .locator("#appointmentsTable")
-    .getByText("مراجع تجريبي", { exact: true })
-    .waitFor();
-  await page.locator("#bookingSearch").fill("غير موجود");
-  await page
-    .locator("#appointmentsTable")
-    .getByText("لا توجد حجوزات مطابقة للبحث.")
-    .waitFor();
-});
-
-for (const variant of ["balsam-demo", "hader-preview"]) {
+for (const variant of ["balsam-demo"]) {
   test(
     variant + " books the selected doctor once through its existing transport",
     async (t) => {
@@ -601,21 +569,6 @@ for (const variant of ["balsam-demo", "hader-preview"]) {
             return { success: true };
         },
       });
-      const gatewayRequests: {doctor_id: string}[] = [];
-      if (variant === "hader-preview") {
-        const config = fs.readFileSync(
-          path.join(root, variant, "assets/js/supabase-config.js"),
-          "utf8",
-        );
-        const endpoint = new URL(
-          "/v1/bookings",
-          config.match(/bookingApiUrl:\s*"([^"]+)"/)![1]!,
-        ).href;
-        await page.route(endpoint, (route) => {
-          gatewayRequests.push(route.request().postDataJSON());
-          return route.fulfill({ json: { success: true } });
-        });
-      }
       await open("patients.html");
       await page.locator('button[data-hader-action="openDoctorsPortal"]').click();
       await page.locator("#doctorList .doctor-toggle").click();
@@ -629,12 +582,7 @@ for (const variant of ["balsam-demo", "hader-preview"]) {
       const rpcs = requests.filter((r) =>
         r.path.endsWith("/patient_request_doctor_appointment"),
       );
-      assert.equal(rpcs.length, variant === "balsam-demo" ? 1 : 0);
-      if (variant === "hader-preview")
-        assert.deepEqual(
-          gatewayRequests.map((r) => r.doctor_id),
-          ["d1"],
-        );
+      assert.equal(rpcs.length, 1);
     },
   );
 }
