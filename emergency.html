@@ -41,11 +41,11 @@
 
     <form id="loginForm">
       <div class="field">
-        <label>البريد الإلكتروني</label>
+        <label for="email">البريد الإلكتروني</label>
         <input id="email" type="email" required autocomplete="username" placeholder="البريد الإلكتروني">
       </div>
       <div class="field">
-        <label>كلمة المرور</label>
+        <label for="password">كلمة المرور</label>
         <input id="password" type="password" required autocomplete="current-password" placeholder="كلمة المرور">
       </div>
       <button id="loginBtn" class="btn" type="submit" style="width:100%;padding:14px">
@@ -97,7 +97,7 @@
         </div>
 
         <form id="messageForm" class="composer hidden">
-          <textarea id="messageInput" maxlength="2000" placeholder="اكتب ردك هنا..." required></textarea>
+          <textarea id="messageInput" aria-label="الرد على المراجع" maxlength="2000" placeholder="اكتب ردك هنا..." required></textarea>
           <button id="sendBtn" class="btn" type="submit">إرسال</button>
         </form>
       </section>
