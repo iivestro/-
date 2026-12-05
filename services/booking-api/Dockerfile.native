@@ -37,7 +37,7 @@ COPY --from=portal-build /build/inbox.js /build/push-worker.js /build/assets/js/
 COPY emergency.html emergency-chat.html assets/css/emergency-1.css assets/css/emergency-chat-1.css ./native/visit_assets/
 COPY --from=portal-build /build/assets/js/pages/emergency-inline-01.js /build/assets/js/pages/emergency-chat-inline-01.js ./native/visit_assets/
 COPY home-provider.html home-services.html assets/css/home-provider-1.css assets/css/home-provider-2.css assets/css/home-provider-3.css assets/css/home-provider-4.css assets/css/home-services-1.css assets/css/home-services-2.css ./native/visit_assets/
-COPY --from=portal-build /build/assets/js/pages/home-provider-inline-01.js /build/assets/js/pages/home-services-inline-01.js /build/assets/js/api/native-home.js ./native/visit_assets/
+COPY --from=portal-build /build/assets/js/pages/home-documents.js /build/assets/js/pages/home-provider-inline-01.js /build/assets/js/pages/home-services-inline-01.js /build/assets/js/api/native-home.js ./native/visit_assets/
 COPY admin-representatives.html assets/css/admin-representatives-1.css ./native/visit_assets/
 COPY --from=portal-build /build/assets/js/pages/admin-representatives-inline-01.js /build/assets/js/pages/admin-representatives-actions.js ./native/visit_assets/
 COPY representative.html representatives.html assets/css/representative-1.css assets/css/representatives-1.css ./native/visit_assets/

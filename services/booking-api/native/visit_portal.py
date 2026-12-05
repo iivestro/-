@@ -35,6 +35,7 @@ SOURCE_ASSETS = {
     "home-provider-2.css": ("assets/css/home-provider-2.css", "text/css; charset=utf-8"),
     "home-provider-3.css": ("assets/css/home-provider-3.css", "text/css; charset=utf-8"),
     "home-provider-4.css": ("assets/css/home-provider-4.css", "text/css; charset=utf-8"),
+    "home-documents.js": ("assets/js/pages/home-documents.js", "text/javascript; charset=utf-8"),
     "home-provider-inline-01.js": ("assets/js/pages/home-provider-inline-01.js", "text/javascript; charset=utf-8"),
     "home-services-1.css": ("assets/css/home-services-1.css", "text/css; charset=utf-8"),
     "home-services-2.css": ("assets/css/home-services-2.css", "text/css; charset=utf-8"),
@@ -135,12 +136,12 @@ def emergency_guest(request):
 
 @require_safe
 def home_services(request):
-    return page_response("home-services.html", "home-services-inline-01.js", scripts=("native-home.js",))
+    return page_response("home-services.html", "home-services-inline-01.js", scripts=("native-home.js", "home-documents.js"))
 
 
 @require_safe
 def home_provider(request):
-    return page_response("home-provider.html", "home-provider-inline-01.js", scripts=("native-home.js",))
+    return page_response("home-provider.html", "home-provider-inline-01.js", scripts=("native-home.js", "home-documents.js"))
 
 
 @require_safe
