@@ -15,15 +15,26 @@ export VAPID_PRIVATE_KEY=$(python3 -c 'import base64, secrets; print(base64.urls
 export CERT_DIR="$scratch/certs"
 mkdir "$CERT_DIR"
 cleanup() {
-  if [[ $? != 0 ]]; then docker compose logs --tail 40 api init objects; fi
+  if [[ $? != 0 ]]; then docker compose logs --tail 40 api init objects task-worker scheduler; fi
   docker compose --profile medical-scan down --volumes --remove-orphans
   rm -rf "$scratch"
 }
 trap cleanup EXIT
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
   -addext 'subjectAltName=DNS:localhost' -keyout "$CERT_DIR/tls.key" -out "$CERT_DIR/tls.crt"
-docker compose up --build --detach proxy worker mail
+docker compose up --build --detach proxy worker mail task-worker scheduler
 curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/ready
+# Verify actual broker-to-worker execution against an expired synthetic session.
+docker compose exec -T api python manage.py shell -c 'from django.contrib.sessions.models import Session; from django.utils import timezone; Session.objects.create(session_key="celery-ci-expired", session_data="", expire_date=timezone.now()); from native.celery_app import app; app.send_task("native.tasks.clear_expired_sessions")'
+for attempt in $(seq 1 30); do
+  if docker compose exec -T api python manage.py shell -c 'from django.contrib.sessions.models import Session; assert not Session.objects.filter(session_key="celery-ci-expired").exists()'; then
+    break
+  fi
+  sleep 2
+done
+docker compose exec -T api python manage.py shell -c 'from django.contrib.sessions.models import Session; assert not Session.objects.filter(session_key="celery-ci-expired").exists()'
+docker compose ps --status running --services | grep -Fx scheduler
+echo "PASS Celery broker and worker executed session cleanup; scheduler running"
 # Exercise the public TLS origin, secure cookies, CSRF rotation and the database-backed session.
 docker compose exec -T api python manage.py shell -c 'from native.models import Account, AdminAuthenticator; assert not Account.objects.exists(); assert not AdminAuthenticator.objects.exists(); print("PASS clean migrations: no accounts or authenticators")'
 origin=https://localhost:18443
