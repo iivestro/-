@@ -1,3 +1,4 @@
+"use strict";
 function baghdadDateOffset(offset = 0) {
     const p = new Intl.DateTimeFormat("en-US", {
         timeZone: "Asia/Baghdad",

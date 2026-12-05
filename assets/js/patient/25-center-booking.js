@@ -1,3 +1,4 @@
+"use strict";
 async function selectCenterDoctor(doctor) {
     selectedCenterDoctor = doctor;
     selectedDoctor = null;

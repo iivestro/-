@@ -1,3 +1,4 @@
+"use strict";
 /* بطاقة الحجز */
 function renderAppointment(appointment) {
     const pending = appointment.status === "pending";

@@ -1,3 +1,4 @@
+"use strict";
 async function loadCenterDoctors(centerId) {
     const list = el("doctorList");
     list.textContent = "جاري تحميل أطباء المركز...";

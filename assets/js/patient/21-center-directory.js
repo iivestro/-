@@ -1,3 +1,4 @@
+"use strict";
 function normalizeCenterSearch(value) {
     return String(value || "")
         .toLocaleLowerCase("ar")

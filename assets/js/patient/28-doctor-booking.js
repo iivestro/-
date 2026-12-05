@@ -1,3 +1,4 @@
+"use strict";
 function checkSelectedDay() {
     const date = el("appointmentDate").value;
     if (!date)

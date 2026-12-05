@@ -1,3 +1,4 @@
+"use strict";
 async function loadDoctors(centerId = null) {
     if (centerId) {
         await loadCenterDoctors(centerId);

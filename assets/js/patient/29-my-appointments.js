@@ -1,3 +1,4 @@
+"use strict";
 async function loadMyAppointments() {
     const { data: { user }, } = await db.auth.getUser();
     if (!user)

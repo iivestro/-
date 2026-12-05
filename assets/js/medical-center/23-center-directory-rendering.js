@@ -1,3 +1,4 @@
+"use strict";
 /* معلومات المركز */
 function renderCenter(center) {
     $("centerName").textContent = center.name || "المركز الطبي";

@@ -1,3 +1,4 @@
+"use strict";
 async function loadCenterDoctorScheduleEditor(doctor, box, status) {
     const { data, error } = await db
         .from("center_doctor_schedules")

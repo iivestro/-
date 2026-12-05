@@ -1,3 +1,4 @@
+"use strict";
 /* تسجيل الخروج */
 async function logout() {
     const confirmed = confirm("هل تريد تسجيل الخروج؟");
