@@ -4,6 +4,10 @@ import { chromium } from "playwright-core";
 
 // Never run this fixture against an external host or a production deployment.
 const origin = "https://localhost:18443";
+const HADER_CI_CLINICIAN_PASSWORD = process.env.HADER_CI_CLINICIAN_PASSWORD;
+assert(HADER_CI_CLINICIAN_PASSWORD, "Missing disposable fixture credential: HADER_CI_CLINICIAN_PASSWORD");
+const HADER_CI_EMERGENCY_PASSWORD = process.env.HADER_CI_EMERGENCY_PASSWORD;
+assert(HADER_CI_EMERGENCY_PASSWORD, "Missing disposable fixture credential: HADER_CI_EMERGENCY_PASSWORD");
 const local = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Baghdad", year:"numeric",month:"2-digit",
   day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 function parts(time: number | Date) {
@@ -48,7 +52,7 @@ async function main() {
   try {
     const visit = await doctor.context().newPage();
     await doctor.locator('#login [name="identifier"]').fill("booking-browser@staging.invalid");
-    await doctor.locator('#login [name="password"]').fill("Synthetic-Stage-Clinician-724!");
+    await doctor.locator('#login [name="password"]').fill(HADER_CI_CLINICIAN_PASSWORD);
     await doctor.getByRole("button",{name:"دخول الطبيب"}).click();
     await doctor.locator("#bookings").getByText("لا توجد حجوزات.").waitFor();
     for (const number of [1,2]) {
@@ -167,7 +171,7 @@ async function main() {
     });
     await emergency.goto(origin+"/emergency.html");
     await emergency.locator("#email").fill("emergency-browser@staging.invalid");
-    await emergency.locator("#password").fill("Synthetic-Stage-Emergency-724!");
+    await emergency.locator("#password").fill(HADER_CI_EMERGENCY_PASSWORD);
     await emergency.locator("#loginBtn").click();
     await emergency.locator("#doctorName").getByText("طبيب الطوارئ التجريبي",{exact:true}).waitFor();
     const fixtureChat = emergency.locator("#chatList .chat-item").filter({hasText:"محادثة طوارئ اصطناعية"});

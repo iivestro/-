@@ -9,6 +9,10 @@ declare class HaderNativeTransport {
 }
 const root = path.resolve(import.meta.dirname, "../..");
 const origin = "https://localhost:18443";
+const HADER_CI_OFFERS_ADMIN_PASSWORD = process.env.HADER_CI_OFFERS_ADMIN_PASSWORD;
+assert(HADER_CI_OFFERS_ADMIN_PASSWORD, "Missing disposable fixture credential: HADER_CI_OFFERS_ADMIN_PASSWORD");
+const HADER_CI_OFFERS_PATIENT_PASSWORD = process.env.HADER_CI_OFFERS_PATIENT_PASSWORD;
+assert(HADER_CI_OFFERS_PATIENT_PASSWORD, "Missing disposable fixture credential: HADER_CI_OFFERS_PATIENT_PASSWORD");
 
 async function main() {
   const browser = await chromium.launch();
@@ -44,7 +48,7 @@ async function main() {
       },{identifier,password,canPublish,audience});
       return {page,context,errors};
     }
-    const admin = await open("offers-admin@staging.invalid","Synthetic-Offers-Admin-72!",true,"medical_center");
+    const admin = await open("offers-admin@staging.invalid",HADER_CI_OFFERS_ADMIN_PASSWORD,true,"medical_center");
     await admin.page.locator("dialog textarea").fill("عرض مركز اصطناعي");
     const posted = admin.page.waitForResponse(r => r.request().method()==="POST" && new URL(r.url()).pathname==="/v2/offers");
     await admin.page.getByRole("button",{name:"نشر العرض",exact:true}).click();
@@ -52,7 +56,7 @@ async function main() {
     await admin.page.locator("dialog article").getByText("عرض مركز اصطناعي",{exact:true}).waitFor();
     assert.deepEqual(admin.errors,[]);
     await admin.context.close();
-    const patient = await open("07700000133","Synthetic-Offers-Patient-72!",false,"medical_center");
+    const patient = await open("07700000133",HADER_CI_OFFERS_PATIENT_PASSWORD,false,"medical_center");
     await patient.page.locator("dialog article").getByText("عرض مركز اصطناعي",{exact:true}).waitFor();
     assert.equal(await patient.page.getByRole("button",{name:"نشر العرض",exact:true}).count(),0);
     const notices = await patient.page.evaluate(async()=> {

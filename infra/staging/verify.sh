@@ -45,7 +45,9 @@ fixture_password="Aa!$(openssl rand -hex 24)"
 "${client[@]}" "${headers[@]}" -d "$(jq -nc --arg value "$fixture_password" '{phone:"07700000002",password:$value,age:24,full_name:"Synthetic Patient",governorate:"Najaf"}')" "$origin/v2/patients"
 "${client[@]}" "${headers[@]}" -d "$(jq -nc --arg value "$fixture_password" '{identifier:"07700000002",password:$value}')" "$origin/v2/session" | jq -e '.role == "patient"'
 "${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
-docker compose exec -T api python manage.py shell < booking_browser_fixture.py
+export HADER_CI_CLINICIAN_PASSWORD="Aa!$(openssl rand -hex 24)"
+export HADER_CI_EMERGENCY_PASSWORD="Aa!$(openssl rand -hex 24)"
+docker compose exec -T -e HADER_CI_CLINICIAN_PASSWORD -e HADER_CI_EMERGENCY_PASSWORD api python manage.py shell < booking_browser_fixture.py
 node ../../web/portals/emergency-browser.test.mts
 # The authenticated booking-browser suite starts with fresh anonymous sessions.
 # All browser contexts and curl share the same forwarded runner IP behind Nginx.
@@ -53,12 +55,16 @@ node ../../web/portals/emergency-browser.test.mts
 # keep the same throttle settings used by the deployed service.
 sleep 61
 node ../../web/portals/booking-browser.test.mts
+unset HADER_CI_CLINICIAN_PASSWORD HADER_CI_EMERGENCY_PASSWORD
 docker compose exec -T api python manage.py makemigrations --check --dry-run
 docker compose exec -T api python manage.py test native
 docker compose exec -T api python manage.py shell < home_browser_fixture.py
 node ../../web/portals/home-browser.test.mts
-docker compose exec -T api python manage.py shell < offers_browser_fixture.py
+export HADER_CI_OFFERS_ADMIN_PASSWORD="Aa!$(openssl rand -hex 24)"
+export HADER_CI_OFFERS_PATIENT_PASSWORD="Aa!$(openssl rand -hex 24)"
+docker compose exec -T -e HADER_CI_OFFERS_ADMIN_PASSWORD -e HADER_CI_OFFERS_PATIENT_PASSWORD api python manage.py shell < offers_browser_fixture.py
 node ../../web/portals/offers-browser.test.mts
+unset HADER_CI_OFFERS_ADMIN_PASSWORD HADER_CI_OFFERS_PATIENT_PASSWORD
 # The browser suites share a loopback IP. Start this additional anonymous login
 # in a fresh DRF throttle window, preserving the deployed limits.
 sleep 61
