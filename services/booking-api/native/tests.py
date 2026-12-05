@@ -38,6 +38,25 @@ class NativeIntegrationTests(TestCase):
         self.assertEqual(self.browser.delete("/v2/session", HTTP_X_CSRFTOKEN=self.csrf).status_code, 204)
         self.assertEqual(self.browser.get("/v2/medical/history").status_code, 403)
 
+    def test_registered_patient_can_login_by_name_without_legacy_lookup(self):
+        self.assertEqual(self.post("/v2/patients", self.registration).status_code, 201)
+        payload = {"identifier": "  Synthetic   Patient  ", "password": self.password}
+        response = self.post("/v2/session", payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["role"], "patient")
+        self.assertEqual(response.json()["account"]["full_name"], self.registration["full_name"])
+        self.assertNotIn("login_email", response.json())
+        self.assertNotIn("password", response.json()["account"])
+        self.csrf = response.json()["csrfToken"]
+        self.assertEqual(self.browser.delete("/v2/session", HTTP_X_CSRFTOKEN=self.csrf).status_code, 204)
+        self.csrf = self.browser.get("/v2/session").json()["csrfToken"]
+        Account.objects.create_user("+9647700000002", role="patient",
+                                    full_name="Synthetic Patient", password=self.password)
+        self.assertEqual(self.post("/v2/session", payload).status_code, 403)
+        self.assertIsNone(self.browser.get("/v2/session").json()["account"])
+        self.assertEqual(self.post("/v2/session", {"identifier": "07700000001",
+                                                    "password": self.password}).status_code, 200)
+
     def test_history_owner_and_provider(self):
         self.sign_in()
         response = self.browser.put("/v2/medical/history", {"chronic_conditions": "synthetic",
