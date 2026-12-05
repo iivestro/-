@@ -368,7 +368,7 @@ db.auth.getSession().then(async ({ data }) => {
         });
         window.renderRepresentatives();
     };
-    window.rpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = async function (profileId) {
+    async function renewRepresentativeSubscription(profileId) {
         const row = (managedRepresentatives || []).find(function (item) {
             return item.profile_id === profileId;
         });
@@ -388,5 +388,11 @@ db.auth.getSession().then(async ({ data }) => {
         }
         await window.loadRepresentatives();
         setText("representativesMessage", "تم تجديد اشتراك " + name + " لمدة 30 يوماً.");
+    }
+    window.rpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63 = function (profileId) {
+        renewRepresentativeSubscription(profileId).catch(() => {
+            setText("representativesMessage", "");
+            setText("representativesError", "تعذر تجديد الاشتراك. تحقق من حالة الاشتراك قبل إعادة المحاولة.");
+        });
     };
 })();

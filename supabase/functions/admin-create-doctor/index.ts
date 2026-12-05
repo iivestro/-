@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { isLegacyEmailFormat } from "../_shared/email-format.ts";
 
 // Allowed browser origins. Add your custom domain here when you move off github.io.
 const ALLOWED_ORIGINS = ["https://iivestro.github.io"];
@@ -146,7 +147,7 @@ Deno.serve(async (req: Request) => {
   if (!phone || phone.length > 30) {
     return reply({ error: "Enter a valid phone number" }, 400);
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!isLegacyEmailFormat(email)) {
     return reply({ error: "Enter a valid email" }, 400);
   }
   if (password.length < 10) {

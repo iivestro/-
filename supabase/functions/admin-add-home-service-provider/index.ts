@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import { isLegacyEmailFormat } from "../_shared/email-format.ts";
 
 const ALLOWED_ORIGIN = "https://iivestro.github.io";
 
@@ -102,7 +103,7 @@ Deno.serve(async (req: Request) => {
 
     if (displayName.length < 2 || displayName.length > 150) return respond(req, { error: "أدخل الاسم الكامل بشكل صحيح." }, 400);
     if (!phone) return respond(req, { error: "أدخل رقم هاتف عراقي صحيحاً يبدأ بـ 07." }, 400);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return respond(req, { error: "أدخل بريداً إلكترونياً صحيحاً لتسجيل الدخول." }, 400);
+    if (!isLegacyEmailFormat(email)) return respond(req, { error: "أدخل بريداً إلكترونياً صحيحاً لتسجيل الدخول." }, 400);
     if (password.length < 10 || password.length > 128) return respond(req, { error: "كلمة المرور يجب أن تكون بين 10 و128 حرفاً." }, 400);
     if (!governorate || governorate.length > 80) return respond(req, { error: "أدخل المحافظة بشكل صحيح." }, 400);
     if (!kind) return respond(req, { error: "اختر مختبراً أو ممرضاً أو ممرضة." }, 400);
