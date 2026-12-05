@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { traceIndependentControls } from "./independent-control-trace.mts";
 // Load the original public emergency portal against the real staging HTTPS API.
 // The HTML, assets and API all come from independent Django.
@@ -60,4 +61,4 @@ async function main() {
     await browser.close();
   }
 }
-main().catch(error => { console.error(error); process.exitCode = 1; });
+await test("Public emergency chat journey", main);

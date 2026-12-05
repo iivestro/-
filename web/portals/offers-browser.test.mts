@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { requireFixtureCredential } from "./staging-credentials.mts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -68,4 +69,4 @@ async function main() {
     console.log("PASS: original offer dialog publishes through Django and the patient receives the native notice.");
   } finally { await browser.close(); }
 }
-main().catch(error=>{console.error(error);process.exitCode=1;});
+await test("Offers and patient notifications", main);

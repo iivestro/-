@@ -5,6 +5,10 @@ cd "$(dirname "$0")"
 python3 -m unittest -v test_representative_link test_read_latency
 umask 077
 scratch=$(mktemp -d)
+# Generate strong, distinct credentials for disposable test accounts only.
+generate_fixture_credential() {
+  python3 -c 'import secrets, string; chars = [secrets.choice(group) for group in (string.ascii_uppercase, string.ascii_lowercase, string.digits, "!@#%")]; chars.extend(secrets.choice(string.ascii_letters + string.digits) for _ in range(44)); secrets.SystemRandom().shuffle(chars); print("".join(chars))'
+}
 project="hader-test-$(openssl rand -hex 6)"
 export COMPOSE_PROJECT_NAME="$project"
 export DJANGO_SECRET_KEY=$(openssl rand -hex 48)
@@ -52,12 +56,12 @@ origin=https://localhost:18443
 client=(curl -fsS --cacert "$CERT_DIR/tls.crt" -b "$scratch/cookies" -c "$scratch/cookies")
 csrf=$("${client[@]}" "$origin/v2/session" | jq -er .csrfToken)
 headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: application/json')
-fixture_password="Aa!$(openssl rand -hex 24)"
+fixture_password="$(generate_fixture_credential)"
 "${client[@]}" "${headers[@]}" -d "$(jq -nc --arg value "$fixture_password" '{phone:"07700000002",password:$value,age:24,full_name:"Synthetic Patient",governorate:"Najaf"}')" "$origin/v2/patients"
 "${client[@]}" "${headers[@]}" -d "$(jq -nc --arg value "$fixture_password" '{identifier:"07700000002",password:$value}')" "$origin/v2/session" | jq -e '.role == "patient"'
 "${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
-export HADER_CI_CLINICIAN_PASSWORD="Aa!$(openssl rand -hex 24)"
-export HADER_CI_EMERGENCY_PASSWORD="Aa!$(openssl rand -hex 24)"
+export HADER_CI_CLINICIAN_PASSWORD="$(generate_fixture_credential)"
+export HADER_CI_EMERGENCY_PASSWORD="$(generate_fixture_credential)"
 docker compose exec -T -e HADER_CI_CLINICIAN_PASSWORD -e HADER_CI_EMERGENCY_PASSWORD api python manage.py shell < booking_browser_fixture.py
 node ../../web/portals/emergency-browser.test.mts
 # The authenticated booking-browser suite starts with fresh anonymous sessions.
@@ -71,8 +75,8 @@ docker compose exec -T api python manage.py makemigrations --check --dry-run
 docker compose exec -T api python manage.py test native
 docker compose exec -T api python manage.py shell < home_browser_fixture.py
 node ../../web/portals/home-browser.test.mts
-export HADER_CI_OFFERS_ADMIN_PASSWORD="Aa!$(openssl rand -hex 24)"
-export HADER_CI_OFFERS_PATIENT_PASSWORD="Aa!$(openssl rand -hex 24)"
+export HADER_CI_OFFERS_ADMIN_PASSWORD="$(generate_fixture_credential)"
+export HADER_CI_OFFERS_PATIENT_PASSWORD="$(generate_fixture_credential)"
 docker compose exec -T -e HADER_CI_OFFERS_ADMIN_PASSWORD -e HADER_CI_OFFERS_PATIENT_PASSWORD api python manage.py shell < offers_browser_fixture.py
 node ../../web/portals/offers-browser.test.mts
 unset HADER_CI_OFFERS_PATIENT_PASSWORD

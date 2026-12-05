@@ -10,11 +10,14 @@ from uuid import UUID
 
 
 def run(action, archive):
+    if archive != "-":
+        raise ValueError("Use stdin/stdout with shell redirection for archive files")
+    if action not in ("backup", "restore"):
+        raise ValueError("Unknown archive action")
     s3 = boto3.client("s3", endpoint_url=os.environ.get("S3_ENDPOINT"))
     if action == "backup":
         source = os.environ["S3_BUCKET"]
-        with (tarfile.open(fileobj=sys.stdout.buffer, mode="w|") if archive == "-"
-              else tarfile.open(archive, "x")) as out:
+        with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as out:
             for page in s3.get_paginator("list_objects_v2").paginate(Bucket=source):
                 for item in page.get("Contents", []):
                     parts = item["Key"].split("/")
@@ -37,8 +40,7 @@ def run(action, archive):
     else:
         raise ValueError("restore target already exists")
     s3.create_bucket(Bucket=target)
-    with (tarfile.open(fileobj=sys.stdin.buffer, mode="r|") if archive == "-"
-          else tarfile.open(archive)) as src:
+    with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as src:
         for info in src:
             parts = info.name.split("/")
             if not info.isfile() or len(parts) != 2 or any(str(UUID(p)) != p for p in parts):
@@ -53,6 +55,6 @@ def run(action, archive):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["backup", "restore"])
-    parser.add_argument("archive")
+    parser.add_argument("archive", choices=["-"], help="Stream through stdin/stdout; redirect with the shell.")
     args = parser.parse_args()
     run(args.action, args.archive)
