@@ -51,6 +51,6 @@ const say=(t:string)=>el('notice').textContent=t;async function load(){
  }
 }
 el('add').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;if(!(form instanceof HTMLFormElement))return;const button=form.querySelector<HTMLButtonElement>('button[type="submit"]');if(!button)return;button.disabled=true;button.textContent='جارٍ إنشاء الحساب...';try{const {data,error}=await db.functions.invoke('admin-add-home-service-provider',{body:{display_name:field('name').trim(),phone:field('phone').trim(),email:field('providerEmail').trim(),password:field('providerPassword'),governorate:field('governorate').trim(),kind:field('kind')}});if(error){let detail='';try{detail=(await error.context?.json())?.error||''}catch{}throw new Error(detail||'تعذر إنشاء الحساب.')}say(data?.message||'تم إنشاء الحساب وإرساله للمراجعة.');form.reset();await load()}catch(error){say((error instanceof Error?error.message:typeof error==='object'&&error!==null&&'message' in error?String(error.message):'')||'تعذر إنشاء الحساب.')}finally{button.disabled=false;button.textContent='إنشاء حساب مقدم الخدمة'}};
-(async()=>{const {data,error}=await db.rpc('is_admin');if(error||data!==true){say('سجل الدخول من لوحة المدير أولاً');return}el('panel').hidden=false;await load()})();
+(async()=>{const {data,error}=await db.rpc('is_admin');if(error||data!==true){say('سجل الدخول من لوحة المدير أولاً');return}el('panel').hidden=false;await load()})().catch(()=>say('تعذر تحميل بيانات الإدارة. حاول مجدداً.'));
 
 }

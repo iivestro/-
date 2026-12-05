@@ -28,7 +28,7 @@ async function initializePage() {
         const valid = await verifyCenterAccount();
         if (!valid)
             return;
-        showDashboard();
+        showMedicalCenterDashboard();
         await loadDashboard();
     }
     catch (error) {

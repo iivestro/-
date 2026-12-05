@@ -72,7 +72,7 @@ function showLogin() {
     $("dashboardSection").classList.add("hidden");
     $("dashboardActions").classList.add("hidden");
 }
-function showDashboard() {
+function showMedicalCenterDashboard() {
     $("loginSection").classList.add("hidden");
     $("dashboardSection").classList.remove("hidden");
     $("dashboardActions").classList.remove("hidden");
@@ -125,7 +125,7 @@ $("loginForm").addEventListener("submit", async (event) => {
         const valid = await verifyCenterAccount();
         if (!valid)
             return;
-        showDashboard();
+        showMedicalCenterDashboard();
         await loadDashboard();
     }
     catch (error) {

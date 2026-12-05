@@ -40,7 +40,7 @@ async function initializePage() {
 
     if (!valid) return;
 
-    showDashboard();
+    showMedicalCenterDashboard();
     await loadDashboard();
   } catch (error) {
     console.error("Initialization error:", error);
