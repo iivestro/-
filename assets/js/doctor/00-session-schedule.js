@@ -82,8 +82,8 @@ function startAppointmentsAutoRefresh() {
         clearInterval(appointmentsRefreshTimer);
     appointmentsRefreshTimer = setInterval(() => {
         if (currentDoctorId || currentCenterDoctorId) {
-            loadAppointments();
-            loadRepManagement();
+            loadAppointments().catch(() => console.warn("Appointment refresh failed"));
+            loadRepManagement().catch(() => console.warn("Representative refresh failed"));
         }
     }, 60000);
 }

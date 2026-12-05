@@ -282,7 +282,7 @@ function openMyAppointments() {
     el("patientMedicalRecord").classList.add("hidden");
     el("myAppointments").classList.remove("hidden");
     el("myBookingsButton").classList.add("hidden");
-    loadMyAppointments();
+    loadMyAppointments().catch(() => alert("تعذر تحميل الحجوزات. حاول مجدداً."));
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 function backToPrevious() {
@@ -394,7 +394,7 @@ function haderGo(view) {
     else if (view === "centers")
         openCentersPortal();
     else if (view === "emergency")
-        openEmergencyChat();
+        openEmergencyChat().catch(() => alert("تعذر فتح المحادثة. حاول مجدداً."));
     haderUpdateNav();
 }
 function haderUpdateNav() {
@@ -442,9 +442,9 @@ for (const id of [
 el("doctorSearch").addEventListener("input", filterDoctors);
 db.auth.getSession().then(({ data }) => {
     if (data.session)
-        loadAccount();
-});
+        return loadAccount();
+}).catch(() => alert("تعذر التحقق من جلسة الدخول."));
 setInterval(() => {
     if (!document.hidden)
-        refreshPortal();
+        refreshPortal().catch(() => console.warn("Portal refresh failed"));
 }, 30000);

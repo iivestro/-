@@ -36,7 +36,7 @@ function openPatientMedicalRecord() {
   el("patientMedicalRecord").classList.remove("hidden");
   const dateInput = el("medicalRecordDate");
   if (dateInput && !dateInput.value) dateInput.value = baghdadDateOffset(0);
-  Promise.all([loadMedicalHistory(), loadMedicalRecords()]);
+  Promise.all([loadMedicalHistory(), loadMedicalRecords()]).catch(() => alert("تعذر تحميل السجل الطبي. حاول مجدداً."));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 function backFromMedicalRecord() {
@@ -56,7 +56,7 @@ function openDoctorsPortal() {
     "استعرض الأطباء المعتمدين واحجز موعدك مع الطبيب مباشرة.";
   el("nearestDoctorToolbar").classList.remove("hidden");
   el("doctorSearch").value = "";
-  loadDoctors();
+  loadDoctors().catch(() => alert("تعذر تحميل الأطباء. حاول مجدداً."));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -65,7 +65,7 @@ function openCentersPortal() {
   el("portalChoices").classList.add("hidden");
   el("doctors").classList.add("hidden");
   el("centers").classList.remove("hidden");
-  loadMedicalCenters();
+  loadMedicalCenters().catch(() => alert("تعذر تحميل المراكز. حاول مجدداً."));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 

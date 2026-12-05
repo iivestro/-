@@ -306,7 +306,7 @@ function openMyAppointments() {
   el("myAppointments").classList.remove("hidden");
   el("myBookingsButton").classList.add("hidden");
 
-  loadMyAppointments();
+  loadMyAppointments().catch(() => alert("تعذر تحميل الحجوزات. حاول مجدداً."));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -422,7 +422,7 @@ function haderGo(view: string) {
   else if (view === "bookings") openMyAppointments();
   else if (view === "doctors") openDoctorsPortal();
   else if (view === "centers") openCentersPortal();
-  else if (view === "emergency") openEmergencyChat();
+  else if (view === "emergency") openEmergencyChat().catch(() => alert("تعذر فتح المحادثة. حاول مجدداً."));
   haderUpdateNav();
 }
 function haderUpdateNav() {
@@ -469,9 +469,9 @@ for (const id of [
 el("doctorSearch").addEventListener("input", filterDoctors);
 
 db.auth.getSession().then(({ data }) => {
-  if (data.session) loadAccount();
-});
+  if (data.session) return loadAccount();
+}).catch(() => alert("تعذر التحقق من جلسة الدخول."));
 
 setInterval(() => {
-  if (!document.hidden) refreshPortal();
+  if (!document.hidden) refreshPortal().catch(() => console.warn("Portal refresh failed"));
 }, 30000);
