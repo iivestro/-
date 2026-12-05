@@ -1,27 +1,7 @@
-function centerBaghdadDateOffset(offset = 0) {
-  const p = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Baghdad",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  })
-    .formatToParts(new Date())
-    .reduce<Record<string, string>>((o, x) => ((o[x.type] = x.value), o), {});
-  const d = new Date(
-    Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) + offset),
-  );
-  return (
-    d.getUTCFullYear() +
-    "-" +
-    String(d.getUTCMonth() + 1).padStart(2, "0") +
-    "-" +
-    String(d.getUTCDate()).padStart(2, "0")
-  );
-}
 function centerDayLabel(value: string | null) {
-  return value === centerBaghdadDateOffset(0)
+  return value === baghdadDateOffset(0)
     ? "اليوم"
-    : value === centerBaghdadDateOffset(1)
+    : value === baghdadDateOffset(1)
       ? "غداً"
       : "اليوم أو غداً";
 }
@@ -35,9 +15,9 @@ async function openAppointmentDateTimePicker(
     overlay.className = "appointment-picker-overlay";
     overlay.innerHTML =
       '<form class="appointment-picker" role="dialog" aria-modal="true" aria-labelledby="appointmentPickerTitle"><div class="appointment-picker-head"><div class="appointment-picker-icon">▦</div><div><h3 id="appointmentPickerTitle">تحديد موعد المراجع</h3><p>اختر اليوم أو غداً ثم حدد ساعة الحضور</p></div></div><label for="appointmentPickerDate">يوم المراجعة</label><select id="appointmentPickerDate" required><option value="' +
-      centerBaghdadDateOffset(0) +
+      baghdadDateOffset(0) +
       '">اليوم</option><option value="' +
-      centerBaghdadDateOffset(1) +
+      baghdadDateOffset(1) +
       '">غداً</option></select><label for="appointmentPickerTime">ساعة الحضور</label><input id="appointmentPickerTime" type="time" required><p class="appointment-picker-error" aria-live="polite"></p><div class="appointment-picker-actions"><button type="submit">تأكيد الموعد</button><button type="button" class="picker-cancel">إلغاء</button></div></form>';
     const form = overlay.querySelector("form"),
       dateInput = overlay.querySelector<HTMLSelectElement>(
@@ -48,8 +28,8 @@ async function openAppointmentDateTimePicker(
       ),
       error = overlay.querySelector(".appointment-picker-error");
     if (!form || !dateInput || !timeInput || !error) return resolve(null);
-    const today = centerBaghdadDateOffset(0),
-      tomorrow = centerBaghdadDateOffset(1);
+    const today = baghdadDateOffset(0),
+      tomorrow = baghdadDateOffset(1);
     if (initialDate === tomorrow) dateInput.value = tomorrow;
     timeInput.value = initialTime || "09:00";
     const close = (value: AppointmentTime | null) => {

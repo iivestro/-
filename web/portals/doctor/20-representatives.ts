@@ -10,58 +10,8 @@ function formatRepDate(dateValue: string) {
   });
 }
 
-function baghdadDateOffset(offset = 0) {
-  const p = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Baghdad",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  })
-    .formatToParts(new Date())
-    .reduce<Record<string, string>>((o, x) => ((o[x.type] = x.value), o), {});
-  const date = new Date(
-    Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) + offset),
-  );
-  return (
-    date.getUTCFullYear() +
-    "-" +
-    String(date.getUTCMonth() + 1).padStart(2, "0") +
-    "-" +
-    String(date.getUTCDate()).padStart(2, "0")
-  );
-}
-function baghdadDayLabel(value: string) {
-  const day = String(value || "").slice(0, 10);
-  return day === baghdadDateOffset(0)
-    ? "اليوم"
-    : day === baghdadDateOffset(1)
-      ? "غداً"
-      : day || "غير محدد";
-}
-function baghdadAppointmentLabel(
-  appointmentAt: string | null,
-  requestedDate: string,
-) {
-  const day = appointmentAt
-    ? new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Asia/Baghdad",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).format(new Date(appointmentAt))
-    : requestedDate;
-  if (!appointmentAt)
-    return "اليوم المطلوب: " + baghdadDayLabel(day) + " — بانتظار تحديد الساعة";
-  return (
-    "الموعد: " +
-    baghdadDayLabel(day) +
-    "، الساعة " +
-    new Date(appointmentAt).toLocaleTimeString("ar-IQ", {
-      timeZone: "Asia/Baghdad",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-  );
+function baghdadAppointmentLabel(appointmentAt: string | null, requestedDate: string) {
+  return haderAppointmentDayTime(appointmentAt, requestedDate, "الموعد: ");
 }
 function formatRepTime(timeValue: string) {
   return timeValue ? timeValue.slice(0, 5) : "غير محدد";

@@ -2,6 +2,8 @@
 # Run on a disposable runner with no production credentials.
 set -euo pipefail
 cd "$(dirname "$0")"
+# Browser offer tests serve runtime files from this checkout, not the Docker image.
+npm run build --prefix ../../web/portals
 python3 -m unittest -v test_representative_link test_read_latency test_staging_connection
 umask 077
 scratch=$(mktemp -d)
