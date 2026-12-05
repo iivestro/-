@@ -20,16 +20,37 @@ ORIGIN = "https://localhost:18443"
 ROUTES = ("catalog/doctors", "bookings", "medical/history", "notifications", "queue")
 
 
+def load_fixture_session(path):
+    # curl writes Netscape session cookies with expiry 0; urllib expects None.
+    # urllib also represents host-only localhost cookies as localhost.local.
+    source = http.cookiejar.MozillaCookieJar(str(path))
+    source.load(ignore_discard=True, ignore_expires=True)
+    jar = http.cookiejar.CookieJar()
+    for cookie in source:
+        if cookie.domain != "localhost" or cookie.domain_specified or not cookie.secure:
+            continue
+        if cookie.expires == 0:
+            cookie.expires = None
+            cookie.discard = True
+        if cookie.is_expired():
+            continue
+        cookie.domain = "localhost.local"
+        jar.set_cookie(cookie)
+    return jar
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ca", required=True)
+    parser.add_argument("--fixture-session", required=True, type=Path,
+                        help="Cookie jar from the disposable smoke test")
     args = parser.parse_args()
     context = ssl.create_default_context(cafile=args.ca)
-    jar = http.cookiejar.CookieJar()
+    jar = load_fixture_session(args.fixture_session)
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}),
         urllib.request.HTTPSHandler(context=context), urllib.request.HTTPCookieProcessor(jar))
     # All browser suites use this runner's loopback IP. Respect the existing
-    # anonymous throttle when establishing the fixture; never retry timed reads.
+    # throttle while checking the existing fixture; never retry timed reads.
     def setup_request(request):
         for attempt in range(3):
             try:
@@ -40,17 +61,14 @@ def main():
                 wait = int(error.headers.get("Retry-After", "61"))
                 error.close()
                 time.sleep(min(61, max(1, wait)))
-        raise RuntimeError("Synthetic login retry budget exhausted")
+        raise RuntimeError("Synthetic session check retry budget exhausted")
 
+    # The smoke test has already exercised registration and authenticated login.
+    # Verify the existing disposable identity before timing any reads or writes.
     with setup_request(ORIGIN + "/v2/session") as response:
-        csrf = json.load(response)["csrfToken"]
-    login = urllib.request.Request(ORIGIN + "/v2/session",
-        data=json.dumps({"identifier": "07700000002", "password": "staging-fixture-A21"}).encode(),
-        headers={"X-CSRFToken": csrf, "Origin": ORIGIN, "Content-Type": "application/json"})
-    with setup_request(login) as response:
         session = json.load(response)
-        if session["role"] != "patient":
-            raise RuntimeError("Synthetic session failed")
+        if session["role"] != "patient" or (session.get("account") or {}).get("full_name") != "Synthetic Patient":
+            raise RuntimeError("Expected authenticated disposable smoke-test patient")
     # Share only the immutable cookie header across read-only workers.
     headers = {}
     cookie_request = urllib.request.Request(ORIGIN + "/v2/bookings")

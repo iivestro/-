@@ -1,3 +1,4 @@
+import { stagingPatientPassword } from "./staging-patient-fixture.mts";
 import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
 import {chromium} from "playwright-core";
@@ -12,7 +13,7 @@ try {
   const {csrfToken} = await (await context.request.get(origin + "/v2/session")).json() as {csrfToken: string};
   const login = await context.request.post(origin + "/v2/session", {
     headers: {Origin: origin, "X-CSRFToken": csrfToken},
-    data: {identifier: "07700000002", password: "staging-fixture-A21"},
+    data: {identifier: "07700000002", password: stagingPatientPassword()},
   });
   assert.equal(login.status(), 200);
   const page = await context.newPage();

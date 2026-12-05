@@ -2,6 +2,7 @@
 # Run on a disposable runner with no production credentials.
 set -euo pipefail
 cd "$(dirname "$0")"
+python3 -m unittest -v test_representative_link test_read_latency
 umask 077
 scratch=$(mktemp -d)
 project="hader-test-$(openssl rand -hex 6)"
@@ -29,8 +30,9 @@ origin=https://localhost:18443
 client=(curl -fsS --cacert "$CERT_DIR/tls.crt" -b "$scratch/cookies" -c "$scratch/cookies")
 csrf=$("${client[@]}" "$origin/v2/session" | jq -er .csrfToken)
 headers=(-H "Origin: $origin" -H "X-CSRFToken: $csrf" -H 'Content-Type: application/json')
-"${client[@]}" "${headers[@]}" -d '{"phone":"07700000002","password":"staging-fixture-A21","age":24,"full_name":"Synthetic Patient","governorate":"Najaf"}' "$origin/v2/patients"
-"${client[@]}" "${headers[@]}" -d '{"identifier":"07700000002","password":"staging-fixture-A21"}' "$origin/v2/session" | jq -e '.role == "patient"'
+fixture_password="Aa!$(openssl rand -hex 24)"
+"${client[@]}" "${headers[@]}" -d "$(jq -nc --arg value "$fixture_password" '{phone:"07700000002",password:$value,age:24,full_name:"Synthetic Patient",governorate:"Najaf"}')" "$origin/v2/patients"
+"${client[@]}" "${headers[@]}" -d "$(jq -nc --arg value "$fixture_password" '{identifier:"07700000002",password:$value}')" "$origin/v2/session" | jq -e '.role == "patient"'
 "${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
 docker compose exec -T api python manage.py shell < booking_browser_fixture.py
 node ../../web/portals/emergency-browser.test.mts
@@ -50,10 +52,10 @@ node ../../web/portals/offers-browser.test.mts
 # in a fresh DRF throttle window, preserving the deployed limits.
 sleep 61
 docker compose exec -T api python manage.py shell < rep_admin_browser_fixture.py
-node ../../web/portals/home-admin.test.mts
+HADER_STAGE_PATIENT_PASSWORD="$fixture_password" node ../../web/portals/home-admin.test.mts
 docker compose exec -T api python manage.py shell < notifications_browser_fixture.py
 HADER_STAGE_TLS_SPKI=$(openssl x509 -in "$CERT_DIR/tls.crt" -pubkey -noout | openssl pkey -pubin -outform DER |
-  openssl dgst -sha256 -binary | openssl base64 -A) node ../../web/portals/native-notifications.test.mts
+  openssl dgst -sha256 -binary | openssl base64 -A) HADER_STAGE_PATIENT_PASSWORD="$fixture_password" node ../../web/portals/native-notifications.test.mts
 docker compose exec -T api python manage.py shell < smtp_check.py
 docker compose exec -T -e DJANGO_SETTINGS_MODULE=booking.settings api python manage.py test booking
 # Seed an actual object and row, restore into an empty database AND a separate bucket.
@@ -67,7 +69,8 @@ docker compose exec -T -e PGDATABASE=hader_restore -e S3_BUCKET=hader-stage-rest
 # Start with a fresh anonymous budget for the two complete mobile session flows.
 sleep 61
 docker compose exec -T api python manage.py shell < mobile_document_fixture.py
-node ../../web/portals/mobile-django.test.mts
+HADER_STAGE_PATIENT_PASSWORD="$fixture_password" node ../../web/portals/mobile-django.test.mts
+unset fixture_password
 # Run the production scanner protocol on an internal network with shipped signatures.
 docker compose --profile medical-scan up --detach scanner
 docker compose --profile medical-scan run --rm -T --no-deps -e MEDICAL_CLAMAV_HOST=scanner api python manage.py shell < clamav_check.py
@@ -76,15 +79,16 @@ docker compose --profile medical-scan run --rm -T --no-deps -e MEDICAL_CLAMAV_HO
 # Run last in this disposable Compose project. Committed fixtures are visible to
 # the API's other connections; the EXIT trap removes the project's database volume.
 docker compose exec -T db psql -v ephemeral_load_test=on -U hader -d hader_stage < capacity.sql
-python3 read_latency.py --ca "$CERT_DIR/tls.crt"
+python3 read_latency.py --ca "$CERT_DIR/tls.crt" --fixture-session "$scratch/cookies"
 node ../../web/portals/public-registration.test.mts
 # Anonymous browser requests share the runner IP and DRF's 12/minute budget.
 # Keep signup and mailbox verification together, then let their requests expire
 # before the three role logins in the booking journey. No throttles are changed.
 sleep 61
 node ../../web/portals/representative-browser.test.mts signup
-HADER_REP_MAIL_LINK=$(docker compose exec -T api python - < representative_link.py) \
-  node ../../web/portals/representative-browser.test.mts verify
+representative_link=$(docker compose exec -T api python - < representative_link.py)
+HADER_REP_MAIL_LINK="$representative_link" node ../../web/portals/representative-browser.test.mts verify
+unset representative_link
 sleep 61
 node ../../web/portals/representative-browser.test.mts booking
 # The session file is written with the restrictive umask and removed by cleanup.

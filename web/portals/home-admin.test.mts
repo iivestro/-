@@ -1,3 +1,4 @@
+import { stagingPatientPassword } from "./staging-patient-fixture.mts";
 import { traceIndependentControls } from "./independent-control-trace.mts";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
@@ -109,8 +110,13 @@ try {
   const patient = await patientContext.newPage();
   await patient.goto(origin + "/patients.html");
   await patient.locator("#identifier").fill("07700000002");
-  await patient.getByLabel("كلمة المرور").fill("staging-fixture-A21");
+  await patient.getByLabel("كلمة المرور").fill(stagingPatientPassword());
+  const patientLogin = patient.waitForResponse(response =>
+    new URL(response.url()).pathname === "/patients.html" && response.request().method() === "POST");
   await patient.getByRole("button", {name:"تسجيل الدخول"}).click();
+  const loginResponse = await patientLogin;
+  assert.ok(loginResponse.status() >= 200 && loginResponse.status() < 400,
+    `Patient portal login failed: HTTP ${loginResponse.status()}`);
   await patient.getByRole("link", {name:"خدمات حاضر",exact:true}).click();
   await patient.getByRole("button", {name:"الأطباء والمراكز بالقرب مني"}).click();
   await patient.getByRole("button", {name:"استخدام موقعي والبحث"}).click();
