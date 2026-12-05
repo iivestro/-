@@ -1,0 +1,66 @@
+name: Prepare HADER security asset locks
+on:
+  push:
+    branches: [fix/remaining-security-asset-locks]
+    paths:
+      - '.github/workflows/hader-prepare-security-assets.yml'
+permissions:
+  contents: write
+jobs:
+  prepare:
+    if: github.repository == 'iivestro/-' && github.ref == 'refs/heads/fix/remaining-security-asset-locks'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate workspace lock from registry
+        working-directory: apps
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm run test:contracts
+      - name: Verify CDN bytes against exact npm package and apply SRI
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          npm pack --ignore-scripts --pack-destination "$scratch" @supabase/supabase-js@2.119.2
+          tar -xzf "$scratch/supabase-supabase-js-2.119.2.tgz" -C "$scratch"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2' -o "$scratch/cdn.js"
+          python3 - "$scratch" <<'PY'
+          import base64, hashlib, json, pathlib, sys
+          scratch = pathlib.Path(sys.argv[1])
+          package = scratch / "package"
+          data = json.loads((package / "package.json").read_text())
+          assert data["version"] == "2.119.2"
+          body = (scratch / "cdn.js").read_bytes()
+          candidates = [p for p in package.rglob("*.js") if p.read_bytes() == body]
+          if not candidates:
+              raise SystemExit("CDN response does not match an exact npm package file; do not change HTML")
+          digest = "sha384-" + base64.b64encode(hashlib.sha384(body).digest()).decode()
+          old = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2">'
+          new = old[:-1] + ' integrity="' + digest + '" crossorigin="anonymous">'
+          changed = []
+          for path in pathlib.Path(".").glob("*.html"):
+              source = path.read_text()
+              if old in source:
+                  assert source.count(old) == 1
+                  path.write_text(source.replace(old, new))
+                  changed.append(path.name)
+          assert len(changed) == 15, changed
+          print("Verified exact npm/CDN bytes; SRI:", digest)
+          print("Protected pages:", sorted(changed))
+          PY
+      - name: Commit verified assets only on dedicated branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f apps/package-lock.json
+          git add -- '*.html'
+          git diff --cached --stat
+          git commit -m 'Lock mobile workspace dependencies and apply verified CDN integrity'
+          git push origin HEAD:refs/heads/fix/remaining-security-asset-locks
