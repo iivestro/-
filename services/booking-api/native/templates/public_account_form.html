@@ -1,12 +1,6 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>{{ title }} | حاضر</title>
-  <link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
-</head>
-<body><main>
+{% extends "admin_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
   <img width="48" height="48" alt="حاضر" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
   <a href="{% url 'portal-login' %}">تسجيل الدخول</a>
   <h1>{{ title }}</h1>
@@ -29,4 +23,4 @@
     {% endfor %}
     <button type="submit">{{ title }}</button>
   </form>
-</main></body></html>
+{% endblock %}
