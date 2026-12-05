@@ -35,6 +35,17 @@ done
 docker compose exec -T api python manage.py shell -c 'from django.contrib.sessions.models import Session; assert not Session.objects.filter(session_key="celery-ci-expired").exists()'
 docker compose ps --status running --services | grep -Fx scheduler
 echo "PASS Celery broker and worker executed session cleanup; scheduler running"
+# Seed a confirmed appointment and wait for Beat (no manual task dispatch).
+docker compose exec -T api python manage.py shell -c 'from native.models import Account, Clinic, Appointment; from django.utils import timezone; from datetime import timedelta; p=Account.objects.create(username="beat-ci-patient"); d=Account.objects.create(username="beat-ci-doctor",role="doctor"); c=Clinic.objects.create(doctor=d,daily_limit=10); Appointment.objects.create(patient=p,clinic=c,status="confirmed",requested_date=timezone.localdate(),appointment_at=timezone.now()+timedelta(minutes=30))'
+for attempt in $(seq 1 60); do
+  if docker compose exec -T api python manage.py shell -c 'from native.models import Notice; assert Notice.objects.filter(recipient__username="beat-ci-patient",title="تذكير بالموعد").count()==1'; then
+    break
+  fi
+  sleep 2
+done
+docker compose exec -T api python manage.py shell -c 'from native.models import Account, Appointment, Clinic, Notice; assert Notice.objects.filter(recipient__username="beat-ci-patient",title="تذكير بالموعد").count()==1; Notice.objects.filter(recipient__username="beat-ci-patient").delete(); Appointment.objects.filter(patient__username="beat-ci-patient").delete(); Clinic.objects.filter(doctor__username="beat-ci-doctor").delete(); Account.objects.filter(username__in=["beat-ci-patient","beat-ci-doctor"]).delete()'
+echo "PASS periodic appointment reminder dispatched by Beat"
+
 # Exercise the public TLS origin, secure cookies, CSRF rotation and the database-backed session.
 docker compose exec -T api python manage.py shell -c 'from native.models import Account, AdminAuthenticator; assert not Account.objects.exists(); assert not AdminAuthenticator.objects.exists(); print("PASS clean migrations: no accounts or authenticators")'
 origin=https://localhost:18443
