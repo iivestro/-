@@ -66,9 +66,9 @@ class Session(APIView):
     @method_decorator(csrf_protect)
     def post(self, request):
         name, password = request.data.get("identifier"), request.data.get("password")
-        if not isinstance(name, str) or not isinstance(password, str) or len(password) > 128:
+        if (not isinstance(name, str) or not isinstance(password, str)\n                or not 0 < len(name.strip()) <= 150 or not 0 < len(password) <= 128):
             raise AuthenticationFailed()
-        account = authenticate(request, username=identifier(name), password=password)
+        account = authenticate(request, username=identifier(name.strip()), password=password)
         if account is None or not complete_login(request, account, request.data.get("otp")):
             raise AuthenticationFailed()
         return session_response(request, account)
