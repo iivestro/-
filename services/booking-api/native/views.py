@@ -7,6 +7,7 @@ from django.contrib.auth import authenticate, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Count, Sum
 from django.http import FileResponse
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
@@ -154,6 +155,11 @@ class RecordStorageUnavailable(APIException):
     default_detail = "Medical record storage is temporarily unavailable."
 
 
+class RecordQuotaExceeded(APIException):
+    status_code = 413
+    default_detail = "Patient medical record storage quota exceeded."
+
+
 class PatientRecords(APIView):
     parser_classes = [MultiPartParser]
     permission_classes = [PatientOnly]
@@ -163,10 +169,17 @@ class PatientRecords(APIView):
         rows = pages.paginate_queryset(Record.objects.filter(patient=request.user), request)
         return pages.get_paginated_response(RecordForm(rows, many=True).data)
 
+    @transaction.atomic
     def post(self, request):
         form = RecordForm(data=request.data)
         form.is_valid(raise_exception=True)
         upload = form.validated_data["file"]
+        # Serialize quota checks for the same patient, including concurrent uploads.
+        Account.objects.select_for_update().only("id").get(pk=request.user.pk)
+        used = Record.objects.filter(patient=request.user).aggregate(count=Count("pk"), size=Sum("file_size"))
+        if (used["count"] >= settings.HADER_PATIENT_RECORD_MAX_COUNT or
+                (used["size"] or 0) + upload.size > settings.HADER_PATIENT_RECORD_MAX_BYTES):
+            raise RecordQuotaExceeded()
         from django.utils.timezone import localdate
         row = Record(patient=request.user, title=form.validated_data["title"], file_name=upload.name,
                      file_size=upload.size, mime_type=validate_upload(upload),
