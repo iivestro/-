@@ -54,3 +54,19 @@ class AppointmentReminderTests(TestCase):
         remind_appointments.run()
         remind_appointments.run()
         self.assertEqual(Notice.objects.filter(recipient=booking.patient).count(), 2)
+
+
+    def test_more_than_one_candidate_batch(self):
+        patients = Account.objects.bulk_create([
+            Account(username=f"batch-{i}") for i in range(501)
+        ])
+        Appointment.objects.bulk_create([
+            Appointment(patient=patient, clinic=self.clinic, status="confirmed",
+                        requested_date=self.now.date(),
+                        appointment_at=self.now + timedelta(minutes=30))
+            for patient in patients
+        ])
+        remind_appointments.run()
+        self.assertEqual(Notice.objects.count(), 501)
+        remind_appointments.run()
+        self.assertEqual(Notice.objects.count(), 501)
