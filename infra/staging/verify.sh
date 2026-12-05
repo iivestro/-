@@ -86,8 +86,9 @@ node ../../web/portals/public-registration.test.mts
 # before the three role logins in the booking journey. No throttles are changed.
 sleep 61
 node ../../web/portals/representative-browser.test.mts signup
-HADER_REP_MAIL_LINK=$(docker compose exec -T api python - < representative_link.py) \
-  node ../../web/portals/representative-browser.test.mts verify
+representative_link=$(docker compose exec -T api python - < representative_link.py)
+HADER_REP_MAIL_LINK="$representative_link" node ../../web/portals/representative-browser.test.mts verify
+unset representative_link
 sleep 61
 node ../../web/portals/representative-browser.test.mts booking
 # The session file is written with the restrictive umask and removed by cleanup.
