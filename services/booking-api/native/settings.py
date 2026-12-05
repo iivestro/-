@@ -5,7 +5,7 @@ from booking.settings import *  # noqa: F403
 ROOT_URLCONF = "native.urls"
 INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
                   "rest_framework", "native"]
-MIDDLEWARE += ["native.http.PrivateAPIResponses",
+MIDDLEWARE = ["django.middleware.security.SecurityMiddleware", "native.http.PrivateAPIResponses",
                "django.contrib.sessions.middleware.SessionMiddleware",
                "django.middleware.csrf.CsrfViewMiddleware",
                "django.contrib.auth.middleware.AuthenticationMiddleware",
