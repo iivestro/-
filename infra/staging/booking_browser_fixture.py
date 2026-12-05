@@ -1,11 +1,12 @@
 """Synthetic clinician fixture for the disposable browser acceptance run."""
+import os
 from datetime import time
 
 from native.models import Account, Clinic, Shift
 
 doctor = Account.objects.create_user(
     username="booking-browser@staging.invalid",
-    password="Synthetic-Stage-Clinician-724!",
+    password=os.environ["HADER_TEST_CLINICIAN_PASSWORD"],
     role="doctor",
     full_name="طبيب الحجز التجريبي",
 )
@@ -21,7 +22,7 @@ from PIL import Image
 from native.models import EmergencyChat, ChatMessage, ChatImage
 Account.objects.create_user(
     username="emergency-browser@staging.invalid",
-    password="Synthetic-Stage-Emergency-724!",
+    password=os.environ["HADER_TEST_EMERGENCY_PASSWORD"],
     role="emergency_doctor",
     full_name="طبيب الطوارئ التجريبي",
 )
