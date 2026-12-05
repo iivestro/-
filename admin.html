@@ -32,8 +32,8 @@
 <main>
 <section class="card" id="login">
  <h2>تسجيل دخول المدير</h2>
- <input id="email" type="email" placeholder="البريد الإلكتروني">
- <input id="password" type="password" placeholder="كلمة المرور">
+ <input id="email" aria-label="البريد الإلكتروني" type="email" placeholder="البريد الإلكتروني">
+ <input id="password" aria-label="كلمة المرور" type="password" placeholder="كلمة المرور">
  <button id="loginButton" data-hader-action="login">تسجيل الدخول</button>
  <p id="error"></p>
 </section>
@@ -88,7 +88,7 @@
    <section id="patientsSection" class="card hidden">
     <h2>إدارة المراجعين</h2>
     <p class="muted">يمكنك قبول حساب المراجع أو رفضه وتعديل بياناته.</p>
-    <input id="search" placeholder="ابحث بالاسم أو الهاتف أو المحافظة..." data-hader-action="renderBalsams">
+    <input id="search" aria-label="البحث عن المراجعين" placeholder="ابحث بالاسم أو الهاتف أو المحافظة..." data-hader-action="renderBalsams">
     <button data-hader-action="loadBalsams">تحديث القائمة</button>
     <p id="message"></p>
     <p id="errorBalsams"></p>
@@ -125,7 +125,7 @@
      </div>
      <button class="btn-light" data-hader-action="loadRepresentatives">تحديث القائمة</button>
     </div>
-    <div class="admin-toolbar"><input id="representativeSearch" placeholder="ابحث بالاسم أو الهاتف أو المحافظة أو جهة العمل..." data-hader-action="renderRepresentatives"></div>
+    <div class="admin-toolbar"><input id="representativeSearch" aria-label="البحث عن المندوبين" placeholder="ابحث بالاسم أو الهاتف أو المحافظة أو جهة العمل..." data-hader-action="renderRepresentatives"></div>
     <div class="admin-mini-stats" id="representativesStats"></div>
     <p id="representativesMessage"></p><p id="representativesError"></p>
     <div class="representative-group">
@@ -160,19 +160,19 @@
      <form id="emergencyDoctorForm">
       <div class="form-grid">
        <div>
-        <label>اسم طبيب الطوارئ الكامل *</label>
+        <label for="emergencyDoctorName">اسم طبيب الطوارئ الكامل *</label>
         <input id="emergencyDoctorName" required maxlength="150" placeholder="الاسم الكامل">
        </div>
        <div>
-        <label>رقم الهاتف *</label>
+        <label for="emergencyDoctorPhone">رقم الهاتف *</label>
         <input id="emergencyDoctorPhone" required maxlength="30" inputmode="tel" placeholder="رقم الهاتف">
        </div>
        <div>
-        <label>البريد الإلكتروني *</label>
+        <label for="emergencyDoctorEmail">البريد الإلكتروني *</label>
         <input id="emergencyDoctorEmail" type="email" required placeholder="doctor@example.com">
        </div>
        <div>
-        <label>كلمة المرور الأولية *</label>
+        <label for="emergencyDoctorPassword">كلمة المرور الأولية *</label>
         <input id="emergencyDoctorPassword" type="password" required minlength="10" placeholder="10 أحرف على الأقل">
        </div>
       </div>
@@ -196,7 +196,7 @@
      <span class="booking-count" id="bookingCount">0 حجز</span>
     </div>
     <div class="booking-toolbar">
-     <input id="bookingSearch" placeholder="ابحث باسم المراجع أو الطبيب أو الهاتف أو الحالة..." data-hader-action="renderAppointments">
+     <input id="bookingSearch" aria-label="البحث عن الحجوزات" placeholder="ابحث باسم المراجع أو الطبيب أو الهاتف أو الحالة..." data-hader-action="renderAppointments">
      <button class="btn-light" data-hader-action="loadAppointments">تحديث الحجوزات</button>
     </div>
     <p id="appointmentsError"></p>
@@ -217,14 +217,14 @@
     <p class="muted">إنشاء حساب طبيب من خلال الوظيفة الآمنة.</p>
     <form id="doctorForm">
      <div class="form-grid">
-      <div><label>اسم الطبيب الكامل *</label><input id="doctorName" required maxlength="150"></div>
-      <div><label>رقم الهاتف *</label><input id="doctorPhone" required maxlength="30" inputmode="tel"></div>
-      <div><label>البريد الإلكتروني *</label><input id="doctorEmail" type="email" required></div>
-      <div><label>كلمة المرور الأولية *</label><input id="doctorPassword" type="password" required minlength="10"></div>
-      <div><label>التخصص *</label><select id="specialty" required><option value="">تحميل التخصصات...</option></select></div>
-      <div><label>اسم العيادة *</label><input id="clinicName" required maxlength="160" placeholder="اكتب اسم العيادة هنا"></div>
-      <div><label>عنوان العيادة بالتفصيل *</label><input id="clinicAddress" required maxlength="300" placeholder="المحافظة، المنطقة، الشارع، أقرب نقطة دالة"></div>
-      <div><label>موقع العيادة على Google Maps *</label><input id="clinicMapsUrl" type="url" required maxlength="1000" placeholder="https://maps.app.goo.gl/..."></div>
+      <div><label for="doctorName">اسم الطبيب الكامل *</label><input id="doctorName" required maxlength="150"></div>
+      <div><label for="doctorPhone">رقم الهاتف *</label><input id="doctorPhone" required maxlength="30" inputmode="tel"></div>
+      <div><label for="doctorEmail">البريد الإلكتروني *</label><input id="doctorEmail" type="email" required></div>
+      <div><label for="doctorPassword">كلمة المرور الأولية *</label><input id="doctorPassword" type="password" required minlength="10"></div>
+      <div><label for="specialty">التخصص *</label><select id="specialty" required><option value="">تحميل التخصصات...</option></select></div>
+      <div><label for="clinicName">اسم العيادة *</label><input id="clinicName" required maxlength="160" placeholder="اكتب اسم العيادة هنا"></div>
+      <div><label for="clinicAddress">عنوان العيادة بالتفصيل *</label><input id="clinicAddress" required maxlength="300" placeholder="المحافظة، المنطقة، الشارع، أقرب نقطة دالة"></div>
+      <div><label for="clinicMapsUrl">موقع العيادة على Google Maps *</label><input id="clinicMapsUrl" type="url" required maxlength="1000" placeholder="https://maps.app.goo.gl/..."></div>
       <div>
        <label>إحداثيات العيادة لتحديد الأقرب (اختياري)</label>
        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
@@ -234,11 +234,11 @@
        <p id="clinicLocationCaptureMessage" class="muted" aria-live="polite">أضف إحداثيات موقع العيادة؛ تجدها في تفاصيل الموقع داخل Google Maps.</p>
        <button type="button" class="btn-light" data-hader-action="captureClinicLocation">استخدم موقعي الحالي للعيادة</button>
       </div>
-      <div><label>المؤهل العلمي</label><input id="qualification"></div>
-      <div><label>سنوات الخبرة</label><input id="experience" type="number" min="0" max="70" value="0"></div>
-      <div><label>أجرة الكشف</label><input id="fee" type="number" min="0" value="0"></div>
+      <div><label for="qualification">المؤهل العلمي</label><input id="qualification"></div>
+      <div><label for="experience">سنوات الخبرة</label><input id="experience" type="number" min="0" max="70" value="0"></div>
+      <div><label for="fee">أجرة الكشف</label><input id="fee" type="number" min="0" value="0"></div>
      </div>
-     <label>نبذة عن الطبيب</label>
+     <label for="bio">نبذة عن الطبيب</label>
      <textarea id="bio"></textarea>
      <div class="photo-upload">
       <label for="doctorPhoto">صورة الطبيب (اختياري)</label>
