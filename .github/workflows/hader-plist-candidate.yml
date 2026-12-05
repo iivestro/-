@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'apps/package.json'
+      - 'apps/package-lock.json'
       - '.github/workflows/hader-plist-candidate.yml'
 permissions:
   contents: read
@@ -20,24 +21,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Resolve patched dependency and integrity metadata
-        run: |
-          npm view plist@5.0.1 version dist.integrity engines dependencies --json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact plist@5.0.1
-          npm ls plist --all --package-lock-only
-          git diff -- package.json
-      - name: Report lock changes
-        run: git diff -- package-lock.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: plist-candidate-lock
-          path: apps/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify patched version and legacy plist API
         run: |
           npm ls plist --all
           node -e "const p=require('simple-plist');const s=p.stringify({name:'hader'});if(p.parse(s).name!=='hader')process.exit(1)"
-          node -e "const p=require('./package-lock.json').packages;const v=Object.entries(p).filter(([k])=>/(^|\/)plist$/.test(k));if(!v.length||v.some(([,x])=>x.version!=='5.0.1'))process.exit(1)"
+          node -e "const p=require('./package-lock.json').packages;const v=Object.entries(p).filter(([k])=>k==='node_modules/plist'||k.endsWith('/node_modules/plist'));if(!v.length||v.some(([,x])=>x.version!=='5.0.1'))throw new Error(JSON.stringify(v))"
       - run: npm run typecheck
       - run: npm run test:contracts
       - name: Verify Expo manifests and exports for both applications
