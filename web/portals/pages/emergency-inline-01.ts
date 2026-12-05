@@ -184,7 +184,7 @@ async function validateAndOpen(session: Session | null) {
   stopPolling();
   listTimer = setInterval(loadChats, 5000);
   messageTimer = setInterval(() => {
-    if (selectedChatId) loadMessages(selectedChatId, true);
+    if (selectedChatId) void loadMessages(selectedChatId, true);
   }, 3500);
 }
 
@@ -543,7 +543,7 @@ $("messageForm").addEventListener("submit", sendMessage);
 $("logoutBtn").addEventListener("click", () => logout(true));
 $("refreshBtn").addEventListener("click", loadChats);
 
-(async function init() {
+void (async function init() {
   try {
     if (native) {
       const session = await emergencyIdentity();

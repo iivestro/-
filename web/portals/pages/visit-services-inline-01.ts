@@ -311,7 +311,7 @@ function setup(a: string) {
 function choose(a: string) {
   if (busy) return;
   setup(a);
-  if (!["support_create", "nearby"].includes(a)) run(a);
+  if (!["support_create", "nearby"].includes(a)) void run(a);
 }
 function render(rows: ServiceResults["patient_visit_action"]) {
   const box = $("results");
@@ -395,7 +395,7 @@ function render(rows: ServiceResults["patient_visit_action"]) {
         ),
         button("إلغاء الدور", () => {
           if (confirm("إلغاء هذا الدور؟"))
-            run(
+            void run(
               "queue_update",
               { id: r.id, state: "cancelled" },
               "queue_provider",
@@ -477,4 +477,4 @@ db?.auth.onAuthStateChange((event, session) => {
     location.reload();
   }
 });
-start();
+void start();

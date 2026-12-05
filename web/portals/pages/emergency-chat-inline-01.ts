@@ -162,7 +162,7 @@ async function refreshMessages() {
 function startPolling() {
   stopPolling();
 
-  refreshMessages();
+  void refreshMessages();
 
   pollHandle = setInterval(refreshMessages, 3500);
 }

@@ -160,7 +160,7 @@ function statusClass(status: string) {
 function formatDate(date: string) {
   if (!date) return "غير محدد";
   const d = new Date(date + "T12:00:00");
-  return isNaN(d.getTime())
+  return Number.isNaN(d.getTime())
     ? date
     : d.toLocaleDateString("ar-IQ", { dateStyle: "full" });
 }
@@ -491,7 +491,7 @@ async function loadDoctorsAndSlots() {
     <button type="button" class="book-button">حجز موعد الزيارة</button>
    `;
       slotBox.querySelector("button")?.addEventListener("click", () => {
-        bookSlot(slot.id, slotBox.querySelector("textarea")?.value ?? "");
+        void bookSlot(slot.id, slotBox.querySelector("textarea")?.value ?? "");
       });
       slotsBox?.appendChild(slotBox);
     });
@@ -614,4 +614,4 @@ async function logout() {
   window.location.href = "representatives.html";
 }
 
-initialize();
+initialize().catch(() => showBlocked("تعذر التحقق من جلسة الدخول."));

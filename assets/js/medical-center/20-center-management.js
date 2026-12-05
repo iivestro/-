@@ -135,6 +135,6 @@ function renderCenterManagement(doctors, appointments, patients) {
             card.append(box);
         });
         container.append(card);
-        loadCenterDoctorScheduleEditor(doctor, scheduleBox, scheduleStatus);
+        loadCenterDoctorScheduleEditor(doctor, scheduleBox, scheduleStatus).catch(() => { scheduleStatus.textContent = "تعذر تحميل الجدول. حاول مجدداً."; });
     });
 }

@@ -4,7 +4,6 @@ function portalErrorMessage(reason) {
         ? String(reason.message)
         : "";
 }
-"use strict";
 // إعدادات المشروع
 const INDEPENDENT = document.documentElement.dataset.haderEngine === "django";
 const LEGACY_CONFIG = INDEPENDENT ? undefined : HADER_SUPABASE_CONFIG;
@@ -108,7 +107,7 @@ async function refreshMessages() {
 // تحديث الرسائل تلقائياً
 function startPolling() {
     stopPolling();
-    refreshMessages();
+    void refreshMessages();
     pollHandle = setInterval(refreshMessages, 3500);
 }
 function stopPolling() {

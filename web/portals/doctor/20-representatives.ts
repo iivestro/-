@@ -477,5 +477,5 @@ db.auth.getSession().then(({ data, error }) => {
     showMessage("loginStatus", "تعذر التحقق من جلسة الدخول.");
     return;
   }
-  if (data.session) loadDoctor();
-});
+  if (data.session) return loadDoctor();
+}).catch(() => showMessage("loginStatus", "تعذر التحقق من جلسة الدخول."));

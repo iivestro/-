@@ -11,7 +11,6 @@ function bindPortalControls(actions) {
         control.addEventListener(event, () => { handle(control); });
     }
 }
-"use strict";
 bindPortalControls({
     "location-href": ["click", () => location.assign('notifications.html?from=patient')],
     "haderProfile": ["click", () => haderProfile()],

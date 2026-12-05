@@ -61,7 +61,7 @@ export function createOffersDialog(
     form.querySelector("label")!.htmlFor = picker.id;
     picker.onchange = () => {
       audience = picker.value;
-      load();
+      void load();
     };
     const input = form.querySelector("textarea")!;
     input.id += "-" + (audience || "all");
@@ -155,6 +155,6 @@ export function createOffersDialog(
   document.body.append(dialog);
   return () => {
     if (!dialog.open) dialog.showModal();
-    load();
+    void load();
   };
 }

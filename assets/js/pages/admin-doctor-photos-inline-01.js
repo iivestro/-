@@ -4,7 +4,6 @@ function portalErrorMessage(reason) {
         ? String(reason.message)
         : "";
 }
-"use strict";
 const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
 const BUCKET = "doctor-photos";

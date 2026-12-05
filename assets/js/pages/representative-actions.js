@@ -11,7 +11,6 @@ function bindPortalControls(actions) {
         control.addEventListener(event, () => { handle(control); });
     }
 }
-"use strict";
 bindPortalControls({
     "logout": ["click", () => logout()],
     "showSection-doctors": ["click", (control) => showSection('doctors', control)],

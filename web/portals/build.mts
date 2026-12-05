@@ -188,14 +188,14 @@ for (const { html, sources, outputs, worker } of jobs) {
   for (const [index, source] of sources.entries()) {
     const dest = outputs[index]!;
     program.emit(program.getSourceFile(source), (_file, code) => {
-      if (source.endsWith("-actions.ts")) code = controlHelpers + code;
+      if (source.endsWith("-actions.ts")) code = controlHelpers + code.replace(/^"use strict";\n/, "");
       if (
         index === 0 &&
             sources.some((file) =>
               fs.readFileSync(file, "utf8").includes("portalErrorMessage("),
             )
       )
-        code = helpers + code;
+        code = helpers + code.replace(/^"use strict";\n/, "");
       if (process.argv.includes("--write")) fs.writeFileSync(dest, code);
       else if (fs.readFileSync(dest, "utf8") !== code) {
         console.error("Rebuild " + dest);

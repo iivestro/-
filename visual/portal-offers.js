@@ -56,7 +56,7 @@ export function createOffersDialog(db, canPublish, fixedAudience = "") {
         form.querySelector("label").htmlFor = picker.id;
         picker.onchange = () => {
             audience = picker.value;
-            load();
+            void load();
         };
         const input = form.querySelector("textarea");
         input.id += "-" + (audience || "all");
@@ -157,6 +157,6 @@ export function createOffersDialog(db, canPublish, fixedAudience = "") {
     return () => {
         if (!dialog.open)
             dialog.showModal();
-        load();
+        void load();
     };
 }

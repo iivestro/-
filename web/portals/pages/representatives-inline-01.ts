@@ -353,4 +353,4 @@ async function initialize() {
   }
 }
 
-initialize();
+initialize().catch(() => setMessage("تعذر التحقق من جلسة الدخول."));

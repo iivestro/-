@@ -4,7 +4,6 @@ function portalErrorMessage(reason) {
         ? String(reason.message)
         : "";
 }
-"use strict";
 const independent = document.documentElement.dataset.haderEngine === "django";
 const legacyConfig = independent ? undefined : HADER_SUPABASE_CONFIG;
 const nativeHome = independent || legacyConfig?.nativeHome === true
@@ -498,4 +497,4 @@ el("send").onclick = async () => {
     if (!el("provider").value)
         say("لا يوجد مقدمو خدمات متاحون في هذه الفئة حالياً");
     await load();
-})();
+})().catch(() => say("تعذر تحميل الخدمات. حاول مجدداً."));

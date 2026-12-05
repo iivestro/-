@@ -4,7 +4,6 @@ function portalErrorMessage(reason) {
         ? String(reason.message)
         : "";
 }
-"use strict";
 const independent = document.documentElement.dataset.haderEngine === "django";
 const legacyConfig = independent ? undefined : HADER_SUPABASE_CONFIG;
 const FUNCTION_URL = legacyConfig ? legacyConfig.url + "/functions/v1/emergency-chat" : "";
@@ -180,7 +179,7 @@ async function validateAndOpen(session) {
     listTimer = setInterval(loadChats, 5000);
     messageTimer = setInterval(() => {
         if (selectedChatId)
-            loadMessages(selectedChatId, true);
+            void loadMessages(selectedChatId, true);
     }, 3500);
 }
 async function login(event) {
@@ -515,7 +514,7 @@ $("loginForm").addEventListener("submit", login);
 $("messageForm").addEventListener("submit", sendMessage);
 $("logoutBtn").addEventListener("click", () => logout(true));
 $("refreshBtn").addEventListener("click", loadChats);
-(async function init() {
+void (async function init() {
     try {
         if (native) {
             const session = await emergencyIdentity();

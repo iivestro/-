@@ -4,7 +4,6 @@ function portalErrorMessage(reason) {
         ? String(reason.message)
         : "";
 }
-"use strict";
 const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -82,8 +81,8 @@ function startAppointmentsAutoRefresh() {
         clearInterval(appointmentsRefreshTimer);
     appointmentsRefreshTimer = setInterval(() => {
         if (currentDoctorId || currentCenterDoctorId) {
-            loadAppointments();
-            loadRepManagement();
+            loadAppointments().catch(() => console.warn("Appointment refresh failed"));
+            loadRepManagement().catch(() => console.warn("Representative refresh failed"));
         }
     }, 60000);
 }
