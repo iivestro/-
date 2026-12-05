@@ -1,3 +1,23 @@
+# Build browser runtime assets from the strict TypeScript sources, not checked-in JavaScript.
+FROM node:22-bookworm-slim AS portal-build
+WORKDIR /build
+COPY web/portals/package.json web/portals/package-lock.json ./web/portals/
+RUN npm ci --ignore-scripts --no-audit --no-fund --prefix web/portals
+COPY web/portals/*.ts web/portals/build.mts ./web/portals/
+COPY web/portals/admin/ ./web/portals/admin/
+COPY web/portals/patient/ ./web/portals/patient/
+COPY web/portals/doctor/ ./web/portals/doctor/
+COPY web/portals/medical-center/ ./web/portals/medical-center/
+COPY web/portals/pages/ ./web/portals/pages/
+COPY web/portals/browser/ ./web/portals/browser/
+COPY web/portals/config/ ./web/portals/config/
+COPY src/ ./src/
+COPY *.html ./
+COPY services/booking-api/native/stage_portals/*.html ./services/booking-api/native/stage_portals/
+RUN mkdir -p assets/js/admin assets/js/patient assets/js/doctor assets/js/medical-center assets/js/pages assets/js/api visual \
+    && npm run build --prefix web/portals \
+    && cp assets/js/api/native-session.js services/booking-api/native/stage_portals/native-session.js
+
 FROM python:3.12-slim
 WORKDIR /app
 COPY services/booking-api/requirements*.txt ./
@@ -5,14 +25,22 @@ RUN pip install --no-cache-dir -r requirements-native.txt && useradd --uid 10001
 COPY services/booking-api/manage.py .
 COPY services/booking-api/booking ./booking
 COPY services/booking-api/native ./native
+COPY --from=portal-build /build/services/booking-api/native/stage_portals/*.js ./native/stage_portals/
 COPY index.html assets/css/index-1.css ./native/visit_assets/
-COPY home-admin.html assets/css/home-admin-1.css assets/css/home-admin-2.css assets/js/pages/home-admin-inline-01.js ./native/visit_assets/
-COPY visit-services.html bell.js visual/hader-logo.webp assets/css/visit-services-1.css visual/hader-theme.css visual/atelier.css visual/hader-unified.css visual/hader-patient.css assets/js/api/native-session.js assets/js/pages/visit-services-inline-01.js ./native/visit_assets/
-COPY notifications.html inbox.js push-worker.js manifest.webmanifest app-icons/balsam-192.png app-icons/balsam-512.png assets/css/notifications-1.css assets/js/pages/notifications-inline-01.js ./native/visit_assets/
-COPY emergency.html emergency-chat.html assets/css/emergency-1.css assets/css/emergency-chat-1.css assets/js/pages/emergency-inline-01.js assets/js/pages/emergency-chat-inline-01.js ./native/visit_assets/
-COPY home-provider.html home-services.html assets/css/home-provider-1.css assets/css/home-provider-2.css assets/css/home-provider-3.css assets/css/home-provider-4.css assets/js/pages/home-provider-inline-01.js assets/css/home-services-1.css assets/css/home-services-2.css assets/js/pages/home-services-inline-01.js assets/js/api/native-home.js ./native/visit_assets/
-COPY admin-representatives.html assets/css/admin-representatives-1.css assets/js/pages/admin-representatives-inline-01.js assets/js/pages/admin-representatives-actions.js ./native/visit_assets/
-COPY representative.html representatives.html assets/css/representative-1.css assets/js/pages/representative-inline-01.js assets/js/pages/representative-actions.js assets/css/representatives-1.css assets/js/pages/representatives-inline-01.js assets/js/pages/representatives-actions.js ./native/visit_assets/
+COPY home-admin.html assets/css/home-admin-1.css assets/css/home-admin-2.css ./native/visit_assets/
+COPY --from=portal-build /build/assets/js/pages/home-admin-inline-01.js ./native/visit_assets/
+COPY visit-services.html visual/hader-logo.webp assets/css/visit-services-1.css visual/hader-theme.css visual/atelier.css visual/hader-unified.css visual/hader-patient.css ./native/visit_assets/
+COPY --from=portal-build /build/bell.js /build/assets/js/api/native-session.js /build/assets/js/pages/visit-services-inline-01.js ./native/visit_assets/
+COPY notifications.html manifest.webmanifest app-icons/balsam-192.png app-icons/balsam-512.png assets/css/notifications-1.css ./native/visit_assets/
+COPY --from=portal-build /build/inbox.js /build/push-worker.js /build/assets/js/pages/notifications-inline-01.js ./native/visit_assets/
+COPY emergency.html emergency-chat.html assets/css/emergency-1.css assets/css/emergency-chat-1.css ./native/visit_assets/
+COPY --from=portal-build /build/assets/js/pages/emergency-inline-01.js /build/assets/js/pages/emergency-chat-inline-01.js ./native/visit_assets/
+COPY home-provider.html home-services.html assets/css/home-provider-1.css assets/css/home-provider-2.css assets/css/home-provider-3.css assets/css/home-provider-4.css assets/css/home-services-1.css assets/css/home-services-2.css ./native/visit_assets/
+COPY --from=portal-build /build/assets/js/pages/home-provider-inline-01.js /build/assets/js/pages/home-services-inline-01.js /build/assets/js/api/native-home.js ./native/visit_assets/
+COPY admin-representatives.html assets/css/admin-representatives-1.css ./native/visit_assets/
+COPY --from=portal-build /build/assets/js/pages/admin-representatives-inline-01.js /build/assets/js/pages/admin-representatives-actions.js ./native/visit_assets/
+COPY representative.html representatives.html assets/css/representative-1.css assets/css/representatives-1.css ./native/visit_assets/
+COPY --from=portal-build /build/assets/js/pages/representative-inline-01.js /build/assets/js/pages/representative-actions.js /build/assets/js/pages/representatives-inline-01.js /build/assets/js/pages/representatives-actions.js ./native/visit_assets/
 ENV DJANGO_SETTINGS_MODULE=native.settings PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENV HOME=/tmp
 USER hader
