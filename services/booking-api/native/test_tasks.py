@@ -70,3 +70,23 @@ class AppointmentReminderTests(TestCase):
         self.assertEqual(Notice.objects.count(), 501)
         remind_appointments.run()
         self.assertEqual(Notice.objects.count(), 501)
+
+
+class MembershipExpiryTests(TestCase):
+    def test_expiry_notice_once_and_exclusions(self):
+        from zoneinfo import ZoneInfo
+        from .models import Membership
+        from .tasks import notify_expired_memberships
+        today = timezone.localdate(timezone=ZoneInfo("Asia/Baghdad"))
+        for name, role, offset in [
+            ("expired", "doctor", -1), ("valid", "doctor", 0),
+            ("patient", "patient", -1), ("admin", "admin", -1),
+        ]:
+            account = Account.objects.create(username=name, role=role)
+            Membership.objects.create(account=account, starts=today-timedelta(days=30),
+                                      ends=today+timedelta(days=offset))
+        notify_expired_memberships.run()
+        notify_expired_memberships.run()
+        self.assertEqual(Notice.objects.count(), 1)
+        self.assertEqual(Notice.objects.get().recipient.username, "expired")
+        self.assertTrue(Account.objects.get(username="expired").is_active)
