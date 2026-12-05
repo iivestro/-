@@ -29,7 +29,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: bash expo-preview/prepare.sh hader-mobile
-      - run: cd hader-mobile && npx expo prebuild --platform android
+      - run: cd hader-mobile && ./node_modules/.bin/expo prebuild --platform android
       - run: cd hader-mobile/android && ./gradlew assembleDebug
   ios:
     runs-on: macos-latest
@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 22
       - run: bash expo-preview/prepare.sh hader-mobile
-      - run: cd hader-mobile && npx expo prebuild --platform ios
+      - run: cd hader-mobile && ./node_modules/.bin/expo prebuild --platform ios
       - name: Build for simulator
         working-directory: hader-mobile/ios
         run: |

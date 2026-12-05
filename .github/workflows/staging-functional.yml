@@ -1,9 +1,6 @@
 name: Staging auth and access-control load
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/staging-functional.yml']
 permissions:
   contents: read
 concurrency:
@@ -15,7 +12,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: grafana/setup-k6-action@v1
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
       - name: Progressive staging checks
         run: |
           mkdir -p functional-results
