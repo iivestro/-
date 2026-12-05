@@ -10,7 +10,7 @@ from booking.contracts import BAGHDAD, BookingDecision, BookingRequest
 from datetime import datetime, timedelta
 from .push import enqueue
 from .models import Appointment, Clinic, Notice, QueueEntry
-from .views import PatientOnly
+from .views import PatientOnly, clinical_booking_current
 from .directory import available
 from .care import require
 
@@ -19,6 +19,10 @@ class BookingData(serializers.ModelSerializer):
     patient_name = serializers.CharField(source="patient.full_name", read_only=True)
     provider_name = serializers.CharField(source="clinic.doctor.full_name", read_only=True)
     kind = serializers.SerializerMethodField()
+    clinical_access_current = serializers.SerializerMethodField()
+
+    def get_clinical_access_current(self, obj):
+        return obj.status in ("pending", "confirmed", "completed") and clinical_booking_current(obj)
     patients_ahead = serializers.IntegerField(read_only=True)
     patient_age = serializers.IntegerField(read_only=True)
     patient_governorate = serializers.CharField(read_only=True)
@@ -31,7 +35,7 @@ class BookingData(serializers.ModelSerializer):
         model = Appointment
         fields = ["id", "clinic_id", "patient_id", "requested_date", "appointment_at", "status",
                   "notes", "rejection_reason", "patient_name", "provider_name", "kind", "patients_ahead",
-                  "patient_age", "patient_governorate", "provider_specialty", "center_name"]
+                  "patient_age", "patient_governorate", "provider_specialty", "center_name", "clinical_access_current"]
 
 
 class BookingPages(CursorPagination):
@@ -152,6 +156,8 @@ class Decide(APIView):
         allowed, target = transitions[item.action]
         if row.status not in allowed:
             return Response({"detail": "Invalid transition."}, status.HTTP_409_CONFLICT)
+        if item.action in ("confirm", "reschedule") and not clinical_booking_current(row):
+            return Response({"detail": "Booking expired; a new patient booking is required."}, status.HTTP_409_CONFLICT)
         if item.action == "complete" and (row.appointment_at is None or row.appointment_at > datetime.now(BAGHDAD)):
             return Response({"detail": "Appointment has not occurred."}, status.HTTP_409_CONFLICT)
         if item.appointment_at:
