@@ -217,3 +217,36 @@ class AdminAccountsPortalTests(TestCase):
         self.assertFalse(CenterPortrait.objects.exists())
         self.assertEqual(CenterProfile.objects.get(account=self.center).image_url, "")
         self.assertEqual(self.client.get(image_url, secure=True).status_code, 404)
+
+    def test_admin_edits_profile_fields_without_changing_account_privileges(self):
+        patient = Account.objects.create_user("profile-patient", role="patient", full_name="Old Name", age=24,
+                                              governorate="Najaf", password="Synthetic-Profile-94!")
+        doctor = Account.objects.create_user("profile-doctor", role="doctor", full_name="Old Doctor")
+        path = f"/portal/admin/account-profile/{patient.pk}"
+        self.assertEqual(self.client.get(path, secure=True).status_code, 403)
+        self.client.force_login(self.patient)
+        self.assertEqual(self.post_form(path, full_name="Untrusted", age=25).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get("/portal/admin/accounts?role=patient"), path)
+        self.assertEqual(self.post_form(path, full_name="New Name", age=121, governorate="Baghdad").status_code, 400)
+        self.assertEqual(self.post_form(path, full_name="New Name", age=25, governorate="Baghdad",
+                                        role="admin", is_active="false", password="changed").status_code, 302)
+        patient.refresh_from_db()
+        self.assertEqual((patient.full_name, patient.age, patient.governorate), ("New Name", 25, "Baghdad"))
+        self.assertEqual(patient.role, "patient")
+        self.assertTrue(patient.is_active)
+        self.assertTrue(patient.check_password("Synthetic-Profile-94!"))
+        self.assertContains(self.client.get(path), "New Name")
+        self.assertIn("no-store", self.client.get(path)["Cache-Control"])
+        self.assertEqual(self.post_form(f"/portal/admin/account-profile/{doctor.pk}", full_name="New Doctor",
+                                        role="admin", age=99).status_code, 302)
+        doctor.refresh_from_db()
+        self.assertEqual(doctor.full_name, "New Doctor")
+        self.assertEqual(doctor.role, "doctor")
+        self.assertIsNone(doctor.age)
+        self.assertEqual(self.client.get(f"/portal/admin/account-profile/{self.admin.pk}").status_code, 404)
+        self.client.force_login(patient)
+        account = self.client.get("/v2/session").json()["account"]
+        self.assertEqual(account["full_name"], "New Name")
+        self.assertEqual(account["governorate"], "Baghdad")
+        self.assertNotIn("password", account)
