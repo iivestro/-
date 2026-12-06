@@ -69,7 +69,9 @@ services:
       task-broker: {condition: service_healthy}
   objects:
     image: chrislusf/seaweedfs:4.22
-    command: mini -dir=/data -ip.bind=0.0.0.0
+    # Keep admin HTTP and derived gRPC (22646) below Linux's ephemeral range.
+    # SeaweedFS issue #10838: default gRPC 33646 can collide with startup connections.
+    command: mini -dir=/data -ip.bind=0.0.0.0 -admin.port=12646
     volumes: [objects:/data]
     environment:
       AWS_ACCESS_KEY_ID: hader_stage
