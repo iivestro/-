@@ -2,6 +2,7 @@
 from html import escape
 from pathlib import Path
 import re
+from secrets import token_urlsafe
 
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect
@@ -71,7 +72,15 @@ def page_response(filename, entry, *, scripts=("bell.js",), browser_push=False):
     # Keep the original HTML and CSS, removing the legacy SDK, configuration and global portal scripts.
     local_scripts = ({SOURCE_ASSETS[name][0] for name in ("native-session.js", entry, *scripts)}
                      if entry is not None else set())
-    html = SCRIPT.sub(lambda match: match[0] if match[1].removeprefix("./") in local_scripts else "", html)
+    nonce = token_urlsafe(32) if entry is not None else None
+
+    def trusted_script(match):
+        if match[1].removeprefix("./") not in local_scripts:
+            return ""
+        # Only scripts explicitly retained from the packaged template receive trust.
+        return re.sub(r"<script\\b", f'<script nonce="{nonce}"', match[0], count=1, flags=re.IGNORECASE)
+
+    html = SCRIPT.sub(trusted_script, html)
     paths = {info[0]: name for name, info in SOURCE_ASSETS.items()}
 
     def asset_url(match):
@@ -94,6 +103,12 @@ def page_response(filename, entry, *, scripts=("bell.js",), browser_push=False):
         "frame-ancestors 'none'; form-action 'none'"
         + ("; worker-src 'self'; manifest-src 'self'" if browser_push else "")
     )
+    if nonce is not None:
+        # Observe nonce-only execution before replacing the enforced same-origin policy.
+        # No remote report collector: browser diagnostics stay local and contain no telemetry uploads.
+        response["Content-Security-Policy-Report-Only"] = response["Content-Security-Policy"].replace(
+            "script-src 'self';", f"script-src 'nonce-{nonce}'; script-src-attr 'none'; object-src 'none';", 1
+        )
     response["Referrer-Policy"] = "same-origin"
     response["X-Frame-Options"] = "DENY"
     return response
