@@ -10,6 +10,9 @@ on:
       - 'src/**'
       - 'tests/build_public_site.py'
       - 'tests/build_legacy_redirect.py'
+      - 'tests/test_cloudflare_html.py'
+      - 'tests/check_cloudflare_live.py'
+      - 'wrangler.jsonc'
       - 'tests/reconstruct_runtime.py'
       - '.github/workflows/hader-public-site-package.yml'
   push:
@@ -44,6 +47,8 @@ jobs:
         run: python3 tests/reconstruct_runtime.py
       - name: Assemble the public-only package
         run: python3 tests/build_public_site.py
+      - name: Verify Cloudflare HTML routing and header generation
+        run: python3 tests/test_cloudflare_html.py
       - name: Install browser for packaged security and functional checks
         run: web/portals/node_modules/.bin/playwright-core install --with-deps --only-shell chromium
       - name: Exercise CSP and portal workflows on actual public artifact
@@ -63,12 +68,7 @@ jobs:
       - name: Check official destination before legacy cutover
         if: github.ref == 'refs/heads/main' && vars.HADER_LEGACY_REDIRECT == 'true'
         run: |
-          for path in index.html patients.html doctor.html; do
-            curl --fail --silent --show-error --retry 3 --max-time 30 -D "/tmp/headers-$path" "https://worker.kraram481.workers.dev/$path" -o "/tmp/cloudflare-$path"
-            grep -iq '^x-frame-options: DENY' "/tmp/headers-$path"
-            grep -iq '^content-security-policy:' "/tmp/headers-$path"
-            grep -Fq 'http-equiv="Content-Security-Policy"' "/tmp/cloudflare-$path"
-          done
+          python3 tests/check_cloudflare_live.py
       - name: Upload verified Pages artifact
         if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.HADER_PAGES_ARTIFACT_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish))
         uses: actions/upload-pages-artifact@v3
@@ -118,3 +118,14 @@ jobs:
             if [ "$path" = index.html ]; then target="https://worker.kraram481.workers.dev/"; fi
             grep -Fq "http-equiv=\"refresh\" content=\"0; url=$target\"" "/tmp/legacy-$path"
           done
+  cloudflare-live:
+    if: github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify actual Cloudflare HTML, CSP and static assets
+        run: python3 tests/check_cloudflare_live.py
