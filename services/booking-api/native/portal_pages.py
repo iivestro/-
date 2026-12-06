@@ -158,7 +158,7 @@ def submit(request, feature, chat):
 def start(request):
     # The public homepage keeps the original design. A signed-in visitor stays
     # in the same database-backed role workspace. No static-host fallback.
-    if request.method == "GET" and not request.user.is_authenticated:
+    if not settings.HADER_MOBILE_ADMIN_ONLY and request.method == "GET" and not request.user.is_authenticated:
         from .visit_portal import landing
         return landing(request)
     return portal(request)
@@ -169,7 +169,7 @@ def start(request):
 @require_http_methods(["GET", "POST"])
 def portal(request, item=None, alias=None, chat=None):
     role = request.user.role if request.user.is_authenticated else None
-    expected = ALIASES.get(alias)
+    expected = "admin" if settings.HADER_MOBILE_ADMIN_ONLY else ALIASES.get(alias)
     if not role:
         return login_page(request, expected)
     if request.method == "POST" and request.POST.get("operation") == "logout":
@@ -177,7 +177,8 @@ def portal(request, item=None, alias=None, chat=None):
         return redirect("portal-start")
     if not matches_portal(role, expected):
         return HttpResponseForbidden()
-    context = {"active": True, "menu": menu(role), "title": ROLE_LABELS[role], "admin": role == "admin", "show_clinic_schedule": role in CLINICIANS}
+    context = {"active": True, "menu": menu(role), "title": ROLE_LABELS[role], "admin": role == "admin", "show_clinic_schedule": role in CLINICIANS,
+               "mobile_admin_only": settings.HADER_MOBILE_ADMIN_ONLY}
     if item is None and chat is None:
         return screen(request, **context)
     feature = MESSAGES if chat is not None else FEATURES.get(item)

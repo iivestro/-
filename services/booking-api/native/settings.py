@@ -11,7 +11,8 @@ MIDDLEWARE = ["django.middleware.security.SecurityMiddleware",
                "django.middleware.csrf.CsrfViewMiddleware",
                "django.contrib.auth.middleware.AuthenticationMiddleware",
                "native.security_audit.SecurityAudit",
-               "native.admin_mfa.RequireAdminMFA"]
+               "native.admin_mfa.RequireAdminMFA",
+               "native.mobile_surface.MobileAdminSurface"]
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
 LOGGING = {
     "version": 1,
@@ -71,6 +72,7 @@ from django.conf.global_settings import PASSWORD_HASHERS as DJANGO_HASHERS
 PASSWORD_HASHERS = [*DJANGO_HASHERS, "native.authentication.LegacyBCrypt"]
 
 HADER_STAGE_PORTALS = os.environ.get("HADER_STAGE_PORTALS") == "1"
+HADER_MOBILE_ADMIN_ONLY = os.environ.get("HADER_MOBILE_ADMIN_ONLY", "0") == "1"
 
 
 HADER_ADMIN_MFA_REQUIRED = os.environ.get("HADER_ADMIN_MFA_REQUIRED") == "1"
