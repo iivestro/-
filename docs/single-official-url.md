@@ -1,7 +1,9 @@
-# Single official URL
+# HADER deployment scope
 
-Official public URL: https://worker.kraram481.workers.dev/
+The product target is two native apps (HADER and HADER Pro) and a Django administration website/API on a dedicated verified HTTPS origin, not a public patient/provider website.
 
-The GitHub Pages deployment remains unchanged until the repository Actions variable HADER_LEGACY_REDIRECT is explicitly set to true. Before enabling it, verify real sign-in, registration, booking, offer, admin and other portal flows on the official origin. Update any approved Supabase Auth redirect URLs, email confirmation/reset links, and push configuration where necessary. Sessions and service workers are origin-specific; old users may need to sign in again. The legacy static redirects deliberately do not forward query parameters or URL fragments (which can contain credentials). Old authentication links should be reissued on the official origin.
+Until verified cutover, keep the existing legacy GitHub Pages site at https://iivestro.github.io/-/ as a fallback. Its workflow publishes the complete verified _site artifact, never an automatic redirect to the optional Cloudflare host. HADER_LEGACY_REDIRECT no longer controls publication. Existing Cloudflare configuration and tests are retained for optional manual inspection in HADER optional legacy Cloudflare live check; an HTTP 403 from that unrelated host is not a mobile/API release failure. A manual check still fails on an actual 403. No security checks are suppressed on the independent backend.
 
-After verification set HADER_LEGACY_REDIRECT=true in Settings > Secrets and variables > Actions > Variables and run the public site package workflow on main with publish=true. The old Pages artifact becomes a redirect-only site, mapping known HTML pages to the same destination path. Cloudflare continues to build the full site independently. Roll back by setting the variable to false and republishing. No repository, DNS or backend deletion is necessary. GitHub Pages cannot issue a configurable HTTP 301; the generated documents use HTML refresh and fallback links. Cached older service workers may require clearing site data.
+GitHub Pages controls the actual response headers. Its HTML CSP, SRI and referrer meta remain, but it cannot provide custom anti-framing or other response headers through repository files. The independent Nginx/Django production profile controls its own HTTPS and headers.
+
+The previous website, database and Supabase are not deleted. Retire the fallback only after native device tests, verified independent deployment and explicit cutover approval.
