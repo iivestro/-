@@ -1,3 +1,4 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-export default function Layout(){return <><StatusBar style="dark"/><Stack screenOptions={{headerShown:false}}/></>}
+import { WelcomeGate } from '@hader/mobile-shared/welcome';
+export default function Layout(){return <WelcomeGate professional><StatusBar style="dark"/><Stack screenOptions={{headerShown:false}}/></WelcomeGate>}
