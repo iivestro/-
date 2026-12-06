@@ -390,9 +390,8 @@ async function openPatientOffers(audience: string) {
   if (!document.body.classList.contains("hader-approved")) return;
   if (!["doctor", "medical_center"].includes(audience)) return;
   try {
-    const { createOffersDialog } = await import(
-      "../../../visual/portal-offers.js?v=3"
-    );
+    const createOffersDialog = window.HaderCreateOffersDialog ??
+      (await import("../../../visual/portal-offers.js?v=3")).createOffersDialog;
     if (!document.body.classList.contains("hader-approved")) return;
     if (!patientOfferDialogs.has(audience))
       patientOfferDialogs.set(

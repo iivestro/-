@@ -20,6 +20,7 @@ declare var supabase: Pick<
 >;
 interface Window {
   supabase: typeof supabase;
+  HaderCreateOffersDialog?: (client: Client, manage: boolean, audience: string) => () => void;
 }
 type Client = import("@supabase/supabase-js").SupabaseClient;
 type Session = import("@supabase/supabase-js").Session;

@@ -56,7 +56,8 @@ type NavTab = [string, string, () => void];
   const offersDialogs = new Map<string, () => void>();
   async function openOffers(audience: string) {
     try {
-      const { createOffersDialog } = await import("./portal-offers.js?v=3");
+      const createOffersDialog = window.HaderCreateOffersDialog ??
+        (await import("./portal-offers.js?v=3")).createOffersDialog;
       if (!visible()) return;
       if (!offersDialogs.has(audience))
         offersDialogs.set(

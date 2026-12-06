@@ -88,6 +88,12 @@ def protect_page(page):
     """Hash the exact published script bytes, not TypeScript sources or stale outputs."""
     html = page.read_text(encoding="utf-8")
     hashes = set()
+    if page.name in {"patients.html", "admin.html", "medical-center.html"}:
+        # Load the fixed offers module as an integrity-checked entry point.
+        # Its exported factory is also registered for these packaged pages.
+        html, count = re.subn(r"</body\s*>", '<script type="module" src="./visual/portal-offers.js?v=3"></script>\\n</body>', html, count=1, flags=re.I)
+        if count != 1:
+            raise ValueError(f"{page.name}: missing body for offers module")
 
     def protect_script(match):
         attrs = match[1]
@@ -115,7 +121,7 @@ def protect_page(page):
         raise ValueError(f"{page.name}: missing script inventory")
     policy = "; ".join((
         "default-src 'none'",
-        # The audited, fixed-path offers module is imported by hash-trusted scripts.
+        # Every entry point, including the offers module, is integrity-checked.
         # No script origin allowlist or unsafe-inline/unsafe-eval is introduced.
         "script-src 'strict-dynamic' " + " ".join(sorted(hashes)),
         "script-src-attr 'none'",

@@ -333,10 +333,33 @@ test("patient opens offers and submits one independent booking through the exist
         return { success: true };
     },
   });
+  const diagnostics: string[] = [];
+  if (packaged) {
+    page.on("console", message => {
+      if (["warning", "error"].includes(message.type()))
+        diagnostics.push(message.text());
+    });
+    page.on("requestfailed", request => {
+      diagnostics.push(new URL(request.url()).pathname + ": " + request.failure()?.errorText);
+    });
+  }
   await open("patients.html");
+  if (packaged) {
+    await page.waitForFunction(() => typeof Reflect.get(window, "HaderCreateOffersDialog") === "function");
+    assert.match(await page.locator('script[type="module"][src*="portal-offers.js"]').getAttribute("integrity") ?? "", /^sha384-/);
+  }
   await page.locator("[data-hader-action=\"haderGo-doctors\"]").first().click();
   await page.locator("#patientDoctorOffers").click();
-  await page.getByText("عرض تجريبي", { exact: true }).waitFor();
+  try {
+    await page.getByText("عرض تجريبي", { exact: true }).waitFor();
+  } catch (error) {
+    if (packaged) {
+      console.error("Synthetic offer diagnostics:", diagnostics,
+        await page.locator("dialog[open]").allTextContents(),
+        requests.map(request => request.path));
+    }
+    throw error;
+  }
   await page.locator("dialog[open] button").getByText("إغلاق").click();
   await page.locator("#doctorList .doctor-toggle").click();
   await page.locator("#doctorList .doctor-details button").click();
