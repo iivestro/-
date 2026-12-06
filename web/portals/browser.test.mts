@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright-core";
-const root = path.resolve(import.meta.dirname, "../..");
+const packaged = process.env.HADER_TEST_PUBLIC_PACKAGE === "1";
+const root = path.resolve(import.meta.dirname, packaged ? "../../_site" : "../..");
 const origin = "https://hader.test";
 const sdk = path.join(
   import.meta.dirname,
@@ -78,6 +79,12 @@ async function fixture(t: import("node:test").TestContext, { role, respond, vari
   const errors: string[] = [],
     requests: RequestEntry[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  if (packaged) {
+    page.on("console", (message) => {
+      if (message.type() === "error" && /Content Security Policy|integrity attribute/i.test(message.text()))
+        errors.push(message.text());
+    });
+  }
   const user = {
     id: "00000000-0000-4000-8000-000000000001",
     aud: "authenticated",
@@ -126,6 +133,7 @@ async function fixture(t: import("node:test").TestContext, { role, respond, vari
       return route.fulfill({
         path: sdk,
         contentType: "application/javascript",
+        headers: { "access-control-allow-origin": "*" },
       });
     }
     const reactAsset =
@@ -238,6 +246,48 @@ for (const variant of [""]) {
     );
   }
 }
+
+test("packaged CSP blocks untrusted inline and same-origin scripts", { skip: !packaged }, async () => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const body = fs.readFileSync(path.join(root, "index.html"), "utf8");
+    await context.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/index.html") {
+        return route.fulfill({ body, contentType: "text/html" });
+      }
+      const file = path.resolve(root, "." + url.pathname);
+      if (url.origin === origin && file.startsWith(root + path.sep) &&
+          fs.existsSync(file) && fs.statSync(file).isFile()) {
+        return route.fulfill({ path: file, contentType: mime[path.extname(file)] || "application/octet-stream" });
+      }
+      return route.abort();
+    });
+    await page.goto(origin + "/index.html");
+    const violations = await page.evaluate(async () => {
+      const found: string[] = [];
+      const record = (event: SecurityPolicyViolationEvent) => {
+        if (event.effectiveDirective.startsWith("script-src")) found.push(event.blockedURI);
+      };
+      document.addEventListener("securitypolicyviolation", record);
+      const inline = document.createElement("script");
+      inline.textContent = "document.documentElement.dataset.cspUntrusted = 'executed'";
+      document.head.append(inline);
+      const external = document.createElement("script");
+      external.src = "./bell.js";
+      document.head.append(external);
+      await new Promise(resolve => setTimeout(resolve, 250));
+      document.removeEventListener("securitypolicyviolation", record);
+      return { found, executed: document.documentElement.dataset.cspUntrusted };
+    });
+    assert.equal(violations.executed, undefined);
+    assert.ok(violations.found.includes("inline"));
+    assert.ok(violations.found.some(value => value.endsWith("/bell.js")));
+  } finally {
+    await context.close();
+  }
+});
 
 test("public portal navigation opens each role entry point", async (t) => {
   const { page, open } = await fixture(t);

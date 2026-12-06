@@ -43,6 +43,12 @@ jobs:
         run: python3 tests/reconstruct_runtime.py
       - name: Assemble the public-only package
         run: python3 tests/build_public_site.py
+      - name: Install browser for packaged security and functional checks
+        run: web/portals/node_modules/.bin/playwright-core install --with-deps --only-shell chromium
+      - name: Exercise CSP and portal workflows on actual public artifact
+        env:
+          HADER_TEST_PUBLIC_PACKAGE: '1'
+        run: node --test web/portals/browser.test.mts
       - name: Publish verified site package for inspection (not deployment)
         uses: actions/upload-artifact@v4
         with:
@@ -82,4 +88,9 @@ jobs:
           case "$SITE_URL" in https://*) ;; *) exit 1 ;; esac
           for path in index.html patients.html doctor.html assets/js/supabase-config.js assets/js/api/service-gateway.js manifest.webmanifest; do
             curl --fail --silent --show-error --location --retry 4 --retry-delay 3 --max-time 30 --output /dev/null "${SITE_URL%/}/$path"
+          done
+          for path in index.html patients.html doctor.html; do
+            curl --fail --silent --show-error --location --retry 4 --retry-delay 3 --max-time 30 "${SITE_URL%/}/$path" -o "/tmp/hader-$path"
+            grep -Fq 'http-equiv="Content-Security-Policy"' "/tmp/hader-$path"
+            grep -Fq 'name="referrer" content="no-referrer"' "/tmp/hader-$path"
           done

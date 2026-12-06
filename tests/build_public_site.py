@@ -1,5 +1,9 @@
 """Build a public-only deployable site from verified TypeScript runtime outputs."""
 from html.parser import HTMLParser
+import base64
+import hashlib
+from html import escape
+import re
 import json
 from pathlib import Path, PurePosixPath
 import shutil
@@ -73,6 +77,69 @@ class LocalAssets(HTMLParser):
             raise ValueError(f"{self.page.name}: missing public asset {reference}")
 
 
+
+SDK_URL = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"
+SDK_INTEGRITY = "sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ"
+PRODUCTION_API = "https://oejkeqlqkwdfropylxsv.supabase.co"
+PRODUCTION_SOCKET = "wss://oejkeqlqkwdfropylxsv.supabase.co"
+
+
+def protect_page(page):
+    """Hash the exact published script bytes, not TypeScript sources or stale outputs."""
+    html = page.read_text(encoding="utf-8")
+    hashes = set()
+
+    def protect_script(match):
+        attrs = match[1]
+        src = re.search(r'\bsrc="([^"]+)"', attrs)
+        if not src or match[2].strip():
+            raise ValueError(f"{page.name}: unexpected inline script")
+        url = urlsplit(src[1])
+        if url.scheme or url.netloc:
+            if src[1] != SDK_URL or f'integrity="{SDK_INTEGRITY}"' not in attrs:
+                raise ValueError(f"{page.name}: unapproved external script")
+            digest = SDK_INTEGRITY
+        else:
+            if re.search(r'\bintegrity\s*=', attrs, re.I):
+                raise ValueError(f"{page.name}: unexpected preexisting local integrity")
+            target = SITE / unquote(url.path.removeprefix("./"))
+            if not target.resolve().is_relative_to(SITE) or not target.is_file():
+                raise ValueError(f"{page.name}: missing trusted script")
+            digest = "sha384-" + base64.b64encode(hashlib.sha384(target.read_bytes()).digest()).decode("ascii")
+            attrs += f' integrity="{digest}"'
+        hashes.add("'" + digest + "'")
+        return f"<script{attrs}></script>"
+
+    html = re.sub(r"<script\b([^>]*)>([\s\S]*?)</script>", protect_script, html, flags=re.I)
+    if not hashes:
+        raise ValueError(f"{page.name}: missing script inventory")
+    policy = "; ".join((
+        "default-src 'none'",
+        "script-src " + " ".join(sorted(hashes)),
+        "script-src-attr 'none'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        f"connect-src 'self' {PRODUCTION_API} {PRODUCTION_SOCKET}",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' https: data: blob:",
+        "font-src 'self' data:",
+        "worker-src 'self'",
+        "manifest-src 'self'",
+        "upgrade-insecure-requests",
+    ))
+    if re.search(r"http-equiv\s*=\s*[\"']content-security-policy", html, re.I):
+        raise ValueError(f"{page.name}: duplicate CSP")
+    metadata = (
+        '\n<meta http-equiv="Content-Security-Policy" content="' + escape(policy, quote=True) + '">\n'
+        '<meta name="referrer" content="no-referrer">\n'
+    )
+    html, count = re.subn(r"<head\b[^>]*>", lambda m: m[0] + metadata, html, count=1, flags=re.I)
+    if count != 1:
+        raise ValueError(f"{page.name}: missing document head")
+    page.write_text(html, encoding="utf-8")
+
+
 def main():
     if SITE.exists() or SITE.is_symlink():
         raise ValueError("Use a clean checkout without an existing _site directory")
@@ -87,6 +154,7 @@ def main():
         raise ValueError("Incomplete public page inventory")
     for page in pages:
         LocalAssets(page).feed(page.read_text(encoding="utf-8"))
+        protect_page(page)
     manifest = json.loads((SITE / "manifest.webmanifest").read_text(encoding="utf-8"))
     for icon in manifest.get("icons", []):
         target = SITE / icon["src"]
