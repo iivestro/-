@@ -9,9 +9,9 @@ import {stageSession} from '@hader/mobile-shared/session';
 import {View, Text, TextInput, Pressable, StyleSheet, ScrollView} from 'react-native';
 const provinces=['بغداد','نينوى','البصرة','النجف','كربلاء','بابل','القادسية','المثنى','ذي قار','ميسان','واسط','ديالى','صلاح الدين','كركوك','الأنبار','أربيل','السليمانية','دهوك','حلبجة'] as const;
 type Mode='signup'|'login';
-export function PatientAuthPreview(){
+export function PatientAuthPreview({initialMode='signup'}:{initialMode?:Mode}){
  const origin=backendOrigin;
- const [mode,setMode]=useState<Mode>('signup');
+ const [mode,setMode]=useState<Mode>(initialMode);
  const [demo,setDemo]=useState<PatientDemo|null>(null);
  const [province,setProvince]=useState('');
  const [expanded,setExpanded]=useState(false);
