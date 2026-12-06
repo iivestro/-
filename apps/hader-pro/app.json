@@ -23,6 +23,7 @@
     "android": {
       "package": "com.hader.pro"
     },
-    "userInterfaceStyle": "light"
+    "userInterfaceStyle": "light",
+    "icon": "./assets/app-icon.png"
   }
 }

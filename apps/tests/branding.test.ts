@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const root = resolve(__dirname, "../../..");
+const read = (path: string) => readFileSync(resolve(root, path));
+const pngSize = (path: string, size: number) => {
+  const b = read(path);
+  assert.equal(b.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(b.toString("ascii", 12, 16), "IHDR");
+  assert.equal(b.readUInt32BE(16), size);
+  assert.equal(b.readUInt32BE(20), size);
+  return b;
+};
+
+test("shared Hader emblem and mobile launcher icons use the same brand assets", () => {
+  const logo = read("visual/hader-logo.webp");
+  assert.equal(logo.toString("ascii", 0, 4), "RIFF");
+  assert.equal(logo.toString("ascii", 8, 12), "WEBP");
+  assert.deepEqual(read("services/booking-api/native/portal_assets/hader-logo.webp"), logo);
+  const apps = ["hader-patient", "hader-pro"];
+  for (const app of apps) {
+    assert.deepEqual(read(`apps/${app}/assets/hader-logo.webp`), logo);
+    const cfg = JSON.parse(read(`apps/${app}/app.json`).toString("utf8"));
+    assert.equal(cfg.expo.icon, "./assets/app-icon.png");
+    pngSize(`apps/${app}/assets/app-icon.png`, 1024);
+  }
+  assert.deepEqual(read("apps/hader-patient/assets/app-icon.png"), read("apps/hader-pro/assets/app-icon.png"));
+  for (const size of [180, 192, 512]) pngSize(`app-icons/balsam-${size}.png`, size);
+});

@@ -29,6 +29,7 @@
     "android": {
       "package": "com.hader.patient"
     },
-    "userInterfaceStyle": "light"
+    "userInterfaceStyle": "light",
+    "icon": "./assets/app-icon.png"
   }
 }

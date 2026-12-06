@@ -25,6 +25,7 @@
     "../mobile-shared/src/portals.ts",
     "preview.test.ts",
     "../hader-patient/src/demo.ts",
-    "../hader-pro/src/demo.ts"
+    "../hader-pro/src/demo.ts",
+    "branding.test.ts"
   ]
 }
