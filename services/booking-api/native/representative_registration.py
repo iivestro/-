@@ -68,7 +68,11 @@ class RepresentativeRegistration(APIView):
         message = (f"لتأكيد بريدك في بوابة حاضر، افتح نموذج التحقق:\n{form_link}\n"
                    f"معرّف الحساب: {account.pk}\nرمز التحقق: {token}\n"
                    f"رابط التحقق للواجهة الحالية:\n{link}")
-        if settings.HADER_MOBILE_ADMIN_ONLY:
+        if settings.HADER_MOBILE_ADMIN_ONLY and settings.HADER_NATIVE_ONBOARDING_ONLY:
+            message = (f"افتح تطبيق حاضر برو ثم اختر بوابة المندوب وتأكيد البريد الإلكتروني.\n"
+                       f"معرّف الحساب: {account.pk}\nرمز التحقق: {token}\n"
+                       "بعد موافقة الإدارة استخدم حسابك لتسجيل الدخول.")
+        elif settings.HADER_MOBILE_ADMIN_ONLY:
             message = (f"لتأكيد بريدك في حاضر، افتح نموذج التحقق:\n{form_link}\n"
                        f"معرّف الحساب: {account.pk}\nرمز التحقق: {token}\n"
                        "بعد موافقة الإدارة استخدم تطبيق حاضر برو.")

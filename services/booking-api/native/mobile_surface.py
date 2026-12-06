@@ -32,10 +32,11 @@ class MobileAdminSurface:
         route, name = match.route, match.url_name
         if (route.startswith("v2/") or route == "functions/v1/emergency-chat"
                 or route in {"health", "ready"} or name in ASSETS
-                or route in PUBLIC_ASSETS or name in ONBOARDING):
+                or route in PUBLIC_ASSETS):
             return None
-        if name == "portal-register" and view_kwargs.get("kind") == "representative":
-            return None
+        if not settings.HADER_NATIVE_ONBOARDING_ONLY:
+            if name in ONBOARDING or (name == "portal-register" and view_kwargs.get("kind") == "representative"):
+                return None
         if name in ADMIN_HTML or route == "admin.html":
             if request.user.is_authenticated and request.user.role != "admin":
                 return HttpResponseForbidden()

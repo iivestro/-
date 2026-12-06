@@ -54,3 +54,11 @@ class MobileAdminSurfaceTests(TestCase):
                      "/portal/representative-verify", "/health", "/v2/session"):
             self.assertEqual(self.client.get(path, secure=True).status_code, 200, path)
         self.assertEqual(self.client.get("/notifications.html", secure=True).status_code, 403)
+
+    @override_settings(HADER_NATIVE_ONBOARDING_ONLY=True)
+    def test_native_only_onboarding_closes_browser_forms_not_api(self):
+        for path in ("/portal/activate", "/portal/register/representative",
+                     "/portal/representative-verify"):
+            self.assertEqual(self.client.get(path, secure=True).status_code, 404, path)
+        self.assertEqual(self.client.get("/v2/session", secure=True).status_code, 200)
+        self.assertContains(self.client.get("/", secure=True), "بوابة الإدارة")

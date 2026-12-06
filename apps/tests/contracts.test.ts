@@ -215,3 +215,20 @@ test("packaged builds select only an explicitly configured HTTPS channel", () =>
     assert.equal(resolveBackendOrigin(true, stage, undefined, invalid), undefined);
   }
 });
+
+test('professional native invitation activation uses exact existing Django contract',async()=>{
+ const body={account_id:uid,token:'synthetic-invite',password:'Synthetic-only-21!'};
+ await scenario([{path:'/v2/session',response:anonymous},{path:'/v2/activate',method:'POST',body,response:null,status:204}],()=>stageSession(origin,['doctor']).activateInvitation(body));
+});
+test('representative native registration and verification use CSRF and exact fields',async()=>{
+ const signup={full_name:'Synthetic Rep Name',phone:'07700000002',governorate:'Najaf',employer_type:'company' as const,employer_name:'Synthetic',email:'rep@stage.invalid',password:'Synthetic-only-21!'};
+ const verification={account_id:uid,token:'synthetic-verification',email:signup.email,password:signup.password};
+ await scenario([{path:'/v2/session',response:anonymous},{path:'/v2/representatives/register',method:'POST',body:signup,response:null,status:202},{path:'/v2/session',response:anonymous},{path:'/v2/representatives/verify',method:'POST',body:verification,response:null,status:204}],async()=>{
+  const api=stageSession(origin,['representative']);await api.registerRepresentative(signup);await api.verifyRepresentative(verification);
+ });
+});
+test('onboarding rejects patient audience and active sessions before writes',async()=>{
+ const body={account_id:uid,token:'fixture',password:'Synthetic-only-21!'};
+ await scenario([],async()=>{await assert.rejects(stageSession(origin,['patient']).activateInvitation(body));await assert.rejects(stageSession(origin,['doctor']).verifyRepresentative({...body,email:'rep@stage.invalid'}))});
+ await scenario([session('doctor')],async()=>{await assert.rejects(stageSession(origin,['doctor']).activateInvitation(body))});
+});
