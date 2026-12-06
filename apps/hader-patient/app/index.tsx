@@ -14,7 +14,7 @@ export default function Home(){
  <Image accessibilityLabel="فريق الرعاية الطبية" source={require('../assets/hader-care.webp')} style={s.heroImage} resizeMode="cover"/>
  </LinearGradient>
  <SectionHeading title="خدمات حاضر" subtitle="اختر الخدمة التي تحتاجها"/>
- <View style={s.services}>{portals.map(p=><ServiceCard key={p.id} title={p.title} description={p.description} path={p.path} urgent={p.id==='emergency-chat'} onPress={()=>router.push({pathname:'/portal/[id]',params:{id:p.id}})}/>)}</View>
+ <View style={s.services}>{portals.map(p=><ServiceCard key={p.id} title={p.title} description={p.description} path={p.path} onPress={()=>router.push({pathname:'/portal/[id]',params:{id:p.id}})}/>)}</View>
  <View style={s.info}><View style={s.infoIcon}><MedicalIcon name="pulse" size={22}/></View><View style={{flex:1,gap:5}}><Text style={s.infoTitle}>صحتك أولويتنا</Text><Text style={s.infoText}>حاضر يجمع خدمات الرعاية الصحية في واجهة واحدة. هذه نسخة تطويرية للمعاينة.</Text></View></View>
  <Text style={s.footer}>حاضر | HADER · 2026</Text>
  </ScrollView></SafeAreaView>
