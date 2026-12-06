@@ -9,6 +9,7 @@ on:
       - 'web/portals/**'
       - 'src/**'
       - 'tests/build_public_site.py'
+      - 'tests/build_legacy_redirect.py'
       - 'tests/reconstruct_runtime.py'
       - '.github/workflows/hader-public-site-package.yml'
   push:
@@ -57,11 +58,22 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
+      - name: Generate and check redirect-only artifact
+        run: python3 tests/build_legacy_redirect.py
+      - name: Check official destination before legacy cutover
+        if: github.ref == 'refs/heads/main' && vars.HADER_LEGACY_REDIRECT == 'true'
+        run: |
+          for path in index.html patients.html doctor.html; do
+            curl --fail --silent --show-error --retry 3 --max-time 30 -D "/tmp/headers-$path" "https://worker.kraram481.workers.dev/$path" -o "/tmp/cloudflare-$path"
+            grep -iq '^x-frame-options: DENY' "/tmp/headers-$path"
+            grep -iq '^content-security-policy:' "/tmp/headers-$path"
+            grep -Fq 'http-equiv="Content-Security-Policy"' "/tmp/cloudflare-$path"
+          done
       - name: Upload verified Pages artifact
         if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.HADER_PAGES_ARTIFACT_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish))
         uses: actions/upload-pages-artifact@v3
         with:
-          path: _site/
+          path: ${{ vars.HADER_LEGACY_REDIRECT == 'true' && '_legacy_redirect/' || '_site/' }}
   deploy:
     if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.HADER_PAGES_ARTIFACT_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish))
     needs: package
@@ -81,6 +93,7 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
       - name: Verify published entry and generated runtime
+        if: vars.HADER_LEGACY_REDIRECT != 'true'
         env:
           SITE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
@@ -93,4 +106,15 @@ jobs:
             curl --fail --silent --show-error --location --retry 4 --retry-delay 3 --max-time 30 "${SITE_URL%/}/$path" -o "/tmp/hader-$path"
             grep -Fq 'http-equiv="Content-Security-Policy"' "/tmp/hader-$path"
             grep -Fq 'name="referrer" content="no-referrer"' "/tmp/hader-$path"
+          done
+      - name: Verify published legacy redirects
+        if: vars.HADER_LEGACY_REDIRECT == 'true'
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for path in index.html patients.html doctor.html; do
+            curl --fail --silent --show-error --retry 4 --max-time 30 "${SITE_URL%/}/$path" -o "/tmp/legacy-$path"
+            target="https://worker.kraram481.workers.dev/$path"
+            if [ "$path" = index.html ]; then target="https://worker.kraram481.workers.dev/"; fi
+            grep -Fq "http-equiv=\"refresh\" content=\"0; url=$target\"" "/tmp/legacy-$path"
           done
