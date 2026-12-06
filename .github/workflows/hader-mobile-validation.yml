@@ -41,6 +41,8 @@ jobs:
           export EXPO_PUBLIC_HADER_STAGE_ORIGIN=https://stage.hader.invalid
           export HADER_PRODUCTION_ORIGIN=https://hader.example.invalid
           ../node_modules/.bin/expo config --type public --json > /tmp/hader-default.json
+          export EXPO_PUBLIC_HADER_PATIENT_EAS_PROJECT_ID=11111111-1111-4111-8111-111111111111
+          export EXPO_PUBLIC_HADER_PRO_EAS_PROJECT_ID=22222222-2222-4222-8222-222222222222
           HADER_QA_BUILD=1 ../node_modules/.bin/expo config --type public --json > /tmp/hader-qa.json
           HADER_PRODUCTION_BUILD=1 ../node_modules/.bin/expo config --type public --json > /tmp/hader-production.json
           if HADER_QA_BUILD=1 HADER_PRODUCTION_BUILD=1 ../node_modules/.bin/expo config --type public --json >/dev/null 2>&1; then
@@ -72,7 +74,27 @@ jobs:
           assert qa["ios"]["bundleIdentifier"] == release["ios"]["bundleIdentifier"] + ".qa"
           assert qa["android"]["package"] == release["android"]["package"] + ".qa"
           assert qa["scheme"] != release["scheme"]
+          with open("eas.json") as file:
+              profiles = json.load(file)["build"]
+          assert profiles["qa"]["distribution"] == "internal"
+          assert profiles["qa"]["android"]["buildType"] == "apk"
+          assert profiles["qa"]["environment"] == "preview"
+          assert profiles["qa"]["env"] == {"HADER_QA_BUILD":"1","HADER_PRODUCTION_BUILD":"0"}
+          assert profiles["qa-simulator"]["extends"] == "qa"
+          assert profiles["qa-simulator"]["ios"]["simulator"] is True
+          assert profiles["production"]["distribution"] == "store"
+          assert profiles["production"]["android"]["buildType"] == "app-bundle"
+          assert profiles["production"]["environment"] == "production"
+          assert profiles["production"]["env"] == {"HADER_QA_BUILD":"0","HADER_PRODUCTION_BUILD":"1"}
+          expected = "11111111-1111-4111-8111-111111111111" if release["slug"] == "hader-patient" else "22222222-2222-4222-8222-222222222222"
+          assert qa["extra"]["eas"]["projectId"] == expected
+          assert production["extra"]["eas"]["projectId"] == expected
           PY
+          export EXPO_PUBLIC_HADER_PATIENT_EAS_PROJECT_ID=invalid-project
+          export EXPO_PUBLIC_HADER_PRO_EAS_PROJECT_ID=invalid-project
+          if HADER_QA_BUILD=1 ../node_modules/.bin/expo config --type public --json >/dev/null 2>&1; then
+            exit 1
+          fi
       - run: ../node_modules/.bin/expo export --platform ios --output-dir dist/ios
         env:
           HADER_QA_BUILD: "1"
