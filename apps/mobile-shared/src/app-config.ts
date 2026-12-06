@@ -1,9 +1,21 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
+import { resolvePushProjectId } from "./api/push-project";
 
 export default function configure({ config }: ConfigContext): ExpoConfig {
   const {name, slug} = config;
   if (!name || !slug) throw new Error("Application name and slug are required");
-  const app = {...config, name, slug};
+  const patient = slug === "hader-patient";
+  if (!patient && slug !== "hader-pro") throw new Error("Unknown HADER application");
+  const suppliedId = patient ? process.env.EXPO_PUBLIC_HADER_PATIENT_EAS_PROJECT_ID : process.env.EXPO_PUBLIC_HADER_PRO_EAS_PROJECT_ID;
+  const linkedId = config.extra?.eas?.projectId;
+  const projectId = resolvePushProjectId(suppliedId, linkedId);
+  if ((suppliedId || linkedId) && !projectId)
+    throw new Error("Malformed or conflicting Expo project identifiers");
+  const googleServicesFile = patient ? process.env.HADER_PATIENT_GOOGLE_SERVICES_FILE : process.env.HADER_PRO_GOOGLE_SERVICES_FILE;
+  const app = {...config, name, slug,
+    ...(projectId ? {extra: {...config.extra, eas: {...config.extra?.eas, projectId}}} : {}),
+    ...(googleServicesFile ? {android: {...config.android, googleServicesFile}} : {}),
+  };
   const qa = process.env.HADER_QA_BUILD === "1";
   const production = process.env.HADER_PRODUCTION_BUILD === "1";
   if (qa && production) throw new Error("Choose one application build channel");
@@ -19,7 +31,7 @@ export default function configure({ config }: ConfigContext): ExpoConfig {
   if (otherOrigin && origin.origin === new URL(otherOrigin).origin)
     throw new Error("QA and production require separate HTTPS origins");
   if (production)
-    return {...app, extra: {...config.extra, haderProductionOrigin: origin.origin}};
+    return {...app, extra: {...app.extra, haderProductionOrigin: origin.origin}};
   if (!config.ios?.bundleIdentifier || !config.android?.package)
     throw new Error("Application identifiers are required for QA builds");
 
@@ -27,8 +39,8 @@ export default function configure({ config }: ConfigContext): ExpoConfig {
     ...app,
     name: name + " — اختبار",
     scheme: slug + "-qa",
-    ios: { ...config.ios, bundleIdentifier: config.ios.bundleIdentifier + ".qa" },
-    android: { ...config.android, package: config.android.package + ".qa" },
-    extra: { ...config.extra, haderQAOrigin: origin.origin },
+    ios: { ...app.ios, bundleIdentifier: config.ios.bundleIdentifier + ".qa" },
+    android: { ...app.android, package: config.android.package + ".qa" },
+    extra: { ...app.extra, haderQAOrigin: origin.origin },
   };
 }

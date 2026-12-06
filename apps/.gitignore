@@ -7,3 +7,18 @@ dist/
 
 .test-build/
 audit-report.json
+
+# Native signing and local EAS/FCM files must not enter the repository.
+credentials.json
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+*.ipa
+*.apk
+*.aab
+google-services.json
+.env.*
+audit-full-report.json

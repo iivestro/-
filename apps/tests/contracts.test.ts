@@ -1,5 +1,6 @@
 import {resolveBackendOrigin} from "../mobile-shared/src/api/backend-origin";
 import {test} from 'node:test';
+import {resolvePushProjectId} from '../mobile-shared/src/api/push-project';
 import assert from 'node:assert/strict';
 import {createTransport,ApiError} from '../mobile-shared/src/api/transport';
 import {stageSession} from '../mobile-shared/src/api/session';
@@ -231,4 +232,13 @@ test('onboarding rejects patient audience and active sessions before writes',asy
  const body={account_id:uid,token:'fixture',password:'Synthetic-only-21!'};
  await scenario([],async()=>{await assert.rejects(stageSession(origin,['patient']).activateInvitation(body));await assert.rejects(stageSession(origin,['doctor']).verifyRepresentative({...body,email:'rep@stage.invalid'}))});
  await scenario([session('doctor')],async()=>{await assert.rejects(stageSession(origin,['doctor']).activateInvitation(body))});
+});
+
+test('Expo push project requires a valid UUID and consistent linked identity',()=>{
+ const a='12345678-1234-4234-8234-123456789abc', b='12345678-1234-4234-8234-123456789abd';
+ assert.equal(resolvePushProjectId(a,undefined),a);
+ assert.equal(resolvePushProjectId(a.toUpperCase(),a),a);
+ assert.equal(resolvePushProjectId(undefined,null,''),undefined);
+ for(const bad of ['project-name','https://example.invalid','00000000-0000-0000-0000-000000000000',42])assert.equal(resolvePushProjectId(bad),undefined);
+ assert.equal(resolvePushProjectId(a,b),undefined);
 });

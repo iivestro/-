@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import {careApi} from './api/care';
 import {Action,Line} from './ui';
 import {backendOrigin} from './backend-build';
+import {resolvePushProjectId} from './api/push-project';
 const key='hader.stage.push.token';
 type DeviceApi=Pick<ReturnType<typeof careApi>,'registerDevice'|'unregisterDevice'>;
 function valid(token:string){return /^(Exponent|Expo)PushToken\[[a-zA-Z0-9_-]{8,200}\]$/.test(token)}
@@ -15,7 +16,7 @@ export async function removeStagePush(api:DeviceApi){
 export function StageNotifications({origin,accountId,roles,projectId,disabled=false}:{origin:string;accountId:string;roles:readonly string[];projectId:string|undefined;disabled?:boolean}){
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);const lock=useRef(false);
  const api=careApi(origin,accountId,roles);
- const ready=(backendOrigin===origin)&&!!projectId&&Constants.appOwnership!=='expo'&&Platform.OS!=='web';
+ const ready=(backendOrigin===origin)&&!!resolvePushProjectId(projectId)&&Constants.appOwnership!=='expo'&&(Platform.OS==='ios'||Platform.OS==='android');
  async function change(enable:boolean){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{
   if(!enable){await removeStagePush(api);setMessage('تم إلغاء تسجيل الجهاز');return}
   if(!ready||!projectId)throw new Error('Native build and EAS project required');
