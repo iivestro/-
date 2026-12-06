@@ -78,7 +78,7 @@ def page_response(filename, entry, *, scripts=("bell.js",), browser_push=False):
         if match[1].removeprefix("./") not in local_scripts:
             return ""
         # Only scripts explicitly retained from the packaged template receive trust.
-        return re.sub(r"<script\\b", f'<script nonce="{nonce}"', match[0], count=1, flags=re.IGNORECASE)
+        return re.sub(r"<script\b", f'<script nonce="{nonce}"', match[0], count=1, flags=re.IGNORECASE)
 
     html = SCRIPT.sub(trusted_script, html)
     paths = {info[0]: name for name, info in SOURCE_ASSETS.items()}
