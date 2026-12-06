@@ -148,6 +148,54 @@ def protect_page(page):
     page.write_text(html, encoding="utf-8")
 
 
+def write_cloudflare_headers(pages):
+    """Use the tested HTML policy for real HTTP headers on Workers static assets."""
+    rules = [
+        "/*",
+        "  X-Content-Type-Options: nosniff",
+        "  X-Frame-Options: DENY",
+        "  Referrer-Policy: no-referrer",
+        "  Strict-Transport-Security: max-age=31536000",
+        "  Permissions-Policy: camera=(), microphone=(), geolocation=(self)",
+        "  Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+        "",
+    ]
+
+    class Policy(HTMLParser):
+        value = None
+
+        def handle_starttag(self, tag, attrs):
+            fields = dict(attrs)
+            if tag == "meta" and fields.get("http-equiv", "").lower() == "content-security-policy":
+                if self.value is not None:
+                    raise ValueError("Duplicate content security policy")
+                self.value = fields["content"]
+
+    for page in pages:
+        parser = Policy()
+        parser.feed(page.read_text(encoding="utf-8"))
+        if not parser.value:
+            raise ValueError(f"{page.name}: missing CSP metadata")
+        # Multiple CSP header values are enforced together by browsers.
+        # Keep the hash list separate from other directives for Cloudflare's
+        # 2000-character limit on individual _headers lines.
+        directives = parser.value.split("; ")
+        scripts = [item for item in directives if item.startswith("script-src ")]
+        other = [item for item in directives if not item.startswith("script-src ")
+                 and not item.startswith("default-src ")]
+        if len(scripts) != 1:
+            raise ValueError(f"{page.name}: invalid script policy")
+        # default-src belongs only to the HTML policy: a separate HTTP policy
+        # containing default-src 'none' would otherwise block trusted scripts.
+        for route in (["/", "/index.html"] if page.name == "index.html" else ["/" + page.name]):
+            rules.extend([route, "  Content-Security-Policy: " + scripts[0],
+                          "  Content-Security-Policy: " + "; ".join(other), ""])
+    if any(len(line) > 2000 for line in rules):
+        raise ValueError("Cloudflare header rule exceeds maximum line length")
+    (SITE / "_headers").write_text("\n".join(rules) + "\n", encoding="utf-8")
+    (SITE / "_redirects").write_text("/ /index.html 200\n", encoding="utf-8")
+
+
 def main():
     if SITE.exists() or SITE.is_symlink():
         raise ValueError("Use a clean checkout without an existing _site directory")
@@ -163,6 +211,8 @@ def main():
     for page in pages:
         LocalAssets(page).feed(page.read_text(encoding="utf-8"))
         protect_page(page)
+    if "--cloudflare" in __import__("sys").argv:
+        write_cloudflare_headers(pages)
     manifest = json.loads((SITE / "manifest.webmanifest").read_text(encoding="utf-8"))
     for icon in manifest.get("icons", []):
         target = SITE / icon["src"]
