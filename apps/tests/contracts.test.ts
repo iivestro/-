@@ -242,3 +242,6 @@ test('Expo push project requires a valid UUID and consistent linked identity',()
  for(const bad of ['project-name','https://example.invalid','00000000-0000-0000-0000-000000000000',42])assert.equal(resolvePushProjectId(bad),undefined);
  assert.equal(resolvePushProjectId(a,b),undefined);
 });
+
+test('patient booking cancellation forwards the reason',async()=>scenario([session(),{path:'/v2/bookings/decision',method:'POST',body:{kind:'center',appointment_id:other,action:'cancel',cancellation_reason:'fixture reason'},response:{id:other,status:'cancelled',cancellation_reason:'fixture reason'}},session()],async()=>{assert.equal(await patientApi(origin,uid).cancel({id:other,day:'2026-12-03',status:'confirmed',time:'',kind:'center',provider:'Synthetic'},' fixture reason '),null)}));
+test('patient home cancellation forwards the reason',async()=>scenario([session(),{path:'/v2/home/requests/1/decision',method:'POST',body:{status:'cancelled',cancellation_reason:'fixture reason'},response:null,status:204},session()],()=>careApi(origin,uid,['patient']).homeDecision(1,'cancelled',' fixture reason ')));

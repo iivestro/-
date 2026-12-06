@@ -4,14 +4,14 @@ import {ProOnboarding} from './onboarding';
 import {createProDemo,type ProApi} from './demo';
 import {LinearGradient} from 'expo-linear-gradient';
 import {colors,MedicalIcon,PatientAction,PatientPanel,PatientLine,SectionHeading} from '@hader/mobile-shared/design';
-import {useCallback,useRef,useState} from 'react';
+import {useCallback,useRef,useState,type ComponentRef} from 'react';
 import {useRestoreSession,useSessionGuard} from '@hader/mobile-shared/session-guard';
 import {View,Text,TextInput,ScrollView,StyleSheet,Keyboard,Platform} from 'react-native';
 import {stageSession,type Role} from '@hader/mobile-shared/session';
 const roleMap={'doctor':['doctor','center_doctor'],'center':['medical_center'],'representative':['representative'],'home-provider':['home_service_provider'],'emergency':['emergency_doctor']} as const;
 export function ProAuth({portal}:{portal:string}){
  const origin=backendOrigin;
- const passwordRef=useRef<TextInput>(null);
+ const passwordRef=useRef<ComponentRef<typeof TextInput>>(null);
  const roles=Object.hasOwn(roleMap,portal)?roleMap[portal as keyof typeof roleMap]:undefined;
  const [demo,setDemo]=useState<{api:ProApi;role:string;name:string}|null>(null);
  const [identifier,setIdentifier]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[account,setAccount]=useState<{id:string;full_name:string;role:string}|null>(null),[message,setMessage]=useState('');
