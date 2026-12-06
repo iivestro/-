@@ -29,3 +29,17 @@ test("shared Hader emblem and mobile launcher icons use the same brand assets", 
   assert.deepEqual(read("apps/hader-patient/assets/app-icon.png"), read("apps/hader-pro/assets/app-icon.png"));
   for (const size of [180, 192, 512]) pngSize(`app-icons/balsam-${size}.png`, size);
 });
+
+
+test("both launch animations render the approved emblem instead of a separate traced logo", () => {
+  const welcome = read("apps/mobile-shared/src/welcome.tsx").toString("utf8");
+  assert.match(welcome, /<Image source=\{brandSource\} resizeMode="contain"/);
+  assert.match(welcome, /<WelcomeScreen[^>]*brandSource=\{brandSource\}/);
+  assert.doesNotMatch(welcome, /function Emblem\(|<Emblem\b|id="emblem"/);
+  for (const app of ["hader-patient", "hader-pro"]) {
+    const layout = read(`apps/${app}/app/_layout.tsx`).toString("utf8");
+    const home = read(`apps/${app}/app/index.tsx`).toString("utf8");
+    assert.match(layout, /brandSource=\{require\('\.\.\/assets\/hader-logo\.webp'\)\}/);
+    assert.match(home, /source=\{require\('\.\.\/assets\/hader-logo\.webp'\)\}/);
+  }
+});
