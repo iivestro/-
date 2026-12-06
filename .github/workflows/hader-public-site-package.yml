@@ -9,7 +9,6 @@ on:
       - 'web/portals/**'
       - 'src/**'
       - 'tests/build_public_site.py'
-      - 'tests/build_legacy_redirect.py'
       - 'tests/test_cloudflare_html.py'
       - 'tests/check_cloudflare_live.py'
       - 'wrangler.jsonc'
@@ -63,17 +62,11 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-      - name: Generate and check redirect-only artifact
-        run: python3 tests/build_legacy_redirect.py
-      - name: Check official destination before legacy cutover
-        if: github.ref == 'refs/heads/main' && vars.HADER_LEGACY_REDIRECT == 'true'
-        run: |
-          python3 tests/check_cloudflare_live.py
       - name: Upload verified Pages artifact
         if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.HADER_PAGES_ARTIFACT_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish))
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ${{ vars.HADER_LEGACY_REDIRECT == 'true' && '_legacy_redirect/' || '_site/' }}
+          path: _site/
   deploy:
     if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.HADER_PAGES_ARTIFACT_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish))
     needs: package
@@ -93,12 +86,11 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
       - name: Verify published entry and generated runtime
-        if: vars.HADER_LEGACY_REDIRECT != 'true'
         env:
           SITE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           test -n "$SITE_URL"
-          case "$SITE_URL" in https://*) ;; *) exit 1 ;; esac
+          test "${SITE_URL%/}" = "https://iivestro.github.io/-"
           for path in index.html patients.html doctor.html assets/js/supabase-config.js assets/js/api/service-gateway.js manifest.webmanifest; do
             curl --fail --silent --show-error --location --retry 4 --retry-delay 3 --max-time 30 --output /dev/null "${SITE_URL%/}/$path"
           done
@@ -106,20 +98,11 @@ jobs:
             curl --fail --silent --show-error --location --retry 4 --retry-delay 3 --max-time 30 "${SITE_URL%/}/$path" -o "/tmp/hader-$path"
             grep -Fq 'http-equiv="Content-Security-Policy"' "/tmp/hader-$path"
             grep -Fq 'name="referrer" content="no-referrer"' "/tmp/hader-$path"
-          done
-      - name: Verify published legacy redirects
-        if: vars.HADER_LEGACY_REDIRECT == 'true'
-        env:
-          SITE_URL: ${{ steps.deployment.outputs.page_url }}
-        run: |
-          for path in index.html patients.html doctor.html; do
-            curl --fail --silent --show-error --retry 4 --max-time 30 "${SITE_URL%/}/$path" -o "/tmp/legacy-$path"
-            target="https://worker.kraram481.workers.dev/$path"
-            if [ "$path" = index.html ]; then target="https://worker.kraram481.workers.dev/"; fi
-            grep -Fq "http-equiv=\"refresh\" content=\"0; url=$target\"" "/tmp/legacy-$path"
+            grep -Fq 'integrity="sha384-' "/tmp/hader-$path"
+            if grep -Fiq 'http-equiv="refresh"' "/tmp/hader-$path"; then exit 1; fi
           done
   cloudflare-live:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.HADER_CHECK_OPTIONAL_CLOUDFLARE == 'true'
     needs: package
     runs-on: ubuntu-24.04
     timeout-minutes: 10
