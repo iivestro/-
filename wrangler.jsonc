@@ -3,7 +3,7 @@
   "compatibility_date": "2026-12-06",
   "assets": {
     "directory": "./_site",
-    "html_handling": "none"
+    "html_handling": "auto-trailing-slash"
   },
   "build": {
     "command": "npm ci --ignore-scripts --prefix web/portals && npm run build --prefix web/portals && python3 tests/build_public_site.py --cloudflare"

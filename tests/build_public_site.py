@@ -187,13 +187,16 @@ def write_cloudflare_headers(pages):
             raise ValueError(f"{page.name}: invalid script policy")
         # default-src belongs only to the HTML policy: a separate HTTP policy
         # containing default-src 'none' would otherwise block trusted scripts.
-        for route in (["/", "/index.html"] if page.name == "index.html" else ["/" + page.name]):
-            rules.extend([route, "  Content-Security-Policy: " + scripts[0],
+        # Cloudflare serves index.html at / and canonicalizes other .html pages.
+        routes = ["/", "/index.html"] if page.name == "index.html" else ["/" + page.name, "/" + page.stem]
+        for route in routes:
+            rules.extend([route, "  Content-Type: text/html; charset=utf-8",
+                          "  Content-Security-Policy: " + scripts[0],
                           "  Content-Security-Policy: " + "; ".join(other), ""])
     if any(len(line) > 2000 for line in rules):
         raise ValueError("Cloudflare header rule exceeds maximum line length")
     (SITE / "_headers").write_text("\n".join(rules) + "\n", encoding="utf-8")
-    (SITE / "_redirects").write_text("/ /index.html 200\n", encoding="utf-8")
+    # Native HTML handling serves / directly; no proxy rewrite is needed.
 
 
 def main():
