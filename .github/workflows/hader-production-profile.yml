@@ -1,10 +1,14 @@
 name: HADER production configuration
 on:
   pull_request:
-    paths:
+    paths: &production-paths
       - 'infra/production/**'
       - 'services/booking-api/**'
       - '.github/workflows/hader-production-profile.yml'
+  push:
+    branches: [main]
+    paths: *production-paths
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
