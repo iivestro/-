@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright-core";
-const root = path.resolve(import.meta.dirname, "../..");
+const packaged = process.env.HADER_TEST_PUBLIC_PACKAGE === "1";
+const root = path.resolve(import.meta.dirname, packaged ? "../../_site" : "../..");
 const origin = "https://hader.test";
 const sdk = path.join(
   import.meta.dirname,
@@ -78,6 +79,12 @@ async function fixture(t: import("node:test").TestContext, { role, respond, vari
   const errors: string[] = [],
     requests: RequestEntry[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  if (packaged) {
+    page.on("console", (message) => {
+      if (message.type() === "error" && /Content Security Policy|integrity attribute/i.test(message.text()))
+        errors.push(message.text());
+    });
+  }
   const user = {
     id: "00000000-0000-4000-8000-000000000001",
     aud: "authenticated",
@@ -126,6 +133,7 @@ async function fixture(t: import("node:test").TestContext, { role, respond, vari
       return route.fulfill({
         path: sdk,
         contentType: "application/javascript",
+        headers: { "access-control-allow-origin": "*" },
       });
     }
     const reactAsset =
@@ -239,6 +247,52 @@ for (const variant of [""]) {
   }
 }
 
+test("packaged CSP blocks parser-injected inline and same-origin scripts", { skip: !packaged }, async () => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    // strict-dynamic delegates trust to programmatically loaded scripts.
+    // Test untrusted parser-inserted markup, not code executed by the test runner.
+    await page.addInitScript(() => {
+      const found: string[] = [];
+      Object.defineProperty(window, "__haderCspViolations", { value: found });
+      document.addEventListener("securitypolicyviolation", (event) => {
+        if (event.effectiveDirective.startsWith("script-src")) found.push(event.blockedURI);
+      });
+    });
+    const source = fs.readFileSync(path.join(root, "index.html"), "utf8");
+    const body = source.replace("</body>",
+      '<script>document.documentElement.dataset.cspUntrusted = "executed"</script>' +
+      '<script src="./untrusted-fixture.js"></script></body>');
+    assert.notEqual(body, source);
+    await context.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin && url.pathname === "/index.html") {
+        return route.fulfill({ body, contentType: "text/html" });
+      }
+      if (url.origin === origin && url.pathname === "/untrusted-fixture.js") {
+        return route.fulfill({ body: 'document.documentElement.dataset.cspExternal = "executed"',
+          contentType: "application/javascript" });
+      }
+      const file = path.resolve(root, "." + url.pathname);
+      if (url.origin === origin && file.startsWith(root + path.sep) &&
+          fs.existsSync(file) && fs.statSync(file).isFile()) {
+        return route.fulfill({ path: file, contentType: mime[path.extname(file)] || "application/octet-stream" });
+      }
+      return route.abort();
+    });
+    await page.goto(origin + "/index.html");
+    await page.waitForFunction(() => {
+      const found = Reflect.get(window, "__haderCspViolations") as string[];
+      return found.includes("inline") && found.some(value => value.endsWith("/untrusted-fixture.js"));
+    });
+    assert.equal(await page.locator("html").getAttribute("data-csp-untrusted"), null);
+    assert.equal(await page.locator("html").getAttribute("data-csp-external"), null);
+  } finally {
+    await context.close();
+  }
+});
+
 test("public portal navigation opens each role entry point", async (t) => {
   const { page, open } = await fixture(t);
   const destinations = [
@@ -279,10 +333,33 @@ test("patient opens offers and submits one independent booking through the exist
         return { success: true };
     },
   });
+  const diagnostics: string[] = [];
+  if (packaged) {
+    page.on("console", message => {
+      if (["warning", "error"].includes(message.type()))
+        diagnostics.push(message.text());
+    });
+    page.on("requestfailed", request => {
+      diagnostics.push(new URL(request.url()).pathname + ": " + request.failure()?.errorText);
+    });
+  }
   await open("patients.html");
+  if (packaged) {
+    await page.waitForFunction(() => typeof Reflect.get(window, "HaderCreateOffersDialog") === "function");
+    assert.match(await page.locator('script[type="module"][src*="portal-offers.js"]').getAttribute("integrity") ?? "", /^sha384-/);
+  }
   await page.locator("[data-hader-action=\"haderGo-doctors\"]").first().click();
   await page.locator("#patientDoctorOffers").click();
-  await page.getByText("عرض تجريبي", { exact: true }).waitFor();
+  try {
+    await page.getByText("عرض تجريبي", { exact: true }).waitFor();
+  } catch (error) {
+    if (packaged) {
+      console.error("Synthetic offer diagnostics:", diagnostics,
+        await page.locator("dialog[open]").allTextContents(),
+        requests.map(request => request.path));
+    }
+    throw error;
+  }
   await page.locator("dialog[open] button").getByText("إغلاق").click();
   await page.locator("#doctorList .doctor-toggle").click();
   await page.locator("#doctorList .doctor-details button").click();

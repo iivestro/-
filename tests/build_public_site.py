@@ -1,5 +1,9 @@
 """Build a public-only deployable site from verified TypeScript runtime outputs."""
 from html.parser import HTMLParser
+import base64
+import hashlib
+from html import escape
+import re
 import json
 from pathlib import Path, PurePosixPath
 import shutil
@@ -73,6 +77,125 @@ class LocalAssets(HTMLParser):
             raise ValueError(f"{self.page.name}: missing public asset {reference}")
 
 
+
+SDK_URL = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"
+SDK_INTEGRITY = "sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ"
+PRODUCTION_API = "https://oejkeqlqkwdfropylxsv.supabase.co"
+PRODUCTION_SOCKET = "wss://oejkeqlqkwdfropylxsv.supabase.co"
+
+
+def protect_page(page):
+    """Hash the exact published script bytes, not TypeScript sources or stale outputs."""
+    html = page.read_text(encoding="utf-8")
+    hashes = set()
+    if page.name in {"patients.html", "admin.html", "medical-center.html"}:
+        # Load the fixed offers module as an integrity-checked entry point.
+        # Its exported factory is also registered for these packaged pages.
+        html, count = re.subn(r"</body\s*>", '<script type="module" src="./visual/portal-offers.js?v=3"></script>\\n</body>', html, count=1, flags=re.I)
+        if count != 1:
+            raise ValueError(f"{page.name}: missing body for offers module")
+
+    def protect_script(match):
+        attrs = match[1]
+        src = re.search(r'\bsrc="([^"]+)"', attrs)
+        if not src or match[2].strip():
+            raise ValueError(f"{page.name}: unexpected inline script")
+        url = urlsplit(src[1])
+        if url.scheme or url.netloc:
+            if src[1] != SDK_URL or f'integrity="{SDK_INTEGRITY}"' not in attrs:
+                raise ValueError(f"{page.name}: unapproved external script")
+            digest = SDK_INTEGRITY
+        else:
+            if re.search(r'\bintegrity\s*=', attrs, re.I):
+                raise ValueError(f"{page.name}: unexpected preexisting local integrity")
+            target = SITE / unquote(url.path.removeprefix("./"))
+            if not target.resolve().is_relative_to(SITE) or not target.is_file():
+                raise ValueError(f"{page.name}: missing trusted script")
+            digest = "sha384-" + base64.b64encode(hashlib.sha384(target.read_bytes()).digest()).decode("ascii")
+            attrs += f' integrity="{digest}"'
+        hashes.add("'" + digest + "'")
+        return f"<script{attrs}></script>"
+
+    html = re.sub(r"<script\b([^>]*)>([\s\S]*?)</script>", protect_script, html, flags=re.I)
+    if not hashes:
+        raise ValueError(f"{page.name}: missing script inventory")
+    policy = "; ".join((
+        "default-src 'none'",
+        # Every entry point, including the offers module, is integrity-checked.
+        # No script origin allowlist or unsafe-inline/unsafe-eval is introduced.
+        "script-src 'strict-dynamic' " + " ".join(sorted(hashes)),
+        "script-src-attr 'none'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        f"connect-src 'self' {PRODUCTION_API} {PRODUCTION_SOCKET}",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' https: data: blob:",
+        "font-src 'self' data:",
+        "worker-src 'self'",
+        "manifest-src 'self'",
+        "upgrade-insecure-requests",
+    ))
+    if re.search(r"http-equiv\s*=\s*[\"']content-security-policy", html, re.I):
+        raise ValueError(f"{page.name}: duplicate CSP")
+    metadata = (
+        '\n<meta http-equiv="Content-Security-Policy" content="' + escape(policy, quote=True) + '">\n'
+        '<meta name="referrer" content="no-referrer">\n'
+    )
+    html, count = re.subn(r"<head\b[^>]*>", lambda m: m[0] + metadata, html, count=1, flags=re.I)
+    if count != 1:
+        raise ValueError(f"{page.name}: missing document head")
+    page.write_text(html, encoding="utf-8")
+
+
+def write_cloudflare_headers(pages):
+    """Use the tested HTML policy for real HTTP headers on Workers static assets."""
+    rules = [
+        "/*",
+        "  X-Content-Type-Options: nosniff",
+        "  X-Frame-Options: DENY",
+        "  Referrer-Policy: no-referrer",
+        "  Strict-Transport-Security: max-age=31536000",
+        "  Permissions-Policy: camera=(), microphone=(), geolocation=(self)",
+        "  Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+        "",
+    ]
+
+    class Policy(HTMLParser):
+        value = None
+
+        def handle_starttag(self, tag, attrs):
+            fields = dict(attrs)
+            if tag == "meta" and fields.get("http-equiv", "").lower() == "content-security-policy":
+                if self.value is not None:
+                    raise ValueError("Duplicate content security policy")
+                self.value = fields["content"]
+
+    for page in pages:
+        parser = Policy()
+        parser.feed(page.read_text(encoding="utf-8"))
+        if not parser.value:
+            raise ValueError(f"{page.name}: missing CSP metadata")
+        # Multiple CSP header values are enforced together by browsers.
+        # Keep the hash list separate from other directives for Cloudflare's
+        # 2000-character limit on individual _headers lines.
+        directives = parser.value.split("; ")
+        scripts = [item for item in directives if item.startswith("script-src ")]
+        other = [item for item in directives if not item.startswith("script-src ")
+                 and not item.startswith("default-src ")]
+        if len(scripts) != 1:
+            raise ValueError(f"{page.name}: invalid script policy")
+        # default-src belongs only to the HTML policy: a separate HTTP policy
+        # containing default-src 'none' would otherwise block trusted scripts.
+        for route in (["/", "/index.html"] if page.name == "index.html" else ["/" + page.name]):
+            rules.extend([route, "  Content-Security-Policy: " + scripts[0],
+                          "  Content-Security-Policy: " + "; ".join(other), ""])
+    if any(len(line) > 2000 for line in rules):
+        raise ValueError("Cloudflare header rule exceeds maximum line length")
+    (SITE / "_headers").write_text("\n".join(rules) + "\n", encoding="utf-8")
+    (SITE / "_redirects").write_text("/ /index.html 200\n", encoding="utf-8")
+
+
 def main():
     if SITE.exists() or SITE.is_symlink():
         raise ValueError("Use a clean checkout without an existing _site directory")
@@ -87,6 +210,9 @@ def main():
         raise ValueError("Incomplete public page inventory")
     for page in pages:
         LocalAssets(page).feed(page.read_text(encoding="utf-8"))
+        protect_page(page)
+    if "--cloudflare" in __import__("sys").argv:
+        write_cloudflare_headers(pages)
     manifest = json.loads((SITE / "manifest.webmanifest").read_text(encoding="utf-8"))
     for icon in manifest.get("icons", []):
         target = SITE / icon["src"]

@@ -158,3 +158,6 @@ export function createOffersDialog(
     void load();
   };
 }
+
+// The public package loads this module with SRI; other environments can import it.
+window.HaderCreateOffersDialog = createOffersDialog;
