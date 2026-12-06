@@ -1,9 +1,24 @@
 """Read-only production smoke test. Never submits forms or uses patient data."""
 from html.parser import HTMLParser
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 ORIGIN = "https://worker.kraram481.workers.dev"
+
+
+REQUEST_HEADERS = {"User-Agent": "HADER-Release-Check/1.0", "Cache-Control": "no-cache"}
+
+
+def fetch(path):
+    """Use the same identified read-only client for HTML and static assets."""
+    request = Request(ORIGIN + path, headers=REQUEST_HEADERS)
+    try:
+        return urlopen(request, timeout=20)
+    except HTTPError as error:
+        ray = error.headers.get("CF-Ray", "unavailable")
+        challenge = error.headers.get("cf-mitigated", "none")
+        raise RuntimeError(f"{path}: HTTP {error.code}; CF-Ray={ray}; cf-mitigated={challenge}") from error
 
 
 class Page(HTMLParser):
@@ -24,7 +39,7 @@ class Page(HTMLParser):
 
 def check():
     for path in ("/", "/index.html", "/patients.html", "/doctor.html"):
-        with urlopen(Request(ORIGIN + path, headers={"User-Agent": "HADER-Release-Check/1.0", "Cache-Control": "no-cache"}), timeout=20) as response:
+        with fetch(path) as response:
             assert response.status == 200, path
             assert response.geturl().startswith(ORIGIN + "/"), path
             assert response.headers.get_content_type() == "text/html", path
@@ -36,7 +51,9 @@ def check():
             page.feed(response.read().decode("utf-8"))
             assert page.has_html and page.csp, path
             assert page.home if path in ("/", "/index.html") else page.forms, path
-    with urlopen(ORIGIN + "/assets/css/index-1.css", timeout=20) as response:
+    with fetch("/assets/css/index-1.css") as response:
+        assert response.geturl().startswith(ORIGIN + "/"), "CSS origin mismatch"
+        assert "attachment" not in response.headers.get("Content-Disposition", "").lower(), "CSS served as attachment"
         assert response.status == 200 and response.headers.get_content_type() == "text/css"
         assert response.read().strip()
     print("PASS: live home and portal pages serve real HTML; CSP and CSS verified.")
