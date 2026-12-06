@@ -26,6 +26,8 @@
     "preview.test.ts",
     "../hader-patient/src/demo.ts",
     "../hader-pro/src/demo.ts",
-    "branding.test.ts"
+    "branding.test.ts",
+    "welcome.test.ts",
+    "../mobile-shared/src/welcome-plan.ts"
   ]
 }
