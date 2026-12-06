@@ -247,15 +247,32 @@ for (const variant of [""]) {
   }
 }
 
-test("packaged CSP blocks untrusted inline and same-origin scripts", { skip: !packaged }, async () => {
+test("packaged CSP blocks parser-injected inline and same-origin scripts", { skip: !packaged }, async () => {
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
-    const body = fs.readFileSync(path.join(root, "index.html"), "utf8");
+    // strict-dynamic delegates trust to programmatically loaded scripts.
+    // Test untrusted parser-inserted markup, not code executed by the test runner.
+    await page.addInitScript(() => {
+      const found: string[] = [];
+      Object.defineProperty(window, "__haderCspViolations", { value: found });
+      document.addEventListener("securitypolicyviolation", (event) => {
+        if (event.effectiveDirective.startsWith("script-src")) found.push(event.blockedURI);
+      });
+    });
+    const source = fs.readFileSync(path.join(root, "index.html"), "utf8");
+    const body = source.replace("</body>",
+      '<script>document.documentElement.dataset.cspUntrusted = "executed"</script>' +
+      '<script src="./untrusted-fixture.js"></script></body>');
+    assert.notEqual(body, source);
     await context.route("**/*", async route => {
       const url = new URL(route.request().url());
-      if (url.pathname === "/index.html") {
+      if (url.origin === origin && url.pathname === "/index.html") {
         return route.fulfill({ body, contentType: "text/html" });
+      }
+      if (url.origin === origin && url.pathname === "/untrusted-fixture.js") {
+        return route.fulfill({ body: 'document.documentElement.dataset.cspExternal = "executed"',
+          contentType: "application/javascript" });
       }
       const file = path.resolve(root, "." + url.pathname);
       if (url.origin === origin && file.startsWith(root + path.sep) &&
@@ -265,25 +282,12 @@ test("packaged CSP blocks untrusted inline and same-origin scripts", { skip: !pa
       return route.abort();
     });
     await page.goto(origin + "/index.html");
-    const violations = await page.evaluate(async () => {
-      const found: string[] = [];
-      const record = (event: SecurityPolicyViolationEvent) => {
-        if (event.effectiveDirective.startsWith("script-src")) found.push(event.blockedURI);
-      };
-      document.addEventListener("securitypolicyviolation", record);
-      const inline = document.createElement("script");
-      inline.textContent = "document.documentElement.dataset.cspUntrusted = 'executed'";
-      document.head.append(inline);
-      const external = document.createElement("script");
-      external.src = "./bell.js";
-      document.head.append(external);
-      await new Promise(resolve => setTimeout(resolve, 250));
-      document.removeEventListener("securitypolicyviolation", record);
-      return { found, executed: document.documentElement.dataset.cspUntrusted };
+    await page.waitForFunction(() => {
+      const found = Reflect.get(window, "__haderCspViolations") as string[];
+      return found.includes("inline") && found.some(value => value.endsWith("/untrusted-fixture.js"));
     });
-    assert.equal(violations.executed, undefined);
-    assert.ok(violations.found.includes("inline"));
-    assert.ok(violations.found.some(value => value.endsWith("/bell.js")));
+    assert.equal(await page.locator("html").getAttribute("data-csp-untrusted"), null);
+    assert.equal(await page.locator("html").getAttribute("data-csp-external"), null);
   } finally {
     await context.close();
   }

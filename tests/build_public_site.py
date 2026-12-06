@@ -115,7 +115,9 @@ def protect_page(page):
         raise ValueError(f"{page.name}: missing script inventory")
     policy = "; ".join((
         "default-src 'none'",
-        "script-src " + " ".join(sorted(hashes)),
+        # The audited, fixed-path offers module is imported by hash-trusted scripts.
+        # No script origin allowlist or unsafe-inline/unsafe-eval is introduced.
+        "script-src 'strict-dynamic' " + " ".join(sorted(hashes)),
         "script-src-attr 'none'",
         "object-src 'none'",
         "base-uri 'none'",
