@@ -1,10 +1,52 @@
+from html.parser import HTMLParser
+import re
+
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 
 from .models import Account
 
 
+class ScriptInventory(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.scripts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script":
+            self.scripts.append(dict(attrs))
+
+
 class VisitPortalTests(SimpleTestCase):
+    def test_nonce_report_only_csp_for_trusted_portal_scripts(self):
+        nonces = set()
+        for path in ("/visit-services.html", "/home-services.html", "/home-provider.html",
+                     "/representatives.html", "/representative.html", "/emergency.html",
+                     "/emergency-chat.html", "/notifications.html", "/notifications.html"):
+            with self.subTest(path=path):
+                response = self.client.get(path, secure=True)
+                self.assertEqual(response.status_code, 200)
+                policy = response["Content-Security-Policy-Report-Only"]
+                match = re.search(r"script-src 'nonce-([A-Za-z0-9_-]{43})';", policy)
+                self.assertIsNotNone(match)
+                nonce = match[1]
+                self.assertNotIn(nonce, nonces)
+                nonces.add(nonce)
+                self.assertIn("script-src-attr 'none'", policy)
+                self.assertIn("object-src 'none'", policy)
+                self.assertNotIn("'unsafe-eval'", policy)
+                self.assertIn("script-src 'self'", response["Content-Security-Policy"])
+                self.assertIn("no-store", response["Cache-Control"])
+                inventory = ScriptInventory()
+                inventory.feed(response.content.decode())
+                self.assertTrue(inventory.scripts)
+                for script in inventory.scripts:
+                    self.assertEqual(script.get("nonce"), nonce)
+                    self.assertTrue(script.get("src", "").startswith("/visit-assets/"))
+        landing = self.client.get("/", secure=True)
+        self.assertIn("script-src 'none'", landing["Content-Security-Policy"])
+        self.assertNotIn("Content-Security-Policy-Report-Only", landing)
+
     def test_original_landing_and_every_public_portal_share_native_origin(self):
         for path in ("/", "/index.html"):
             response = self.client.get(path, secure=True)
