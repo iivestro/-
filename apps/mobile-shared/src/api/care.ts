@@ -80,7 +80,7 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  providers:()=>list('/v2/home/providers'),
  requests:()=>list('/v2/home/requests'),
  requestHome:(provider:string,description:string,address:string)=>call('/v2/home/requests','POST',{provider:uuid(provider),description,address}),
- homeDecision:(id:number,status:'confirmed'|'cancelled')=>call('/v2/home/requests/'+num(id)+'/decision','POST',{status}),
+ homeDecision:(id:number,status:'confirmed'|'cancelled',reason?:string)=>call('/v2/home/requests/'+num(id)+'/decision','POST',{status,...(reason!==undefined?{cancellation_reason:reason.trim()}:{})}),
  progress:(id:number,body:HomeProgress)=>call('/v2/home/requests/'+num(id),'PATCH',body),
  chats:()=>list('/v2/emergency/chats'),
  createChat:()=>call('/v2/emergency/chats','POST'),

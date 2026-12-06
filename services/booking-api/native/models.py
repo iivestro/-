@@ -87,6 +87,7 @@ class Appointment(models.Model):
     status = models.CharField(max_length=16, default="pending")
     notes = models.TextField(null=True)
     rejection_reason = models.TextField(null=True)
+    cancellation_reason = models.TextField(blank=True, default='')
 
     class Meta:
         indexes = [models.Index(fields=["clinic", "requested_date", "status"]),
@@ -150,6 +151,7 @@ class HomeRequest(models.Model):
     status = models.CharField(max_length=16, default="pending")
     arrival = models.DateTimeField(null=True)
     result = models.TextField(blank=True)
+    cancellation_reason = models.TextField(blank=True, default='')
 
     class Meta:
         indexes = [

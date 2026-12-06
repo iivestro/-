@@ -7,7 +7,7 @@ import {colors,MedicalIcon,ServiceCard,SectionHeading,PatientAction,PatientPanel
 import {LinearGradient} from 'expo-linear-gradient';
 import {useRef,useState,type ComponentRef} from 'react';
 import * as Location from 'expo-location';
-import {View,Text,Pressable,ScrollView,StyleSheet,TextInput,Image,Modal,ActivityIndicator,Alert} from 'react-native';
+import {View,Text,Pressable,ScrollView,StyleSheet,TextInput,Image,Modal,ActivityIndicator,Alert,Keyboard,Platform} from 'react-native';
 import {patientApi,canCancel,type NearbyDoctor,type Doctor,type Center,type Booking,type Notice,type Queue} from '@hader/mobile-shared/patient';
 type DirectoryTab='nearby'|'doctors'|'centers'|'bookings'|'notices'|'queue';
 type Tab='home'|'more'|DirectoryTab|CareMode;
@@ -29,6 +29,7 @@ type DashboardProps={account:{id:string;full_name:string};onLogout:()=>Promise<v
 export function PatientDashboard({origin,account,onLogout,demo}:DashboardProps){
  const api=demo?demo.patient:patientApi(origin!,account.id);
  const clinical=origin?careApi(origin,account.id,['patient']):null;const medical=demo?demo.care:clinical!;const lock=useRef(false);
+ const [cancelReasons,setCancelReasons]=useState<Record<string,string>>({});
  const scroll=useRef<ComponentRef<typeof ScrollView>>(null);
  const [tab,setTab]=useState<Tab>('home'),[data,setData]=useState<Data|null>(null),[query,setQuery]=useState(''),[more,setMore]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[center,setCenter]=useState<string|undefined>(),[doctor,setDoctor]=useState<Doctor|null>(null);
  async function run(action:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await action()}catch{setData(null);setDoctor(null);setMessage('تعذر إكمال الطلب. حدّث القائمة قبل إعادة أي حجز.')}finally{lock.current=false;setBusy(false)}}
@@ -40,7 +41,7 @@ export function PatientDashboard({origin,account,onLogout,demo}:DashboardProps){
  else if(next==='bookings'){const p=await api.bookings();setData({kind:next,items:p.items});setMore(p.more)}
  else if(next==='notices'){const p=await api.notices();setData({kind:next,items:p.items});setMore(p.more)}
  else if(next==='queue'){const p=await api.queue();setData({kind:next,items:p.items});setMore(p.more)}}
- function go(next:Tab){setQuery('');void run(()=>load(next))}
+ function go(next:Tab){Keyboard.dismiss();setCancelReasons({});setQuery('');void run(()=>load(next))}
  function findNearby(){void run(async()=>{
   await load('nearby');
   if(demo){setData({kind:'nearby',items:await api.nearby(0,0)});return}
@@ -51,14 +52,15 @@ export function PatientDashboard({origin,account,onLogout,demo}:DashboardProps){
   setData({kind:'nearby',items:await api.nearby(coords.latitude,coords.longitude)});
  })}
  function cancelBooking(b:Booking){
-  Alert.alert('تأكيد إلغاء الحجز','هل تريد إلغاء موعد '+(b.provider||'الطبيب')+' بتاريخ '+b.day+'؟',[{text:'الاحتفاظ بالحجز',style:'cancel'},{text:'إلغاء الحجز',style:'destructive',onPress:()=>void run(async()=>{await api.cancel(b);await load('bookings');setMessage(demo?'أُلغي الحجز الوهمي.':'تم إلغاء الحجز بنجاح.')})}]);
+  const reason=cancelReasons[b.id]?.trim();if(!reason)return;Keyboard.dismiss();
+  Alert.alert('تأكيد إلغاء الحجز','هل تريد إلغاء موعد '+(b.provider||'الطبيب')+' بتاريخ '+b.day+'؟',[{text:'الاحتفاظ بالحجز',style:'cancel'},{text:'إلغاء الحجز',style:'destructive',onPress:()=>void run(async()=>{await api.cancel(b,reason);setCancelReasons({});await load('bookings');setMessage(demo?'أُلغي الحجز الوهمي.':'تم إلغاء الحجز بنجاح.')})}]);
  }
  function logout(){void run(async()=>{try{if(!demo&&origin)await removeStagePush(careApi(origin,account.id,['patient']))}finally{await onLogout()}})}
  const directory=tab==='doctors'||tab==='centers';
  return <View style={s.root}>
  <View style={s.top}><View style={s.topBrand}><Image source={require('../assets/hader-logo.webp')} style={s.logo}/><View><Text style={s.brand}>حاضر</Text><Text style={s.topCaption}>الرعاية الصحية الرقمية</Text></View></View><Pressable accessibilityRole="button" accessibilityLabel="الإشعارات" disabled={busy} onPress={()=>go('notices')} style={s.topIcon}><MedicalIcon name="notices" size={23}/></Pressable></View>
  {demo&&<View style={s.demo}><Text style={s.demoText}>نسخة معاينة محلية • بيانات وهمية فقط</Text></View>}
- <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+ <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} showsVerticalScrollIndicator={false}>
  {tab==='home'&&<><LinearGradient colors={['#0c7e87','#075160','#073b4c']} start={{x:1,y:0}} end={{x:0,y:1}} style={s.hero}><View style={s.heroRing}/><View style={s.heroIcon}><MedicalIcon name="pulse" size={34} color="#c7f6e8"/></View><Text style={s.heroKicker}>أهلاً بك</Text><Text style={s.heroTitle}>{account.full_name}</Text><Text style={s.heroText}>صحتك أولويتنا، اختر الخدمة التي تحتاجها.</Text></LinearGradient>
  <View style={s.shortcuts}><View style={s.shortcut}><PatientAction label="حجوزاتي" icon="bookings" secondary disabled={busy} onPress={()=>go("bookings")}/></View><View style={s.shortcut}><PatientAction label="الدور الإلكتروني" icon="queue" secondary disabled={busy} onPress={()=>go("queue")}/></View></View>
  <SectionHeading title="تواصل طبي"/><ServiceCard title="تحدث مع طبيب طوارئ" description="" icon="chat" urgent disabled={busy} onPress={()=>go("chat")}/>
@@ -77,7 +79,7 @@ export function PatientDashboard({origin,account,onLogout,demo}:DashboardProps){
  {message!==''&&<PatientPanel><PatientLine>{message}</PatientLine></PatientPanel>}
  {data?.kind==='doctors'&&data.items.map(d=><PatientPanel key={d.id}><ProfileRow title={d.name} subtitle={d.specialty||'التخصص غير محدد'}/><PatientAction label="حجز موعد" icon="bookings" disabled={busy} onPress={()=>setDoctor(d)}/></PatientPanel>)}
  {data?.kind==='centers'&&data.items.map(c=><PatientPanel key={c.id}><ProfileRow icon="centers" title={c.name} subtitle={c.address}/><PatientAction label="عرض أطباء المركز" secondary disabled={busy} onPress={()=>{setQuery('');void run(()=>load('doctors','',c.id))}}/></PatientPanel>)}
- {data?.kind==='bookings'&&<><SectionHeading title="مواعيدي الطبية"/>{data.items.map(b=><PatientPanel key={b.id}><ProfileRow icon="bookings" title={b.provider||"موعد طبي"} subtitle={b.day}/><PatientStatus status={b.status}/>{!!b.time&&<PatientLine>{new Date(b.time).toLocaleString('ar-IQ',{timeZone:'Asia/Baghdad'})}</PatientLine>}{b.patientsAhead!==undefined&&<PatientLine>ترتيب موعدك {b.patientsAhead+1} — قبلك {b.patientsAhead} مواعيد.</PatientLine>}{canCancel(b)&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>cancelBooking(b)} style={{backgroundColor:'#fcebec',padding:13,borderRadius:14,minHeight:48,justifyContent:'center',opacity:busy?.5:1}}><Text style={{color:'#a13b42',fontWeight:'800',textAlign:'center'}}>إلغاء الحجز</Text></Pressable>}</PatientPanel>)}</>}
+ {data?.kind==='bookings'&&<><SectionHeading title="مواعيدي الطبية"/>{data.items.map(b=><PatientPanel key={b.id}><ProfileRow icon="bookings" title={b.provider||"موعد طبي"} subtitle={b.day}/><PatientStatus status={b.status}/>{!!b.time&&<PatientLine>{new Date(b.time).toLocaleString('ar-IQ',{timeZone:'Asia/Baghdad'})}</PatientLine>}{b.patientsAhead!==undefined&&<PatientLine>ترتيب موعدك {b.patientsAhead+1} — قبلك {b.patientsAhead} مواعيد.</PatientLine>}{b.cancellationReason&&<PatientLine>سبب الإلغاء: {b.cancellationReason}</PatientLine>}{canCancel(b)&&<><TextInput accessibilityLabel="سبب إلغاء الحجز" placeholder="اكتب سبب الإلغاء" placeholderTextColor="#62828d" value={cancelReasons[b.id]??''} onChangeText={v=>setCancelReasons(previous=>({...previous,[b.id]:v}))} editable={!busy} maxLength={1000} multiline style={{textAlign:'right',color:colors.ink,borderWidth:1,borderColor:colors.border,borderRadius:12,padding:12,minHeight:52}}/><Pressable accessibilityRole="button" disabled={busy||!cancelReasons[b.id]?.trim()} onPress={()=>cancelBooking(b)} style={{backgroundColor:'#fcebec',padding:13,borderRadius:14,minHeight:48,justifyContent:'center',opacity:busy||!cancelReasons[b.id]?.trim()?0.5:1}}><Text style={{color:'#a13b42',fontWeight:'800',textAlign:'center'}}>إلغاء الحجز</Text></Pressable></>}</PatientPanel>)}</>}
  {tab==='notices'&&!demo&&!!origin&&<PatientPanel><StageNotifications origin={origin} accountId={account.id} roles={['patient']} projectId={pushProjectId} disabled={busy}/></PatientPanel>}
  {data?.kind==='notices'&&data.items.map(n=><PatientPanel key={n.id}><ProfileRow icon="notices" title={n.title||'إشعار'} subtitle={n.body}/>{!n.read&&<PatientAction label="تحديد كمقروء" icon="check" secondary disabled={busy} onPress={()=>void run(async()=>{await api.markRead(n.id);await load('notices')})}/>}</PatientPanel>)}
  {data?.kind==='queue'&&data.items.map(q=><PatientPanel key={q.id}><ProfileRow icon="queue" title={q.provider||'الدور الإلكتروني'}/><PatientStatus status={q.status}/><View style={s.queueGrid}><View style={s.queueTile}><Text style={s.queueValue}>{q.number}</Text><PatientLine>رقم دورك</PatientLine></View><View style={s.queueTile}><Text style={s.queueValue}>{q.ahead}</Text><PatientLine>أمامك</PatientLine></View></View></PatientPanel>)}

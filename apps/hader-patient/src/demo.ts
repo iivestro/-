@@ -31,7 +31,7 @@ export function createPatientDemo():PatientDemo{
   async bookings(){return page(bookings)},async notices(){return page(notices)},async queue(){return page(queue)},
   async book(d:Doctor,date:string){const key=d.id+date;if([...bookingKeys.values()].includes(key))throw new Error('Duplicate demo booking');const pk=id(next());bookingKeys.set(pk,key);bookings.unshift({id:pk,day:date,status:'pending',time:'',kind:d.centerId?'center':'doctor',provider:d.name});notice('طلب حجز تجريبي','تمت إضافة طلب محلي لدى '+d.name);return pk},
   async nearby(){return doctors.filter(d=>!d.centerId).map((d,i)=>({...d,distanceKm:[0.8,2.4][i]??3}))},
-  async cancel(b){const r=bookings.find(x=>x.id===b.id);if(!r||!['pending','confirmed'].includes(r.status))throw new Error('Invalid cancellation');r.status='cancelled';bookingKeys.delete(r.id);if(r.id===id(30)){for(const q of queue){q.status='cancelled';q.ahead=0}}notice('إلغاء حجز تجريبي','تم إلغاء الموعد محلياً.');return null},
+  async cancel(b,reason){const r=bookings.find(x=>x.id===b.id);if(!r||!['pending','confirmed'].includes(r.status))throw new Error('Invalid cancellation');r.status='cancelled';r.cancellationReason=reason;bookingKeys.delete(r.id);if(r.id===id(30)){for(const q of queue){q.status='cancelled';q.ahead=0}}notice('إلغاء حجز تجريبي','تم إلغاء الموعد محلياً.');return null},
   async markRead(n:number){const row=notices.find(x=>x.id===n);if(row)row.read=true;return null}
  },care:{
   async history(){return {...history}},
@@ -41,7 +41,7 @@ export function createPatientDemo():PatientDemo{
   async providers(){return page(providers)},
   async requests(){return page(requests)},
   async requestHome(provider,description,address){const p=providers.find(x=>x.account_id===provider);if(!p)throw new Error('Unknown provider');const pk=next();requests.unshift({id:pk,provider_name:p.account__full_name,provider_kind:p.kind,status:'pending',description,address,arrival:'بانتظار الموعد التجريبي',result:''});notice('طلب رعاية منزلية','أضيف طلب محلي للمعاينة فقط.');return {id:pk}},
-  async homeDecision(n,status){const r=requests.find(x=>x.id===n);if(!r)throw new Error('Unknown request');r.status=status;return null},
+  async homeDecision(n,status,reason){const r=requests.find(x=>x.id===n);if(!r)throw new Error('Unknown request');r.status=status;if(reason!==undefined)r.cancellation_reason=reason;return null},
   async homeFiles(n){return (homeFiles.get(n)??(n===41?[{id:id(42),name:'sample-result.pdf',kind:'result'}]:[])).map(x=>({...x}))},
   async uploadHome(n){const r=homeFiles.get(n)??[];r.push({id:id(next()),name:'sample-prescription.pdf',kind:'prescription'});homeFiles.set(n,r);return {}},
   async chats(){return page(chats)},

@@ -30,7 +30,7 @@ class BookingData(serializers.ModelSerializer):
     class Meta:
         model = Appointment
         fields = ["id", "clinic_id", "patient_id", "requested_date", "appointment_at", "status",
-                  "notes", "rejection_reason", "patient_name", "provider_name", "kind", "patients_ahead",
+                  "notes", "rejection_reason", "cancellation_reason", "patient_name", "provider_name", "kind", "patients_ahead",
                   "patient_age", "patient_governorate", "provider_specialty", "center_name"]
 
 
@@ -177,7 +177,9 @@ class Decide(APIView):
             row.appointment_at = stamp
         row.status = target
         row.rejection_reason = item.rejection_reason
-        row.save(update_fields=["status", "appointment_at", "requested_date", "rejection_reason"])
+        if item.action == "cancel":
+            row.cancellation_reason = item.cancellation_reason or ""
+        row.save(update_fields=["status", "appointment_at", "requested_date", "rejection_reason", "cancellation_reason"])
         if item.action == "cancel":
             QueueEntry.objects.filter(appointment=row, status__in=["waiting", "called"]).update(status="cancelled")
             for uid in {row.clinic.doctor_id, row.clinic.center_id} - {None}:
