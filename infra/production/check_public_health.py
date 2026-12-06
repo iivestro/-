@@ -14,6 +14,21 @@ ENDPOINTS = (
 )
 
 
+def secure_headers(response):
+    hsts = (response.getheader("Strict-Transport-Security") or "").lower()
+    max_ages = [part.strip().partition("=")[2].strip() for part in hsts.split(";")
+                if part.strip().partition("=")[0] == "max-age"]
+    csp = response.getheader("Content-Security-Policy") or ""
+    directives = {part.strip() for part in csp.split(";")}
+    return (
+        len(max_ages) == 1 and max_ages[0].isdigit() and int(max_ages[0]) >= 31536000
+        and response.getheader("X-Content-Type-Options") == "nosniff"
+        and response.getheader("X-Frame-Options") == "DENY"
+        and response.getheader("Referrer-Policy") in ("no-referrer", "same-origin", "strict-origin-when-cross-origin")
+        and {"default-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"} <= directives
+    )
+
+
 def check(origin):
     host = urlsplit(origin)
     if (host.scheme != "https" or not host.hostname or host.username is not None
@@ -31,7 +46,8 @@ def check(origin):
                 status = response.status
                 if status == 200:
                     data = json.loads(response.read(4096))
-                    passed = isinstance(data, dict) and all(data.get(key) == value for key, value in expected.items())
+                    passed = (isinstance(data, dict) and all(data.get(key) == value for key, value in expected.items())
+                              and secure_headers(response))
         except (HTTPException, OSError, ValueError):
             pass
         elapsed_ms = round((time.monotonic() - start) * 1000)
