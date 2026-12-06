@@ -7,5 +7,6 @@
   },
   "build": {
     "command": "npm ci --ignore-scripts --prefix web/portals && npm run build --prefix web/portals && python3 tests/build_public_site.py --cloudflare"
-  }
+  },
+  "previews": {}
 }
