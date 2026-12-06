@@ -1,3 +1,4 @@
+from django.conf import settings
 from uuid import uuid4
 
 from django import forms
@@ -376,6 +377,10 @@ def activate(request):
         else:
             status = api_call(request, Activate, "POST", data).status_code
             if status == 204:
+                if settings.HADER_MOBILE_ADMIN_ONLY:
+                    from .portal_pages import screen
+                    return screen(request, template="mobile_activation_complete.html",
+                                  message="تم تفعيل حسابك. سجّل الدخول من تطبيق حاضر برو.")
                 return redirect("portal-start")
             error = "تعذر تفعيل الدعوة. تحقق من الرمز ومعرّف الحساب وقوة كلمة المرور."
     return admin_template(request, "activate_account.html", status=status,

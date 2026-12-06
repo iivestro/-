@@ -59,6 +59,9 @@ class Invite(APIView):
         token = default_token_generator.make_token(account)
         link = request.build_absolute_uri(reverse("portal-activate", query={"account": account.pk}))
         message = f"فعّل حساب حاضر عبر الرابط التالي:\n{link}\n\nمعرّف الحساب: {account.pk}\nرمز الدعوة: {token}"
+        if settings.HADER_MOBILE_ADMIN_ONLY and settings.HADER_NATIVE_ONBOARDING_ONLY:
+            message = (f"افتح تطبيق حاضر برو واختر تفعيل دعوة الإدارة.\n"
+                       f"معرّف الحساب: {account.pk}\nرمز الدعوة: {token}")
         transaction.on_commit(lambda: send_mail("HADER account invitation", message,
                                                 settings.DEFAULT_FROM_EMAIL, [email]))
         return Response({"id": account.pk}, status=201 if created else 200)

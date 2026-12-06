@@ -1,4 +1,5 @@
 """Same-origin public registration forms for the independent portal."""
+from django.conf import settings
 from django.http import Http404
 from django.shortcuts import redirect
 from django.views.decorators.cache import never_cache
@@ -69,6 +70,9 @@ def verify_representative(request):
     data = data_for(request, fields)
     response = api_call(request, VerifyRepresentative, "POST", data)
     if response.status_code == 204:
+        if settings.HADER_MOBILE_ADMIN_ONLY:
+            return screen(request, template="mobile_activation_complete.html",
+                          message="تأكد البريد الإلكتروني. انتظر موافقة الإدارة ثم سجّل الدخول من حاضر برو.")
         request.session["portal_registration_message"] = "تأكد البريد الإلكتروني. بانتظار موافقة الإدارة."
         return redirect("/representatives.html")
     data.pop("password", None)
