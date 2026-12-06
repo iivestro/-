@@ -16,7 +16,7 @@ function Emblem({size}:{size:number}){
 }
 
 function Waves(){
-  return <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFillObject}>
+  return <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
     <Defs><SvgGradient id="wave" x1="0%" y1="0%" x2="100%" y2="100%"><Stop offset="0" stopColor="#B8EAE5"/><Stop offset="1" stopColor="#119A9D"/></SvgGradient></Defs>
     <Path d="M0 0H264C173 22 155 96 0 155Z" fill="#B7E8E5" opacity={0.52}/>
     <Path d="M0 0H172C115 39 86 100 0 116Z" fill="url(#wave)" opacity={0.48}/>
@@ -60,8 +60,8 @@ function WelcomeScreen({professional,onDone}:{professional:boolean;onDone:()=>vo
   },[copy,fade,logo,onDone,scale]);
   const words=welcomeCopy(professional);
   return <Animated.View accessibilityViewIsModal style={[s.overlay,{opacity:fade}]}>
-    <LinearGradient colors={['#DDF5F3','#FFFFFF','#E6F7F4']} locations={[0,0.48,1]} style={StyleSheet.absoluteFillObject}/>
-    <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFillObject}><Waves/></View>
+    <LinearGradient colors={['#DDF5F3','#FFFFFF','#E6F7F4']} locations={[0,0.48,1]} style={StyleSheet.absoluteFill}/>
+    <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}><Waves/></View>
     <SafeAreaView style={s.safe}>
       <View style={s.center}>
         <Animated.View style={{opacity:logo,transform:[{scale}],alignItems:'center'}}>
@@ -94,7 +94,7 @@ export function WelcomeGate({children,professional=false}:{children:ReactNode;pr
 }
 const s=StyleSheet.create({
   root:{flex:1},
-  overlay:{...StyleSheet.absoluteFillObject,zIndex:100,backgroundColor:'#FFFFFF',overflow:'hidden'},
+  overlay:{...StyleSheet.absoluteFill,zIndex:100,backgroundColor:'#FFFFFF',overflow:'hidden'},
   safe:{flex:1,paddingHorizontal:24,paddingVertical:12},
   center:{flex:1,alignItems:'center',justifyContent:'center',gap:28},
   brand:{fontSize:42,fontWeight:'900',color:'#075B65',textAlign:'center',writingDirection:'rtl'},
