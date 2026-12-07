@@ -13,6 +13,9 @@ generate_fixture_credential() {
 }
 project="hader-test-$(openssl rand -hex 6)"
 export COMPOSE_PROJECT_NAME="$project"
+# Archived web journeys run only in this disposable regression environment.
+export HADER_MOBILE_ADMIN_ONLY=0
+export HADER_NATIVE_ONBOARDING_ONLY=0
 export DJANGO_SECRET_KEY=$(openssl rand -hex 48)
 export PGPASSWORD=$(openssl rand -hex 32)
 export S3_PASSWORD=$(openssl rand -hex 32)

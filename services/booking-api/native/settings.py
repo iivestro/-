@@ -94,6 +94,8 @@ if os.environ.get("HADER_PRODUCTION") == "1":
     from urllib.parse import urlsplit
     from django.core.exceptions import ImproperlyConfigured
 
+    if not HADER_MOBILE_ADMIN_ONLY or not HADER_NATIVE_ONBOARDING_ONLY:
+        raise ImproperlyConfigured("Production requires the mobile-only administration and onboarding surface.")
     if HADER_STAGE_PORTALS or not HADER_ADMIN_MFA_REQUIRED or not MEDICAL_CLAMAV_HOST:
         raise ImproperlyConfigured("Production requires enforced MFA and attachment scanning.")
     if not S3_ENDPOINT or urlsplit(S3_ENDPOINT).scheme != "https":

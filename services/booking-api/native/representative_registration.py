@@ -42,6 +42,7 @@ class RepresentativeRegistration(APIView):
         form.is_valid(raise_exception=True)
         data = form.validated_data
         email = data["email"].lower()
+        direct = settings.HADER_MOBILE_ADMIN_ONLY
         account = Account(username=email, email=email, role="representative",
                           full_name=data["full_name"], governorate=data["governorate"], is_active=False)
         try:
@@ -52,7 +53,7 @@ class RepresentativeRegistration(APIView):
         try:
             with transaction.atomic():
                 account.save(force_insert=True)
-                RepresentativeProfile.objects.create(account=account, status="pending_email",
+                RepresentativeProfile.objects.create(account=account, status="pending" if direct else "pending_email",
                     employer_type=data["employer_type"], employer_name=data["employer_name"])
                 Contact.objects.create(account=account, phone=identifier(data["phone"]))
         except IntegrityError:
@@ -61,6 +62,10 @@ class RepresentativeRegistration(APIView):
                 representativeprofile__status="pending_email").first()
             if not account or not account.check_password(data["password"]):
                 return Response(status=202)
+            if direct:
+                RepresentativeProfile.objects.filter(account=account, status="pending_email").update(status="pending")
+        if direct:
+            return Response(status=202)
         token = default_token_generator.make_token(account)
         link = request.build_absolute_uri(reverse("portal-original-representative-login") + "#" +
             urlencode({"verify_account": str(account.pk), "verify_token": token}))

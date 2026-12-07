@@ -18,7 +18,6 @@ const services: {id:Tab;description:string;icon:Glyph;urgent?:boolean}[]=[
  {id:'centers',description:'استعرض المراكز والأطباء',icon:'centers'},
  {id:'lab',description:'اطلب الفحوصات وتابع النتائج',icon:'lab'},
  {id:'nursing',description:'رعاية تمريضية في منزلك',icon:'home'},
- {id:'chat',description:'',icon:'chat',urgent:true},
  {id:'history',description:'معلوماتك الصحية وتقاريرك الطبية',icon:'history'},
  {id:'offers',description:'عروض الأطباء والمراكز الطبية',icon:'offers'},
 ];
@@ -63,9 +62,8 @@ export function PatientDashboard({origin,account,onLogout,demo}:DashboardProps){
  <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} showsVerticalScrollIndicator={false}>
  {tab==='home'&&<><LinearGradient colors={['#0c7e87','#075160','#073b4c']} start={{x:1,y:0}} end={{x:0,y:1}} style={s.hero}><View style={s.heroRing}/><View style={s.heroIcon}><MedicalIcon name="pulse" size={34} color="#c7f6e8"/></View><Text style={s.heroKicker}>أهلاً بك</Text><Text style={s.heroTitle}>{account.full_name}</Text><Text style={s.heroText}>صحتك أولويتنا، اختر الخدمة التي تحتاجها.</Text></LinearGradient>
  <View style={s.shortcuts}><View style={s.shortcut}><PatientAction label="حجوزاتي" icon="bookings" secondary disabled={busy} onPress={()=>go("bookings")}/></View><View style={s.shortcut}><PatientAction label="الدور الإلكتروني" icon="queue" secondary disabled={busy} onPress={()=>go("queue")}/></View></View>
- <SectionHeading title="تواصل طبي"/><ServiceCard title="تحدث مع طبيب طوارئ" description="" icon="chat" urgent disabled={busy} onPress={()=>go("chat")}/>
  <SectionHeading title="الخدمات الطبية" subtitle="احجز موعدك أو اطلب رعاية منزلية"/><ServiceCard title="أقرب طبيب إليّ" description="اعرض الأطباء حسب المسافة من موقعك" icon="pin" disabled={busy} onPress={()=>go("nearby")}/>{services.slice(0,4).map(t=><ServiceCard key={t.id} title={labels[t.id]} description={t.description} icon={t.icon} disabled={busy} onPress={()=>go(t.id)}/>)}
- <SectionHeading title="رعايتك المستمرة"/>{services.slice(5).map(t=><ServiceCard key={t.id} title={t.id==='chat'?'تحدث مع طبيب طوارئ':labels[t.id]} description={t.description} icon={t.icon} urgent={t.urgent} disabled={busy} onPress={()=>go(t.id)}/>)}</>}
+ <SectionHeading title="رعايتك المستمرة"/>{services.slice(4).map(t=><ServiceCard key={t.id} title={labels[t.id]} description={t.description} icon={t.icon} urgent={t.urgent} disabled={busy} onPress={()=>go(t.id)}/>)}</>}
  {tab!=='home'&&<View style={s.sectionTop}><View style={{flex:1}}><SectionHeading title={labels[tab]} subtitle={directory?'اختر من القائمة أو ابحث بالاسم':undefined}/></View><Pressable accessibilityRole="button" accessibilityLabel="العودة إلى الرئيسية" onPress={()=>go('home')} disabled={busy} style={s.topIcon}><MedicalIcon name="arrow" size={22}/></Pressable></View>}
  {tab==='more'&&<><ServiceCard title="السجل الطبي" description="تقاريرك ومعلوماتك الصحية" icon="history" onPress={()=>go('history')}/><ServiceCard title="العروض" description="عروض الأطباء والمراكز" icon="offers" onPress={()=>go('offers')}/><ServiceCard title="الدعم والخصوصية" description="تواصل معنا وراجع طلباتك" icon="support" onPress={()=>go('support')}/><PatientAction label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
  {isCare(tab)&&<PatientCare key={tab} section={tab} api={medical} clinical={clinical} demo={!!demo}/>}

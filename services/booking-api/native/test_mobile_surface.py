@@ -8,7 +8,7 @@ from .admin_mfa import admin_cipher
 from .models import Account, AdminAuthenticator, RepresentativeProfile
 
 
-@override_settings(HADER_MOBILE_ADMIN_ONLY=True)
+@override_settings(HADER_MOBILE_ADMIN_ONLY=True, HADER_NATIVE_ONBOARDING_ONLY=False)
 class MobileAdminSurfaceTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -74,9 +74,13 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertEqual(self.client.get("/admin.html", secure=True).status_code, 403)
 
     def test_onboarding_and_health_remain_available(self):
-        for path in ("/portal/activate", "/portal/register/representative",
-                     "/portal/representative-verify", "/health", "/v2/session"):
+        for path in ("/portal/register/representative", "/health", "/v2/session"):
             self.assertEqual(self.client.get(path, secure=True).status_code, 200, path)
+        for path in ("/portal/activate", "/portal/representative-verify", "/portal/emergency",
+                     "/portal/emergency/1", "/v2/emergency/chats", "/v2/emergency/chats/1/messages",
+                     "/v2/emergency/chats/1/images", "/v2/emergency/guest", "/functions/v1/emergency-chat",
+                     "/v2/activate", "/v2/representatives/verify", "/v2/admin/invitations"):
+            self.assertEqual(self.client.get(path, secure=True).status_code, 404, path)
         self.assertEqual(self.client.get("/notifications.html", secure=True).status_code, 403)
 
     @override_settings(HADER_NATIVE_ONBOARDING_ONLY=True)
@@ -125,35 +129,41 @@ class MobileOnlyReleaseTests(TestCase):
         self.assertContains(self.admin_browser.get("/", secure=True), "إدارة صور الأطباء")
         self.assertEqual(self.admin_browser.get("/portal/admin/accounts", secure=True).status_code, 200)
 
-    def test_invitation_is_redeemable_only_in_native_api_when_web_forms_closed(self):
+    def test_admin_creates_professional_with_password_and_no_invitation(self):
         self.login_admin()
+        data = {"email": "doctor@mobile-release.invalid", "role": "doctor",
+                "full_name": "Synthetic Doctor", "governorate": "Najaf", "password": self.password}
+        self.assertEqual(self.api(self.mobile, "/v2/admin/accounts", data).status_code, 403)
         with self.captureOnCommitCallbacks(execute=True):
-            invited = self.api(self.admin_browser, "/v2/admin/invitations",
-                               {"email": "doctor@mobile-release.invalid", "role": "doctor",
-                                "full_name": "Synthetic Doctor", "governorate": "Najaf"})
-        self.assertEqual(invited.status_code, 201)
-        account = Account.objects.get(username="doctor@mobile-release.invalid")
-        self.assertFalse(account.is_active)
-        message = mail.outbox[-1]
-        self.assertIn("حاضر برو", message.body)
-        self.assertNotIn("/portal/activate", message.body)
-        token = message.body.strip().split()[-1]
-        data = {"account_id": str(account.pk), "token": token, "password": self.password}
-        self.assertEqual(self.mobile.get("/portal/activate", secure=True).status_code, 404)
-        self.assertEqual(self.mobile.post("/v2/activate", data, content_type="application/json",
-                                          secure=True).status_code, 403)
-        self.assertEqual(self.api(self.mobile, "/v2/activate", data).status_code, 204)
-        self.assertEqual(self.api(self.mobile, "/v2/activate", data).status_code, 400)
-        account.refresh_from_db()
+            created = self.api(self.admin_browser, "/v2/admin/accounts", data)
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(len(mail.outbox), 0)
+        account = Account.objects.get(username=data["email"])
         self.assertTrue(account.is_active)
+        self.assertTrue(account.check_password(self.password))
+        self.assertNotIn("password", created.json())
+        self.assertEqual(self.api(self.admin_browser, "/v2/admin/accounts", data).status_code, 409)
+        self.assertEqual(self.api(self.admin_browser, "/v2/admin/accounts",
+                                  {**data, "email": "emergency@mobile-release.invalid",
+                                   "role": "emergency_doctor"}).status_code, 400)
         response = self.api(self.mobile, "/v2/session", {"identifier": account.username, "password": self.password})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["role"], "doctor")
         self.assertEqual(self.mobile.get("/portal/admin/accounts", secure=True).status_code, 403)
-        self.assertEqual(self.mobile.get("/doctor.html", secure=True).status_code, 404)
         self.assertEqual(self.mobile.get("/v2/clinics/managed", secure=True).status_code, 200)
 
-    def test_representative_native_registration_verification_and_admin_approval(self):
+    def test_old_emergency_login_and_endpoints_are_retired(self):
+        account = Account.objects.create_user("retired@mobile-release.invalid", role="emergency_doctor",
+                                              password=self.password)
+        self.assertEqual(self.api(self.mobile, "/v2/session",
+                         {"identifier": account.username, "password": self.password}).status_code, 403)
+        for path in ("/v2/emergency/chats", "/v2/emergency/guest",
+                     "/functions/v1/emergency-chat", "/v2/activate", "/v2/representatives/verify"):
+            self.assertEqual(self.api(self.mobile, path, {}).status_code, 404)
+        self.mobile.force_login(account)
+        self.assertIsNone(self.mobile.get("/v2/session", secure=True).json()["account"])
+
+    def test_representative_registration_and_admin_approval_without_email(self):
         self.login_admin()
         email = "rep@mobile-release.invalid"
         with self.captureOnCommitCallbacks(execute=True):
@@ -163,19 +173,13 @@ class MobileOnlyReleaseTests(TestCase):
                                  "employer_type": "company", "employer_name": "Synthetic employer"})
         self.assertEqual(response.status_code, 202)
         account = Account.objects.get(username=email)
-        message = mail.outbox[-1]
-        self.assertIn("حاضر برو", message.body)
-        self.assertNotIn("/representatives.html", message.body)
-        self.assertNotIn("/portal/representative-verify", message.body)
-        token = next(line.split(": ", 1)[1] for line in message.body.splitlines()
-                     if line.startswith("رمز التحقق: "))
-        status = f"/v2/admin/representatives/{account.pk}/status"
-        self.assertEqual(self.api(self.admin_browser, status, {"status": "approved"}, "put").status_code, 409)
-        self.assertEqual(self.mobile.get("/portal/representative-verify", secure=True).status_code, 404)
-        self.assertEqual(self.api(self.mobile, "/v2/representatives/verify",
-                                  {"account_id": str(account.pk), "token": token,
-                                   "email": email, "password": self.password}).status_code, 204)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(account.is_active)
         self.assertEqual(RepresentativeProfile.objects.get(account=account).status, "pending")
+        status = f"/v2/admin/representatives/{account.pk}/status"
+        directory = self.admin_browser.get("/v2/admin/representatives", secure=True).json()["results"]
+        self.assertEqual(directory[0]["status"], "pending")
+        self.assertEqual(self.api(self.mobile, status, {"status": "approved"}, "put").status_code, 403)
         credentials = {"identifier": email, "password": self.password}
         self.assertEqual(self.api(self.mobile, "/v2/session", credentials).status_code, 403)
         self.assertEqual(self.api(self.admin_browser, status, {"status": "approved"}, "put").status_code, 204)
@@ -184,3 +188,17 @@ class MobileOnlyReleaseTests(TestCase):
         self.assertEqual(login.json()["role"], "representative")
         self.assertEqual(self.mobile.get("/v2/representatives/slots", secure=True).status_code, 200)
         self.assertEqual(self.mobile.get("/portal/admin/accounts", secure=True).status_code, 403)
+
+    def test_old_pending_email_request_can_be_reviewed_without_mail(self):
+        self.login_admin()
+        account = Account.objects.create_user("old-rep@mobile-release.invalid", role="representative",
+                                              is_active=False, password=self.password)
+        RepresentativeProfile.objects.create(account=account, status="pending_email",
+                                             employer_type="company", employer_name="Synthetic employer")
+        directory = self.admin_browser.get("/v2/admin/representatives", secure=True).json()["results"]
+        self.assertEqual(directory[0]["status"], "pending")
+        path = f"/v2/admin/representatives/{account.pk}/status"
+        self.assertEqual(self.api(self.admin_browser, path, {"status": "approved"}, "put").status_code, 204)
+        account.refresh_from_db()
+        self.assertTrue(account.is_active)
+        self.assertEqual(RepresentativeProfile.objects.get(account=account).status, "approved")
