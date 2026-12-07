@@ -1,7 +1,7 @@
 // Explicit local-only preview. No fetch, persistence, native permissions, or real account credentials.
 import type {patientApi,Doctor,Center,Booking,Notice,Queue} from '../../mobile-shared/src/api/patient';
 import type {careApi,Row} from '../../mobile-shared/src/api/care';
-export type PatientCareApi=Pick<ReturnType<typeof careApi>,'history'|'saveHistory'|'records'|'uploadRecord'|'homeFiles'|'uploadHome'|'image'|'uploadImage'|'providers'|'requests'|'requestHome'|'homeDecision'|'chats'|'createChat'|'messages'|'send'|'offers'|'tickets'|'ticket'>;
+export type PatientCareApi=Pick<ReturnType<typeof careApi>,'history'|'saveHistory'|'records'|'uploadRecord'|'homeFiles'|'uploadHome'|'providers'|'requests'|'requestHome'|'homeDecision'|'offers'|'tickets'|'ticket'>;
 export type PatientDemo={patient:ReturnType<typeof patientApi>;care:PatientCareApi};
 export const demoAccount={id:'00000000-0000-4000-8000-000000000001',full_name:'مراجع تجريبي'};
 const metadata=new WeakMap<FormData,Record<string,string>>();
@@ -22,9 +22,8 @@ export function createPatientDemo():PatientDemo{
  const queue:Queue[]=[{id:33,provider:'طبيب تجريبي ١',number:4,ahead:2,status:'waiting'}];
  const reports:Row[]=[{id:id(40),title:'تقرير طبي تجريبي',created_at:day(),file_name:'sample.pdf'}];
  const requests:Row[]=[{id:41,provider_name:'مختبر تجريبي',provider_kind:'lab',status:'results_ready',arrival:'موعد وهمي',result:'نتيجة نموذجية للعرض فقط، ليست نتيجة طبية.'}];
- const chats:Row[]=[];const messages=new Map<number,Row[]>(),homeFiles=new Map<number,Row[]>();const tickets:Row[]=[];
+ const homeFiles=new Map<number,Row[]>();const tickets:Row[]=[];
  function notice(title:string,body:string){notices.unshift({id:next(),title,body,read:false})}
- function chatMessages(chat:number){const r=messages.get(chat);if(!r)throw new Error('Unknown demo chat');return r}
  return {patient:{
   async doctors(q='',centerId?:string){return page(doctors.filter(d=>(!centerId||d.centerId===centerId)&&(!q||[d.name,d.specialty].some(v=>v.includes(q)))))},
   async centers(q=''){return page([center].filter(c=>!q||c.name.includes(q)||c.address.includes(q)))},
@@ -44,12 +43,6 @@ export function createPatientDemo():PatientDemo{
   async homeDecision(n,status,reason){const r=requests.find(x=>x.id===n);if(!r)throw new Error('Unknown request');r.status=status;if(reason!==undefined)r.cancellation_reason=reason;return null},
   async homeFiles(n){return (homeFiles.get(n)??(n===41?[{id:id(42),name:'sample-result.pdf',kind:'result'}]:[])).map(x=>({...x}))},
   async uploadHome(n){const r=homeFiles.get(n)??[];r.push({id:id(next()),name:'sample-prescription.pdf',kind:'prescription'});homeFiles.set(n,r);return {}},
-  async chats(){return page(chats)},
-  async createChat(){const pk=next();chats.unshift({id:pk,created_at:day()});messages.set(pk,[{id:next(),sender_name:'نظام المعاينة',body:'هذه محادثة وهمية. لا يوجد طبيب متصل ولا تُرسل رسائل حقيقية.'}]);return {id:pk}},
-  async messages(n){return page(chatMessages(n))},
-  async send(n,body){chatMessages(n).unshift({id:next(),sender_name:'مراجع تجريبي',body});return {}},
-  async uploadImage(n,form){chatMessages(n).unshift({id:next(),sender_name:'مراجع تجريبي',body:String(field(form,'body')??'صورة نموذجية'),attachment_mime:'image/png'});return {}},
-  async image(){return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='},
   async offers(audience){return page([{id:audience==='doctor'?51:52,body:audience==='doctor'?'عرض طبيب تجريبي — مثال توضيحي فقط':'عرض مركز تجريبي — مثال توضيحي فقط'}])},
   async tickets(){return page(tickets)},async ticket(subject,body){const pk=next();tickets.unshift({id:pk,subject,body,reply:'طلب محلي للمعاينة، لم يُرسل إلى الدعم.'});return {id:pk}}
  }};
