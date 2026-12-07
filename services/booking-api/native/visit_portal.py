@@ -28,10 +28,6 @@ SOURCE_ASSETS = {
     "notifications-1.css": ("assets/css/notifications-1.css", "text/css; charset=utf-8"),
     "notifications-inline-01.js": ("assets/js/pages/notifications-inline-01.js", "text/javascript; charset=utf-8"),
     "inbox.js": ("inbox.js", "text/javascript; charset=utf-8"),
-    "emergency-1.css": ("assets/css/emergency-1.css", "text/css; charset=utf-8"),
-    "emergency-chat-1.css": ("assets/css/emergency-chat-1.css", "text/css; charset=utf-8"),
-    "emergency-inline-01.js": ("assets/js/pages/emergency-inline-01.js", "text/javascript; charset=utf-8"),
-    "emergency-chat-inline-01.js": ("assets/js/pages/emergency-chat-inline-01.js", "text/javascript; charset=utf-8"),
     "home-provider-1.css": ("assets/css/home-provider-1.css", "text/css; charset=utf-8"),
     "home-provider-2.css": ("assets/css/home-provider-2.css", "text/css; charset=utf-8"),
     "home-provider-3.css": ("assets/css/home-provider-3.css", "text/css; charset=utf-8"),
@@ -142,12 +138,12 @@ def notifications(request):
 
 @require_safe
 def emergency_doctor(request):
-    return page_response("emergency.html", "emergency-inline-01.js", scripts=())
+    return page_response("emergency.html", None, scripts=())
 
 
 @require_safe
 def emergency_guest(request):
-    return page_response("emergency-chat.html", "emergency-chat-inline-01.js", scripts=())
+    return page_response("emergency-chat.html", None, scripts=())
 
 
 @require_safe

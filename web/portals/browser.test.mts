@@ -296,8 +296,7 @@ test("packaged CSP blocks parser-injected inline and same-origin scripts", { ski
 test("public portal navigation opens each role entry point", async (t) => {
   const { page, open } = await fixture(t);
   const destinations = [
-    "patients.html", "home-provider.html", "doctor.html", "emergency-chat.html",
-    "emergency.html", "representatives.html", "medical-center.html",
+    "patients.html", "home-provider.html", "doctor.html", "representatives.html", "medical-center.html",
   ];
   for (const destination of destinations) {
     await open("index.html");
@@ -376,52 +375,17 @@ test("patient opens offers and submits one independent booking through the exist
 });
 
 for (const variant of [""]) {
-  test(
-    [
-      variant,
-      "public emergency chat creates, sends and restores a conversation",
-    ]
-      .filter(Boolean)
-      .join(" "),
-    async (t) => {
-      let text = "";
-      const { page, open } = await fixture(t, {
-        variant,
-        respond: (req) => {
-          if (req.path !== "/functions/v1/emergency-chat") return;
-          if (req.body.action === "create_chat")
-            return {
-              access_token: "local-chat",
-              chat: { id: "chat", visitor_name: "مراجع تجريبي" },
-            };
-          if (req.body.action === "visitor_send") {
-            text = req.body.message ?? "";
-            return { success: true };
-          }
-          return {
-            messages: text
-              ? [
-                  {
-                    id: "1",
-                    sender_type: "visitor",
-                    message: text,
-                    created_at: "2026-01-01T12:00:00Z",
-                  },
-                ]
-              : [],
-          };
-        },
-      });
-      await open("emergency-chat.html");
-      await page.locator("#visitorName").fill("مراجع تجريبي");
-      await page.locator("#startButton").click();
-      await page.locator("#messageInput").fill("رسالة اختبار");
-      await page.locator("#sendButton").click();
-      await page.locator("#messages").getByText("رسالة اختبار").waitFor();
-      await page.reload();
-      await page.locator("#messages").getByText("رسالة اختبار").waitFor();
-    },
-  );
+  test("retired emergency pages have no active controls or API requests", async (t) => {
+    const { page, open, requests } = await fixture(t, {variant});
+    await open("index.html");
+    assert.equal(await page.locator('a[href="emergency.html"],a[href="emergency-chat.html"]').count(), 0);
+    for (const name of ["emergency.html", "emergency-chat.html"]) {
+      await open(name);
+      await page.getByRole("heading", {name: "تم إيقاف خدمة طبيب الطوارئ نهائياً"}).waitFor();
+      assert.equal(await page.locator("form, input, textarea, script").count(), 0);
+    }
+    assert.equal(requests.filter(r => r.path.includes("emergency-chat") || r.path.includes("emergency-doctor")).length, 0);
+  });
 
   test(
     [variant, "approved representative switches between visits and bookings"]

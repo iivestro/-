@@ -7,7 +7,6 @@ import { chromium } from "playwright-core";
 // Never run this fixture against an external host or a production deployment.
 const origin = "https://localhost:18443";
 const HADER_CI_CLINICIAN_PASSWORD = requireFixtureCredential("HADER_CI_CLINICIAN_PASSWORD");
-const HADER_CI_EMERGENCY_PASSWORD = requireFixtureCredential("HADER_CI_EMERGENCY_PASSWORD");
 const local = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Baghdad", year:"numeric",month:"2-digit",
   day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 function parts(time: number | Date) {
@@ -157,45 +156,8 @@ async function main() {
     await doctor.context().close();
     for (const patient of patients) await patient.context().close();
     await new Promise(resolve => setTimeout(resolve, 2000));
-    const emergencyContext = await browser.newContext({ignoreHTTPSErrors:true});
-    await traceIndependentControls(emergencyContext, "booking-browser emergency");
-    const emergency = await emergencyContext.newPage();
-    const emergencyErrors: string[] = [];
-    emergency.on("pageerror", error=>emergencyErrors.push(error.message));
-    const emergencyOffOrigin: string[] = [];
-    await emergency.route("**/*", route => {
-      const url = new URL(route.request().url());
-      if (url.origin === origin) return route.continue();
-      emergencyOffOrigin.push(url.href);
-      return route.abort();
-    });
-    await emergency.goto(origin+"/emergency.html");
-    await emergency.locator("#email").fill("emergency-browser@staging.invalid");
-    await emergency.locator("#password").fill(HADER_CI_EMERGENCY_PASSWORD);
-    await emergency.locator("#loginBtn").click();
-    await emergency.locator("#doctorName").getByText("طبيب الطوارئ التجريبي",{exact:true}).waitFor();
-    const fixtureChat = emergency.locator("#chatList .chat-item").filter({hasText:"محادثة طوارئ اصطناعية"});
-    const claimed = emergency.waitForResponse(r=>r.request().method()==="PUT" && /\/v2\/emergency\/chats\/\d+\/messages$/.test(new URL(r.url()).pathname));
-    await fixtureChat.click();
-    assert.equal((await claimed).status(),204);
-    await emergency.locator("#messages").getByText("رسالة طوارئ اصطناعية",{exact:true}).waitFor();
-    const picture = emergency.locator("#messages img");
-    await picture.waitFor();
-    await picture.evaluate(img=>(img as HTMLImageElement).decode());
-    assert.equal(await picture.evaluate(img=>(img as HTMLImageElement).naturalWidth),2);
-    await emergency.locator("#messageInput").fill("رد الطبيب الاصطناعي");
-    await emergency.locator("#sendBtn").click();
-    await emergency.locator("#messages").getByText("رد الطبيب الاصطناعي",{exact:true}).waitFor();
-    emergency.once("dialog", dialog=>dialog.accept());
-    const closed = emergency.waitForResponse(r=>r.request().method()==="DELETE" && /\/v2\/emergency\/chats\/\d+\/messages$/.test(new URL(r.url()).pathname));
-    await emergency.getByRole("button",{name:"إنهاء المحادثة وحذفها",exact:true}).click();
-    assert.equal((await closed).status(),204);
-    await fixtureChat.waitFor({state:"detached"});
-    assert.deepEqual(emergencyErrors,[]);
-    assert.deepEqual(emergencyOffOrigin,[]);
-    await emergencyContext.close();
     assert(calls.every(([, ,status])=>status<400),JSON.stringify(calls));
     console.log("PASS: two patient browsers booked against Django; doctor confirmed, checked in, called and completed; ahead changed from 1 to 0.");
   } finally { await browser.close(); }
 }
-await test("Booking, queue and emergency clinician journey", main);
+await test("Booking and queue journey", main);
