@@ -3,7 +3,6 @@ import base64
 import json
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 # Exact historical test-only findings verified against the source commit.
@@ -51,30 +50,43 @@ def classification(item, source):
 
 def historical_source(item):
     commit, path = item["Commit"], item["File"]
-    if not re.fullmatch(r"[0-9a-f]{40}", commit) or not path or ":" in path:
+    if (not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit)
+            or not isinstance(path, str) or not path or len(path) > 4096
+            or ":" in path or "\\" in path or any(ord(ch) < 32 or ord(ch) == 127 for ch in path)
+            or any(part in ("", ".", "..") for part in path.split("/"))):
         raise ValueError("Invalid historical location")
     start, end = item["StartLine"], item["EndLine"]
     if not (isinstance(start, int) and isinstance(end, int) and 1 <= start <= end <= start + 20):
         raise ValueError("Invalid historical range")
-    data = subprocess.check_output(["git", "show", commit + ":" + path], stderr=subprocess.DEVNULL)
-    lines = data.decode("utf-8").splitlines()
+    # Pass the validated object selector as batch input, never a command argument.
+    output = subprocess.run(
+        ["git", "cat-file", "--batch"], input=(commit + ":" + path + "\n").encode(),
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=30,
+    ).stdout
+    header, separator, payload = output.partition(b"\n")
+    match = re.fullmatch(rb"[0-9a-f]{40} blob ([0-9]+)", header)
+    if not separator or not match:
+        raise ValueError("Historical blob not found")
+    size = int(match.group(1))
+    if len(payload) != size + 1 or not payload.endswith(b"\n"):
+        raise ValueError("Invalid historical blob response")
+    lines = payload[:-1].decode("utf-8").splitlines()
     return "\n".join(lines[start-1:end])
 
 
 def main():
-    report = Path(sys.argv[1])
-    findings = json.loads(report.read_text())
+    findings = json.loads(Path("audit-reports/gitleaks.json").read_text())
     if not isinstance(findings, list):
         raise ValueError("Invalid report")
     results = []
     for item in findings:
         try:
             status = classification(item, historical_source(item))
-        except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
+        except (ValueError, KeyError, TypeError, subprocess.SubprocessError):
             status = "review"
         results.append({"fingerprint": item["Fingerprint"], "file": item["File"],
                         "line": item["StartLine"], "classification": status})
-    Path(sys.argv[2]).write_text(json.dumps(results, indent=2) + "\n")
+    Path("audit-reports/gitleaks-triage.json").write_text(json.dumps(results, indent=2) + "\n")
     counts = {}
     for item in results:
         label = item["classification"]

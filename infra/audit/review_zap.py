@@ -1,11 +1,10 @@
 """Review every ZAP alert; retain raw reports and block non-informational findings."""
 import json
-from pathlib import Path
 import sys
 
 
 def main():
-    report = json.loads(Path(sys.argv[1]).read_text())
+    report = json.load(sys.stdin)
     sites = report.get("site")
     if not isinstance(sites, list) or not sites:
         raise ValueError("No scanned ZAP site")

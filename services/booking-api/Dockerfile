@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 # Install available distribution security fixes and update the Python installer.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
-    && python -m pip install --no-cache-dir --upgrade pip==26.2.2
+    && python -m pip install --no-cache-dir --only-binary :all: --upgrade pip==26.2.2
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir --require-hashes --only-binary=:all: --no-deps -r requirements.txt && pip check && useradd --uid 10001 --create-home hader
