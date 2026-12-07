@@ -15,7 +15,7 @@ export const withNativeSecurity:ConfigPlugin<PinConfig|undefined>=(config,pinnin
   app.$['android:taskAffinity']='';
   for(const activity of app.activity??[]){
    activity.$['android:taskAffinity']='';
-   if(activity.$['android:launchMode']==='singleTask')activity.$['android:launchMode']='singleTop';
+   if(activity.$['android:exported']==='true'||activity.$['android:launchMode']==='singleTop'||activity.$['android:launchMode']==='singleTask')activity.$['android:launchMode']='singleInstance';
   }
   const manifest=config.modResults.manifest;
   manifest['uses-permission']??=[];
