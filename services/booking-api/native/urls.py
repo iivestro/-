@@ -12,6 +12,7 @@ from .appointments import Bookings, Decide, ManagedClinics, Schedules
 from django.urls import path
 from .http import health, ready
 from . import admin_accounts_portal, admin_bookings, care, clinical_portal, operations, portal_pages, portal_registration, portrait_portal
+from .integrity_api import PlayChallenge, PlayProof
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
 from . import visit_portal
@@ -99,6 +100,8 @@ urlpatterns = [
     path("health", health),
     path("ready", ready),
     path("v2/session", Session.as_view()),
+    path("v2/integrity/play/challenge", PlayChallenge.as_view()),
+    path("v2/integrity/play/verify", PlayProof.as_view()),
     path("v2/patients", Register.as_view()),
     path("v2/medical/history", PatientHistory.as_view()),
     path("v2/medical/records", PatientRecords.as_view()),
