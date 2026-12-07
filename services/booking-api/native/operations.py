@@ -6,7 +6,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.urls import reverse
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, Exists, F, IntegerField, Max, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce
 from django.utils.decorators import method_decorator
@@ -64,6 +64,49 @@ class Invite(APIView):
                        f"معرّف الحساب: {account.pk}\nرمز الدعوة: {token}")
         transaction.on_commit(lambda: send_mail("HADER account invitation", message,
                                                 settings.DEFAULT_FROM_EMAIL, [email]))
+        return Response({"id": account.pk}, status=201 if created else 200)
+
+
+class ProfessionalData(InviteData):
+    role = serializers.ChoiceField(choices=["doctor", "center_doctor", "medical_center"])
+    password = serializers.CharField(trim_whitespace=False, max_length=128, write_only=True)
+
+
+class CreateProfessional(APIView):
+    @transaction.atomic
+    def post(self, request):
+        require(request, "admin")
+        data = read(ProfessionalData, request)
+        role, email = data["role"], data["email"].lower()
+        if (role == "center_doctor") != ("center" in data) or "provider_kind" in data:
+            raise ValidationError("Invalid provider details.")
+        center = one(Account.objects, pk=data["center"], role="medical_center") if "center" in data else None
+        account = Account.objects.select_for_update().filter(username=email).first()
+        created = account is None
+        if created:
+            account = Account(username=email, email=email, role=role, full_name=data["full_name"],
+                              governorate=data["governorate"], is_active=True)
+        elif account.role != role or account.is_active or account.has_usable_password():
+            return Response(status=409)
+        elif role in ("doctor", "center_doctor") and not Clinic.objects.filter(
+                doctor=account, center=center).exists():
+            return Response(status=409)
+        try:
+            validate_password(data["password"], account)
+        except DjangoValidationError as exc:
+            raise ValidationError({"password": exc.messages})
+        account.set_password(data["password"])
+        try:
+            with transaction.atomic():
+                if created:
+                    account.save(force_insert=True)
+                    if role in ("doctor", "center_doctor"):
+                        Clinic.objects.create(doctor=account, center=center, daily_limit=data.get("daily_limit", 30))
+                else:
+                    account.save(update_fields=["password"])
+                    account.set_portal_access(True)
+        except IntegrityError:
+            return Response(status=409)
         return Response({"id": account.pk}, status=201 if created else 200)
 
 

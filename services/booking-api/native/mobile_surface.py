@@ -12,7 +12,8 @@ ADMIN_HTML = frozenset({
     "portal-original-notifications",
 })
 # Transitional onboarding remains until native registration and activation are ready.
-ONBOARDING = frozenset({"portal-activate", "portal-representative-verify"})
+RETIRED_ROUTES = frozenset({"v2/activate", "v2/representatives/verify", "v2/admin/invitations",
+                           "functions/v1/emergency-chat", "emergency.html", "emergency-chat.html"})
 ASSETS = frozenset({"portrait-asset", "doctor-portrait", "center-portrait", "visit-asset"})
 PUBLIC_ASSETS = frozenset({"manifest.webmanifest", "push-worker.js",
                            "app-icons/balsam-192.png", "app-icons/balsam-512.png"})
@@ -30,12 +31,16 @@ class MobileAdminSurface:
             return None
         match = request.resolver_match
         route, name = match.route, match.url_name
-        if (route.startswith("v2/") or route == "functions/v1/emergency-chat"
+        if (route in RETIRED_ROUTES or route.startswith(("v2/emergency/", "portal/emergency/"))
+                or name in {"portal-activate", "portal-representative-verify"}
+                or name == "portal-section" and view_kwargs.get("item") == "emergency"):
+            return HttpResponseNotFound()
+        if (route.startswith("v2/")
                 or route in {"health", "ready"} or name in ASSETS
                 or route in PUBLIC_ASSETS):
             return None
         if not settings.HADER_NATIVE_ONBOARDING_ONLY:
-            if name in ONBOARDING or (name == "portal-register" and view_kwargs.get("kind") == "representative"):
+            if name == "portal-register" and view_kwargs.get("kind") == "representative":
                 return None
         if name in ADMIN_HTML or route == "admin.html":
             if request.user.is_authenticated and request.user.role != "admin":

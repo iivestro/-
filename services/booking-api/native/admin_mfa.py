@@ -58,6 +58,8 @@ def verify_admin_token(account, token):
 
 
 def complete_login(request, account, token=None):
+    if settings.HADER_MOBILE_ADMIN_ONLY and account.role == "emergency_doctor":
+        return False
     revision = None
     if account.role == "admin" and settings.HADER_ADMIN_MFA_REQUIRED:
         revision = verify_admin_token(account, token)

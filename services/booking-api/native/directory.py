@@ -1,4 +1,5 @@
 from datetime import timedelta
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F, Q, Value
 from django.db.models.functions import ACos, Cos, Greatest, Least, Radians, Sin
@@ -138,9 +139,10 @@ class RepresentativeStatus(APIView):
         profile = one(RepresentativeProfile.objects.select_for_update(), account_id=pk)
         status = serializers.ChoiceField(choices=["pending","approved","rejected","suspended"]).run_validation(
             request.data.get("status"))
-        if profile.status == "pending_email":
+        if profile.status == "pending_email" and not settings.HADER_MOBILE_ADMIN_ONLY:
             return Response({"detail": "Email verification required."}, status=409)
-        # Activation of an outstanding mail invitation still requires mailbox verification.
+        if settings.HADER_MOBILE_ADMIN_ONLY and status == "approved" and not profile.account.has_usable_password():
+            return Response(status=409)
         profile.account.set_portal_access(status == "approved" and profile.account.has_usable_password())
         profile.status = status
         profile.save(update_fields=["status"])
@@ -188,4 +190,9 @@ class RepresentativeDirectory(APIView):
                 "created_at", "status", "employer_type", "employer_name",
                 "subscription_started_at", "subscription_expires_at")
         pages = DirectoryPages()
-        return pages.get_paginated_response(pages.paginate_queryset(rows, request))
+        page = pages.paginate_queryset(rows, request)
+        if settings.HADER_MOBILE_ADMIN_ONLY:
+            for row in page:
+                if row["status"] == "pending_email":
+                    row["status"] = "pending"
+        return pages.get_paginated_response(page)

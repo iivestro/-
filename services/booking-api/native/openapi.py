@@ -34,6 +34,7 @@ FORMS = {
     "Home.post": care.HomeForm, "Home.patch": care.ProgressForm, "Offers.post": care.OfferForm,
     "Tickets.post": care.TicketForm, "Tickets.patch": care.TextForm,
     "Invite.post": operations.InviteData, "Activate.post": operations.ActivationData,
+    "CreateProfessional.post": operations.ProfessionalData,
     "Subscriptions.put": operations.MembershipData, "Locations.put": directory.Point,
     "Nearby.post": directory.Point, "Phones.put": directory.PhoneForm,
     "RepresentativeRenewal.post": directory.RepresentativeRenewalForm,

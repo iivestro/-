@@ -50,6 +50,9 @@ def register(request, kind):
         if kind == "patient":
             request.session["portal_registration_message"] = "أُنشئ حسابك. سجّل الدخول برقم الهاتف."
             return redirect("/patients.html")
+        if settings.HADER_MOBILE_ADMIN_ONLY:
+            return screen(request, template="mobile_activation_complete.html",
+                          message="تم استلام الطلب. انتظر موافقة الإدارة ثم سجّل الدخول من حاضر برو.")
         return redirect("portal-representative-verify")
     data.pop("password", None)
     return form_page(request, title=title, fields=fields, status=response.status_code, values=data,

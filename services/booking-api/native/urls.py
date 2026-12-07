@@ -121,6 +121,7 @@ urlpatterns = [
     path("v2/admin/accounts/<uuid:pk>/access", AccountAccess.as_view()),
     path("v2/admin/metrics", AdminMetrics.as_view()),
     path("v2/admin/metrics/trends", AdminTrends.as_view()),
+    path("v2/admin/accounts", operations.CreateProfessional.as_view()),
     path("v2/admin/invitations", operations.Invite.as_view()),
     path("v2/activate", operations.Activate.as_view()),
     path("v2/admin/subscriptions/<uuid:pk>", operations.Subscriptions.as_view()),
