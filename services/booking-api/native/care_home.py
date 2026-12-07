@@ -9,7 +9,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD
 from .care_common import Pages, listing, one, read, require
-from .models import ACTIVE_HOME_QUEUE_STATES, HomeProvider, HomeRequest
+from .models import ACTIVE_HOME_QUEUE_STATES, HomeProvider, HomeRequest, Notice
+from .push import enqueue
 
 
 class Providers(APIView):
@@ -54,7 +55,7 @@ class Home(APIView):
         columns = (
             "id", "patient_id", "provider_id", "patient_name", "provider_name", "provider_kind",
             "description", "latitude", "longitude", "status", "arrival", "result",
-            "quoted_price", "contact_phone", "address",
+            "quoted_price", "contact_phone", "address", "cancellation_reason",
         )
         if request.user.role != "patient":
             return listing(request, rows, *columns)
@@ -127,8 +128,16 @@ class HomeDecision(APIView):
                 return Response(status=409)
             if not row.address and (row.latitude is None or row.longitude is None):
                 raise ValidationError("Visit location required.")
-        elif state != "cancelled" or row.status not in ("pending", "quoted", "confirmed"):
+        elif state != "cancelled" or row.status not in ("pending", "quoted", "confirmed", "accepted"):
             return Response(status=409)
+        if "cancellation_reason" in request.data:
+            reason = request.data["cancellation_reason"]
+            if state != "cancelled" or not isinstance(reason, str) or not reason.strip() or len(reason) > 1000:
+                raise ValidationError("Invalid cancellation reason.")
+            row.cancellation_reason = reason.strip()
         row.status = state
-        row.save(update_fields=["status"])
+        row.save(update_fields=["status", "cancellation_reason"])
+        if state == "cancelled":
+            enqueue(Notice.objects.create(recipient_id=row.provider_id, body="ألغى المراجع طلب الخدمة المنزلية"))
+            enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم إلغاء طلب الخدمة المنزلية"))
         return Response(status=204)

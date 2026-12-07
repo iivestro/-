@@ -282,7 +282,7 @@ class MobileCancellationTests(TestCase):
         day = timezone.localdate()
         booking = Appointment.objects.create(clinic=clinic, patient=patient, requested_date=day, status="confirmed", appointment_at=timezone.now())
         entry = QueueEntry.objects.create(clinic=clinic, appointment=booking, day=day, number=1)
-        data = {"kind":"doctor", "appointment_id":str(booking.pk), "action":"cancel"}
+        data = {"kind":"doctor", "appointment_id":str(booking.pk), "action":"cancel", "cancellation_reason":"fixture reason"}
         self.client.force_login(other)
         self.assertEqual(self.client.post("/v2/bookings/decision", data, "application/json").status_code, 404)
         self.client.force_login(patient)
@@ -290,6 +290,9 @@ class MobileCancellationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["kind"], "doctor")
         self.assertEqual(response.json()["status"], "cancelled")
+        booking.refresh_from_db()
+        self.assertEqual(booking.cancellation_reason, "fixture reason")
+        self.assertEqual(response.json()["cancellation_reason"], "fixture reason")
         entry.refresh_from_db()
         self.assertEqual(entry.status, "cancelled")
         self.assertEqual(Notice.objects.filter(recipient=doctor).count(), 1)

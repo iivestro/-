@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {StyleSheet,TextInput,View} from 'react-native';
+import {StyleSheet,TextInput,View,Keyboard,Platform,InputAccessoryView,Pressable,Text} from 'react-native';
 import {colors,PatientAction,PatientPanel,PatientLine,SectionHeading} from '@hader/mobile-shared/design';
 import {stageSession,type Role,type RepresentativeSignup} from '@hader/mobile-shared/session';
 
@@ -14,18 +14,20 @@ export function ProOnboarding({origin,roles,representative,disabled}:Props){
  const pending=useRef(false);
  const locked=disabled||busy;
  function select(next:Mode|null){
+  Keyboard.dismiss();
   if(locked||pending.current)return;
   setFields(empty());setKind('company');setMessage('');setMode(next);
  }
  function field(key:keyof Fields,label:string,secret=false){
   return <TextInput key={key} accessibilityLabel={label} placeholder={label} placeholderTextColor="#718b93" value={fields[key]}
-   onChangeText={value=>setFields(previous=>({...previous,[key]:value}))}
+   onChangeText={value=>setFields(previous=>({...previous,[key]:key==='phone'?value.replace(/[^0-9]/g,'').slice(0,11):value}))}
    autoCapitalize="none" autoCorrect={false} secureTextEntry={secret}
-   keyboardType={key==='phone'?'phone-pad':key==='email'?'email-address':'default'}
+   keyboardType={key==='phone'?'phone-pad':key==='email'?'email-address':'default'} returnKeyType="done" onSubmitEditing={Keyboard.dismiss} inputAccessoryViewID={Platform.OS==='ios'&&key==='phone'?'pro-numeric-done':undefined}
    maxLength={key==='account'?36:key==='password'||key==='confirmation'||key==='token'?128:key==='employer'?180:150}
    editable={!locked} style={s.input}/>;
  }
  async function submit(){
+  Keyboard.dismiss();
   if(!mode||locked||pending.current)return;
   if(!fields.password||fields.password.length>128||(mode!=='verify'&&fields.password!==fields.confirmation)){
    setMessage('أدخل كلمة المرور وتأكد من تطابقها.');return;
@@ -75,6 +77,7 @@ export function ProOnboarding({origin,roles,representative,disabled}:Props){
    <PatientAction label={busy?'جاري التحقق...':'إرسال'} disabled={locked} onPress={()=>void submit()}/>
    <PatientAction label="إلغاء" secondary disabled={locked} onPress={()=>select(null)}/>
   </View>}
+  {Platform.OS==='ios'&&<InputAccessoryView nativeID="pro-numeric-done"><View style={{backgroundColor:'#f3f8f8',padding:10,flexDirection:'row-reverse'}}><Pressable onPress={Keyboard.dismiss} accessibilityRole="button"><Text style={{color:colors.ink,fontWeight:'700'}}>تم</Text></Pressable></View></InputAccessoryView>}
   {!!message&&<PatientLine>{message}</PatientLine>}
  </PatientPanel>;
 }
