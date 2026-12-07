@@ -4,6 +4,7 @@ import {resolvePushProjectId} from '../mobile-shared/src/api/push-project';
 import assert from 'node:assert/strict';
 import {createTransport,ApiError} from '../mobile-shared/src/api/transport';
 import {stageSession} from '../mobile-shared/src/api/session';
+import {readPrivateDocument} from '../mobile-shared/src/api/private-document';
 import {patientApi} from '../mobile-shared/src/api/patient';
 import {careApi} from '../mobile-shared/src/api/care';
 import {portalsFor} from '../mobile-shared/src/audience';
@@ -237,3 +238,29 @@ test('Expo push project requires a valid UUID and consistent linked identity',()
 
 test('patient booking cancellation forwards the reason',async()=>scenario([session(),{path:'/v2/bookings/decision',method:'POST',body:{kind:'center',appointment_id:other,action:'cancel',cancellation_reason:'fixture reason'},response:{id:other,status:'cancelled',cancellation_reason:'fixture reason'}},session()],async()=>{assert.equal(await patientApi(origin,uid).cancel({id:other,day:'2026-12-03',status:'confirmed',time:'',kind:'center',provider:'Synthetic'},' fixture reason '),null)}));
 test('patient home cancellation forwards the reason',async()=>scenario([session(),{path:'/v2/home/requests/1/decision',method:'POST',body:{status:'cancelled',cancellation_reason:'fixture reason'},response:null,status:204},session()],()=>careApi(origin,uid,['patient']).homeDecision(1,'cancelled',' fixture reason ')));
+
+
+test('transport rejects non-JSON successful responses and oversized JSON',async()=>{
+ const original=globalThis.fetch;
+ try{
+  for(const reply of [
+   new Response('{"ok":true}',{headers:{'content-type':'text/html'}}),
+   new Response('{"ok":true}',{headers:{'content-type':'application/json','content-length':'2097153'}}),
+   new Response(JSON.stringify('x'.repeat(2097153)),{headers:{'content-type':'application/json'}})
+  ]){
+   globalThis.fetch=async()=>reply;
+   await assert.rejects(createTransport(origin)('/v2/session',v=>v));
+  }
+ }finally{globalThis.fetch=original}
+});
+test('private document rejects unsafe routes before checking credentials',async()=>{
+ for(const url of ['http://stage.invalid/v2/file','https://u:p@stage.invalid/v2/file','https://stage.invalid/admin','https://stage.invalid/v2/file#fragment']){
+  await assert.rejects(readPrivateDocument(new URL(url),'application/pdf',async()=>{assert.fail('unexpected session check')}));
+ }
+});
+test('login rejects changed role even if both roles belong to the same portal',async()=>scenario([
+ {path:'/v2/session',response:anonymous},{path:'/v2/session',response:anonymous},
+ {path:'/v2/session',method:'POST',response:who('doctor')},session('center_doctor'),
+ session('center_doctor'),{path:'/v2/session',method:'DELETE',response:null,status:204},
+ {path:'/v2/session',response:anonymous}
+],async()=>{await assert.rejects(stageSession(origin,['doctor','center_doctor']).login('Synthetic','synthetic'))}));
