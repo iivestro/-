@@ -1,5 +1,6 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { resolvePushProjectId } from "./api/push-project";
+import {parsePins,withNativeSecurity} from "./native-security";
 
 export default function configure({ config }: ConfigContext): ExpoConfig {
   const {name, slug} = config;
@@ -14,12 +15,12 @@ export default function configure({ config }: ConfigContext): ExpoConfig {
   const googleServicesFile = patient ? process.env.HADER_PATIENT_GOOGLE_SERVICES_FILE : process.env.HADER_PRO_GOOGLE_SERVICES_FILE;
   const app = {...config, name, slug,
     ...(projectId ? {extra: {...config.extra, eas: {...config.extra?.eas, projectId}}} : {}),
-    ...(googleServicesFile ? {android: {...config.android, googleServicesFile}} : {}),
+    android: {...config.android, allowBackup:false, ...(googleServicesFile ? {googleServicesFile} : {})},
   };
   const qa = process.env.HADER_QA_BUILD === "1";
   const production = process.env.HADER_PRODUCTION_BUILD === "1";
   if (qa && production) throw new Error("Choose one application build channel");
-  if (!qa && !production) return app;
+  if (!qa && !production) return withNativeSecurity(app,undefined);
 
   const productionOrigin = process.env.HADER_PRODUCTION_ORIGIN;
   const stagingOrigin = process.env.EXPO_PUBLIC_HADER_STAGE_ORIGIN;
@@ -30,17 +31,18 @@ export default function configure({ config }: ConfigContext): ExpoConfig {
   const otherOrigin = production ? stagingOrigin : productionOrigin;
   if (otherOrigin && origin.origin === new URL(otherOrigin).origin)
     throw new Error("QA and production require separate HTTPS origins");
+  const pins=parsePins(production?process.env.HADER_TLS_SPKI_PINS:process.env.HADER_QA_TLS_SPKI_PINS,origin);
   if (production)
-    return {...app, extra: {...app.extra, haderProductionOrigin: origin.origin}};
+    return withNativeSecurity({...app, extra: {...app.extra, haderProductionOrigin: origin.origin}},pins);
   if (!config.ios?.bundleIdentifier || !config.android?.package)
     throw new Error("Application identifiers are required for QA builds");
 
-  return {
+  return withNativeSecurity({
     ...app,
     name: name + " — اختبار",
     scheme: slug + "-qa",
     ios: { ...app.ios, bundleIdentifier: config.ios.bundleIdentifier + ".qa" },
     android: { ...app.android, package: config.android.package + ".qa" },
     extra: { ...app.extra, haderQAOrigin: origin.origin },
-  };
+  },pins);
 }
