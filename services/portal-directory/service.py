@@ -32,7 +32,9 @@ def related(page):
 
 def application(env, start_response):
     status, result = "404 Not Found", []
-    if env["PATH_INFO"] == "/related":
+    if env["PATH_INFO"] == "/health" and env["REQUEST_METHOD"] == "GET":
+        status, result = "200 OK", {"status": "ok"}
+    elif env["PATH_INFO"] == "/related":
         if env["REQUEST_METHOD"] != "GET":
             status = "405 Method Not Allowed"
         else:
