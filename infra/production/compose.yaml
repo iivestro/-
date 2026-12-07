@@ -43,6 +43,7 @@ x-backend: &backend
     EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
     MEDICAL_CLAMAV_HOST: scanner
   read_only: true
+  cap_drop: [ALL]
   tmpfs:
     - /tmp
   security_opt:
