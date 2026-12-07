@@ -1,0 +1,165 @@
+name: HADER extended prelaunch audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hader-extended-audit.yml'
+      - 'infra/audit/**'
+      - 'infra/staging/**'
+      - 'apps/**'
+      - 'services/booking-api/**'
+      - 'web/portals/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v4
+        with:
+          upload: never
+          output: codeql-results
+      - name: Require nonempty analysis and report findings
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          files=list(pathlib.Path("codeql-results").glob("*.sarif"))
+          assert files, "No SARIF output"
+          runs=[run for file in files for run in json.loads(file.read_text())["runs"]]
+          assert runs, "No CodeQL runs"
+          findings=[item for run in runs for item in run.get("results", [])]
+          print("CodeQL runs:",len(runs),"Findings:",len(findings))
+          for item in findings:
+              print(item.get("ruleId"),item.get("level","warning"),[l.get("physicalLocation",{}).get("artifactLocation",{}).get("uri") for l in item.get("locations",[])])
+          assert not findings, "Review all CodeQL findings"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codeql-${{ matrix.language }}
+          path: codeql-results
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan complete reachable Git history with redacted output
+        run: |
+          mkdir -p audit-reports
+          docker run --rm -v "$PWD:/repo:ro" -v "$PWD/audit-reports:/reports" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact=100 --report-format json --report-path /reports/gitleaks.json --no-banner
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gitleaks-redacted
+          path: audit-reports/gitleaks.json
+
+  checkov:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'checkov==3.4.14'
+      - name: Check Dockerfile and GitHub Actions security
+        run: |
+          checkov -d . --framework dockerfile github_actions --skip-download --output json > checkov.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checkov
+          path: checkov.json
+
+  trivy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          format: json
+          output: trivy-fs.json
+          exit-code: '1'
+      - name: Build actual Django container
+        if: success() || failure()
+        run: docker build -f services/booking-api/Dockerfile.native -t hader-audit-api:local .
+      - uses: aquasecurity/trivy-action@v0.36.0
+        if: success() || failure()
+        with:
+          scan-type: image
+          image-ref: hader-audit-api:local
+          scanners: vuln
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          format: json
+          output: trivy-api-image.json
+          exit-code: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy
+          path: trivy-*.json
+
+  dynamic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Launch isolated staging and validate local TLS
+        run: bash infra/audit/start-stage.sh
+      - name: k6 bounded readiness and health load test
+        run: |
+          mkdir -p audit-reports
+          docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/infra/audit:/scripts:ro" -v "$PWD/audit-reports:/reports" grafana/k6:1.0.0 run --summary-export=/reports/k6.json /scripts/readiness.ts
+      - name: ZAP passive scan of admin login and reachable API
+        if: success() || failure()
+        run: |
+          mkdir -p audit-reports
+          docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/audit-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost:18443/admin.html -m 1 -J zap-admin.json
+      - name: ZAP passive scan of API session endpoint
+        if: success() || failure()
+        run: |
+          mkdir -p audit-reports
+          docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/audit-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost:18443/v2/session -m 1 -J zap-api.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dynamic-staging-reports
+          path: audit-reports
+      - name: Remove disposable environment
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/hader-audit.env" ]; then
+            set -a
+            source "$RUNNER_TEMP/hader-audit.env"
+            set +a
+            docker compose -f infra/staging/compose.yaml down --volumes --remove-orphans
+            rm -f "$RUNNER_TEMP/hader-audit.env"
+          fi
