@@ -228,7 +228,7 @@ class MobileOnlyReleaseTests(TestCase):
         self.assertEqual(RepresentativeProfile.objects.get(account=account).status, "approved")
 
 
-@override_settings(HADER_MOBILE_ADMIN_ONLY=False, HADER_ARCHIVED_EMERGENCY_TESTS=False,
+@override_settings(HADER_MOBILE_ADMIN_ONLY=False,
                    HADER_ADMIN_MFA_REQUIRED=False)
 class RetiredEmergencyWebTests(TestCase):
     def test_legacy_web_profile_cannot_reopen_emergency_service(self):
