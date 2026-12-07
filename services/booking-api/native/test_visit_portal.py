@@ -62,7 +62,7 @@ class VisitPortalTests(SimpleTestCase):
             for alias in ("emergency.html", "emergency-chat.html"):
                 self.assertNotContains(response, f'href="{alias}"')
         for alias in ("patients.html", "doctor.html", "medical-center.html", "admin.html",
-                      "home-provider.html", "emergency.html", "emergency-chat.html", "representatives.html"):
+                      "home-provider.html", "representatives.html"):
             page = self.client.get("/" + alias, secure=True)
             self.assertContains(page, 'data-hader-engine="django"')
             self.assertNotContains(page, "supabase-config")
@@ -76,20 +76,9 @@ class VisitPortalTests(SimpleTestCase):
             self.assertEqual(self.client.get(path, secure=True).status_code, 404)
 
 
-    def test_retired_emergency_pages_are_script_free(self):
+    def test_retired_emergency_pages_return_not_found(self):
         for path in ("/emergency.html", "/emergency-chat.html"):
-            with self.subTest(path=path):
-                response = self.client.get(path, secure=True)
-                self.assertContains(response, "تم إيقاف خدمة طبيب الطوارئ نهائياً")
-                self.assertIn("script-src 'none'", response["Content-Security-Policy"])
-                self.assertNotIn("Content-Security-Policy-Report-Only", response)
-                self.assertIn("no-store", response["Cache-Control"])
-                self.assertNotContains(response, "<form")
-                self.assertNotContains(response, "<input")
-                self.assertNotContains(response, "<textarea")
-                inventory = ScriptInventory()
-                inventory.feed(response.content.decode())
-                self.assertEqual(inventory.scripts, [])
+            self.assertEqual(self.client.get(path, secure=True).status_code, 404)
 
     def test_original_page_uses_local_assets_without_legacy_sdk(self):
         response = self.client.get("/visit-services.html")
@@ -108,8 +97,7 @@ class VisitPortalTests(SimpleTestCase):
 
     def test_independent_service_pages_exclude_legacy_dynamic_gateway(self):
         for path in ("/visit-services.html", "/home-services.html", "/home-provider.html",
-                     "/representatives.html", "/representative.html", "/emergency.html",
-                     "/emergency-chat.html", "/notifications.html"):
+                     "/representatives.html", "/representative.html", "/notifications.html"):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertContains(response, 'data-hader-engine="django"')
