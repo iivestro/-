@@ -33,6 +33,7 @@ export default function configure({ config }: ConfigContext): ExpoConfig {
   if (otherOrigin && origin.origin === new URL(otherOrigin).origin)
     throw new Error("QA and production require separate HTTPS origins");
   const pins=parsePins(production?process.env.HADER_TLS_SPKI_PINS:process.env.HADER_QA_TLS_SPKI_PINS,origin);
+  if (production && !pins) throw new Error("Production requires current and backup TLS public-key pins");
   if (production)
     return withNativeSecurity({...app, extra: {...app.extra, haderProductionOrigin: origin.origin}},pins);
   if (!config.ios?.bundleIdentifier || !config.android?.package)
