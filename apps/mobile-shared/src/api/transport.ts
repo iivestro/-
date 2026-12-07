@@ -1,6 +1,7 @@
 export class ApiError extends Error {
   constructor(readonly status: number) { super('تعذر إكمال الطلب'); }
 }
+const maxJsonBytes = 2 * 1024 * 1024;
 export function createTransport(origin: string) {
   const base = new URL(origin);
   if (base.protocol !== 'https:' || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
@@ -24,7 +25,11 @@ export function createTransport(origin: string) {
       });
       if (response.redirected || (response.url && response.url !== url.toString())) throw new Error('Unexpected response URL');
       if (!response.ok) throw new ApiError(response.status);
+      const declaredLength = response.headers.get('content-length');
+      if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maxJsonBytes)) throw new Error('Invalid response size');
       const raw = await response.text();
+      if (raw.length > maxJsonBytes) throw new Error('Invalid response size');
+      if (raw && (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() !== 'application/json') throw new Error('Invalid response type');
       const value: unknown = raw ? JSON.parse(raw) : null;
       return decode(value);
     } finally { clearTimeout(timer); }

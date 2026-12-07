@@ -20,14 +20,16 @@ export function MedicalViewer({mime, load, assertSession, disabled}: Props) {
   const [busy, setBusy] = useState(false);
   const active = useRef(true);
   const locked = useRef(false);
+  const visibility = useRef(0);
 
   useEffect(() => {
     active.current = true;
     const listener = AppState.addEventListener('change', state => {
-      if (state !== 'active') setImage('');
+      if (state !== 'active') {visibility.current++;setImage('');}
     });
     return () => {
       active.current = false;
+      visibility.current++;
       listener.remove();
     };
   }, []);
@@ -51,7 +53,7 @@ export function MedicalViewer({mime, load, assertSession, disabled}: Props) {
     }
   }
 
-  async function openPdf(document: PrivateDocument) {
+  async function openPdf(document: PrivateDocument, generation: number) {
     if (Platform.OS === 'web' || !FS.cacheDirectory || !await Sharing.isAvailableAsync()) {
       throw new Error('Device file viewer unavailable');
     }
@@ -61,7 +63,7 @@ export function MedicalViewer({mime, load, assertSession, disabled}: Props) {
       const uri = folder + '/medical-report.pdf';
       await FS.writeAsStringAsync(uri, document.base64, {encoding: FS.EncodingType.Base64});
       await assertSession();
-      if (stillVisible()) {
+      if (stillVisible() && generation===visibility.current) {
         await Sharing.shareAsync(uri, {mimeType: 'application/pdf', UTI: 'com.adobe.pdf',
           dialogTitle: 'فتح التقرير الطبي'});
       }
@@ -75,15 +77,18 @@ export function MedicalViewer({mime, load, assertSession, disabled}: Props) {
       Alert.alert('فتح التقرير عبر الجهاز', 'سيستلم التطبيق الذي تختاره نسخة من التقرير الطبي.', [
         {text: 'إلغاء', style: 'cancel'},
         {text: 'متابعة', onPress: () => void run(async () => {
+          const generation=visibility.current;
           const document = await load();
-          if (document.mime === 'application/pdf' && stillVisible()) await openPdf(document);
+          if (document.mime === 'application/pdf' && stillVisible() && generation===visibility.current) await openPdf(document,generation);
         })},
       ]);
       return;
     }
     void run(async () => {
+      const generation=visibility.current;
       const document = await load();
-      if (document.mime !== 'application/pdf' && stillVisible()) {
+      await assertSession();
+      if (document.mime !== 'application/pdf' && stillVisible() && generation===visibility.current) {
         setImage('data:' + document.mime + ';base64,' + document.base64);
       }
     });

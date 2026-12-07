@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import type {ImageSourcePropType} from 'react-native';
-import {AccessibilityInfo,Animated,Easing,Image,Pressable,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {AccessibilityInfo,Animated,AppState,Easing,Image,Pressable,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {LinearGradient} from 'expo-linear-gradient';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Svg,{Defs,LinearGradient as SvgGradient,Path,Stop} from 'react-native-svg';
@@ -79,13 +79,30 @@ function WelcomeScreen({professional,onDone,brandSource}:{professional:boolean;o
 export function WelcomeGate({children,professional=false,brandSource}:{children:ReactNode;professional?:boolean;brandSource:ImageSourcePropType}){
   const [visible,setVisible]=useState(true);
   const dismiss=useCallback(()=>setVisible(false),[]);
+  const [foreground,setForeground]=useState(AppState.currentState==='active');
+  const [focused,setFocused]=useState(true);
+  useEffect(()=>{
+    const state=AppState.addEventListener('change',next=>{setForeground(next==='active');if(next!=='active')setFocused(true)});
+    const blur=AppState.addEventListener('blur',()=>setFocused(false));
+    const focus=AppState.addEventListener('focus',()=>setFocused(true));
+    setForeground(AppState.currentState==='active');
+    return ()=>{state.remove();blur.remove();focus.remove()};
+  },[]);
+  const shielded=!foreground||!focused;
+  const concealed=visible||shielded;
   return <View style={s.root}>
-    <View style={s.root} pointerEvents={visible?'none':'auto'} accessibilityElementsHidden={visible} importantForAccessibility={visible?'no-hide-descendants':'auto'}>{children}</View>
+    <View style={s.root} pointerEvents={concealed?'none':'auto'} accessibilityElementsHidden={concealed} importantForAccessibility={concealed?'no-hide-descendants':'auto'}>{children}</View>
     {visible&&<WelcomeScreen professional={professional} onDone={dismiss} brandSource={brandSource}/>}
+    {shielded&&<View accessibilityViewIsModal style={s.privacy}>
+      <Image source={brandSource} resizeMode="contain" accessible={false} style={{width:92,height:92}}/>
+      <Text style={s.welcome}>حماية الخصوصية</Text>
+      <Text style={s.subtitle}>المحتوى مخفي عند مغادرة التطبيق</Text>
+    </View>}
   </View>;
 }
 const s=StyleSheet.create({
   root:{flex:1},
+  privacy:{...StyleSheet.absoluteFill,zIndex:110,backgroundColor:'#FFFFFF',alignItems:'center',justifyContent:'center',gap:12,padding:24},
   overlay:{...StyleSheet.absoluteFill,zIndex:100,backgroundColor:'#FFFFFF',overflow:'hidden'},
   safe:{flex:1,paddingHorizontal:24,paddingVertical:12},
   center:{flex:1,alignItems:'center',justifyContent:'center',gap:28},

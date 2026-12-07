@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET
 from rest_framework.permissions import AllowAny
 from rest_framework.schemas.openapi import AutoSchema
 
-from . import appointments, care, chat_images, directory, guest, home_admin, operations, representative_registration, views
+from . import integrity_api, appointments, care, chat_images, directory, guest, home_admin, operations, representative_registration, views
 
 TEXT = {"type": "string"}
 UUID = {"type": "string", "format": "uuid"}
@@ -25,6 +25,7 @@ def choice(*values):
 
 
 FORMS = {
+    "PlayChallenge.post": integrity_api.PlayChallengeForm, "PlayProof.post": integrity_api.PlayProofForm,
     "AccountAccess.put": home_admin.ApprovalForm,
     "Register.post": views.Registration, "PatientHistory.put": views.HistoryForm,
     "PatientRecords.post": views.RecordForm, "Guests.post": guest.GuestData,

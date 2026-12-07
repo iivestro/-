@@ -34,3 +34,5 @@ iOS real-device ad hoc distribution requires appropriate Apple signing and regis
 ## Release gates
 
 Follow docs/mobile-device-acceptance.md. No claim of real-device or production readiness until the test evidence is recorded. Do not retire the legacy website or Supabase until verified cutover. No hosting, signing or build service purchase is authorized by these profiles.
+
+Production builds require HADER_TLS_SPKI_PINS: two or more distinct current and backup leaf SHA-256 SPKI hashes in canonical base64, separated by commas. Use the actual deployment's public keys, never CI fixture pins. QA pins are optional. See docs/mobile-device-acceptance.md for native-security verification and remaining platform attestation gates.

@@ -51,3 +51,26 @@ test("patient welcome artwork uses bounded explicit native dimensions without in
  assert.match(home,/style=\{\{width:imageWidth,height:imageHeight\}\} resizeMode="contain"/);
  assert.doesNotMatch(home,/resolveAssetSource|aspectRatio:heroAspectRatio/);
 });
+
+import {parsePins} from '../mobile-shared/src/pinning-config';
+test('native TLS pinning accepts only two or more distinct canonical SHA-256 pins',()=>{
+ const origin=new URL('https://hader.example.invalid');
+ const first=Buffer.alloc(32,1).toString('base64'),backup=Buffer.alloc(32,2).toString('base64');
+ assert.deepEqual(parsePins(first+','+backup,origin),{host:'hader.example.invalid',pins:[first,backup]});
+ assert.equal(parsePins(undefined,origin),undefined);
+ for(const invalid of [first,first+','+first,first+',invalid',first+','+Buffer.alloc(31).toString('base64')]){
+  assert.throws(()=>parsePins(invalid,origin));
+ }
+ assert.throws(()=>parsePins(first+','+backup,undefined));
+ assert.throws(()=>parsePins(first+','+backup,new URL('http://hader.example.invalid')));
+});
+test('both app roots and authenticated settings include the optional device lock',()=>{
+ for(const app of ['hader-patient','hader-pro']){
+  assert.match(read(`apps/${app}/app/_layout.tsx`).toString(),/<DeviceLockGate>/);
+  assert.match(read(`apps/${app}/src/dashboard.tsx`).toString(),/<DeviceLockSetting\/>/);
+ }
+ const lock=read('apps/mobile-shared/src/device-lock.tsx').toString();
+ assert.match(lock,/requireAuthentication:true/);
+ assert.match(lock,/WHEN_UNLOCKED_THIS_DEVICE_ONLY/);
+ assert.match(lock,/await stageSession\(backendOrigin,\[\]\)\.signOut\(\)/);
+});

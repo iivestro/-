@@ -110,3 +110,9 @@ if os.environ.get("HADER_PRODUCTION") == "1":
     # Apply HSTS to the configured HADER host. Preload and subdomain policy are operator decisions.
     SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
     SECURE_SSL_REDIRECT = True
+
+# Optional, disabled until both signed apps and server credentials are configured.
+HADER_PLAY_INTEGRITY_ENABLED = os.environ.get('HADER_PLAY_INTEGRITY_ENABLED') == '1'
+HADER_PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE = os.environ.get('HADER_PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE', '')
+HADER_PLAY_PATIENT_SIGNING_DIGESTS = tuple(x.strip() for x in os.environ.get('HADER_PLAY_PATIENT_SIGNING_DIGESTS', '').split(',') if x.strip())
+HADER_PLAY_PRO_SIGNING_DIGESTS = tuple(x.strip() for x in os.environ.get('HADER_PLAY_PRO_SIGNING_DIGESTS', '').split(',') if x.strip())
