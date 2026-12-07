@@ -112,6 +112,46 @@ jobs:
           HADER_PRODUCTION_BUILD: "1"
           HADER_PRODUCTION_ORIGIN: https://hader.example.invalid
         working-directory: apps/${{ matrix.app }}
+      - name: Generate and verify native security configuration
+        working-directory: apps/${{ matrix.app }}
+        shell: bash
+        env:
+          HADER_PRODUCTION_BUILD: "1"
+          HADER_PRODUCTION_ORIGIN: https://hader.example.invalid
+          CI: "1"
+        run: |
+          export HADER_TLS_SPKI_PINS="$(node -e 'console.log([Buffer.alloc(32,1),Buffer.alloc(32,2)].map(x=>x.toString("base64")).join(","))')"
+          ../node_modules/.bin/expo prebuild --no-install --platform all
+          python - <<'PY'
+          import os, pathlib, plistlib, xml.etree.ElementTree as ET
+          root = pathlib.Path(".")
+          android = root / "android/app/src/main"
+          ns = "{http://schemas.android.com/apk/res/android}"
+          application = ET.parse(android / "AndroidManifest.xml").getroot().find("application")
+          assert application is not None
+          assert application.get(ns + "allowBackup") == "false"
+          assert application.get(ns + "usesCleartextTraffic") == "false"
+          assert application.get(ns + "networkSecurityConfig") == "@xml/hader_network_security"
+          network = ET.parse(android / "res/xml/hader_network_security.xml").getroot()
+          assert network.find("base-config").get("cleartextTrafficPermitted") == "false"
+          assert network.find("base-config/trust-anchors/certificates").get("src") == "system"
+          assert network.findtext("domain-config/domain") == "hader.example.invalid"
+          pins = os.environ["HADER_TLS_SPKI_PINS"].split(",")
+          assert [p.text for p in network.findall("domain-config/pin-set/pin")] == pins
+          activity = list(android.glob("**/MainActivity.kt")) + list(android.glob("**/MainActivity.java"))
+          assert len(activity) == 1 and "FLAG_SECURE" in activity[0].read_text()
+          assert "android.enableMinifyInReleaseBuilds=true" in (root/"android/gradle.properties").read_text()
+          delegates = list((root/"ios").glob("*/AppDelegate.swift"))
+          assert len(delegates) == 1
+          swift = delegates[0].read_text()
+          assert "HaderPrivacyShield.shared.install()" in swift and "capturedDidChangeNotification" in swift
+          with (delegates[0].parent/"Info.plist").open("rb") as file:
+              info = plistlib.load(file)
+          ats = info["NSAppTransportSecurity"]
+          assert ats["NSAllowsArbitraryLoads"] is False
+          assert [p["SPKI-SHA256-BASE64"] for p in ats["NSPinnedDomains"]["hader.example.invalid"]["NSPinnedLeafIdentities"]] == pins
+          assert info["NSFaceIDUsageDescription"]
+          PY
   contracts-and-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
