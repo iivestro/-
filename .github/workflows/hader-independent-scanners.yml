@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install 'semgrep==1.188.0'
+      - run: python -m pip install --only-binary :all: 'semgrep==1.188.0'
       - name: Scan both apps, shared code and Django source
         run: |
           semgrep scan --config p/security-audit --metrics=off --disable-version-check --strict --error --json --output semgrep.json apps/hader-patient apps/hader-pro apps/mobile-shared services/booking-api
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install 'bandit==1.9.4'
+      - run: python -m pip install --only-binary :all: 'bandit==1.9.4'
       - name: Scan Django Python source
         run: |
           bandit -r services/booking-api/native services/booking-api/booking -f json -o bandit.json
