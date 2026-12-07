@@ -101,3 +101,41 @@ class IntegrityTests(SimpleTestCase):
         post.return_value = Mock(status_code=503)
         with self.assertRaises(IntegrityUnavailable):
             verify_google_play("synthetic-token", PACKAGE, REQUEST, [SIGNING], {})
+
+
+from django.test import TestCase, Client
+from .models import Account
+
+@override_settings(HADER_MOBILE_ADMIN_ONLY=True)
+class PlayIntegrityEndpointTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.patient = Account.objects.create_user("integrity@surface.invalid", role="patient", password="Synthetic-Test-48!")
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.force_login(self.patient)
+        self.client.get("/v2/session", secure=True)
+        self.csrf = self.client.cookies["csrftoken"].value
+
+    def submit(self, route, data, csrf=True):
+        return self.client.post("/v2/integrity/play/" + route, data, content_type="application/json", secure=True,
+                                HTTP_ORIGIN="https://testserver", **({"HTTP_X_CSRFTOKEN":self.csrf} if csrf else {}))
+
+    @override_settings(HADER_PLAY_INTEGRITY_ENABLED=False)
+    def test_disabled_route_and_csrf(self):
+        self.assertEqual(self.submit("challenge", {"app_id":PACKAGE}).status_code, 404)
+        self.assertEqual(self.submit("challenge", {"app_id":PACKAGE}, csrf=False).status_code, 403)
+
+    @patch("native.integrity_api.configuration", return_value=({}, {PACKAGE:[SIGNING]}))
+    @patch("native.integrity_api.verify_google_play", return_value=True)
+    def test_verified_result_is_session_bound_and_single_use(self, verify, config):
+        self.assertEqual(self.submit("challenge", {"app_id":"com.hader.pro"}).status_code, 403)
+        challenge = self.submit("challenge", {"app_id":PACKAGE})
+        self.assertEqual(challenge.status_code, 200)
+        body = {"app_id":PACKAGE,"nonce":challenge.json()["nonce"],"token":"synthetic"}
+        response = self.submit("verify", body)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"verified":True})
+        self.assertEqual(verify.call_args.args[2], challenge.json()["request_hash"])
+        self.assertEqual(self.submit("verify", body).status_code, 403)
+        self.assertEqual(verify.call_count, 1)
+        self.assertNotIn("integrity_verified", self.client.session)
