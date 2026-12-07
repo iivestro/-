@@ -1,4 +1,4 @@
-import {withAndroidManifest,withMainActivity,withDangerousMod,withInfoPlist,type ConfigPlugin} from 'expo/config-plugins';
+import {withAndroidManifest,withMainActivity,withDangerousMod,withInfoPlist,withAppDelegate,withGradleProperties,type ConfigPlugin} from 'expo/config-plugins';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
@@ -28,6 +28,21 @@ export const withNativeSecurity:ConfigPlugin<PinConfig|undefined>=(config,pinnin
   const anchor=/super\.onCreate\([^\n]*?\);?/;
   if(!anchor.test(activity.contents))throw new Error('Cannot install HADER secure window flag');
   activity.contents=activity.contents.replace(anchor,match=>match+'\n    '+marker+'\n    '+statement);
+  return config;
+ });
+ config=withGradleProperties(config,config=>{
+  const property='android.enableMinifyInReleaseBuilds';
+  config.modResults=config.modResults.filter(item=>item.type!=='property'||item.key!==property);
+  config.modResults.push({type:'property',key:property,value:'true'});
+  return config;
+ });
+ config=withAppDelegate(config,config=>{
+  const delegate=config.modResults;
+  if(delegate.language!=='swift')throw new Error('HADER requires the Swift AppDelegate template');
+  if(delegate.contents.includes('// HADER_NATIVE_PRIVACY_SHIELD'))return config;
+  const anchor='return super.application(application, didFinishLaunchingWithOptions: launchOptions)';
+  if(!delegate.contents.includes(anchor))throw new Error('Cannot install HADER iOS privacy shield');
+  delegate.contents='import UIKit\n'+delegate.contents.replace(anchor,'HaderPrivacyShield.shared.install()\n    '+anchor)+"\n// HADER_NATIVE_PRIVACY_SHIELD\n@MainActor\nprivate final class HaderPrivacyShield: NSObject {\n  static let shared = HaderPrivacyShield()\n  private let coverTag = 814023\n  private var installed = false\n\n  func install() {\n    guard !installed else { return }\n    installed = true\n    let center = NotificationCenter.default\n    for name in [UIScene.willDeactivateNotification, UIScene.didEnterBackgroundNotification] {\n      center.addObserver(self, selector: #selector(hideScene(_:)), name: name, object: nil)\n    }\n    for name in [UIScene.didActivateNotification, UIWindow.didBecomeVisibleNotification,\n                 UIScreen.capturedDidChangeNotification, UIApplication.didBecomeActiveNotification] {\n      center.addObserver(self, selector: #selector(refresh(_:)), name: name, object: nil)\n    }\n    center.addObserver(self, selector: #selector(hideAll(_:)),\n                       name: UIApplication.willResignActiveNotification, object: nil)\n  }\n\n  private func cover(_ window: UIWindow, hidden: Bool) {\n    if !hidden {\n      window.viewWithTag(coverTag)?.removeFromSuperview()\n      return\n    }\n    if let existing = window.viewWithTag(coverTag) {\n      window.bringSubviewToFront(existing)\n      return\n    }\n    let shield = UIView(frame: window.bounds)\n    shield.tag = coverTag\n    shield.backgroundColor = .systemBackground\n    shield.autoresizingMask = [.flexibleWidth, .flexibleHeight]\n    shield.accessibilityViewIsModal = true\n    let title = UILabel()\n    title.text = \"حماية الخصوصية\"\n    title.textColor = .label\n    title.font = .preferredFont(forTextStyle: .title2)\n    title.textAlignment = .center\n    title.translatesAutoresizingMaskIntoConstraints = false\n    shield.addSubview(title)\n    NSLayoutConstraint.activate([\n      title.centerXAnchor.constraint(equalTo: shield.centerXAnchor),\n      title.centerYAnchor.constraint(equalTo: shield.centerYAnchor)\n    ])\n    window.addSubview(shield)\n  }\n\n  @objc private func hideScene(_ notification: Notification) {\n    guard let scene = notification.object as? UIWindowScene else { return }\n    for window in scene.windows where window.windowLevel == .normal {\n      cover(window, hidden: true)\n    }\n  }\n\n  @objc private func hideAll(_ notification: Notification) {\n    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {\n      for window in scene.windows where window.windowLevel == .normal {\n        cover(window, hidden: true)\n      }\n    }\n  }\n\n  @objc private func refresh(_ notification: Notification) {\n    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {\n      let hidden = scene.activationState != .foregroundActive || scene.screen.isCaptured\n      for window in scene.windows where window.windowLevel == .normal {\n        cover(window, hidden: hidden)\n      }\n    }\n  }\n}\n";
   return config;
  });
  return withInfoPlist(config,config=>{
