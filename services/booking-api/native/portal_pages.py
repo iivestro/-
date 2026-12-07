@@ -194,7 +194,7 @@ def portal(request, item=None, alias=None):
     if request.method == "POST":
         status = submit(request, feature)
         if 200 <= status < 300:
-            return redirect(request.get_full_path())
+            return redirect("portal-section", item=item)
         errors = {400: "تحقق من الحقول المطلوبة.", 403: "لا تملك صلاحية تنفيذ العملية.",
                   404: "تعذر العثور على الطلب.", 409: "تعذر تنفيذ العملية في الحالة الحالية.",
                   429: "طلبات كثيرة. حاول بعد دقيقة."}
