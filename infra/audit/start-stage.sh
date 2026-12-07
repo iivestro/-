@@ -17,6 +17,9 @@ for name in COMPOSE_PROJECT_NAME DJANGO_SECRET_KEY PGPASSWORD S3_PASSWORD HADER_
 done
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
   -addext 'subjectAltName=DNS:localhost' -keyout "$CERT_DIR/tls.key" -out "$CERT_DIR/tls.crt"
+sudo chgrp 101 "$CERT_DIR" "$CERT_DIR/tls.key" "$CERT_DIR/tls.crt"
+chmod 0750 "$CERT_DIR"
+chmod 0640 "$CERT_DIR/tls.key" "$CERT_DIR/tls.crt"
 docker compose -f infra/staging/compose.yaml up --build -d proxy
 curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/ready
 curl --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/admin.html > /dev/null
