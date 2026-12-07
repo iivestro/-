@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import {Buffer} from "node:buffer";
 export type PinConfig={host:string;pins:readonly string[]};
 export function parsePins(raw:string|undefined,origin:URL|undefined):PinConfig|undefined{
  if(raw===undefined||raw.trim()==='')return undefined;
