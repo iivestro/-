@@ -1,3 +1,4 @@
+ARG HADER_PYTHON_BASE=python:3.12-slim
 # Build browser runtime assets from the strict TypeScript sources, not checked-in JavaScript.
 FROM node:22-bookworm-slim AS portal-build
 WORKDIR /build
@@ -17,7 +18,7 @@ COPY services/booking-api/native/stage_portals/*.html ./services/booking-api/nat
 RUN mkdir -p assets/js/admin assets/js/patient assets/js/doctor assets/js/medical-center assets/js/pages assets/js/api visual \
     && npm run build --prefix web/portals
 
-FROM python:3.12-slim
+FROM ${HADER_PYTHON_BASE}
 # Install available distribution security fixes and update the Python installer.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
     && python -m pip install --no-cache-dir --upgrade pip==26.2.2
@@ -25,6 +26,12 @@ WORKDIR /app
 COPY services/booking-api/requirements*.txt ./
 # http-ece 1.2.1 is source-only; retain a narrow exception for Web Push.
 RUN pip install --no-cache-dir --require-hashes --only-binary=:all: --no-binary=http-ece --no-deps -r requirements-native.txt && pip check && useradd --uid 10001 --create-home hader
+# Installation utilities are not required by the deployed service. Check dependency
+# integrity again before removing the installer and its vendored libraries.
+RUN python -m pip uninstall -y setuptools msgpack \
+    && python -m pip check \
+    && python -m pip uninstall -y pip \
+    && python -c "import importlib.util, importlib.metadata; assert all(importlib.util.find_spec(name) is None for name in ('pip', 'setuptools', 'msgpack')); assert importlib.metadata.version('urllib3') == '2.8.0'"
 COPY services/booking-api/manage.py .
 COPY services/booking-api/booking ./booking
 COPY services/booking-api/native ./native
