@@ -21,8 +21,7 @@ class VisitPortalTests(SimpleTestCase):
     def test_nonce_report_only_csp_for_trusted_portal_scripts(self):
         nonces = set()
         for path in ("/visit-services.html", "/home-services.html", "/home-provider.html",
-                     "/representatives.html", "/representative.html", "/emergency.html",
-                     "/emergency-chat.html", "/notifications.html", "/notifications.html"):
+                     "/representatives.html", "/representative.html", "/notifications.html", "/notifications.html"):
             with self.subTest(path=path):
                 response = self.client.get(path, secure=True)
                 self.assertEqual(response.status_code, 200)
@@ -58,8 +57,10 @@ class VisitPortalTests(SimpleTestCase):
             self.assertNotContains(response, "<script")
             self.assertIn("script-src 'none'", response["Content-Security-Policy"])
             for alias in ("patients.html", "doctor.html", "medical-center.html", "home-provider.html",
-                          "emergency.html", "emergency-chat.html", "representatives.html"):
+                          "representatives.html"):
                 self.assertContains(response, f'href="{alias}"')
+            for alias in ("emergency.html", "emergency-chat.html"):
+                self.assertNotContains(response, f'href="{alias}"')
         for alias in ("patients.html", "doctor.html", "medical-center.html", "admin.html",
                       "home-provider.html", "emergency.html", "emergency-chat.html", "representatives.html"):
             page = self.client.get("/" + alias, secure=True)
@@ -74,6 +75,21 @@ class VisitPortalTests(SimpleTestCase):
                      "/visit-assets/supabase-config.js", "/visit-assets/service-gateway.js"):
             self.assertEqual(self.client.get(path, secure=True).status_code, 404)
 
+
+    def test_retired_emergency_pages_are_script_free(self):
+        for path in ("/emergency.html", "/emergency-chat.html"):
+            with self.subTest(path=path):
+                response = self.client.get(path, secure=True)
+                self.assertContains(response, "تم إيقاف خدمة طبيب الطوارئ نهائياً")
+                self.assertIn("script-src 'none'", response["Content-Security-Policy"])
+                self.assertNotIn("Content-Security-Policy-Report-Only", response)
+                self.assertIn("no-store", response["Cache-Control"])
+                self.assertNotContains(response, "<form")
+                self.assertNotContains(response, "<input")
+                self.assertNotContains(response, "<textarea")
+                inventory = ScriptInventory()
+                inventory.feed(response.content.decode())
+                self.assertEqual(inventory.scripts, [])
 
     def test_original_page_uses_local_assets_without_legacy_sdk(self):
         response = self.client.get("/visit-services.html")
