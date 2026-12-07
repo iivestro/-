@@ -1,3 +1,7 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+
 from django.core.cache import cache
 from django.test import Client, TestCase
 
@@ -9,7 +13,7 @@ class ManagedAccountAccessTests(TestCase):
         cache.clear()
         self.admin = Account.objects.create_user("fixture-operator", role="admin")
         self.clinician = Account.objects.create_user("fixture-clinician", role="doctor",
-                                                      password="Synthetic clinical access 542!")
+                                                      password=_FIXTURE_CREDENTIAL_1)
         self.patient = Account.objects.create_user("fixture-client")
 
     def test_suspend_reactivate_and_deny_old_session(self):
@@ -35,7 +39,7 @@ class ManagedAccountAccessTests(TestCase):
         self.assertEqual(self.clinician.password, password)
         self.assertIsNone(old.get("/v2/session").json()["role"])
         self.assertEqual(old.post("/v2/session", {"identifier":self.clinician.username,
-            "password":"Synthetic clinical access 542!"}, content_type="application/json").status_code, 200)
+            "password":_FIXTURE_CREDENTIAL_1}, content_type="application/json").status_code, 200)
 
     def test_nonadmin_and_out_of_scope_accounts_are_rejected(self):
         path = f"/v2/admin/accounts/{self.clinician.pk}/access"

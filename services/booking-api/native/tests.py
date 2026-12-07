@@ -1,3 +1,9 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
+
 from .test_documents_fixture import sample_pdf
 import uuid
 from django.conf import settings
@@ -12,7 +18,7 @@ class NativeIntegrationTests(TestCase):
     def setUp(self):
         cache.clear()
         self.browser = Client(enforce_csrf_checks=True)
-        self.password = "Hader-fixture-27-private"
+        self.password = _FIXTURE_CREDENTIAL_1
         self.registration = {"phone": "07700000001", "password": self.password,
                              "age": 24, "full_name": "Synthetic Patient", "governorate": "Najaf"}
         self.csrf = self.browser.get("/v2/session").json()["csrfToken"]
@@ -93,7 +99,7 @@ class NativeIntegrationTests(TestCase):
 
     def test_shared_login_throttle(self):
         for _ in range(14):
-            response = self.post("/v2/session", {"identifier": "unknown", "password": "invalid"})
+            response = self.post("/v2/session", {"identifier": "unknown", "password": _FIXTURE_CREDENTIAL_2})
         self.assertEqual(response.status_code, 429)
 
     def test_booking_capacity_ownership_and_transition(self):
@@ -208,7 +214,7 @@ class CareIntegrationTests(TestCase):
         self.assertFalse(doctor.is_active)
         self.assertEqual(mail.outbox[-1].to, [invitation["email"]])
         activation = {"account_id": str(doctor.pk), "token": mail.outbox[-1].body.split()[-1].rstrip("."),
-                      "password": "Strong-staging-passphrase-218"}
+                      "password": _FIXTURE_CREDENTIAL_3}
         self.assertEqual(self.client.post("/v2/activate", activation, "application/json").status_code, 204)
         self.assertEqual(self.client.post("/v2/activate", activation, "application/json").status_code, 400)
         dates = {"starts": "2000-01-01", "ends": "2001-01-01"}

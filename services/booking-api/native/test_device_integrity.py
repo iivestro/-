@@ -1,3 +1,10 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_4 = "FixtureA1!" + token_urlsafe(24)
+
 from copy import deepcopy
 from unittest.mock import Mock, patch
 
@@ -83,24 +90,24 @@ class IntegrityTests(SimpleTestCase):
     @patch("native.device_integrity.time.time", return_value=NOW / 1000)
     def test_only_google_decode_response_is_trusted(self, clock, post, assertion):
         oauth = Mock(status_code=200)
-        oauth.json.return_value = {"access_token": "synthetic-access"}
+        oauth.json.return_value = {"access_token": _FIXTURE_CREDENTIAL_1}
         decoded = Mock(status_code=200)
         decoded.json.return_value = verdict()
         post.side_effect = [oauth, decoded]
-        self.assertTrue(verify_google_play("synthetic-token", PACKAGE, REQUEST, [SIGNING], {}))
+        self.assertTrue(verify_google_play(_FIXTURE_CREDENTIAL_2, PACKAGE, REQUEST, [SIGNING], {}))
         self.assertEqual(post.call_args_list[0].args[0], "https://oauth2.googleapis.com/token")
         self.assertEqual(post.call_args_list[1].args[0],
                          "https://playintegrity.googleapis.com/v1/com.hader.patient:decodeIntegrityToken")
         self.assertFalse(post.call_args_list[0].kwargs["allow_redirects"])
         self.assertFalse(post.call_args_list[1].kwargs["allow_redirects"])
-        self.assertEqual(post.call_args_list[1].kwargs["json"], {"integrity_token": "synthetic-token"})
+        self.assertEqual(post.call_args_list[1].kwargs["json"], {"integrity_token": _FIXTURE_CREDENTIAL_2})
 
     @patch("native.device_integrity._oauth_assertion", return_value="synthetic-assertion")
     @patch("native.device_integrity.requests.post")
     def test_provider_failure_never_accepts_verdict(self, post, assertion):
         post.return_value = Mock(status_code=503)
         with self.assertRaises(IntegrityUnavailable):
-            verify_google_play("synthetic-token", PACKAGE, REQUEST, [SIGNING], {})
+            verify_google_play(_FIXTURE_CREDENTIAL_2, PACKAGE, REQUEST, [SIGNING], {})
 
 
 from django.test import TestCase, Client
@@ -110,7 +117,7 @@ from .models import Account
 class PlayIntegrityEndpointTests(TestCase):
     def setUp(self):
         cache.clear()
-        self.patient = Account.objects.create_user("integrity@surface.invalid", role="patient", password="Synthetic-Test-48!")
+        self.patient = Account.objects.create_user("integrity@surface.invalid", role="patient", password=_FIXTURE_CREDENTIAL_3)
         self.client = Client(enforce_csrf_checks=True)
         self.client.force_login(self.patient)
         self.client.get("/v2/session", secure=True)
@@ -131,7 +138,7 @@ class PlayIntegrityEndpointTests(TestCase):
         self.assertEqual(self.submit("challenge", {"app_id":"com.hader.pro"}).status_code, 403)
         challenge = self.submit("challenge", {"app_id":PACKAGE})
         self.assertEqual(challenge.status_code, 200)
-        body = {"app_id":PACKAGE,"nonce":challenge.json()["nonce"],"token":"synthetic"}
+        body = {"app_id":PACKAGE,"nonce":challenge.json()["nonce"],"token":_FIXTURE_CREDENTIAL_4}
         response = self.submit("verify", body)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"verified":True})

@@ -1,3 +1,10 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_4 = "FixtureA1!" + token_urlsafe(24)
+
 from io import BytesIO
 from unittest.mock import patch
 
@@ -42,7 +49,7 @@ class AdminAccountsPortalTests(TestCase):
         self.assertIn(f"/portal/activate?account={doctor.pk}", message.body)
         token = message.body.strip().split()[-1]
         self.client.logout()
-        password = "Synthetic-Invitation-Identity-456!"
+        password = _FIXTURE_CREDENTIAL_1
         result = self.post_form("/portal/activate", account_id=doctor.pk, token=token,
                                 password=password, confirmation=password)
         self.assertEqual(result.status_code, 302)
@@ -145,7 +152,7 @@ class AdminAccountsPortalTests(TestCase):
         from .models import Contact
 
         patient = Account.objects.create_user("+9647700000004", role="patient", full_name="Synthetic Patient",
-                                              governorate="Najaf", password="Synthetic-phone-update-826!")
+                                              governorate="Najaf", password=_FIXTURE_CREDENTIAL_2)
         other_patient = Account.objects.create_user("+9647700000005", role="patient")
         path = f"/portal/admin/patient-phone/{patient.pk}"
         self.assertEqual(self.client.get(path, secure=True).status_code, 403)
@@ -172,7 +179,7 @@ class AdminAccountsPortalTests(TestCase):
         self.assertEqual(self.client.get(f"/portal/admin/patient-phone/{self.center.pk}").status_code, 404)
 
         self.client.logout()
-        result = self.post_form("/patients.html", identifier="07700000006", password="Synthetic-phone-update-826!")
+        result = self.post_form("/patients.html", identifier="07700000006", password=_FIXTURE_CREDENTIAL_2)
         self.assertEqual(result.status_code, 302)
 
     def test_center_image_lifecycle_and_permissions(self):
@@ -220,7 +227,7 @@ class AdminAccountsPortalTests(TestCase):
 
     def test_admin_edits_profile_fields_without_changing_account_privileges(self):
         patient = Account.objects.create_user("profile-patient", role="patient", full_name="Old Name", age=24,
-                                              governorate="Najaf", password="Synthetic-Profile-94!")
+                                              governorate="Najaf", password=_FIXTURE_CREDENTIAL_3)
         doctor = Account.objects.create_user("profile-doctor", role="doctor", full_name="Old Doctor")
         path = f"/portal/admin/account-profile/{patient.pk}"
         self.assertEqual(self.client.get(path, secure=True).status_code, 403)
@@ -231,12 +238,12 @@ class AdminAccountsPortalTests(TestCase):
         self.assertContains(self.client.get("/portal/admin/accounts?role=patient"), path)
         self.assertEqual(self.post_form(path, full_name="New Name", age=121, governorate="Baghdad").status_code, 400)
         self.assertEqual(self.post_form(path, full_name="New Name", age=25, governorate="Baghdad",
-                                        role="admin", is_active="false", password="changed").status_code, 302)
+                                        role="admin", is_active="false", password=_FIXTURE_CREDENTIAL_4).status_code, 302)
         patient.refresh_from_db()
         self.assertEqual((patient.full_name, patient.age, patient.governorate), ("New Name", 25, "Baghdad"))
         self.assertEqual(patient.role, "patient")
         self.assertTrue(patient.is_active)
-        self.assertTrue(patient.check_password("Synthetic-Profile-94!"))
+        self.assertTrue(patient.check_password(_FIXTURE_CREDENTIAL_3))
         self.assertContains(self.client.get(path), "New Name")
         self.assertIn("no-store", self.client.get(path)["Cache-Control"])
         self.assertEqual(self.post_form(f"/portal/admin/account-profile/{doctor.pk}", full_name="New Doctor",

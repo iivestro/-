@@ -1,0 +1,81 @@
+name: HADER independent security scanners
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hader-independent-scanners.yml'
+      - 'apps/**'
+      - 'services/booking-api/**'
+      - 'web/portals/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'semgrep==1.188.0'
+      - name: Scan both apps, shared code and Django source
+        run: |
+          semgrep scan --config p/security-audit --metrics=off --disable-version-check --strict --error --json --output semgrep.json apps/hader-patient apps/hader-pro apps/mobile-shared services/booking-api
+      - name: Summarize report
+        if: always()
+        run: |
+          python -c 'import json; from collections import Counter; d=json.load(open("semgrep.json")); print("Findings:",len(d["results"]),"By severity:",dict(Counter(x["extra"]["severity"] for x in d["results"])),"Scanner errors:",len(d["errors"]))'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semgrep-security-report
+          path: semgrep.json
+
+  bandit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'bandit==1.9.4'
+      - name: Scan Django Python source
+        run: |
+          bandit -r services/booking-api/native services/booking-api/booking -f json -o bandit.json
+      - name: Summarize report
+        if: always()
+        run: |
+          python -c 'import json; from collections import Counter; d=json.load(open("bandit.json")); print("Findings:",len(d["results"]),"By severity:",dict(Counter(x["issue_severity"] for x in d["results"])),"Scanner errors:",len(d["errors"]))'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bandit-security-report
+          path: bandit.json
+
+  osv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Scan declared dependency versions against OSV
+        run: |
+          docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner:v2.7.1 scan source --format json -L /src/apps/package-lock.json -L /src/web/portals/package-lock.json -L requirements.txt:/src/services/booking-api/requirements-native.txt -L requirements.txt:/src/services/booking-api/requirements.txt > osv.json
+      - name: Summarize report
+        if: always()
+        run: |
+          python -c 'import json; d=json.load(open("osv.json")); results=d.get("results",[]); packages=[p for r in results for p in r.get("packages",[])]; print("Sources in report:",len(results),"Packages with findings:",sum(bool(p.get("vulnerabilities")) for p in packages),"Vulnerability entries:",sum(len(p.get("vulnerabilities",[])) for p in packages))'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: osv-dependency-report
+          path: osv.json

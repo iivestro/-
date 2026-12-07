@@ -1,3 +1,9 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
+
 from cryptography.fernet import Fernet
 from django.core import mail
 from django.core.cache import cache
@@ -13,9 +19,9 @@ class MobileAdminSurfaceTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.admin = Account.objects.create_user("admin@surface.invalid", role="admin",
-                                                full_name="Admin", password="Surface-Test-28!")
+                                                full_name="Admin", password=_FIXTURE_CREDENTIAL_1)
         cls.patient = Account.objects.create_user("patient@surface.invalid", role="patient",
-                                                  full_name="Patient", password="Surface-Test-28!")
+                                                  full_name="Patient", password=_FIXTURE_CREDENTIAL_1)
 
     def setUp(self):
         cache.clear()
@@ -38,7 +44,7 @@ class MobileAdminSurfaceTests(TestCase):
         self.client.get("/", secure=True)
         csrf = self.client.cookies["csrftoken"].value
         response = self.client.post("/", {"identifier": self.patient.username,
-                    "password": "Surface-Test-28!", "csrfmiddlewaretoken": csrf},
+                    "password": _FIXTURE_CREDENTIAL_1, "csrfmiddlewaretoken": csrf},
                     secure=True, HTTP_ORIGIN="https://testserver")
         self.assertEqual(response.status_code, 403)
         self.assertIsNone(self.client.get("/v2/session", secure=True).json()["account"])
@@ -80,7 +86,7 @@ class MobileAdminSurfaceTests(TestCase):
     def test_home_provider_categories_are_separate_and_admin_only(self):
         for kind in ("lab", "nurse_male", "nurse_female"):
             account = Account.objects.create_user(f"{kind}@surface.invalid", role="home_service_provider",
-                                                  full_name=kind, password="Surface-Test-28!")
+                                                  full_name=kind, password=_FIXTURE_CREDENTIAL_1)
             HomeProvider.objects.create(account=account, kind=kind)
         self.client.force_login(self.admin)
         route = "/v2/admin/home/providers"
@@ -115,7 +121,7 @@ class MobileAdminSurfaceTests(TestCase):
                    HADER_ADMIN_MFA_REQUIRED=True, HADER_ADMIN_MFA_KEY=Fernet.generate_key().decode(),
                    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class MobileOnlyReleaseTests(TestCase):
-    password = "Synthetic-Mobile-Release-472!"
+    password = _FIXTURE_CREDENTIAL_2
     key = b"synthetic-release-mfa"
 
     @classmethod
@@ -227,11 +233,11 @@ class MobileOnlyReleaseTests(TestCase):
 class RetiredEmergencyWebTests(TestCase):
     def test_legacy_web_profile_cannot_reopen_emergency_service(self):
         account = Account.objects.create_user("retired-web@hader.invalid", role="emergency_doctor",
-                                               password="Synthetic-Retired-Web-26!")
+                                               password=_FIXTURE_CREDENTIAL_3)
         client = Client(enforce_csrf_checks=True)
         session = client.get("/v2/session", secure=True).json()
         response = client.post("/v2/session", {"identifier": account.username,
-                               "password": "Synthetic-Retired-Web-26!"},
+                               "password": _FIXTURE_CREDENTIAL_3},
                                content_type="application/json", secure=True,
                                HTTP_ORIGIN="https://testserver", HTTP_X_CSRFTOKEN=session["csrfToken"])
         self.assertEqual(response.status_code, 403)

@@ -1,3 +1,5 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -7,9 +9,9 @@ from .archive import run
 
 class ArchiveStreamTests(SimpleTestCase):
     def test_direct_path_rejected_before_network_access(self):
-        with patch("native.archive.boto3.client") as client:
+        with TemporaryDirectory() as temporary, patch("native.archive.boto3.client") as client:
             for action in ("backup", "restore"):
-                for filename in ("../../private.tar", "/tmp/private.tar", "records.tar"):
+                for filename in ("../../private.tar", str(Path(temporary) / "private.tar"), "records.tar"):
                     with self.subTest(action=action, filename=filename):
                         with self.assertRaises(ValueError):
                             run(action, filename)

@@ -1,3 +1,7 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+
 import base64
 from io import StringIO
 from unittest.mock import patch
@@ -15,7 +19,7 @@ from .models import Account, AdminAuthenticator
 class BootstrapAdministratorTests(TestCase):
     key = b"synthetic-stage-key!"
     email = "first-admin@fixture.invalid"
-    password = "Generated fixture password 372!"
+    password = _FIXTURE_CREDENTIAL_1
 
     def create_admin(self, code):
         output = StringIO()
