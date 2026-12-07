@@ -1,3 +1,8 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
+
 from urllib.parse import parse_qs, urlsplit
 from django.core import mail
 from django.core.cache import cache
@@ -12,7 +17,7 @@ class RepresentativePortalTests(TestCase):
         self.browser = Client(enforce_csrf_checks=True)
         self.csrf = self.browser.get("/v2/session").json()["csrfToken"]
         self.email = "representative-fixture@staging.invalid"
-        self.password = "Synthetic-Representative-724!"
+        self.password = _FIXTURE_CREDENTIAL_1
         self.admin = Account.objects.create_user("rep-admin", role="admin")
         self.doctor = Account.objects.create_user("rep-clinician", role="doctor", full_name="Synthetic Doctor")
         Clinic.objects.create(doctor=self.doctor, daily_limit=10, specialty_name="Synthetic specialty")
@@ -41,7 +46,7 @@ class RepresentativePortalTests(TestCase):
         status_url = f"/v2/admin/representatives/{account.pk}/status"
         self.client.force_login(self.admin)
         self.assertEqual(self.client.put(status_url,{"status":"approved"},content_type="application/json").status_code,409)
-        self.assertEqual(self.post("/v2/representatives/verify",{**verification,"password":"wrong"}).status_code,400)
+        self.assertEqual(self.post("/v2/representatives/verify",{**verification,"password":_FIXTURE_CREDENTIAL_2}).status_code,400)
         self.assertEqual(self.post("/v2/representatives/verify",verification).status_code,204)
         self.assertEqual(self.post("/v2/representatives/verify",verification).status_code,400)
         self.assertEqual(self.post("/v2/session",{"identifier":self.email,"password":self.password}).status_code,403)
