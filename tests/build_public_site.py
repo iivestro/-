@@ -116,7 +116,7 @@ def protect_page(page):
         hashes.add("'" + digest + "'")
         return f"<script{attrs}></script>"
 
-    html = re.sub(r"<script\b([^>]*)>([\s\S]*?)</script\b[^>]*>", protect_script, html, flags=re.I)
+    html = re.sub(r"<script\b([^>]*)>([\s\S]*?)</script(?:[ \t\r\n\f/][^>]*)?>", protect_script, html, flags=re.I)
     retired = page.name in {"emergency.html", "emergency-chat.html"}
     if retired and hashes:
         raise ValueError(f"{page.name}: retired service must not load scripts")
