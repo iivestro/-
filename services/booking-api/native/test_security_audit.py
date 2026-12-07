@@ -1,3 +1,7 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+
 import json
 from uuid import uuid4
 
@@ -11,7 +15,7 @@ class SecurityAuditTests(TestCase):
     def setUp(self):
         cache.clear()
         self.admin = Account.objects.create_user("audit-admin", role="admin")
-        self.patient = Account.objects.create_user("audit-patient", password="Synthetic-Session-302!")
+        self.patient = Account.objects.create_user("audit-patient", password=_FIXTURE_CREDENTIAL_1)
 
     def event(self, records):
         self.assertEqual(len(records), 1)
@@ -34,7 +38,7 @@ class SecurityAuditTests(TestCase):
     def test_session_and_admin_events_exclude_sensitive_form_fields(self):
         with self.assertLogs("hader.security_audit", level="INFO") as logs:
             res = self.client.post("/v2/session", {"identifier": self.patient.username,
-                "password": "Synthetic-Session-302!"}, content_type="application/json")
+                "password": _FIXTURE_CREDENTIAL_1}, content_type="application/json")
         event = self.event(logs.records)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(event["actor_role"], "patient")
@@ -52,12 +56,12 @@ class SecurityAuditTests(TestCase):
     def test_generic_html_login_is_audited_without_credentials(self):
         with self.assertLogs("hader.security_audit", level="INFO") as logs:
             res = self.client.post("/portal/login", {"identifier": self.patient.username,
-                "password": "Synthetic-Session-302!"})
+                "password": _FIXTURE_CREDENTIAL_1})
         event = self.event(logs.records)
         self.assertEqual(res.status_code, 302)
         self.assertEqual(event["event"], "authentication")
         self.assertEqual(event["actor_id"], str(self.patient.pk))
-        self.assertNotIn("Synthetic-Session-302!", logs.records[0].getMessage())
+        self.assertNotIn(_FIXTURE_CREDENTIAL_1, logs.records[0].getMessage())
 
     def test_medical_history_access_is_audited_without_content(self):
         self.client.force_login(self.patient)
