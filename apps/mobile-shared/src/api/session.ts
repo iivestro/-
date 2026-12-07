@@ -1,6 +1,6 @@
 import {createTransport} from './transport';
 export {ApiError} from './transport';
-export type Role='patient'|'doctor'|'center_doctor'|'medical_center'|'representative'|'home_service_provider'|'emergency_doctor';
+export type Role='patient'|'doctor'|'center_doctor'|'medical_center'|'representative'|'home_service_provider';
 export type RepresentativeSignup={full_name:string;phone:string;governorate:string;employer_type:'company'|'scientific_office';employer_name:string;email:string;password:string};
 export type SessionAccount={id:string;full_name:string;role:Role};
 type Session={csrfToken:string;role:string|null;account:{id:string;full_name:string}|null};
