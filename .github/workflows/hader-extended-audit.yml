@@ -63,12 +63,18 @@ jobs:
       - name: Scan complete reachable Git history with redacted output
         run: |
           mkdir -p audit-reports
+          set +e
           docker run --rm -v "$PWD:/repo:ro" -v "$PWD/audit-reports:/reports" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact=100 --report-format json --report-path /reports/gitleaks.json --no-banner
+          status=$?
+          set -e
+          test "$status" -le 1
+          test -s audit-reports/gitleaks.json
+          python3 infra/audit/classify_gitleaks.py audit-reports/gitleaks.json audit-reports/gitleaks-triage.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: gitleaks-redacted
-          path: audit-reports/gitleaks.json
+          path: audit-reports/gitleaks*.json
 
   checkov:
     runs-on: ubuntu-latest
