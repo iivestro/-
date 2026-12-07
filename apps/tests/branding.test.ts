@@ -43,3 +43,11 @@ test("both launch animations render the approved emblem instead of a separate tr
     assert.match(home, /source=\{require\('\.\.\/assets\/hader-logo\.webp'\)\}/);
   }
 });
+
+
+test("patient welcome artwork uses bounded explicit native dimensions without intrinsic aspect ratio",()=>{
+ const home=read("apps/hader-patient/app/index.tsx").toString("utf8");
+ assert.match(home,/Math\.min\(230,Math\.max\(120,Math\.round\(imageWidth\*0\.58\)\)\)/);
+ assert.match(home,/style=\{\{width:imageWidth,height:imageHeight\}\} resizeMode="contain"/);
+ assert.doesNotMatch(home,/resolveAssetSource|aspectRatio:heroAspectRatio/);
+});

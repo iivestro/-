@@ -18,3 +18,17 @@ test('each app retains its distinct Arabic welcome copy',()=>{
   assert.equal(welcomeCopy(true).title,'حاضر برو');
   assert.notEqual(welcomeCopy(false).subtitle,welcomeCopy(true).subtitle);
 });
+
+import {withSessionDeadline} from '../mobile-shared/src/session-deadline';
+test('session deadline releases a stuck request without accepting a late result',async()=>{
+ let release:(value:string)=>void=()=>{};
+ const pending=new Promise<string>(resolve=>{release=resolve});
+ const result=withSessionDeadline(()=>pending,15);
+ await assert.rejects(result,/timed out/);
+ release('late identity');
+ await assert.rejects(result,/timed out/);
+});
+test('session deadline preserves verified success and rejection',async()=>{
+ assert.equal(await withSessionDeadline(async()=> 'verified',100),'verified');
+ await assert.rejects(withSessionDeadline(async()=>{throw new Error('denied')},100),/denied/);
+});

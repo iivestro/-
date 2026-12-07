@@ -1,4 +1,4 @@
-import {Image,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {Image,Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {router} from 'expo-router';
 import {MedicalIcon} from '../src/design';
@@ -6,10 +6,7 @@ import {MedicalIcon} from '../src/design';
 const palette={bg:'#F3F8F8',ink:'#103C48',teal:'#006B72',hero:'#064A57',muted:'#547079',mint:'#E0F3F0',white:'#FFFFFF'} as const;
 type AuthMode='signup'|'login';
 const heroArtwork=require('../assets/hader-care.webp');
-const heroDimensions=Image.resolveAssetSource(heroArtwork);
-const heroWidth=heroDimensions?.width;
-const heroHeight=heroDimensions?.height;
-const heroAspectRatio=typeof heroWidth==='number'&&Number.isFinite(heroWidth)&&heroWidth>0&&typeof heroHeight==='number'&&Number.isFinite(heroHeight)&&heroHeight>0?heroWidth/heroHeight:16/9;
+
 const actions=[
  {mode:'signup',title:'إنشاء حساب',description:'ابدأ رحلتك الصحية مع حاضر',path:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M19 8v6 M16 11h6'},
  {mode:'login',title:'تسجيل الدخول',description:'تابع حجوزاتك وخدماتك الطبية',path:'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4'},
@@ -23,9 +20,13 @@ function AuthCard({action}:{action:typeof actions[number]}){
  </Pressable>
 }
 export default function Home(){
+ const {width}=useWindowDimensions();
+ // Explicit finite bounds avoid intrinsic asset measurements in native ScrollView layout.
+ const imageWidth=Math.max(1,Math.min(width,640)-40);
+ const imageHeight=Math.min(230,Math.max(120,Math.round(imageWidth*0.58)));
  return <SafeAreaView style={s.root}><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}>
   <View style={s.header}><View style={s.brand}><Image source={require('../assets/hader-logo.webp')} style={s.logo} resizeMode="contain"/><Text style={s.brandName}>حاضر</Text></View><Text style={s.caption}>رعاية صحية رقمية</Text></View>
-  <View style={s.hero}><View style={s.heroCopy}><View style={s.accent}/><Text style={s.heroTitle}>رعايتك الصحية،</Text><Text style={s.heroTitle}>أقرب إليك.</Text><Text style={s.heroText}>احجز موعدك وتابع رعايتك بسهولة.</Text></View><Image accessibilityLabel="فريق الرعاية الطبية" source={heroArtwork} style={s.heroImage} resizeMode="contain"/></View>
+  <View style={s.hero}><View style={s.heroCopy}><View style={s.accent}/><Text style={s.heroTitle}>رعايتك الصحية،</Text><Text style={s.heroTitle}>أقرب إليك.</Text><Text style={s.heroText}>احجز موعدك وتابع رعايتك بسهولة.</Text></View><View style={s.heroImageFrame}><Image accessibilityLabel="فريق الرعاية الطبية" source={heroArtwork} style={{width:imageWidth,height:imageHeight}} resizeMode="contain"/></View></View>
   <View style={s.intro}><Text style={s.heading}>أهلاً بك في حاضر</Text><Text style={s.subheading}>اختر طريقة الوصول إلى حسابك</Text></View>
   <View style={s.actions}>{actions.map(action=><AuthCard key={action.mode} action={action}/>)}</View>
   <View style={s.info}><MedicalIcon name="pulse" color={palette.teal} size={26}/><View style={s.actionCopy}><Text style={s.infoTitle}>صحتك أولويتنا</Text><Text style={s.infoText}>خدمات الرعاية الصحية في مكان واحد.</Text></View></View>
@@ -37,7 +38,7 @@ const s=StyleSheet.create({
  content:{flexGrow:1,paddingHorizontal:20,paddingTop:12,paddingBottom:18,gap:16,width:'100%',maxWidth:640,alignSelf:'center'},
  header:{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',gap:12,minHeight:62},
  brand:{flexDirection:'row-reverse',alignItems:'center',gap:10},logo:{width:54,height:54,borderRadius:15,backgroundColor:palette.hero},brandName:{fontSize:27,fontWeight:'800',color:palette.ink,textAlign:'right'},caption:{fontSize:12,color:palette.muted,flexShrink:1,textAlign:'left'},
- hero:{backgroundColor:palette.hero,borderRadius:24,overflow:'hidden',paddingBottom:12},heroCopy:{paddingHorizontal:20,paddingTop:13,paddingBottom:12,gap:3},accent:{width:22,height:4,borderRadius:2,backgroundColor:'#50D5C2',alignSelf:'flex-end',marginBottom:3},heroTitle:{fontSize:24,fontWeight:'800',color:palette.white,textAlign:'right'},heroText:{fontSize:13,color:'#BCEAE5',lineHeight:21,textAlign:'right',marginTop:5},heroImage:{width:'100%',aspectRatio:heroAspectRatio,borderRadius:17,backgroundColor:palette.hero},
+ hero:{backgroundColor:palette.hero,borderRadius:24,overflow:'hidden',paddingBottom:12},heroCopy:{paddingHorizontal:20,paddingTop:13,paddingBottom:12,gap:3},accent:{width:22,height:4,borderRadius:2,backgroundColor:'#50D5C2',alignSelf:'flex-end',marginBottom:3},heroTitle:{fontSize:24,fontWeight:'800',color:palette.white,textAlign:'right'},heroText:{fontSize:13,color:'#BCEAE5',lineHeight:21,textAlign:'right',marginTop:5},heroImageFrame:{alignItems:'center',overflow:'hidden',borderRadius:17,backgroundColor:palette.hero},
  intro:{gap:4,marginTop:6},heading:{fontSize:24,fontWeight:'800',color:palette.ink,textAlign:'right'},subheading:{fontSize:13,color:palette.muted,textAlign:'right',lineHeight:22},
  actions:{gap:12},action:{minHeight:88,padding:11,flexDirection:'row-reverse',alignItems:'center',gap:12,borderWidth:1,borderColor:palette.teal,borderRadius:20,backgroundColor:palette.teal},pressed:{opacity:.85,transform:[{scale:.99}]},icon:{width:58,height:58,borderRadius:16,backgroundColor:'#20888B',alignItems:'center',justifyContent:'center'},actionCopy:{flex:1,gap:5},actionTitle:{color:palette.white,fontWeight:'800',fontSize:19,textAlign:'right'},actionDescription:{color:'#D7F5F0',fontSize:12,lineHeight:20,textAlign:'right'},
  info:{marginTop:6,backgroundColor:palette.mint,borderRadius:18,padding:16,gap:12,flexDirection:'row-reverse',alignItems:'center'},infoTitle:{fontSize:15,fontWeight:'800',color:palette.ink,textAlign:'right'},infoText:{fontSize:12,lineHeight:20,color:palette.muted,textAlign:'right'},
