@@ -3,12 +3,9 @@ from secrets import token_urlsafe
 _FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 from datetime import datetime, time, timedelta
-from io import BytesIO
 
 from django.core.cache import cache
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
-from PIL import Image
 
 from booking.contracts import BAGHDAD
 from .models import Account, Appointment, CenterProfile, Clinic, Contact, EmergencyChat, HomeProvider, HomeRequest, Notice, NoticeRead, RepSlot, RepVisit, Shift
@@ -20,7 +17,7 @@ class HTMLPortalTests(TestCase):
     def setUpTestData(cls):
         cls.accounts = {role: Account.objects.create_user(role + "@hader.invalid", role=role, full_name=role,
                         password=_FIXTURE_CREDENTIAL_1) for role in ("patient", "doctor", "center_doctor",
-                        "medical_center", "representative", "home_service_provider", "emergency_doctor", "admin")}
+                        "medical_center", "representative", "home_service_provider", "admin")}
         cls.day = datetime.now(BAGHDAD).date()
         cls.clinic = Clinic.objects.create(doctor=cls.accounts["doctor"], daily_limit=5)
         Shift.objects.create(clinic=cls.clinic, weekday=cls.day.isoweekday() % 7, starts=time(0),
@@ -194,20 +191,10 @@ class HTMLPortalTests(TestCase):
         self.post_form("/portal/notifications", 0, record=notice.pk)
         self.assertTrue(NoticeRead.objects.filter(notice=notice, account=self.accounts["doctor"]).exists())
 
-    def test_emergency_photo_and_close(self):
+    def test_retired_emergency_pages_are_unavailable(self):
         self.as_role("patient")
-        self.post_form("/portal/emergency", 0)
-        chat = EmergencyChat.objects.get()
-        path = f"/portal/emergency/{chat.pk}"
-        self.post_form(path, 0, body="رسالة اختبار")
-        picture = BytesIO()
-        Image.new("RGB", (2, 2), "green").save(picture, "PNG")
-        self.post_form(path, 2, image=SimpleUploadedFile("photo.png", picture.getvalue(), "image/png"))
-        self.assertContains(self.client.get(path), "/images/")
-        self.as_role("emergency_doctor")
-        self.post_form("/portal/emergency", 1, record=chat.pk)
-        self.assertContains(self.client.get(path), "رسالة اختبار")
-        self.post_form(path, 1)
+        for path in ("/portal/emergency", "/portal/emergency/1"):
+            self.assertEqual(self.client.get(path, secure=True).status_code, 404)
         self.assertFalse(EmergencyChat.objects.exists())
 
     def test_clinician_private_phone_is_read_from_own_database_account(self):
