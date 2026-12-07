@@ -1,3 +1,7 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+
 from datetime import datetime, time, timedelta
 from io import BytesIO
 
@@ -15,7 +19,7 @@ class HTMLPortalTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.accounts = {role: Account.objects.create_user(role + "@hader.invalid", role=role, full_name=role,
-                        password="Test-Portal-Only-28!") for role in ("patient", "doctor", "center_doctor",
+                        password=_FIXTURE_CREDENTIAL_1) for role in ("patient", "doctor", "center_doctor",
                         "medical_center", "representative", "home_service_provider", "emergency_doctor", "admin")}
         cls.day = datetime.now(BAGHDAD).date()
         cls.clinic = Clinic.objects.create(doctor=cls.accounts["doctor"], daily_limit=5)
@@ -61,7 +65,7 @@ class HTMLPortalTests(TestCase):
                 # Login through the actual public alias, not a staging-only path.
                 self.assertContains(self.client.get(path, secure=True), 'data-hader-engine="django"')
                 response = self.client.post(path, {"identifier": self.accounts[role].username,
-                    "password": "Test-Portal-Only-28!",
+                    "password": _FIXTURE_CREDENTIAL_1,
                     "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value},
                     secure=True, HTTP_ORIGIN="https://testserver")
                 self.assertRedirects(response, "/", fetch_redirect_response=False)
@@ -83,7 +87,7 @@ class HTMLPortalTests(TestCase):
         self.client.get("/patients.html", secure=True)
         csrf = self.client.cookies["csrftoken"].value
         logged_in = self.client.post("/patients.html", {"identifier":self.accounts["patient"].username,
-            "password":"Test-Portal-Only-28!", "csrfmiddlewaretoken":csrf},
+            "password":_FIXTURE_CREDENTIAL_1, "csrfmiddlewaretoken":csrf},
             secure=True, HTTP_ORIGIN="https://testserver")
         self.assertEqual(logged_in.status_code, 302)
         self.post_form("/portal/doctors", 0, doctor_id=self.clinic.pk, requested_date=self.day.isoformat())
@@ -219,7 +223,7 @@ class HTMLPortalTests(TestCase):
                 self.client.get("/doctor.html", secure=True)
                 response = self.client.post("/doctor.html", {
                     "identifier": self.accounts[role].username,
-                    "password": "Test-Portal-Only-28!",
+                    "password": _FIXTURE_CREDENTIAL_1,
                     "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value,
                 }, secure=True, HTTP_ORIGIN="https://testserver")
                 self.assertEqual(response.status_code, 302)
