@@ -18,6 +18,9 @@ RUN mkdir -p assets/js/admin assets/js/patient assets/js/doctor assets/js/medica
     && npm run build --prefix web/portals
 
 FROM python:3.12-slim
+# Install available distribution security fixes and update the Python installer.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
+    && python -m pip install --no-cache-dir --upgrade pip==26.2.2
 WORKDIR /app
 COPY services/booking-api/requirements*.txt ./
 # http-ece 1.2.1 is source-only; retain a narrow exception for Web Push.
@@ -43,4 +46,5 @@ COPY --from=portal-build /build/assets/js/pages/representative-inline-01.js /bui
 ENV DJANGO_SETTINGS_MODULE=native.settings PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENV HOME=/tmp
 USER hader
+HEALTHCHECK --interval=30s --timeout=8s --start-period=120s --retries=3 CMD ["python", "-m", "native.check_ready"]
 CMD ["gunicorn", "--config", "python:native.gunicorn_config", "booking.wsgi:application"]
