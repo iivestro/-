@@ -185,27 +185,69 @@ jobs:
             rm -rf "$RUNNER_TEMP/hader-audit-certs"
           fi
 
-  trivy-alternative-base:
+  trivy-alpine-candidate:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build candidate Debian Bookworm image for comparison only
-        run: docker build --pull --build-arg HADER_PYTHON_BASE=python:3.12-slim-bookworm -f services/booking-api/Dockerfile.native -t hader-audit-bookworm:local .
+      - name: Prepare a disposable Alpine 3.24 candidate with the same locked Python dependencies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("services/booking-api/Dockerfile.native")
+          text = p.read_text()
+          replacements = (
+              ("FROM python:3.12-slim-trixie", "FROM python:3.12-alpine3.24"),
+              ("apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*", "apk upgrade --no-cache && apk add --no-cache libstdc++"),
+              ("useradd --uid 10001 --create-home hader", "adduser -D -u 10001 -h /home/hader hader"),
+          )
+          for old, new in replacements:
+              if text.count(old) != 1:
+                  raise SystemExit("Candidate recipe no longer matches production recipe")
+              text = text.replace(old, new)
+          p.write_text(text)
+          PY
+      - name: Build candidate without relaxing hashes or wheel restrictions
+        run: docker build --pull -f services/booking-api/Dockerfile.native -t hader-audit-alpine:local .
+      - name: Verify native Python imports in candidate
+        run: docker run --rm --network none --entrypoint python hader-audit-alpine:local -c "import django, rest_framework, psycopg, PIL, cryptography, bcrypt, boto3, celery, redis; print('Runtime imports OK')"
+      - name: Launch disposable staging with candidate and run native tests
+        run: |
+          bash infra/audit/start-stage.sh
+          set -a
+          source "$RUNNER_TEMP/hader-audit.env"
+          set +a
+          docker compose -f infra/staging/compose.yaml exec -T api python manage.py test native --noinput
+      - name: Check that candidate image exists
+        if: success() || failure()
+        id: candidate
+        run: docker image inspect hader-audit-alpine:local >/dev/null
       - uses: aquasecurity/trivy-action@v0.36.0
+        if: (success() || failure()) && steps.candidate.outcome == 'success'
         with:
           scan-type: image
-          image-ref: hader-audit-bookworm:local
+          image-ref: hader-audit-alpine:local
           scanners: vuln
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           format: json
-          output: trivy-bookworm.json
+          output: trivy-alpine.json
           exit-code: '1'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: trivy-bookworm
-          path: trivy-bookworm.json
+          name: trivy-alpine
+          path: trivy-alpine.json
           if-no-files-found: warn
+      - name: Remove candidate staging environment
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/hader-audit.env" ]; then
+            set -a
+            source "$RUNNER_TEMP/hader-audit.env"
+            set +a
+            docker compose -f infra/staging/compose.yaml down --volumes --remove-orphans
+            rm -f "$RUNNER_TEMP/hader-audit.env"
+            rm -rf "$RUNNER_TEMP/hader-audit-certs"
+          fi
