@@ -4,6 +4,7 @@ _FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 from .test_documents_fixture import sample_pdf
 from copy import deepcopy
+from hashlib import sha256
 import json
 from tempfile import NamedTemporaryFile
 from uuid import uuid4
@@ -102,7 +103,6 @@ class TransferTests(TestCase):
         self.assertEqual(Account.objects.count(), 0)
 
     def test_center_home_rep_notifications_and_medical_file_transfer(self):
-        from hashlib import sha256
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from django.test import Client
@@ -190,19 +190,17 @@ class TransferTests(TestCase):
                 import_snapshot(source, tmp)
             self.assertFalse(Account.objects.exists())
 
-    def test_catalog_consent_payment_and_emergency_continuity(self):
-        from hashlib import sha256
+    def test_catalog_consent_payment_without_retired_emergency(self):
         from django.test import Client
-        from .models import ChatMessage, Consent, RepPayment, ServicePrice, CenterAffiliation
+        from .models import Consent, RepPayment, ServicePrice, CenterAffiliation
         source = fixture()
         patient, doctor = [a["id"] for a in source["profiles"]]
-        center, rep, emergency = [str(uuid4()) for _ in range(3)]
-        for uid,role in [(center,"medical_center"),(rep,"representative"),(emergency,"emergency_doctor")]:
+        center, rep = [str(uuid4()) for _ in range(2)]
+        for uid,role in [(center,"medical_center"),(rep,"representative")]:
             source["profiles"].append({"id":uid,"role":role,"full_name":"Fixture "+role,"approval_status":"approved"})
             source["auth.users"].append({**source["auth.users"][1],"id":uid,"email":uid+"@example.invalid"})
-        practice, specialty, center_id, chat, message = [str(uuid4()) for _ in range(5)]
+        practice, specialty, center_id = [str(uuid4()) for _ in range(3)]
         when = "2026-12-02T08:00:00Z"
-        token = str(uuid4())+str(uuid4())
         source["clinics"] = [{"id":practice,"name":"Fixture Clinic","is_active":True,"address":"Fixture Street"}]
         source["specialties"] = [{"id":specialty,"name_ar":"طب عام","is_active":True}]
         source["doctors"][0].update(clinic_id=practice,specialty_id=specialty,experience_years=6)
@@ -212,22 +210,20 @@ class TransferTests(TestCase):
         source["rep_subscription_payments"] = [{"id":str(uuid4()),"profile_id":rep,"amount":100,
                         "period_days":30,"paid_at":when,"expires_at":"2027-01-01T08:00:00Z"}]
         source["user_consents"] = [{"id":str(uuid4()),"user_id":patient,"document":"terms","version":"1","accepted_at":when}]
-        source["emergency_doctor_accounts"] = [{"profile_id":emergency,"is_active":False}]
-        source["emergency_chats"] = [{"id":chat,"visitor_name":"Test Visitor","access_token_hash":sha256(token.encode()).hexdigest(),
-                                     "status":"open","created_at":when}]
-        source["emergency_chat_messages"] = [{"id":message,"chat_id":chat,"sender_type":"visitor","sender_name":"Test Visitor",
-                                            "message":"old message","created_at":when}]
         import_snapshot(source)
         self.assertEqual(CenterAffiliation.objects.get().doctor.practice.name,"Fixture Clinic")
         self.assertEqual(Consent.objects.get().version,"1")
         self.assertEqual(RepPayment.objects.get().amount,ServicePrice.objects.get().monthly_fee)
-        self.assertFalse(Account.objects.get(pk=emergency).is_active)
         client = Client()
-        path = f"/v2/emergency/guest/resume/{chat}"
-        self.assertEqual(client.post(path).status_code,404)
-        resumed = client.post(path,HTTP_X_CHAT_TOKEN=token).json()["chat_id"]
-        result = client.get(f"/v2/emergency/guest/{resumed}/messages",HTTP_X_CHAT_TOKEN=token)
-        self.assertEqual(result.json()["results"][0]["body"],"old message")
         client.force_login(Account.objects.get(pk=patient))
         for kind in ["doctors","centers","specialties"]:
             self.assertEqual(len(client.get(f"/v2/catalog/{kind}").json()["results"]),1)
+
+    def test_retired_emergency_snapshots_are_rejected_before_import(self):
+        for table in ("emergency_chats", "emergency_chat_messages", "emergency_doctor_accounts"):
+            with self.subTest(table=table):
+                source = fixture()
+                source[table] = [{"id": str(uuid4())}]
+                with self.assertRaisesRegex(ValueError, "Retired emergency data"):
+                    import_snapshot(source)
+                self.assertFalse(Account.objects.exists())

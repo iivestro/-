@@ -1,18 +1,17 @@
 """HTML controls for the explicitly supported independent API operations."""
 from dataclasses import dataclass
 
-from . import appointments, care, chat_images, directory, home_admin, operations, views
+from . import appointments, care, directory, home_admin, operations, views
 
 CLINICIANS = ("doctor", "center_doctor", "medical_center")
 BOOKING_ROLES = ("patient", *CLINICIANS)
 REP_ROLES = ("doctor", "representative")
 HOME_ROLES = ("patient", "home_service_provider")
-CHAT_ROLES = ("patient", "emergency_doctor")
 
 ROLE_LABELS = {
     "patient": "بوابة المراجعين", "doctor": "بوابة الأطباء", "center_doctor": "بوابة طبيب المركز",
     "medical_center": "بوابة المراكز الطبية", "representative": "بوابة المندوبين",
-    "home_service_provider": "بوابة المختبرات والتمريض", "emergency_doctor": "بوابة طبيب الطوارئ",
+    "home_service_provider": "بوابة المختبرات والتمريض",
     "admin": "بوابة الإدارة", "staff": "بوابة الموظفين",
 }
 
@@ -167,10 +166,6 @@ FEATURES = {
             Action("نشر النتيجة", care.Home, "PATCH", ("home_service_provider",),
                    (Field("result", "النتيجة", "textarea"),), (("status", "results_ready"),), "id", ("completed",)),
         )),
-    "emergency": Feature("الطوارئ", care.Chats, (("patient_name", "المراجع"), ("visitor_name", "الزائر"),
-                        ("created_at", "التاريخ")), CHAT_ROLES,
-        actions=(Action("بدء محادثة", care.Chats, "POST", ("patient",)),),
-        row_actions=(Action("استلام المحادثة", care.Messages, "PUT", ("emergency_doctor",), pk_field="id"),)),
     "home-admin": Feature("إدارة مقدمي الخدمات المنزلية", home_admin.ProviderAdmin, (
         ("display_name", "الاسم"), ("governorate", "المحافظة"), ("phone", "الهاتف"),
         ("subscription_expires_at", "انتهاء الاشتراك")), ("admin",),
@@ -198,9 +193,3 @@ FEATURES = {
             Field("file", "التقرير", "file"))),)),
 }
 
-MESSAGES = Feature("رسائل الطوارئ", care.Messages, (
-    ("sender_name", "المرسل"), ("body", "الرسالة"), ("created_at", "التاريخ")), CHAT_ROLES,
-    actions=(Action("إرسال رسالة", care.Messages, "POST", CHAT_ROLES, (Field("body", "الرسالة", "textarea"),)),
-             Action("إنهاء المحادثة وحذفها", care.Messages, "DELETE", ("emergency_doctor",)),
-             Action("إرسال صورة", chat_images.Images, "POST", CHAT_ROLES, (
-                 Field("image", "الصورة", "file"), Field("body", "وصف الصورة", "textarea")))))

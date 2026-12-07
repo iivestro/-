@@ -4,9 +4,8 @@ from .home_files import HomeFiles
 from . import directory
 from .admin_metrics import AdminMetrics, AdminTrends, dashboard
 from .schedule_portal import schedule
-from . import guest, representative_registration
+from . import representative_registration
 from .push import Devices
-from .chat_images import Images
 from .account_access import AccountAccess
 from .appointments import Bookings, Decide, ManagedClinics, Schedules
 from django.urls import path
@@ -27,7 +26,6 @@ urlpatterns = [
     path("portal/clinic-schedules", schedule, name="portal-clinic-schedules"),
     path("portal/clinic-schedules/<uuid:clinic_id>", schedule, name="portal-clinic-schedule"),
     path("portal/<str:item>", portal_pages.portal, name="portal-section"),
-    path("portal/emergency/<int:chat>", portal_pages.portal, name="portal-chat"),
     path("portal/home-files/<int:pk>", clinical_portal.visit_files, name="portal-home-files"),
     path("portal/charts/<uuid:patient_id>", clinical_portal.patient_chart, name="portal-patient-chart"),
     *[path(alias, portal_pages.portal, {"alias": alias}) for alias in portal_pages.ALIASES],
@@ -60,8 +58,6 @@ urlpatterns = [
         ("manifest.webmanifest", "manifest.webmanifest"), ("push-worker.js", "push-worker.js"),
         ("app-icons/balsam-192.png", "balsam-192.png"), ("app-icons/balsam-512.png", "balsam-512.png"),
     )],
-    path("emergency.html", visit_portal.emergency_doctor, name="portal-original-emergency-doctor"),
-    path("emergency-chat.html", visit_portal.emergency_guest, name="portal-original-emergency-guest"),
     path("visit-services.html", visit_portal.visit_services, name="portal-visit-services"),
     path("visit-assets/<str:name>", visit_portal.visit_asset),
     path("openapi.json", schema_view),
@@ -69,12 +65,10 @@ urlpatterns = [
     path("v2/admin/home/providers", ProviderAdmin.as_view(http_method_names=["get", "post"])),
     path("v2/admin/home/providers/<uuid:pk>", ProviderAdmin.as_view(http_method_names=["patch"])),
     path("v2/admin/home/providers/<uuid:pk>/renew", Renew.as_view()),
-    path("functions/v1/emergency-chat", guest.PublicChatContract.as_view()),
     path("v2/catalog/<str:kind>", directory.Catalog.as_view()),
     path("v2/admin/representatives", directory.RepresentativeDirectory.as_view()),
     path("v2/admin/representatives/<uuid:pk>/renew", directory.RepresentativeRenewal.as_view()),
     path("v2/admin/representatives/<uuid:pk>/status", directory.RepresentativeStatus.as_view()),
-    path("v2/emergency/guest/resume/<uuid:legacy_id>", guest.ResumeGuest.as_view()),
     path("v2/home/requests/<int:pk>/files", HomeFiles.as_view()),
     path("v2/home/requests/<int:pk>/files/<uuid:document>", HomeFiles.as_view(http_method_names=["get"])),
     path("v2/home/requests/<int:pk>/decision", care.HomeDecision.as_view()),
@@ -86,13 +80,7 @@ urlpatterns = [
     path("v2/profile/phone", directory.Phones.as_view(http_method_names=["get"])),
     path("v2/admin/profiles/<uuid:pk>/phone", directory.Phones.as_view()),
     path("v2/bookings/reminders", directory.Reminders.as_view()),
-    path("v2/emergency/guest", guest.Guests.as_view()),
-    path("v2/emergency/guest/<int:pk>/messages", guest.GuestMessages.as_view(http_method_names=["get", "post"])),
-    path("v2/emergency/guest/<int:pk>/images", guest.GuestImages.as_view(http_method_names=["post"])),
-    path("v2/emergency/guest/<int:pk>/images/<int:message>", guest.GuestImages.as_view(http_method_names=["get"])),
     path("v2/notifications/devices", Devices.as_view()),
-    path("v2/emergency/chats/<int:pk>/images", Images.as_view(http_method_names=["post"])),
-    path("v2/emergency/chats/<int:pk>/images/<int:message>", Images.as_view(http_method_names=["get"])),
     path("v2/clinics/managed", ManagedClinics.as_view()),
     path("v2/clinics/<uuid:pk>/schedule", Schedules.as_view()),
     path("v2/bookings", Bookings.as_view()),
@@ -115,8 +103,6 @@ urlpatterns = [
     path("v2/home/providers", care.Providers.as_view()),
     path("v2/home/requests", care.Home.as_view(http_method_names=["get", "post"])),
     path("v2/home/requests/<int:pk>", care.Home.as_view(http_method_names=["patch"])),
-    path("v2/emergency/chats", care.Chats.as_view()),
-    path("v2/emergency/chats/<int:pk>/messages", care.Messages.as_view()),
     path("v2/offers", care.Offers.as_view()),
     path("v2/support", care.Tickets.as_view(http_method_names=["get", "post"])),
     path("v2/support/<int:pk>", care.Tickets.as_view(http_method_names=["patch"])),

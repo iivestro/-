@@ -14,11 +14,10 @@ from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 
 from booking.contracts import BAGHDAD
-from .retired_services import archive_emergency_enabled
 from . import appointments, care, directory, operations, views
 from .admin_mfa import complete_login
 from .permissions import CurrentMembership
-from .portal_features import CLINICIANS, FEATURES, MESSAGES, ROLE_LABELS
+from .portal_features import CLINICIANS, FEATURES, ROLE_LABELS
 from .portrait_portal import AdminLoginThrottle
 from .views import identifier
 
@@ -64,7 +63,7 @@ def api_call(request, view, method, data=None, **kwargs):
 
 def menu(role):
     return [(key, feature.label) for key, feature in FEATURES.items()
-            if role in feature.roles and (key != "emergency" or archive_emergency_enabled())]
+            if role in feature.roles]
 
 
 def matches_portal(role, expected):
@@ -119,7 +118,7 @@ def action_for(action, idx, role, row=None):
             "has_file": any(field.kind == "file" for field in action.fields)}
 
 
-def submit(request, feature, chat):
+def submit(request, feature):
     try:
         index = int(request.POST["operation"])
         actions = feature.actions + feature.row_actions
@@ -128,7 +127,7 @@ def submit(request, feature, chat):
         action = actions[index]
         if request.user.role not in action.roles:
             return 403
-        params = {"pk":chat} if chat is not None else {}
+        params = {}
         if action.pk_field:
             uuid = action.pk_field == "account_id" or (action.view is operations.Queue and action.method == "POST")
             params["pk"] = record_id(request.POST["record"], uuid=uuid)
@@ -169,7 +168,7 @@ def start(request):
 @never_cache
 @csrf_protect
 @require_http_methods(["GET", "POST"])
-def portal(request, item=None, alias=None, chat=None):
+def portal(request, item=None, alias=None):
     role = request.user.role if request.user.is_authenticated else None
     expected = "admin" if settings.HADER_MOBILE_ADMIN_ONLY else ALIASES.get(alias)
     if not role:
@@ -181,32 +180,28 @@ def portal(request, item=None, alias=None, chat=None):
         return HttpResponseForbidden()
     context = {"active": True, "menu": menu(role), "title": ROLE_LABELS[role], "admin": role == "admin", "show_clinic_schedule": role in CLINICIANS,
                "mobile_admin_only": settings.HADER_MOBILE_ADMIN_ONLY}
-    if item is None and chat is None:
+    if item is None:
         if role == "admin":
             from .admin_dashboard import overview
             return overview(request, context)
         return screen(request, **context)
-    feature = MESSAGES if chat is not None else FEATURES.get(item)
+    feature = FEATURES.get(item)
     if feature is None:
         raise Http404
     if role not in feature.roles or not CurrentMembership().has_permission(request, None):
         return HttpResponseForbidden()
 
     if request.method == "POST":
-        status = submit(request, feature, chat)
+        status = submit(request, feature)
         if 200 <= status < 300:
-            if chat is not None and not api_call(request, care.Messages, "GET", pk=chat).status_code == 200:
-                return redirect("portal-section", item="emergency")
-            return redirect(request.get_full_path())
+            return redirect("portal-section", item=item)
         errors = {400: "تحقق من الحقول المطلوبة.", 403: "لا تملك صلاحية تنفيذ العملية.",
                   404: "تعذر العثور على الطلب.", 409: "تعذر تنفيذ العملية في الحالة الحالية.",
                   429: "طلبات كثيرة. حاول بعد دقيقة."}
-        if item == "emergency" and status == 503:
-            errors[503] = "خدمة محادثة الطوارئ غير متاحة حالياً."
         context["error"] = errors.get(status, "تعذر تنفيذ العملية.")
     else:
         status = 200
-    kwargs = {"pk":chat} if chat is not None else dict(feature.kwargs)
+    kwargs = dict(feature.kwargs)
     response = api_call(request, feature.view, "GET", **kwargs)
     if response.status_code >= 400:
         return screen(request, response.status_code, error="تعذر عرض البيانات.", **{
@@ -218,12 +213,8 @@ def portal(request, item=None, alias=None, chat=None):
         data = response.data["results"] if "results" in response.data else [response.data.get("data") or {}]
     for row in data:
         link = ""
-        if item == "emergency" and (role == "patient" or str(request.user.pk) == str(row["doctor_id"])):
-            link = reverse("portal-chat", args=[row["id"]])
-        elif item == "records" and row.get("file_name"):
+        if item == "records" and row.get("file_name"):
             link = f"/v2/medical/records/{row['id']}"
-        elif chat and row.get("attachment_mime"):
-            link = f"/v2/emergency/chats/{chat}/images/{row['id']}"
         elif item == "centers":
             link = reverse("portal-section", args=["doctors"]) + f"?center={row['account_id']}"
         elif item == "home-requests" and row.get("provider_kind") == "lab":

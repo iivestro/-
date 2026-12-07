@@ -137,16 +137,6 @@ def notifications(request):
 
 
 @require_safe
-def emergency_doctor(request):
-    return page_response("emergency.html", None, scripts=())
-
-
-@require_safe
-def emergency_guest(request):
-    return page_response("emergency-chat.html", None, scripts=())
-
-
-@require_safe
 def home_services(request):
     return page_response("home-services.html", "home-services-inline-01.js", scripts=("native-home.js", "baghdad-dates.js", "home-documents.js"))
 

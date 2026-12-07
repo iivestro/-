@@ -17,11 +17,20 @@ COPY services/booking-api/native/stage_portals/*.html ./services/booking-api/nat
 RUN mkdir -p assets/js/admin assets/js/patient assets/js/doctor assets/js/medical-center assets/js/pages assets/js/api visual \
     && npm run build --prefix web/portals
 
-FROM python:3.12-slim
+FROM python:3.12-alpine3.24
+# Use the tested Alpine runtime, apply distribution security fixes and update the installer.
+RUN apk upgrade --no-cache && apk add --no-cache libstdc++ \
+    && python -m pip install --no-cache-dir --upgrade pip==26.2.2
 WORKDIR /app
 COPY services/booking-api/requirements*.txt ./
 # http-ece 1.2.1 is source-only; retain a narrow exception for Web Push.
-RUN pip install --no-cache-dir --require-hashes --only-binary=:all: --no-binary=http-ece --no-deps -r requirements-native.txt && pip check && useradd --uid 10001 --create-home hader
+RUN pip install --no-cache-dir --require-hashes --only-binary=:all: --no-binary=http-ece --no-deps -r requirements-native.txt && pip check && adduser -D -u 10001 -h /home/hader hader
+# Installation utilities are not required by the deployed service. Check dependency
+# integrity again before removing the installer and its vendored libraries.
+RUN python -m pip uninstall -y setuptools msgpack \
+    && python -m pip check \
+    && python -m pip uninstall -y pip \
+    && python -c "import importlib.util, importlib.metadata; assert all(importlib.util.find_spec(name) is None for name in ('pip', 'setuptools', 'msgpack')); assert importlib.metadata.version('urllib3') == '2.8.0'"
 COPY services/booking-api/manage.py .
 COPY services/booking-api/booking ./booking
 COPY services/booking-api/native ./native
@@ -33,7 +42,6 @@ COPY visit-services.html visual/hader-logo.webp assets/css/visit-services-1.css 
 COPY --from=portal-build /build/bell.js /build/assets/js/api/native-session.js /build/assets/js/pages/visit-services-inline-01.js ./native/visit_assets/
 COPY notifications.html manifest.webmanifest app-icons/balsam-192.png app-icons/balsam-512.png assets/css/notifications-1.css ./native/visit_assets/
 COPY --from=portal-build /build/inbox.js /build/push-worker.js /build/assets/js/pages/notifications-inline-01.js ./native/visit_assets/
-COPY emergency.html emergency-chat.html ./native/visit_assets/
 COPY home-provider.html home-services.html assets/css/home-provider-1.css assets/css/home-provider-2.css assets/css/home-provider-3.css assets/css/home-provider-4.css assets/css/home-services-1.css assets/css/home-services-2.css ./native/visit_assets/
 COPY --from=portal-build /build/assets/js/pages/home-documents.js /build/assets/js/pages/home-provider-inline-01.js /build/assets/js/pages/home-services-inline-01.js /build/assets/js/api/native-home.js /build/assets/js/api/baghdad-dates.js ./native/visit_assets/
 COPY admin-representatives.html assets/css/admin-representatives-1.css ./native/visit_assets/
@@ -43,4 +51,5 @@ COPY --from=portal-build /build/assets/js/pages/representative-inline-01.js /bui
 ENV DJANGO_SETTINGS_MODULE=native.settings PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENV HOME=/tmp
 USER hader
+HEALTHCHECK --interval=30s --timeout=8s --start-period=120s --retries=3 CMD ["python", "-m", "native.check_ready"]
 CMD ["gunicorn", "--config", "python:native.gunicorn_config", "booking.wsgi:application"]

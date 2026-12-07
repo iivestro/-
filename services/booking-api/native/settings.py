@@ -42,6 +42,8 @@ REST_FRAMEWORK = {
 SESSION_COOKIE_NAME = "hader_native_session"
 SESSION_COOKIE_SAMESITE = "Strict"
 CSRF_COOKIE_SAMESITE = "Strict"
+# Forms use Django-generated tokens; mobile and browser API clients use /v2/session.
+CSRF_COOKIE_HTTPONLY = True
 AUTH_PASSWORD_VALIDATORS = [{"NAME": "django.contrib.auth.password_validation." + name}
     for name in ("MinimumLengthValidator", "CommonPasswordValidator", "NumericPasswordValidator",
                  "UserAttributeSimilarityValidator")]
@@ -72,9 +74,11 @@ from django.conf.global_settings import PASSWORD_HASHERS as DJANGO_HASHERS
 PASSWORD_HASHERS = [*DJANGO_HASHERS, "native.authentication.LegacyBCrypt"]
 
 HADER_STAGE_PORTALS = os.environ.get("HADER_STAGE_PORTALS") == "1"
+# Only an isolated TLS staging audit opts into the production HSTS policy.
+if HADER_STAGE_PORTALS and os.environ.get("HADER_STAGE_HSTS_SECONDS") == "31536000":
+    SECURE_HSTS_SECONDS = 31536000
 HADER_MOBILE_ADMIN_ONLY = os.environ.get("HADER_MOBILE_ADMIN_ONLY", "0") == "1"
 HADER_NATIVE_ONBOARDING_ONLY = os.environ.get("HADER_NATIVE_ONBOARDING_ONLY", "0") == "1"
-HADER_ARCHIVED_EMERGENCY_TESTS = os.environ.get("HADER_ARCHIVED_EMERGENCY_TESTS") == "1"
 
 
 HADER_ADMIN_MFA_REQUIRED = os.environ.get("HADER_ADMIN_MFA_REQUIRED") == "1"
@@ -95,8 +99,6 @@ if os.environ.get("HADER_PRODUCTION") == "1":
     from urllib.parse import urlsplit
     from django.core.exceptions import ImproperlyConfigured
 
-    if HADER_ARCHIVED_EMERGENCY_TESTS:
-        raise ImproperlyConfigured("Archived emergency tests cannot be enabled in production.")
     if not HADER_MOBILE_ADMIN_ONLY or not HADER_NATIVE_ONBOARDING_ONLY:
         raise ImproperlyConfigured("Production requires the mobile-only administration and onboarding surface.")
     if HADER_STAGE_PORTALS or not HADER_ADMIN_MFA_REQUIRED or not MEDICAL_CLAMAV_HOST:

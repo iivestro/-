@@ -15,6 +15,7 @@ class OpenApiTests(SimpleTestCase):
         self.assertEqual(set(routes["/v2/home/requests/{pk}/files/{document}"]), {"get"})
         upload = routes["/v2/medical/records"]["post"]["requestBody"]["content"]["multipart/form-data"]
         self.assertEqual(upload["schema"]["properties"]["file"]["format"], "binary")
-        self.assertEqual(routes["/v2/emergency/guest/{pk}/images"]["post"]["security"], [{"chatToken":[]}])
+        self.assertFalse(any("/emergency/" in path or path == "/functions/v1/emergency-chat" for path in routes))
+        self.assertNotIn("chatToken", spec["components"]["securitySchemes"])
         self.assertEqual(routes["/v2/medical/history"]["get"]["security"], [{"sessionCookie":[]}])
         self.assertIn("password", routes["/v2/patients"]["post"]["requestBody"]["content"]["application/json"]["schema"]["required"])

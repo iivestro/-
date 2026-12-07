@@ -47,4 +47,13 @@ class PrivateAPIResponses:
             response["Cache-Control"] = "private, no-store"
             response["Pragma"] = "no-cache"
             response["X-Content-Type-Options"] = "nosniff"
+        if settings.HADER_MOBILE_ADMIN_ONLY:
+            # Preserve the view-specific CSP; use a restrictive fallback for API/errors/assets.
+            response.setdefault("Content-Security-Policy",
+                                "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+            response.setdefault("X-Frame-Options", "DENY")
+            response.setdefault("Permissions-Policy",
+                                "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+            response.setdefault("Cross-Origin-Embedder-Policy", "require-corp")
+            response.setdefault("Cross-Origin-Resource-Policy", "same-origin")
         return response

@@ -166,20 +166,6 @@
   },
   {
     "contracts": [
-      "action/doctor_list",
-      "action/doctor_get"
-    ],
-    "scope": "independent_api",
-    "test": "services/booking-api/native/tests.py::test_emergency_closure",
-    "paths": [
-      "/v2/emergency/chats",
-      "/v2/emergency/chats/{id}/messages",
-      "/v2/emergency/chats/{id}/images/{message}"
-    ],
-    "behaviour": "Archived isolated API regression exercises clinician access to chat messages; the public service is retired."
-  },
-  {
-    "contracts": [
       "action/support_create",
       "action/support_list",
       "action/support_reply"
@@ -216,19 +202,6 @@
       "/v2/home/requests/{id}"
     ],
     "behaviour": "Patient lists a lab and requests service; the assigned lab accepts with arrival time and completes the request."
-  },
-  {
-    "contracts": [
-      "action/doctor_close",
-      "action/doctor_send"
-    ],
-    "scope": "independent_api",
-    "test": "services/booking-api/native/tests.py::test_emergency_closure",
-    "paths": [
-      "/v2/emergency/chats",
-      "/v2/emergency/chats/{id}/messages"
-    ],
-    "behaviour": "Emergency doctor claims, replies and closes a chat; unrelated account access is denied and messages are deleted."
   },
   {
     "contracts": [

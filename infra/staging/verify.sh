@@ -66,8 +66,7 @@ fixture_password="$(generate_fixture_credential)"
 "${client[@]}" "${headers[@]}" -d "$(jq -nc --arg value "$fixture_password" '{identifier:"07700000002",password:$value}')" "$origin/v2/session" | jq -e '.role == "patient"'
 "${client[@]}" "$origin/v2/medical/history" | jq -e 'has("data")'
 export HADER_CI_CLINICIAN_PASSWORD="$(generate_fixture_credential)"
-export HADER_CI_EMERGENCY_PASSWORD="$(generate_fixture_credential)"
-docker compose exec -T -e HADER_CI_CLINICIAN_PASSWORD -e HADER_CI_EMERGENCY_PASSWORD api python manage.py shell < booking_browser_fixture.py
+docker compose exec -T -e HADER_CI_CLINICIAN_PASSWORD api python manage.py shell < booking_browser_fixture.py
 node ../../web/portals/emergency-browser.test.mts
 # The authenticated booking-browser suite starts with fresh anonymous sessions.
 # All browser contexts and curl share the same forwarded runner IP behind Nginx.
@@ -75,13 +74,12 @@ node ../../web/portals/emergency-browser.test.mts
 # keep the same throttle settings used by the deployed service.
 sleep 61
 node ../../web/portals/booking-browser.test.mts
-unset HADER_CI_EMERGENCY_PASSWORD
 docker compose exec -T api python manage.py makemigrations --check --dry-run
 # Confirm storage is still reachable after the browser journeys, not just at startup.
 # A broken object store must fail the suite, never skip medical-file assertions.
 docker compose ps --status running --services | grep -Fx objects
 curl --cacert "$CERT_DIR/tls.crt" -fsS "$origin/ready"
-docker compose exec -T -e HADER_ARCHIVED_EMERGENCY_TESTS=1 api python manage.py test native
+docker compose exec -T api python manage.py test native
 curl --cacert "$CERT_DIR/tls.crt" -fsS "$origin/ready"
 docker compose exec -T api python manage.py shell < home_browser_fixture.py
 node ../../web/portals/home-browser.test.mts

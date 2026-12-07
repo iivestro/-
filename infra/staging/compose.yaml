@@ -5,6 +5,7 @@ x-api: &api
     dockerfile: services/booking-api/Dockerfile.native
   environment:
     HADER_STAGE_PORTALS: "1"
+    HADER_STAGE_HSTS_SECONDS: ${HADER_STAGE_HSTS_SECONDS:-0}
     HADER_MOBILE_ADMIN_ONLY: ${HADER_MOBILE_ADMIN_ONLY:-1}
     HADER_NATIVE_ONBOARDING_ONLY: ${HADER_NATIVE_ONBOARDING_ONLY:-1}
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
@@ -25,6 +26,7 @@ x-api: &api
     AWS_SECRET_ACCESS_KEY: ${S3_PASSWORD:?}
     AWS_DEFAULT_REGION: us-east-1
   read_only: true
+  cap_drop: [ALL]
   tmpfs: [/tmp]
   security_opt: ["no-new-privileges:true"]
 services:
@@ -59,12 +61,16 @@ services:
       retries: 30
   task-worker:
     <<: *api
+    # This process does not serve the API HTTP health endpoint.
+    healthcheck: {disable: true}
     command: ["celery", "-A", "native.celery_app:app", "worker", "--concurrency=2", "--loglevel=INFO"]
     depends_on:
       init: {condition: service_completed_successfully}
       task-broker: {condition: service_healthy}
   scheduler:
     <<: *api
+    # This process does not serve the API HTTP health endpoint.
+    healthcheck: {disable: true}
     command: ["celery", "-A", "native.celery_app:app", "beat", "--schedule=/tmp/celerybeat-schedule", "--loglevel=INFO"]
     depends_on:
       init: {condition: service_completed_successfully}
@@ -80,6 +86,8 @@ services:
       AWS_SECRET_ACCESS_KEY: ${S3_PASSWORD:?}
   init:
     <<: *api
+    # This process does not serve the API HTTP health endpoint.
+    healthcheck: {disable: true}
     depends_on:
       db: {condition: service_healthy}
       cache: {condition: service_healthy}
@@ -98,6 +106,8 @@ services:
     image: axllent/mailpit:v1.27.8
   worker:
     <<: *api
+    # This process does not serve the API HTTP health endpoint.
+    healthcheck: {disable: true}
     command: ["python", "manage.py", "deliver_push", "--watch"]
     depends_on:
       init: {condition: service_completed_successfully}

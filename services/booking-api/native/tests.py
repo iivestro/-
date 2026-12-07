@@ -180,18 +180,12 @@ class CareIntegrationTests(TestCase):
         self.assertEqual(self.call(lab, "patch", url, {"status": "completed", "result": "fixture"}).status_code, 204)
         self.assertEqual(self.call(self.patient, "get", "home/requests").json()["results"][0]["result"], "fixture")
 
-    def test_emergency_closure(self):
-        from .models import ChatMessage
-        doctor = Account.objects.create_user("responder", role="emergency_doctor")
-        row = self.call(self.patient, "post", "emergency/chats")
-        url = f"emergency/chats/{row.json()['id']}/messages"
-        self.assertEqual(self.call(self.patient, "post", url, {"body": "sample"}).status_code, 201)
-        self.assertEqual(self.call(doctor, "put", url).status_code, 204)
-        self.assertEqual(self.call(doctor, "post", url, {"body": "reply"}).status_code, 201)
-        other = Account.objects.create_user("other")
-        self.assertEqual(self.call(other, "get", url).status_code, 404)
-        self.assertEqual(self.call(doctor, "delete", url).status_code, 204)
-        self.assertFalse(ChatMessage.objects.exists())
+    def test_retired_emergency_operations_do_not_create_messages(self):
+        from django.db import connection
+        self.assertEqual(self.call(self.patient, "post", "emergency/chats").status_code, 404)
+        tables = connection.introspection.table_names()
+        for table in ("native_emergencychat", "native_chatmessage", "native_chatimage"):
+            self.assertNotIn(table, tables)
 
     def test_offers_and_support(self):
         offer = {"audience": "doctor", "body": "sample"}
