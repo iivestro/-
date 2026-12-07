@@ -1,3 +1,4 @@
+import {isOnboardingEmail} from '@hader/mobile-shared/email-validation';
 import {useRef,useState} from 'react';
 import {StyleSheet,TextInput,View,Keyboard,Platform,InputAccessoryView,Pressable,Text} from 'react-native';
 import {colors,PatientAction,PatientPanel,PatientLine,SectionHeading} from '@hader/mobile-shared/design';
@@ -29,7 +30,7 @@ export function ProOnboarding({origin,disabled}:{origin:string;disabled:boolean}
   if(name.split(/\s+/).length<3){setMessage('أدخل الاسم الثلاثي كاملاً.');return}
   if(!/^07[0-9]{9}$/.test(phone)){setMessage('أدخل رقم هاتف عراقي من 11 رقماً يبدأ بـ07.');return}
   if(!fields.governorate.trim()||fields.employer.trim().length<2){setMessage('أدخل المحافظة واسم الشركة أو المكتب العلمي.');return}
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setMessage('أدخل عنوان بريد إلكتروني صالحاً لاستخدامه في تسجيل الدخول.');return}
+  if(!isOnboardingEmail(email)){setMessage('أدخل عنوان بريد إلكتروني صالحاً لاستخدامه في تسجيل الدخول.');return}
   if(fields.password.length<8||fields.password!==fields.confirmation){setMessage('أدخل كلمة مرور قوية من 8 أحرف على الأقل وتأكد من تطابقها.');return}
   pending.current=true;setBusy(true);setMessage('');
   try{
