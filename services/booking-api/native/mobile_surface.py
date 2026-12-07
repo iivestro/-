@@ -1,5 +1,6 @@
 """Production presentation boundary; existing API authorization remains authoritative."""
 from django.conf import settings
+from django.contrib.auth import logout
 from django.http import HttpResponseForbidden, HttpResponseNotFound
 
 ADMIN_HTML = frozenset({
@@ -29,6 +30,8 @@ class MobileAdminSurface:
     def process_view(self, request, view_func, view_args, view_kwargs):
         if not settings.HADER_MOBILE_ADMIN_ONLY:
             return None
+        if request.user.is_authenticated and request.user.role == "emergency_doctor":
+            logout(request)
         match = request.resolver_match
         route, name = match.route, match.url_name
         if (route in RETIRED_ROUTES or route.startswith(("v2/emergency/", "portal/emergency/"))

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import transaction
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,7 +16,8 @@ class AccountAccess(APIView):
     def put(self, request, pk):
         require(request, "admin")
         approved = read(ApprovalForm, request)["approved"]
-        account = one(Account.objects.select_for_update(), pk=pk, role__in=MANAGED_ROLES)
+        roles = tuple(role for role in MANAGED_ROLES if not settings.HADER_MOBILE_ADMIN_ONLY or role != "emergency_doctor")
+        account = one(Account.objects.select_for_update(), pk=pk, role__in=roles)
         if approved and not account.has_usable_password():
             return Response(status=409)
         account.set_portal_access(approved)
