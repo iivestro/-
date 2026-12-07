@@ -3,7 +3,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from pathlib import Path
 
 REVIEW = Path(__file__).with_name("review_zap.py")
 
