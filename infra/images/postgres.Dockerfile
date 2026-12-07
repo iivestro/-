@@ -19,6 +19,8 @@ RUN test -x /usr/local/bin/docker-entrypoint.sh \
     && postgres --version | grep -F '16.16' \
     && cmp /sbin/su-exec /usr/local/bin/gosu \
     && gosu postgres id -u | grep -qx "$(id -u postgres)"
+RUN mkdir -p "$PGDATA" /var/run/postgresql && chown postgres:postgres "$PGDATA" /var/run/postgresql && chmod 0700 "$PGDATA" && chmod 0775 /var/run/postgresql
+USER postgres
 VOLUME ["/var/lib/postgresql/data"]
 ENTRYPOINT ["docker-entrypoint.sh"]
 STOPSIGNAL SIGINT
