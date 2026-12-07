@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import {withAndroidManifest,withMainActivity,withDangerousMod,withInfoPlist,withAppDelegate,withGradleProperties,type ConfigPlugin} from 'expo/config-plugins';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
