@@ -180,9 +180,6 @@ def portal(request, item=None, alias=None, chat=None):
     context = {"active": True, "menu": menu(role), "title": ROLE_LABELS[role], "admin": role == "admin", "show_clinic_schedule": role in CLINICIANS,
                "mobile_admin_only": settings.HADER_MOBILE_ADMIN_ONLY}
     if item is None and chat is None:
-        if role == "admin":
-            from .admin_dashboard import overview
-            return overview(request, context)
         return screen(request, **context)
     feature = MESSAGES if chat is not None else FEATURES.get(item)
     if feature is None:
