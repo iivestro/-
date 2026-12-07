@@ -79,7 +79,6 @@ if HADER_STAGE_PORTALS and os.environ.get("HADER_STAGE_HSTS_SECONDS") == "315360
     SECURE_HSTS_SECONDS = 31536000
 HADER_MOBILE_ADMIN_ONLY = os.environ.get("HADER_MOBILE_ADMIN_ONLY", "0") == "1"
 HADER_NATIVE_ONBOARDING_ONLY = os.environ.get("HADER_NATIVE_ONBOARDING_ONLY", "0") == "1"
-HADER_ARCHIVED_EMERGENCY_TESTS = os.environ.get("HADER_ARCHIVED_EMERGENCY_TESTS") == "1"
 
 
 HADER_ADMIN_MFA_REQUIRED = os.environ.get("HADER_ADMIN_MFA_REQUIRED") == "1"
@@ -100,8 +99,6 @@ if os.environ.get("HADER_PRODUCTION") == "1":
     from urllib.parse import urlsplit
     from django.core.exceptions import ImproperlyConfigured
 
-    if HADER_ARCHIVED_EMERGENCY_TESTS:
-        raise ImproperlyConfigured("Archived emergency tests cannot be enabled in production.")
     if not HADER_MOBILE_ADMIN_ONLY or not HADER_NATIVE_ONBOARDING_ONLY:
         raise ImproperlyConfigured("Production requires the mobile-only administration and onboarding surface.")
     if HADER_STAGE_PORTALS or not HADER_ADMIN_MFA_REQUIRED or not MEDICAL_CLAMAV_HOST:
