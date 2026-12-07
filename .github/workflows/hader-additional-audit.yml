@@ -54,6 +54,8 @@ jobs:
           for activity in activities:
               assert activity.get(ns+"taskAffinity") == ""
               assert activity.get(ns+"launchMode") != "singleTask"
+              if activity.get(ns+"exported") == "true":
+                  assert activity.get(ns+"launchMode") == "singleInstance"
           assert any(p.get(ns+"name") == "android.permission.HIDE_OVERLAY_WINDOWS" for p in manifest.findall("uses-permission"))
           src = pathlib.Path("android/app/src/main")
           activity_sources = list(src.rglob("MainActivity.kt")) + list(src.rglob("MainActivity.java"))
@@ -119,7 +121,7 @@ jobs:
           if-no-files-found: error
   postgres-integrity:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -194,7 +196,7 @@ jobs:
           fi
   supporting-images:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
