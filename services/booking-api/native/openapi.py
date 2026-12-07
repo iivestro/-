@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET
 from rest_framework.permissions import AllowAny
 from rest_framework.schemas.openapi import AutoSchema
 
-from . import integrity_api, appointments, care, chat_images, directory, guest, home_admin, operations, representative_registration, views
+from . import integrity_api, appointments, care, directory, home_admin, operations, representative_registration, views
 
 TEXT = {"type": "string"}
 UUID = {"type": "string", "format": "uuid"}
@@ -28,9 +28,7 @@ FORMS = {
     "PlayChallenge.post": integrity_api.PlayChallengeForm, "PlayProof.post": integrity_api.PlayProofForm,
     "AccountAccess.put": home_admin.ApprovalForm,
     "Register.post": views.Registration, "PatientHistory.put": views.HistoryForm,
-    "PatientRecords.post": views.RecordForm, "Guests.post": guest.GuestData,
-    "Images.post": chat_images.Upload, "GuestImages.post": chat_images.Upload,
-    "Messages.post": care.TextForm, "GuestMessages.post": care.TextForm,
+    "PatientRecords.post": views.RecordForm,
     "Slots.post": care.SlotForm, "Visits.post": care.VisitForm, "Visits.patch": care.VisitDecision,
     "Home.post": care.HomeForm, "Home.patch": care.ProgressForm, "Offers.post": care.OfferForm,
     "Tickets.post": care.TicketForm, "Tickets.patch": care.TextForm,
@@ -58,9 +56,6 @@ BODY = {
     "Decide.post": obj("appointment_id kind action", appointment_id=UUID,kind=choice("doctor","center"),
         action=choice("confirm","reschedule","reject","cancel","complete"),
         appointment_at={"type":"string","format":"date-time"},rejection_reason=TEXT,cancellation_reason=TEXT),
-    "PublicChatContract.post": {"oneOf":[obj("action name", action=choice("create_chat"),name=TEXT),
-        obj("action chat_id access_token", action=choice("visitor_get"),chat_id=TEXT,access_token=TEXT),
-        obj("action chat_id access_token message", action=choice("visitor_send"),chat_id=TEXT,access_token=TEXT,message=TEXT)]},
 }
 
 
@@ -93,23 +88,19 @@ def document():
                   "responses":{"2XX":{"description":"Successful operation."},
                                "default":{"description":"Request failed. Inspect the HTTP status and error detail."}}}
             public = not view or AllowAny in view.permission_classes
-            token = name in ("ResumeGuest","GuestMessages","GuestImages")
-            op["security"] = [{"chatToken":[]}] if token else [] if public else [{"sessionCookie":[]}]
-            if method != "get" and not token and name not in ("PublicChatContract","Guests"):
+            op["security"] = [] if public else [{"sessionCookie":[]}]
+            if method != "get":
                 op["parameters"].append({"in":"header","name":"X-CSRFToken","required":True,
                     "description":"Obtain csrfToken from GET /v2/session. Refresh it after login.","schema":TEXT})
             schema = mapper.map_serializer(FORMS[key]()) if key in FORMS else bodies.get(key)
             if schema:
-                multipart = name in ("Images","GuestImages","PatientRecords","HomeFiles")
+                multipart = name in ("PatientRecords","HomeFiles")
                 if multipart:
-                    file_key = "image" if name in ("Images","GuestImages") else "file"
-                    schema["properties"][file_key] = FILE
+                    schema["properties"]["file"] = FILE
                 op["requestBody"] = {"required":True,"content":{
                     "multipart/form-data" if multipart else "application/json":{"schema":schema}}}
-            if name == "Download" or (method == "get" and (name in ("Images", "GuestImages")
-                    or name == "HomeFiles" and "{document}" in path)):
-                response_type = "image/*" if name in ("Images", "GuestImages") else "application/octet-stream"
-                op["responses"]["2XX"]["content"] = {response_type: {"schema": FILE}}
+            if name == "Download" or (method == "get" and name == "HomeFiles" and "{document}" in path):
+                op["responses"]["2XX"]["content"] = {"application/octet-stream": {"schema": FILE}}
             if key in ("Bookings.get", "PatientRecords.get"):
                 record = appointments.BookingData if name == "Bookings" else views.RecordForm
                 row = mapper.map_serializer(record())
@@ -141,8 +132,7 @@ def document():
             item[method] = op
         paths[path] = item
     return {"openapi":"3.0.3","info":{"title":"HADER independent API","version":"2"},"paths":paths,
-        "components":{"securitySchemes":{"sessionCookie":{"type":"apiKey","in":"cookie","name":settings.SESSION_COOKIE_NAME},
-                                       "chatToken":{"type":"apiKey","in":"header","name":"X-Chat-Token"}}}}
+        "components":{"securitySchemes":{"sessionCookie":{"type":"apiKey","in":"cookie","name":settings.SESSION_COOKIE_NAME}}}}
 
 
 @require_GET
