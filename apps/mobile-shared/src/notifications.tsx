@@ -28,7 +28,7 @@ export function StageNotifications({origin,accountId,roles,projectId,disabled=fa
   if(!valid(token))throw new Error('Invalid token');
   const old=await SecureStore.getItemAsync(key);
   if(old&&old!==token)await removeStagePush(api);
-  await SecureStore.setItemAsync(key,token);
+  await SecureStore.setItemAsync(key,token,{keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY});
   await api.registerDevice(token);
   setMessage('تم تسجيل الجهاز للإشعارات.');
  }catch{setMessage('تعذر تعديل تسجيل الإشعارات. تحقق من إعدادات التطبيق.')}finally{lock.current=false;setBusy(false)}}
