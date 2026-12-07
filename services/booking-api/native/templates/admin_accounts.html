@@ -5,10 +5,10 @@
   <h1>إدارة الحسابات والاشتراكات</h1>
   <p><a href="{% url 'portal-specialties' %}">إدارة التخصصات</a></p>
   {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
-  {% if invited %}<p class="msg" role="status">تم تسجيل الدعوة.</p>{% endif %}
+  {% if invited %}<p class="msg" role="status">{% if direct %}تم إنشاء الحساب.{% else %}تم تسجيل الدعوة.{% endif %}</p>{% endif %}
   <form class="card" method="post">
     {% csrf_token %}
-    <h2>دعوة مقدم رعاية</h2>
+    <h2>{% if direct %}إنشاء حساب مقدم رعاية{% else %}دعوة مقدم رعاية{% endif %}</h2>
     <label for="invite-name">الاسم الكامل</label>
     <input id="invite-name" name="full_name" maxlength="150" required>
     <label for="invite-email">البريد الإلكتروني</label>
@@ -17,11 +17,18 @@
     <input id="invite-governorate" name="governorate" maxlength="80" required>
     <label for="invite-role">نوع الحساب</label>
     <select id="invite-role" name="role">{% for value,label in invite_roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
-    <label for="invite-center">معرّف المركز عند دعوة طبيب مركز</label>
+    <label for="invite-center">معرّف المركز عند إضافة طبيب مركز</label>
     <input id="invite-center" name="center" maxlength="36">
     <label for="invite-limit">السعة اليومية للطبيب</label>
     <input id="invite-limit" name="daily_limit" type="number" min="1" max="1000">
-    <button type="submit">إرسال الدعوة</button>
+    {% if direct %}
+    <label for="new-password">كلمة المرور</label>
+    <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+    <label for="new-confirmation">تأكيد كلمة المرور</label>
+    <input id="new-confirmation" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+    <p>سلّم بيانات الحساب لصاحبه بطريقة آمنة.</p>
+    {% endif %}
+    <button type="submit">{% if direct %}إنشاء الحساب{% else %}إرسال الدعوة{% endif %}</button>
   </form>
   <form class="card" method="get">
     <label for="q">ابحث بالاسم أو اسم المستخدم أو المحافظة</label>

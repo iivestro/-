@@ -30,6 +30,7 @@ class InviteData(serializers.Serializer):
     center = serializers.UUIDField(required=False)
     daily_limit = serializers.IntegerField(min_value=1, max_value=1000, required=False)
     provider_kind = serializers.ChoiceField(choices=["lab", "nurse_male", "nurse_female"], required=False)
+    password = serializers.CharField(trim_whitespace=False, max_length=128, required=False)
 
 
 class Invite(APIView):
@@ -39,11 +40,14 @@ class Invite(APIView):
         data = read(InviteData, request)
         email = data["email"].lower()
         role = data["role"]
+        direct = not settings.HADER_LEGACY_WORKFLOWS
+        if direct and (role in ("emergency_doctor", "representative") or not data.get("password")):
+            raise ValidationError("Invalid account role or missing password.")
         if (role == "center_doctor") != ("center" in data) or (
             role == "home_service_provider") != ("provider_kind" in data):
             raise ValidationError("Invalid provider details.")
         # Idempotent provisioning permits retry after a mail transport failure.
-        account, created = Account.objects.get_or_create(username=email, defaults={
+        account, created = Account.objects.select_for_update().get_or_create(username=email, defaults={
             "email": email, "role": role, "is_active": False,
             "full_name": data["full_name"], "governorate": data["governorate"]})
         if created:
@@ -56,6 +60,15 @@ class Invite(APIView):
                 HomeProvider.objects.create(account=account, kind=data["provider_kind"])
         elif account.is_active or account.has_usable_password() or account.role != role:
             return Response(status=409)
+        if direct:
+            try:
+                validate_password(data["password"], account)
+            except DjangoValidationError as exc:
+                raise ValidationError({"password": exc.messages})
+            account.set_password(data["password"])
+            account.is_active = True
+            account.save(update_fields=["is_active", "password"])
+            return Response({"id": account.pk}, status=201 if created else 200)
         token = default_token_generator.make_token(account)
         link = request.build_absolute_uri(reverse("portal-activate", query={"account": account.pk}))
         message = f"فعّل حساب حاضر عبر الرابط التالي:\n{link}\n\nمعرّف الحساب: {account.pk}\nرمز الدعوة: {token}"

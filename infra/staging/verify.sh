@@ -13,6 +13,8 @@ generate_fixture_credential() {
 }
 project="hader-test-$(openssl rand -hex 6)"
 export COMPOSE_PROJECT_NAME="$project"
+# Historical browser parity runs only in the disposable project. New release integration tests explicitly disable retired routes.
+export HADER_LEGACY_WORKFLOWS=1 HADER_MOBILE_ADMIN_ONLY=0 HADER_NATIVE_ONBOARDING_ONLY=0
 export DJANGO_SECRET_KEY=$(openssl rand -hex 48)
 export PGPASSWORD=$(openssl rand -hex 32)
 export S3_PASSWORD=$(openssl rand -hex 32)

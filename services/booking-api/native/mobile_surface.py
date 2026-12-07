@@ -26,10 +26,17 @@ class MobileAdminSurface:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        if not settings.HADER_MOBILE_ADMIN_ONLY:
-            return None
         match = request.resolver_match
         route, name = match.route, match.url_name
+        if not settings.HADER_LEGACY_WORKFLOWS:
+            if (route.startswith(("v2/emergency/", "portal/emergency/"))
+                    or route in {"functions/v1/emergency-chat", "emergency.html", "emergency-chat.html",
+                                 "v2/activate", "v2/admin/invitations", "v2/representatives/verify"}
+                    or name in ONBOARDING
+                    or name == "portal-section" and view_kwargs.get("item") == "emergency"):
+                return HttpResponseNotFound()
+        if not settings.HADER_MOBILE_ADMIN_ONLY:
+            return None
         if (route.startswith("v2/") or route == "functions/v1/emergency-chat"
                 or route in {"health", "ready"} or name in ASSETS
                 or route in PUBLIC_ASSETS):

@@ -50,9 +50,11 @@ def accounts(request):
         return HttpResponseForbidden()
     status = 200
     error = request.session.pop("portal_access_error", "")
+    direct = not settings.HADER_LEGACY_WORKFLOWS
+    allowed_roles = tuple(role for role in INVITABLE if not direct or role != "emergency_doctor")
     if request.method == "POST":
-        data = payload(request, ("email", "role", "full_name", "governorate", "center", "daily_limit"))
-        if data.get("role") not in INVITABLE:
+        data = payload(request, ("email", "role", "full_name", "governorate", "center", "daily_limit", "password"))
+        if data.get("role") not in allowed_roles or (direct and (not data.get("password") or data["password"] != request.POST.get("confirmation"))):
             status = 400
         else:
             status = api_call(request, Invite, "POST", data).status_code
@@ -60,14 +62,16 @@ def accounts(request):
             request.session["portal_invitation_sent"] = True
             return redirect("portal-accounts")
         error = {
-            400: "تحقق من بيانات الدعوة والمركز المرتبط.",
+            400: "تحقق من بيانات الحساب وكلمة المرور والمركز المرتبط.",
             404: "المركز المحدد غير موجود.",
             409: "يوجد حساب فعّال أو حساب بدور مختلف على هذا العنوان.",
             429: "طلبات كثيرة. حاول مجدداً بعد دقيقة.",
-        }.get(status, "تعذر إرسال الدعوة.")
+        }.get(status, "تعذر إنشاء الحساب." if direct else "تعذر إرسال الدعوة.")
     q = request.GET.get("q", "").strip()[:150]
     role = request.GET.get("role", "")
     rows = Account.objects.select_related("membership").order_by("full_name", "pk")
+    if direct:
+        rows = rows.exclude(role="emergency_doctor")
     if q:
         search = Q(full_name__icontains=q) | Q(username__icontains=q) | Q(governorate__icontains=q)
         if q.startswith("07") and q.isascii() and q.isdigit():
@@ -82,8 +86,9 @@ def accounts(request):
         account.may_edit_membership = account.role not in ("admin", "patient")
         account.may_toggle_access = account.role in MANAGED_ROLES and account.has_usable_password()
     return admin_template(request, "admin_accounts.html", status=status, page=page, query=q, role=role,
-                          roles=ROLE_LABELS.items(), invited=request.session.pop("portal_invitation_sent", False),
-                          invite_roles=[(role, ROLE_LABELS[role]) for role in INVITABLE], error=error)
+                          roles=[(key, label) for key, label in ROLE_LABELS.items() if not direct or key != "emergency_doctor"],
+                          invited=request.session.pop("portal_invitation_sent", False), direct=direct,
+                          invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles], error=error)
 
 
 @never_cache
