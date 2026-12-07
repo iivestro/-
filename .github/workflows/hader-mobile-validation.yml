@@ -40,12 +40,16 @@ jobs:
         run: |
           export EXPO_PUBLIC_HADER_STAGE_ORIGIN=https://stage.hader.invalid
           export HADER_PRODUCTION_ORIGIN=https://hader.example.invalid
+          export HADER_TLS_SPKI_PINS="$(node -e 'console.log([Buffer.alloc(32,1),Buffer.alloc(32,2)].map(x=>x.toString("base64")).join(","))')"
           ../node_modules/.bin/expo config --type public --json > /tmp/hader-default.json
           export EXPO_PUBLIC_HADER_PATIENT_EAS_PROJECT_ID=11111111-1111-4111-8111-111111111111
           export EXPO_PUBLIC_HADER_PRO_EAS_PROJECT_ID=22222222-2222-4222-8222-222222222222
           HADER_QA_BUILD=1 ../node_modules/.bin/expo config --type public --json > /tmp/hader-qa.json
           HADER_PRODUCTION_BUILD=1 ../node_modules/.bin/expo config --type public --json > /tmp/hader-production.json
           if HADER_QA_BUILD=1 HADER_PRODUCTION_BUILD=1 ../node_modules/.bin/expo config --type public --json >/dev/null 2>&1; then
+            exit 1
+          fi
+          if HADER_PRODUCTION_BUILD=1 HADER_TLS_SPKI_PINS= ../node_modules/.bin/expo config --type public --json >/dev/null 2>&1; then
             exit 1
           fi
           if HADER_PRODUCTION_BUILD=1 HADER_PRODUCTION_ORIGIN= ../node_modules/.bin/expo config --type public --json >/dev/null 2>&1; then
@@ -106,6 +110,7 @@ jobs:
           EXPO_PUBLIC_HADER_STAGE_ORIGIN: https://stage.hader.invalid
         working-directory: apps/${{ matrix.app }}
       - run: |
+          export HADER_TLS_SPKI_PINS="$(node -e 'console.log([Buffer.alloc(32,1),Buffer.alloc(32,2)].map(x=>x.toString("base64")).join(","))')"
           ../node_modules/.bin/expo export --platform ios --output-dir dist/production/ios
           ../node_modules/.bin/expo export --platform android --output-dir dist/production/android
         env:
@@ -140,11 +145,13 @@ jobs:
           assert [p.text for p in network.findall("domain-config/pin-set/pin")] == pins
           activity = list(android.glob("**/MainActivity.kt")) + list(android.glob("**/MainActivity.java"))
           assert len(activity) == 1 and "FLAG_SECURE" in activity[0].read_text()
+          assert "HADER_DEVICE_RISK_HINT" in activity[0].read_text()
           assert "android.enableMinifyInReleaseBuilds=true" in (root/"android/gradle.properties").read_text()
           delegates = list((root/"ios").glob("*/AppDelegate.swift"))
           assert len(delegates) == 1
           swift = delegates[0].read_text()
           assert "HaderPrivacyShield.shared.install()" in swift and "capturedDidChangeNotification" in swift
+          assert "warnIfNeeded" in swift
           with (delegates[0].parent/"Info.plist").open("rb") as file:
               info = plistlib.load(file)
           ats = info["NSAppTransportSecurity"]
