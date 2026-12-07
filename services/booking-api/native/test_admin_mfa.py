@@ -1,3 +1,7 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+
 from uuid import uuid4
 
 from cryptography.fernet import Fernet
@@ -11,7 +15,7 @@ from .models import Account, AdminAuthenticator
 
 @override_settings(HADER_ADMIN_MFA_REQUIRED=True, HADER_ADMIN_MFA_KEY=Fernet.generate_key().decode())
 class AdminMFATests(TestCase):
-    password = "Synthetic-Admin-MFA-778!"
+    password = _FIXTURE_CREDENTIAL_1
     key = b"synthetic-mfa-test-1"
 
     @classmethod
