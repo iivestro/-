@@ -1,4 +1,5 @@
 {% extends "admin_base.html" %}
+{% load hader_links %}
 {% block html_attributes %}data-hader-engine="django" {% endblock %}
 {% block full_title %}{{ title|default:"حاضر" }}{% endblock %}
 {% block content %}
@@ -16,13 +17,13 @@
           <dl>{% for label, cell in row.cells %}{% if cell != None and cell != "" %}
             <dt>{{ label }}</dt><dd>{{ cell }}</dd>
           {% endif %}{% endfor %}</dl>
-          {% if row.map_url %}<p><a href="{{ row.map_url }}" rel="noreferrer">موقع العيادة على الخريطة</a></p>{% endif %}
-            {% if row.link %}<a href="{{ row.link }}">{{ link_label }}</a>{% endif %}
+          {% with target=row.map_url|https_target %}{% if target %}<p><a href="https://{{ target }}" rel="noreferrer">موقع العيادة على الخريطة</a></p>{% endif %}{% endwith %}
+            {% if row.link %}<a href="/{{ row.link|local_path }}">{{ link_label }}</a>{% endif %}
           {% for form in row.forms %}{% include "portal_form.html" %}{% endfor %}
         </section>
       {% empty %}<p>لا توجد بيانات للعرض.</p>{% endfor %}
-      {% if pages.previous %}<a href="{{ pages.previous }}">السابق</a>{% endif %}
-      {% if pages.next %}<a href="{{ pages.next }}">التالي</a>{% endif %}
+      {% if pages.previous %}<a href="?{{ pages.previous|page_query }}">السابق</a>{% endif %}
+      {% if pages.next %}<a href="?{{ pages.next|page_query }}">التالي</a>{% endif %}
     {% else %}
       <nav class="card" aria-label="أقسام البوابة">
         <ul>{% for key, label in menu %}<li>{% if key == "home-admin" %}<a href="{% url 'portal-original-home-admin' %}">{{ label }}</a>{% elif key == "rep-admin" %}<a href="{% url 'portal-original-representative-admin' %}">{{ label }}</a>{% else %}<a href="{% url 'portal-section' key %}">{{ label }}</a>{% endif %}</li>{% endfor %}
