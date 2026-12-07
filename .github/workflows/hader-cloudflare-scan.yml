@@ -1,13 +1,6 @@
 name: HADER Cloudflare URL Scanner - all production pages
 on:
   workflow_dispatch:
-    inputs:
-      visibility:
-        description: 'Public reports (same as Radar) or Unlisted if supported by your plan'
-        type: choice
-        options: [Public, Unlisted]
-        default: Public
-        required: true
 permissions:
   contents: read
 concurrency:
@@ -20,7 +13,7 @@ jobs:
     env:
       CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      SCAN_VISIBILITY: ${{ inputs.visibility }}
+      SCAN_VISIBILITY: ${{ vars.HADER_SCAN_VISIBILITY || 'Public' }}
     steps:
       - uses: actions/checkout@v4
       - name: Submit all public production pages and check reports
