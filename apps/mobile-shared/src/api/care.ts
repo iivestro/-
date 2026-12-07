@@ -23,25 +23,10 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  async function check(){const s=await request('/v2/session',record);if(!roles.includes(txt(s.role))||record(s.account).id!==accountId||typeof s.csrfToken!=='string'||!s.csrfToken)throw new Error('Session changed');return s.csrfToken}
  async function call(path:string,method:Method='GET',body?:unknown){const csrf=await check();const result=await request(path,v=>v,{method,body,csrf});await check();return result}
  async function list(path:string){const p=record(await call(path));if(!Array.isArray(p.results))throw new Error('Invalid page');return {items:p.results.map(record),more:!!p.next}}
- async function image(id:number,message:number){
-  await check();
-  const url=new URL('/v2/emergency/chats/'+num(id)+'/images/'+num(message),base);
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),15000);
-  try {
-   const response=await fetch(url.toString(),{credentials:'include',redirect:'error',cache:'no-store',signal:controller.signal,headers:{Accept:'image/jpeg,image/png,image/webp'}});
-   const mime=(response.headers.get('content-type')??'').split(';')[0]??'';
-   const length=Number(response.headers.get('content-length'));
-   if(!response.ok||response.redirected||(response.url&&response.url!==url.toString())||!['image/jpeg','image/png','image/webp'].includes(mime)||length>5*1024*1024)throw new Error('Invalid image');
-   const blob=await response.blob();if(!blob.size||blob.size>5*1024*1024)throw new Error('Invalid size');
-   const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Unable to read image'));reader.onload=()=>typeof reader.result==='string'&&reader.result.startsWith('data:'+mime+';base64,')?resolve(reader.result):reject(new Error('Invalid image format'));reader.readAsDataURL(blob)});
-   await check();return data;
-  } finally {clearTimeout(timer)}
- }
  const document=(path:string,mime:string)=>readPrivateDocument(new URL(path,base),mime,check);
  const chart=(patient:string)=>'/v2/clinical/patients/'+uuid(patient)+'/records';
  const managedPath='/v2/clinics/managed';
  const clinicPath=(id:string)=>'/v2/clinics/'+uuid(id)+'/schedule';
- const chat=(id:number)=>'/v2/emergency/chats/'+num(id)+'/messages';
  return {
  managedClinics:async(cursor?:string)=>{
   const page=record(await call(managedPath+(cursor?'?cursor='+encodeURIComponent(cursor):'')));
@@ -75,19 +60,11 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  uploadRecord:(data:FormData)=>call('/v2/medical/records','POST',data),
  homeFiles:async(id:number)=>{const v=await call('/v2/home/requests/'+num(id)+'/files');if(!Array.isArray(v))throw new Error('Invalid files');return v.map(record)},
  uploadHome:(id:number,data:FormData)=>call('/v2/home/requests/'+num(id)+'/files','POST',data),
- image,
- uploadImage:(id:number,data:FormData)=>call('/v2/emergency/chats/'+num(id)+'/images','POST',data),
  providers:()=>list('/v2/home/providers'),
  requests:()=>list('/v2/home/requests'),
  requestHome:(provider:string,description:string,address:string)=>call('/v2/home/requests','POST',{provider:uuid(provider),description,address}),
  homeDecision:(id:number,status:'confirmed'|'cancelled',reason?:string)=>call('/v2/home/requests/'+num(id)+'/decision','POST',{status,...(reason!==undefined?{cancellation_reason:reason.trim()}:{})}),
  progress:(id:number,body:HomeProgress)=>call('/v2/home/requests/'+num(id),'PATCH',body),
- chats:()=>list('/v2/emergency/chats'),
- createChat:()=>call('/v2/emergency/chats','POST'),
- messages:(id:number)=>list(chat(id)),
- send:(id:number,body:string)=>call(chat(id),'POST',{body}),
- claim:(id:number)=>call(chat(id),'PUT'),
- close:(id:number)=>call(chat(id),'DELETE'),
  offers:(audience:'doctor'|'center')=>list('/v2/offers?audience='+audience),
  tickets:()=>list('/v2/support'),
  ticket:(subject:string,body:string)=>call('/v2/support','POST',{subject,body}),
