@@ -42,3 +42,13 @@
 @media(max-width:1100px){.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.dashboard-shell{grid-template-columns:minmax(0,1fr)}.dashboard-sidebar{position:static;height:auto;padding:16px}.dashboard-brand{padding-bottom:12px}.dashboard-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.dashboard-nav a{font-size:12px;padding:10px 7px}.dashboard-logout{padding-top:10px}.dashboard-content{padding:20px 14px}.dashboard-intro{flex-direction:column;align-items:flex-start;padding:20px}.dashboard-grid,.dashboard-metrics{gap:10px}.dashboard-tile{padding:14px;min-height:160px}.dashboard-section-heading{flex-wrap:wrap}}
 @media(max-width:380px){.dashboard-grid{grid-template-columns:minmax(0,1fr)}.dashboard-header{flex-wrap:wrap}}
+
+/* Organized administration groups, preserving the existing secured destinations. */
+.dashboard-nav-heading{color:#a7c9cd;font-size:11px;font-weight:bold;padding:14px 11px 3px}
+.dashboard-group{margin:0 0 26px}
+.dashboard-group h3{font-size:15px;margin:0 0 12px;color:#365661}
+.dashboard-tile{min-height:148px}
+.dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1100px){.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.dashboard-nav-heading{grid-column:1/-1;padding:8px 7px 0}.dashboard-group{margin-bottom:20px}}
+@media(max-width:380px){.dashboard-grid{grid-template-columns:minmax(0,1fr)}}

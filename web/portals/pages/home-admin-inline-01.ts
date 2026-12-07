@@ -11,10 +11,13 @@ interface ProviderCard {
   subscription_started_at: string | null; subscription_expires_at: string | null;
 }
 const providerRoute = "/v2/admin/home/providers";
+const requestedKind = new URLSearchParams(location.search).get("kind");
+const homeAdminKind = independentHomeAdmin && (requestedKind === "laboratory" || requestedKind === "nursing") ? requestedKind : null;
+const providerListRoute = homeAdminKind ? `${providerRoute}?kind=${homeAdminKind}` : providerRoute;
 async function providers(): Promise<ProviderCard[]> {
   if (nativeAdmin) {
     const result: ProviderCard[] = [];
-    let next: string | null = providerRoute;
+    let next: string | null = providerListRoute;
     while (next) {
       const page = await nativeAdmin.request(next) as {
         results: (Omit<ProviderCard, "id"> & {account_id: string})[]; next: string | null
@@ -165,6 +168,15 @@ el("add").onsubmit = async (e) => {
   if (!authorized) {
     say("سجل الدخول من لوحة المدير أولاً");
     return;
+  }
+  if (homeAdminKind) {
+    const heading = document.querySelector("h1");
+    if (heading) heading.textContent = homeAdminKind === "laboratory" ? "إدارة المختبرات الطبية" : "إدارة التمريض";
+    const kindField = el("kind");
+    for (const option of Array.from(kindField.options)) {
+      if (option.value && (homeAdminKind === "laboratory" ? option.value !== "laboratory" : option.value === "laboratory")) option.remove();
+    }
+    if (homeAdminKind === "laboratory") kindField.value = "laboratory";
   }
   el("panel").hidden = false;
   await load();

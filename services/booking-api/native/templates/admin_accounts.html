@@ -6,7 +6,7 @@
   <p><a href="{% url 'portal-specialties' %}">إدارة التخصصات</a></p>
   {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
   {% if invited %}<p class="msg" role="status">{% if direct %}تم إنشاء الحساب. يمكن لصاحبه تسجيل الدخول في حاضر برو.{% else %}تم تسجيل الدعوة.{% endif %}</p>{% endif %}
-  <form class="card" method="post">
+  <form id="create-account" class="card" method="post">
     {% csrf_token %}
     <h2>{% if direct %}إنشاء حساب مقدم رعاية{% else %}دعوة مقدم رعاية{% endif %}</h2>
     <label for="invite-name">الاسم الكامل</label>

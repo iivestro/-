@@ -33,6 +33,13 @@ class ProviderAdmin(APIView):
             approved=F("account__is_active"), subscription_started_at=F("account__membership__starts"),
             subscription_expires_at=F("account__membership__ends")).values("account_id", "display_name",
             "governorate", "phone", "approved", "subscription_started_at", "subscription_expires_at")
+        kind = request.query_params.get("kind")
+        if kind == "laboratory":
+            rows = rows.filter(kind="lab")
+        elif kind == "nursing":
+            rows = rows.filter(kind__in=("nurse_male", "nurse_female"))
+        elif kind:
+            raise serializers.ValidationError({"kind": "Unknown provider category."})
         pages = Pages()
         pages.ordering = "account_id"
         return pages.get_paginated_response(pages.paginate_queryset(rows, request))
