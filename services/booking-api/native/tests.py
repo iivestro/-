@@ -181,9 +181,11 @@ class CareIntegrationTests(TestCase):
         self.assertEqual(self.call(self.patient, "get", "home/requests").json()["results"][0]["result"], "fixture")
 
     def test_retired_emergency_operations_do_not_create_messages(self):
-        from .models import ChatMessage
+        from django.db import connection
         self.assertEqual(self.call(self.patient, "post", "emergency/chats").status_code, 404)
-        self.assertFalse(ChatMessage.objects.exists())
+        tables = connection.introspection.table_names()
+        for table in ("native_emergencychat", "native_chatmessage", "native_chatimage"):
+            self.assertNotIn(table, tables)
 
     def test_offers_and_support(self):
         offer = {"audience": "doctor", "body": "sample"}
