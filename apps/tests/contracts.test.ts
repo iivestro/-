@@ -276,3 +276,13 @@ test('Play integrity adapter forwards only server challenge and opaque proof',as
  ],()=>checkPlayIntegrity(origin,app_id,'123456789',async()=>'csrf-verified',provider));
  assert.deepEqual(calls,['123456789',request_hash]);
 });
+
+import {isOnboardingEmail} from '../mobile-shared/src/api/email-validation';
+test('representative email shape remains compatible with existing registration rules',()=>{
+ for(const value of ['a@b.c','rep+clinic@example.com','rep@sub.example.com','a@b..c','a@b.c.','a@.b.c','a'.repeat(146)+'@b.c']){
+  assert.equal(isOnboardingEmail(value),true,value);
+ }
+ for(const value of ['','@b.c','a@.c','a@b.','a@b','a@@b.c','a@b.c@d.e','a b@c.d','a@b.c\n','a@b.\u00a0c','a'.repeat(147)+'@b.c','a@'+'x'.repeat(100000)]){
+  assert.equal(isOnboardingEmail(value),false,value.slice(0,40));
+ }
+});
