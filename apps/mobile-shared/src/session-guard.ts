@@ -11,9 +11,9 @@ export function useSessionGuard(origin:string|undefined,accountId:string|undefin
   let generation=0,disposed=false;
   let retry:ReturnType<typeof setTimeout>|undefined;
   const clearRetry=()=>{if(retry!==undefined){clearTimeout(retry);retry=undefined}};
-  const recheck=()=>{
+  const recheck=(conceal=true)=>{
    clearRetry();
-   const current=++generation;setVerified(null);
+   const current=++generation;if(conceal)setVerified(null);
    if(AppState.currentState==='background')return;
    const started=Date.now();
    // Native AppState can initially be null or inactive. Keep all protected data hidden.
@@ -28,14 +28,18 @@ export function useSessionGuard(origin:string|undefined,accountId:string|undefin
     try{
      await withSessionDeadline(()=>stageSession(origin,roleKey.split(',') as Role[]).verify(accountId),remaining);
      if(!disposed&&current===generation){
-      if(AppState.currentState==='active')setVerified(identity);
+      if(AppState.currentState==='active'){
+       setVerified(identity);
+       // Revalidate an open session without unmounting the current screen on success.
+       retry=setTimeout(()=>recheck(false),60000);
+      }
       else if(AppState.currentState!=='background')void check();
      }
     }catch{if(!disposed&&current===generation){setVerified(null);onInvalid()}}
    };
    void check();
   };
-  const sub=AppState.addEventListener('change',recheck);
+  const sub=AppState.addEventListener('change',()=>recheck());
   recheck();
   return()=>{disposed=true;generation++;clearRetry();sub.remove()};
  },[origin,accountId,roleKey,identity,onInvalid]);
