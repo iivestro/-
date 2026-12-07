@@ -264,3 +264,15 @@ test('login rejects changed role even if both roles belong to the same portal',a
  session('center_doctor'),{path:'/v2/session',method:'DELETE',response:null,status:204},
  {path:'/v2/session',response:anonymous}
 ],async()=>{await assert.rejects(stageSession(origin,['doctor','center_doctor']).login('Synthetic','synthetic'))}));
+
+import {checkPlayIntegrity} from '../mobile-shared/src/api/play-integrity';
+test('Play integrity adapter forwards only server challenge and opaque proof',async()=>{
+ const app_id='com.hader.patient',nonce='A'.repeat(43),request_hash='B'.repeat(43);
+ const calls:string[]=[];
+ const provider={prepareIntegrityTokenProviderAsync:async(n:string)=>{calls.push(n)},requestIntegrityCheckAsync:async(h:string)=>{calls.push(h);return 'synthetic-proof'}};
+ await scenario([
+  {path:'/v2/integrity/play/challenge',method:'POST',body:{app_id},response:{nonce,request_hash,expires_in:120}},
+  {path:'/v2/integrity/play/verify',method:'POST',body:{app_id,nonce,token:'synthetic-proof'},response:{verified:true}}
+ ],()=>checkPlayIntegrity(origin,app_id,'123456789',async()=>'csrf-verified',provider));
+ assert.deepEqual(calls,['123456789',request_hash]);
+});
