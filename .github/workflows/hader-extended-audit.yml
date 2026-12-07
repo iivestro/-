@@ -60,6 +60,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Test safe historical Git blob reads
+        run: python3 -m unittest discover -s infra/audit -p test_classify_gitleaks.py
       - name: Scan complete reachable Git history with redacted output
         run: |
           mkdir -p audit-reports
