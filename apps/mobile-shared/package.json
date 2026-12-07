@@ -14,6 +14,7 @@
     "./session-guard": "./src/session-guard.ts",
     "./design": "./src/design.tsx",
     "./medical-viewer": "./src/medical-viewer.tsx",
-    "./welcome": "./src/welcome.tsx"
+    "./welcome": "./src/welcome.tsx",
+    "./device-lock": "./src/device-lock.tsx"
   }
 }
