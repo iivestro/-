@@ -42,7 +42,6 @@ COPY visit-services.html visual/hader-logo.webp assets/css/visit-services-1.css 
 COPY --from=portal-build /build/bell.js /build/assets/js/api/native-session.js /build/assets/js/pages/visit-services-inline-01.js ./native/visit_assets/
 COPY notifications.html manifest.webmanifest app-icons/balsam-192.png app-icons/balsam-512.png assets/css/notifications-1.css ./native/visit_assets/
 COPY --from=portal-build /build/inbox.js /build/push-worker.js /build/assets/js/pages/notifications-inline-01.js ./native/visit_assets/
-COPY emergency.html emergency-chat.html ./native/visit_assets/
 COPY home-provider.html home-services.html assets/css/home-provider-1.css assets/css/home-provider-2.css assets/css/home-provider-3.css assets/css/home-provider-4.css assets/css/home-services-1.css assets/css/home-services-2.css ./native/visit_assets/
 COPY --from=portal-build /build/assets/js/pages/home-documents.js /build/assets/js/pages/home-provider-inline-01.js /build/assets/js/pages/home-services-inline-01.js /build/assets/js/api/native-home.js /build/assets/js/api/baghdad-dates.js ./native/visit_assets/
 COPY admin-representatives.html assets/css/admin-representatives-1.css ./native/visit_assets/
