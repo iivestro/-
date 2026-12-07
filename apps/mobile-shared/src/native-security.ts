@@ -12,6 +12,16 @@ export const withNativeSecurity:ConfigPlugin<PinConfig|undefined>=(config,pinnin
   app.$['android:allowBackup']='false';
   app.$['android:usesCleartextTraffic']='false';
   app.$['android:networkSecurityConfig']='@xml/hader_network_security';
+  app.$['android:taskAffinity']='';
+  for(const activity of app.activity??[]){
+   activity.$['android:taskAffinity']='';
+   if(activity.$['android:launchMode']==='singleTask')activity.$['android:launchMode']='singleTop';
+  }
+  const manifest=config.modResults.manifest;
+  manifest['uses-permission']??=[];
+  if(!manifest['uses-permission'].some(item=>item.$['android:name']==='android.permission.HIDE_OVERLAY_WINDOWS')){
+   manifest['uses-permission'].push({$:{'android:name':'android.permission.HIDE_OVERLAY_WINDOWS'}});
+  }
   return config;
  });
  config=withDangerousMod(config,['android',async config=>{
@@ -29,7 +39,10 @@ export const withNativeSecurity:ConfigPlugin<PinConfig|undefined>=(config,pinnin
   const anchor=/super\.onCreate\([^\n]*?\);?/;
   if(!anchor.test(activity.contents))throw new Error('Cannot install HADER secure window flag');
   const advisory=activity.language==='kt'?"    // HADER_DEVICE_RISK_HINT: advisory only; never substitute for server attestation.\n    if (!BuildConfig.DEBUG && (android.os.Build.TAGS?.contains(\"test-keys\") == true ||\n        android.os.Debug.isDebuggerConnected() ||\n        listOf(\"/system/bin/su\", \"/system/xbin/su\", \"/sbin/su\").any { java.io.File(it).exists() })) {\n      android.app.AlertDialog.Builder(this)\n        .setTitle(\"تنبيه أمان الجهاز\")\n        .setMessage(\"رُصدت مؤشرات محتملة على تعديل نظام الجهاز. استخدم جهازاً موثوقاً ومحدّثاً لحماية بياناتك الطبية.\")\n        .setPositiveButton(\"متابعة\", null)\n        .show()\n    }":"    // HADER_DEVICE_RISK_HINT: advisory only; never substitute for server attestation.\n    if (!BuildConfig.DEBUG && ((android.os.Build.TAGS != null && android.os.Build.TAGS.contains(\"test-keys\"))\n        || android.os.Debug.isDebuggerConnected() || new java.io.File(\"/system/bin/su\").exists()\n        || new java.io.File(\"/system/xbin/su\").exists() || new java.io.File(\"/sbin/su\").exists())) {\n      new android.app.AlertDialog.Builder(this)\n        .setTitle(\"تنبيه أمان الجهاز\")\n        .setMessage(\"رُصدت مؤشرات محتملة على تعديل نظام الجهاز. استخدم جهازاً موثوقاً ومحدّثاً لحماية بياناتك الطبية.\")\n        .setPositiveButton(\"متابعة\", null).show();\n    }";
-  activity.contents=activity.contents.replace(anchor,match=>match+'\n    '+marker+'\n    '+statement+'\n'+advisory);
+  const overlay=activity.language==='kt'
+   ?'window.decorView.filterTouchesWhenObscured = true\n    if (android.os.Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true)'
+   :'getWindow().getDecorView().setFilterTouchesWhenObscured(true);\n    if (android.os.Build.VERSION.SDK_INT >= 31) getWindow().setHideOverlayWindows(true);';
+  activity.contents=activity.contents.replace(anchor,match=>match+'\n    '+marker+'\n    '+statement+'\n    '+overlay+'\n'+advisory);
   return config;
  });
  config=withGradleProperties(config,config=>{
