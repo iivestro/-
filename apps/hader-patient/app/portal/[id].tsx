@@ -1,4 +1,4 @@
-import {Redirect,router,useLocalSearchParams} from 'expo-router';
+import {router,useLocalSearchParams} from 'expo-router';
 import {View,Text,Pressable,StyleSheet} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {portals} from '../../src/portals';
@@ -7,7 +7,6 @@ import {colors,MedicalIcon} from '../../src/design';
 export default function Portal(){
  const {id,mode}=useLocalSearchParams<{id:string;mode?:string}>();
  const initialMode=mode==='login'?'login':'signup';
- if(id==='emergency-chat')return <Redirect href="/portal/patient"/>;
  const portal=portals.find(p=>p.id===id);
  return <SafeAreaView style={s.root}><View style={s.header}><Text style={s.title}>{portal?.title??'بوابة غير موجودة'}</Text><Pressable accessibilityRole="button" accessibilityLabel="الرجوع إلى الرئيسية" onPress={()=>router.replace('/')}><View style={s.back}><MedicalIcon name="arrow" color="#ffffff" size={20}/></View></Pressable></View>{id==='patient'?<PatientAuthPreview key={initialMode} initialMode={initialMode}/>:<View style={s.card}><Text style={s.body}>هذه البوابة غير متاحة.</Text></View>}</SafeAreaView>
 }
