@@ -25,7 +25,7 @@ async function scenario(steps:Step[],fn:()=>Promise<unknown>){
 }
 const session=(role='patient',id=uid):Step=>({path:'/v2/session',response:who(role,id)});
 const page=(results:unknown[])=>({results,next:null,previous:null});
-test('patient and pro portals are disjoint and complete',()=>{assert.deepEqual(portalsFor('patient').map(p=>p.id),['patient']);assert.deepEqual(portalsFor('pro').map(p=>p.id),['home-provider','doctor','emergency','representative','center']);assert.ok(portalsFor('pro').every(p=>!portalsFor('patient').some(q=>q.id===p.id)))});
+test('patient and pro portals are disjoint and complete',()=>{assert.deepEqual(portalsFor('patient').map(p=>p.id),['patient']);assert.deepEqual(portalsFor('pro').map(p=>p.id),['home-provider','doctor','representative','center']);assert.ok(portalsFor('pro').every(p=>!portalsFor('patient').some(q=>q.id===p.id)))});
 test('transport rejects insecure and malformed origins',()=>{for(const url of ['http://stage.invalid','https://user:pw@stage.invalid','https://stage.invalid/path','https://stage.invalid?x=1'])assert.throws(()=>createTransport(url))});
 test('transport rejects external, non API and encoded paths before fetch',async()=>{await scenario([],async()=>{const request=createTransport(origin);for(const p of ['https://other.invalid/v2/session','/admin','/v2/%2fadmin','/v2/session#secret','https://u:p@stage.invalid/v2/session'])await assert.rejects(request(p,v=>v))})});
 test('write without CSRF fails before network',async()=>scenario([],async()=>{await assert.rejects(createTransport(origin)('/v2/session',v=>v,{method:'POST',body:{}}))}));
@@ -217,21 +217,13 @@ test("packaged builds select only an explicitly configured HTTPS channel", () =>
   }
 });
 
-test('professional native invitation activation uses exact existing Django contract',async()=>{
- const body={account_id:uid,token:'synthetic-invite',password:'Synthetic-only-21!'};
- await scenario([{path:'/v2/session',response:anonymous},{path:'/v2/activate',method:'POST',body,response:null,status:204}],()=>stageSession(origin,['doctor']).activateInvitation(body));
-});
-test('representative native registration and verification use CSRF and exact fields',async()=>{
+test('representative registration submits directly for admin approval using CSRF',async()=>{
  const signup={full_name:'Synthetic Rep Name',phone:'07700000002',governorate:'Najaf',employer_type:'company' as const,employer_name:'Synthetic',email:'rep@stage.invalid',password:'Synthetic-only-21!'};
- const verification={account_id:uid,token:'synthetic-verification',email:signup.email,password:signup.password};
- await scenario([{path:'/v2/session',response:anonymous},{path:'/v2/representatives/register',method:'POST',body:signup,response:null,status:202},{path:'/v2/session',response:anonymous},{path:'/v2/representatives/verify',method:'POST',body:verification,response:null,status:204}],async()=>{
-  const api=stageSession(origin,['representative']);await api.registerRepresentative(signup);await api.verifyRepresentative(verification);
- });
-});
-test('onboarding rejects patient audience and active sessions before writes',async()=>{
- const body={account_id:uid,token:'fixture',password:'Synthetic-only-21!'};
- await scenario([],async()=>{await assert.rejects(stageSession(origin,['patient']).activateInvitation(body));await assert.rejects(stageSession(origin,['doctor']).verifyRepresentative({...body,email:'rep@stage.invalid'}))});
- await scenario([session('doctor')],async()=>{await assert.rejects(stageSession(origin,['doctor']).activateInvitation(body))});
+ await scenario([{path:'/v2/session',response:anonymous},{path:'/v2/representatives/register',method:'POST',body:signup,response:null,status:202}],()=>stageSession(origin,['representative']).registerRepresentative(signup));
+ await scenario([],async()=>{await assert.rejects(stageSession(origin,['patient']).registerRepresentative(signup));await assert.rejects(stageSession(origin,['doctor']).registerRepresentative(signup))});
+ await scenario([session('doctor')],async()=>{await assert.rejects(stageSession(origin,['representative']).registerRepresentative(signup))});
+ assert.equal(Object.hasOwn(stageSession(origin,['representative']),'verifyRepresentative'),false);
+ assert.equal(Object.hasOwn(stageSession(origin,['doctor']),'activateInvitation'),false);
 });
 
 test('Expo push project requires a valid UUID and consistent linked identity',()=>{
