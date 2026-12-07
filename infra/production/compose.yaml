@@ -88,6 +88,8 @@ services:
       retries: 15
   scheduler:
     <<: *backend
+    # This process does not serve the API HTTP health endpoint.
+    healthcheck: {disable: true}
     restart: unless-stopped
     command: ["celery", "-A", "native.celery_app:app", "beat", "--schedule=/tmp/celerybeat-schedule"]
     depends_on:
@@ -96,6 +98,8 @@ services:
     networks: [data]
   task-worker:
     <<: *backend
+    # This process does not serve the API HTTP health endpoint.
+    healthcheck: {disable: true}
     restart: unless-stopped
     command: ["celery", "-A", "native.celery_app:app", "worker", "--concurrency=2", "--loglevel=INFO"]
     depends_on:
@@ -110,6 +114,8 @@ services:
     # ClamAV updates signatures over outbound HTTPS; the service port is private.
   migrate:
     <<: *backend
+    # This process does not serve the API HTTP health endpoint.
+    healthcheck: {disable: true}
     command: ["python", "manage.py", "migrate", "--noinput"]
     depends_on:
       db: {condition: service_healthy}
@@ -129,6 +135,8 @@ services:
       retries: 3
   worker:
     <<: *backend
+    # This process does not serve the API HTTP health endpoint.
+    healthcheck: {disable: true}
     restart: unless-stopped
     command: ["python", "manage.py", "deliver_push", "--watch"]
     depends_on:
