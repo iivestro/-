@@ -1,3 +1,7 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+
 from io import BytesIO
 
 from django.core.cache import cache
@@ -10,7 +14,7 @@ from .models import Account, Clinic, DoctorPortrait
 
 class PortraitPortalTests(TestCase):
     path = "/admin-doctor-photos.html"
-    password = "Synthetic-Portrait-74!"
+    password = _FIXTURE_CREDENTIAL_1
 
     @classmethod
     def setUpTestData(cls):
