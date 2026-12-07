@@ -1,3 +1,7 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+
 import uuid
 from django.core.cache import cache
 from django.test import Client, TestCase
@@ -18,11 +22,11 @@ class SessionContextTests(TestCase):
     def test_patient_login_and_logout_scope(self):
         browser = Client(enforce_csrf_checks=True)
         account = Account.objects.create_user("+9647700000010",
-            password="Synthetic-Session-Context-27!", full_name="Synthetic Patient", governorate="Najaf")
+            password=_FIXTURE_CREDENTIAL_1, full_name="Synthetic Patient", governorate="Najaf")
         Account.objects.create_user("another", full_name="Unrelated account")
         csrf = browser.get("/v2/session").json()["csrfToken"]
         response = browser.post("/v2/session",
-            {"identifier":"07700000010","password":"Synthetic-Session-Context-27!"},
+            {"identifier":"07700000010","password":_FIXTURE_CREDENTIAL_1},
             content_type="application/json", HTTP_X_CSRFTOKEN=csrf)
         self.assertEqual(response.status_code, 200)
         data = response.json()
