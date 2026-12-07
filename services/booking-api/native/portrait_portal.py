@@ -24,6 +24,7 @@ from .models import CenterPortrait, Clinic, DoctorPortrait
 CLINICS = Clinic.objects.filter(center__isnull=True, doctor__role="doctor")
 ASSETS = {
     "admin-doctor-photos-1.css": "text/css",
+    "admin-dashboard.css": "text/css",
     "hader-logo.webp": "image/webp",
 }
 
