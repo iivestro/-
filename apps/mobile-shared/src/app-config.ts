@@ -1,6 +1,7 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { resolvePushProjectId } from "./api/push-project";
-import {parsePins,withNativeSecurity} from "./native-security";
+import {withNativeSecurity} from "./native-security";
+import {parsePins} from "./pinning-config";
 
 export default function configure({ config }: ConfigContext): ExpoConfig {
   const {name, slug} = config;
