@@ -1,3 +1,7 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+
 import base64
 from datetime import timedelta
 from io import BytesIO
@@ -127,7 +131,7 @@ class DeliveryTests(TestCase):
             "/functions/v1/emergency-chat": {"action": "create_chat", "name": "Guest Fixture"},
         }
         doctor = Account.objects.create_user(
-            "emergency", role="emergency_doctor", password="Emergency-fixture-298!", is_active=False,
+            "emergency", role="emergency_doctor", password=_FIXTURE_CREDENTIAL_1, is_active=False,
         )
         Account.objects.create_user("other-doctor", role="doctor")
         admin = Account.objects.create_user("emergency-admin", role="admin")
