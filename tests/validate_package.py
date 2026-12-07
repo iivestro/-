@@ -137,7 +137,7 @@ def check_js(code, description):
 for page in pages:
     for label, source in page_sources(page):
         if label == str(page.relative_to(ROOT)):
-            scripts = re.finditer(r"<script\b([^>]*)>(.*?)</script\b[^>]*>", source, re.I | re.S)
+            scripts = re.finditer(r"<script\b([^>]*)>(.*?)</script(?:[ \t\r\n\f/][^>]*)?>", source, re.I | re.S)
             for index, match in enumerate(scripts, start=1):
                 attrs, body = match.group(1), match.group(2)
                 if re.search(r"\bsrc\s*=", attrs, re.I) or not body.strip():
