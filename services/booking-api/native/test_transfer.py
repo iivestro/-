@@ -1,3 +1,7 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+
 from .test_documents_fixture import sample_pdf
 from copy import deepcopy
 import json
@@ -14,7 +18,7 @@ from .transfer import import_snapshot
 
 def fixture():
     patient, doctor, doctor_id = (str(uuid4()) for _ in range(3))
-    hashed = bcrypt.hashpw(b"old-password", bcrypt.gensalt(rounds=4)).decode()
+    hashed = bcrypt.hashpw(_FIXTURE_CREDENTIAL_1.encode("ascii"), bcrypt.gensalt(rounds=4)).decode()
     source = {table: [] for table in ["center_doctors", "medical_centers", "center_appointments",
                                       "doctor_schedules", "center_doctor_schedules"]}
     source["auth.users"] = [{"id": uid, "email": f"{uid}@example.invalid", "encrypted_password": hashed,
@@ -36,7 +40,7 @@ class TransferTests(TestCase):
         source = fixture()
         import_snapshot(source)
         row = Appointment.objects.get()
-        patient = authenticate(username="مراجع تجريبي", password="old-password")
+        patient = authenticate(username="مراجع تجريبي", password=_FIXTURE_CREDENTIAL_1)
         self.assertEqual(str(patient.pk), source["profiles"][0]["id"])
         self.assertEqual(row.patient_id, patient.pk)
         self.assertEqual(str(row.clinic_id), source["profiles"][1]["id"])
@@ -64,8 +68,8 @@ class TransferTests(TestCase):
         source["profiles"].append({**original, "id": uid, "phone": "07700000002"})
         source["profiles"][1]["approval_status"] = "suspended"
         import_snapshot(source)
-        self.assertIsNone(authenticate(username=original["full_name"], password="old-password"))
-        self.assertIsNone(authenticate(username=source["auth.users"][1]["email"], password="old-password"))
+        self.assertIsNone(authenticate(username=original["full_name"], password=_FIXTURE_CREDENTIAL_1))
+        self.assertIsNone(authenticate(username=source["auth.users"][1]["email"], password=_FIXTURE_CREDENTIAL_1))
 
     def test_files_from_different_source_buckets_cannot_overwrite_each_other(self):
         from unittest.mock import patch
