@@ -1,3 +1,7 @@
+from secrets import token_urlsafe
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+
 from urllib.parse import parse_qs, urlsplit
 
 from django.core import mail
@@ -9,7 +13,7 @@ from .models import Account
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class PublicRegistrationPortalTests(TestCase):
-    password = "Synthetic-only-phrase-847!"
+    password = _FIXTURE_CREDENTIAL_1
 
     def setUp(self):
         cache.clear()
