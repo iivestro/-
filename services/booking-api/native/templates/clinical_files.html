@@ -1,7 +1,8 @@
 {% extends "admin_base.html" %}
+{% load hader_links %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-  <a href="{{ back }}">العودة</a>
+  <a href="/{{ back|local_path }}">العودة</a>
   <h1>{{ title }}</h1>
   {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
   {% if history %}
@@ -23,13 +24,13 @@
   {% endif %}
   {% for file in files %}
     <article class="card">
-      <a href="{{ file.url }}">{{ file.name }}</a>
+      <a href="/{{ file.url|local_path }}">{{ file.name }}</a>
       {% if file.kind %}<p>{{ file.kind }}</p>{% endif %}
       {% if file.date %}<p>{{ file.date }}</p>{% endif %}
     </article>
   {% empty %}
     {% if not error %}<p>لا توجد مرفقات متاحة.</p>{% endif %}
   {% endfor %}
-  {% if previous_page %}<a href="{{ previous_page }}">السابق</a>{% endif %}
-  {% if next_page %}<a href="{{ next_page }}">التالي</a>{% endif %}
+  {% if previous_page %}<a href="?{{ previous_page|page_query }}">السابق</a>{% endif %}
+  {% if next_page %}<a href="?{{ next_page|page_query }}">التالي</a>{% endif %}
 {% endblock %}
