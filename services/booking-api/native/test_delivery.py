@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from py_vapid import Vapid
-from .models import Account, Delivery, Device, EmergencyChat, Membership, Notice
+from .models import Account, Delivery, Device, Membership, Notice
 from .push import enqueue, process_one
 
 
@@ -81,5 +81,6 @@ class DeliveryTests(TestCase):
     def test_retired_chat_creation_does_not_write_data(self):
         Account.objects.create_user("retired-responder", role="emergency_doctor")
         self.assertEqual(self.client.post("/v2/emergency/chats").status_code, 404)
-        self.assertFalse(EmergencyChat.objects.exists())
+        from django.db import connection
+        self.assertNotIn("native_emergencychat", connection.introspection.table_names())
 
