@@ -14,6 +14,7 @@ function validMime(value: string): value is MedicalMime {
 }
 
 export async function readPrivateDocument(url: URL, mime: string, assertSession: () => Promise<unknown>): Promise<PrivateDocument> {
+  if (url.protocol !== 'https:' || url.username || url.password || url.hash || !url.pathname.startsWith('/v2/') || /%(?:2f|5c|2e)/i.test(url.pathname)) throw new Error('Invalid medical document route');
   if (!validMime(mime)) throw new Error('Unsupported medical document');
   await assertSession();
   const controller = new AbortController();
