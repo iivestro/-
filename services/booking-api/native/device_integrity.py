@@ -1,7 +1,7 @@
 """Server-only integrity primitives; do not use a local risk hint as attestation.
 
-No route or permission depends on this module until signed-device enrollment
-and the corresponding platform integration have been validated.
+The optional Play verification route uses these primitives. No medical API
+permission depends on the result until signed-device integration is validated.
 """
 import base64
 import hashlib
