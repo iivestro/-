@@ -17,12 +17,6 @@ on:
     branches: [main]
     paths: *legacy-paths
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish the verified site after Pages source is switched to GitHub Actions
-        type: boolean
-        required: false
-        default: false
 permissions:
   contents: read
 jobs:
@@ -63,12 +57,12 @@ jobs:
           if-no-files-found: error
 
       - name: Upload verified Pages artifact
-        if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.HADER_PAGES_ARTIFACT_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish))
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.HADER_PAGES_ARTIFACT_DEPLOY == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site/
   deploy:
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.HADER_PAGES_ARTIFACT_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.HADER_PAGES_ARTIFACT_DEPLOY == 'true'
     needs: package
     runs-on: ubuntu-24.04
     timeout-minutes: 10
