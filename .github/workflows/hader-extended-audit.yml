@@ -69,7 +69,7 @@ jobs:
           set -e
           test "$status" -le 1
           test -s audit-reports/gitleaks.json
-          python3 infra/audit/classify_gitleaks.py audit-reports/gitleaks.json audit-reports/gitleaks-triage.json
+          python3 infra/audit/classify_gitleaks.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install 'checkov==3.4.14'
+      - run: python -m pip install --only-binary :all: 'checkov==3.4.14'
       - name: Check Dockerfile and GitHub Actions security
         run: |
           checkov -d . --framework dockerfile github_actions --skip-download --output json > checkov.json
@@ -103,7 +103,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: aquasecurity/trivy-action@v0.36.0
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -118,7 +118,7 @@ jobs:
       - name: Verify runtime libraries in the actual production image
         if: success() || failure()
         run: docker run --rm --network none --entrypoint python hader-audit-api:local -c "import django, rest_framework, psycopg, PIL, cryptography, bcrypt, boto3, celery, redis; print('Runtime imports OK')"
-      - uses: aquasecurity/trivy-action@v0.36.0
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         if: success() || failure()
         with:
           scan-type: image
@@ -153,24 +153,36 @@ jobs:
         if: success() || failure()
         run: |
           mkdir -p audit-reports
-          chmod 777 audit-reports
+          # Only the scanner UID owns this directory; never grant world write.
+          image=ghcr.io/zaproxy/zaproxy:stable
+          zap_uid=$(docker run --rm --entrypoint id "$image" -u)
+          zap_gid=$(docker run --rm --entrypoint id "$image" -g)
+          sudo chown "$zap_uid:$zap_gid" audit-reports
+          sudo chmod 755 audit-reports
           set +e
           docker run --rm --network host -v "$PWD/audit-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost:18443/admin.html -m 1 -J zap-admin.json
           status=$?
           set -e
+          sudo chown -R "$(id -u):$(id -g)" audit-reports
           test "$status" -eq 0 || test "$status" -eq 2
-          python3 infra/audit/review_zap.py audit-reports/zap-admin.json
+          python3 infra/audit/review_zap.py < audit-reports/zap-admin.json
       - name: ZAP passive scan of API session endpoint
         if: success() || failure()
         run: |
           mkdir -p audit-reports
-          chmod 777 audit-reports
+          # Only the scanner UID owns this directory; never grant world write.
+          image=ghcr.io/zaproxy/zaproxy:stable
+          zap_uid=$(docker run --rm --entrypoint id "$image" -u)
+          zap_gid=$(docker run --rm --entrypoint id "$image" -g)
+          sudo chown "$zap_uid:$zap_gid" audit-reports
+          sudo chmod 755 audit-reports
           set +e
           docker run --rm --network host -v "$PWD/audit-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost:18443/v2/session -m 1 -J zap-api.json
           status=$?
           set -e
+          sudo chown -R "$(id -u):$(id -g)" audit-reports
           test "$status" -eq 0 || test "$status" -eq 2
-          python3 infra/audit/review_zap.py audit-reports/zap-api.json
+          python3 infra/audit/review_zap.py < audit-reports/zap-api.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
