@@ -22,6 +22,9 @@ def import_snapshot(source, files=None, *, require_local_doctor_photos=False):
                 "rep_appointments", "home_service_providers", "home_service_requests", "home_service_locations", "specialties", "clinics", "medical_center_doctors",
                 "emergency_chats", "emergency_chat_messages", "emergency_doctor_accounts", "user_consents",
                 "service_subscription_prices", "rep_subscription_payments", "home_document_objects", "doctor_photo_objects"}
+    retired_tables = ("emergency_chats", "emergency_chat_messages", "emergency_doctor_accounts")
+    if any(source.get(table) for table in retired_tables):
+        raise ValueError("Retired emergency data must not be imported")
     if not expected <= set(source) or set(source) - expected - optional:
         raise ValueError("Unmapped or missing tables")
     if Account.objects.exists():
@@ -198,6 +201,6 @@ def import_snapshot(source, files=None, *, require_local_doctor_photos=False):
             latitude=loc.get("latitude"), longitude=loc.get("longitude"), address=loc.get("address") or "")
     if locations:
         raise ValueError("Orphan service location")
-    import_related(source, centers, files)
+    import_related(source, centers)
     from .record_transfer import import_home_documents
     import_home_documents(source.get("home_document_objects", []), files)
