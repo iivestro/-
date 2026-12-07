@@ -86,7 +86,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install --only-binary :all: 'checkov==3.4.14'
+      - run: |
+          python -m pip install --only-binary :all: 'checkov==3.4.14'
       - name: Check Dockerfile and GitHub Actions security
         run: |
           checkov -d . --framework dockerfile github_actions --skip-download --output json > checkov.json
