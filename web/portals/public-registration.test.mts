@@ -51,7 +51,7 @@ await test("Public registration and medical history", async () => {
     await page.locator("#identifier").fill("offers-admin@staging.invalid");
     await page.getByLabel("كلمة المرور").fill(requireFixtureCredential("HADER_CI_OFFERS_ADMIN_PASSWORD"));
     await page.getByRole("button", {name: "تسجيل الدخول"}).click();
-    await page.getByRole("link", {name: "الحسابات والاشتراكات"}).click();
+    await page.getByRole("navigation", {name: "أقسام البوابة"}).getByRole("link", {name: "الحسابات والاشتراكات", exact: true}).click();
     await page.locator("#q").fill("07700000623");
     await page.getByRole("button", {name: "بحث", exact: true}).click();
     await page.getByRole("link", {name: "عرض أو تعديل رقم الهاتف"}).click();
