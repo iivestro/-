@@ -22,6 +22,8 @@ LABEL org.opencontainers.image.source="https://github.com/seaweedfs/seaweedfs" \
       org.opencontainers.image.version="4.56-hader-patched" \
       org.opencontainers.image.revision="604d3910123912cf3e0e4208b0bd38f117373fa7"
 RUN test -x /entrypoint.sh && weed version
+RUN chown seaweed:seaweed /data /etc/seaweedfs
+USER seaweed
 VOLUME ["/data"]
 WORKDIR /data
 EXPOSE 18080 18888 19333 7333 8080 8333 8888 9333
