@@ -127,18 +127,6 @@ type NavTab = [string, string, () => void];
         ["تسجيل الخروج", () => click("logout"), true],
       ],
     },
-    "emergency.html": {
-      root: "dashboardSection",
-      tabs: [
-        ["list", "المحادثات", () => scroll("chatList")],
-        ["message", "الرسائل", () => scroll("chatHeader")],
-      ],
-      menu: [
-        ["تحديث المحادثات", () => click("refreshBtn")],
-        support,
-        ["تسجيل الخروج", () => click("logoutBtn"), true],
-      ],
-    },
     "admin.html": {
       root: "dashboard",
       tabs: [
@@ -152,7 +140,6 @@ type NavTab = [string, string, () => void];
         ["عروض المراكز الطبية", openCenterOffers],
         ["إضافة طبيب", () => toAdmin("doctorsSection")],
         ["إدارة المندوبين", () => toAdmin("representativesSection")],
-        ["إدارة طبيب الطوارئ", () => toAdmin("emergencyDoctorSection")],
         ["المراكز الطبية", () => toAdmin("medicalCentersAdminSection")],
         ["المختبرات والتمريض", () => link("home-admin.html")],
         ["صور الأطباء", () => link("admin-doctor-photos.html")],

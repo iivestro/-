@@ -50,7 +50,7 @@ test("insecure origin rejected before transport",async()=>{
  assert.equal(calls.length,0);
 });
 test("each portal includes adapter before its application scripts",()=>{
- for(const name of ["patients","doctor","medical-center","representative","emergency","visit-services","home-provider","home-services","admin","admin-representatives","home-admin"]){
+ for(const name of ["patients","doctor","medical-center","representative","visit-services","home-provider","home-services","admin","admin-representatives","home-admin"]){
   const html=fs.readFileSync(path.join(root,name+".html"),"utf8");
   const service=html.indexOf("assets/js/api/service-gateway.js");
   const config=html.indexOf("assets/js/supabase-config.js");
@@ -59,5 +59,18 @@ test("each portal includes adapter before its application scripts",()=>{
   assert.ok(matches.length>0,name);
   assert.ok(matches.every(m=>m.index>service),name);
   if(["patients","doctor","medical-center"].includes(name))assert.ok(html.indexOf("assets/js/api/booking-write.js")>service&&html.indexOf("assets/js/api/booking-write.js")<matches[0]!.index,name);
+ }
+});
+
+test("retired emergency pages load no adapters, scripts, or forms",()=>{
+ for(const name of ["emergency","emergency-chat"]){
+  const html=fs.readFileSync(path.join(root,name+".html"),"utf8");
+  assert.match(html,/تم إيقاف خدمة طبيب الطوارئ نهائياً/,name);
+  assert.doesNotMatch(html,/<(?:script|form|input|textarea)\b/i,name);
+  assert.doesNotMatch(html,/assets\/js\/api\/service-gateway\.js|assets\/js\/supabase-config\.js/,name);
+ }
+ for(const name of ["index","patients","admin"]){
+  const html=fs.readFileSync(path.join(root,name+".html"),"utf8");
+  assert.doesNotMatch(html,/href="(?:\.\/)?emergency(?:-chat)?\.html"|data-hader-action="(?:haderGo-emergency|startPatientEmergencyChat|showSection-emergencyDoctorSection|loadEmergencyDoctor|toggleEmergencyDoctor)"|id="(?:emergencyChat|emergencyDoctorSection)"/i,name);
  }
 });

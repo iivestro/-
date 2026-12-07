@@ -68,8 +68,6 @@ const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
 const CREATE_DOCTOR_URL = SUPABASE_URL + "/functions/v1/admin-create-doctor";
 const CREATE_CENTER_DOCTOR_URL =
   SUPABASE_URL + "/functions/v1/admin-create-center-doctor";
-const EMERGENCY_DOCTOR_URL =
-  SUPABASE_URL + "/functions/v1/admin-manage-emergency-doctor";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const adminState: {
@@ -82,7 +80,6 @@ const adminState: {
   "patients" | "appointments" | "doctors",
   { created_at: string }[]
 >;
-  emergencyDoctorAccount: { is_active: boolean; profile_id: string } | null;
 } = {
   patientList: [],
   appointmentList: [],
@@ -90,7 +87,6 @@ const adminState: {
   managedRepresentatives: [],
   bookingsRefreshTimer: null,
   chartData: { patients: [], appointments: [], doctors: [] },
-  emergencyDoctorAccount: null,
 };
 
 function setText(id: string, value: string | number) {

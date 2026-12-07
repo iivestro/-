@@ -58,11 +58,14 @@ for icon in manifest.get("icons", []):
 if not (ROOT / "visual/hader-theme.css").is_file():
     fail("shared HADER theme is missing")
 
-prod_close = (ROOT / "supabase/functions/emergency-chat/index.ts").read_text(encoding="utf-8")
-if 'action === "doctor_close"' not in prod_close:
-    fail("production chat close action is missing")
-if ".remove(attachmentPaths)" not in prod_close:
-    fail("production chat close does not remove stored images")
+for slug in ("emergency-chat", "admin-manage-emergency-doctor"):
+    retired = (ROOT / f"supabase/functions/{slug}/index.ts").read_text(encoding="utf-8")
+    if "status: 410" not in retired or any(value in retired for value in ("createClient(", ".from(", ".rpc(")):
+        fail(f"retired function must reject without data access: {slug}")
+for name in ("emergency.html", "emergency-chat.html"):
+    retired = (ROOT / name).read_text(encoding="utf-8")
+    if "تم إيقاف خدمة طبيب الطوارئ نهائياً" not in retired or re.search(r"<(?:form|script|input|textarea)\\b", retired, re.I):
+        fail(f"retired page must not accept data or execute scripts: {name}")
 
 def page_sources(page: Path) -> list[tuple[str, str]]:
     html = page.read_text(encoding="utf-8")
@@ -90,8 +93,8 @@ if 'functions.invoke("patient-auth"' not in patient_page:
     fail("production patient page does not use its patient-auth function")
 if 'functions.invoke("patient-username-auth"' in patient_page:
     fail("production patient page calls the retired staging auth function")
-if 'includes("انتهت المحادثة")' not in patient_page and "غير صالح|غير صالحة|المحادثة مغلقة" not in patient_page:
-    fail("patient UI does not clear a session after chat deletion")
+if 'functions.invoke("emergency-chat"' in patient_page or 'data-hader-action="haderGo-emergency"' in patient_page:
+    fail("retired patient emergency chat still present")
 
 
 for tree, html_files in ((ROOT / "supabase/functions", pages),):
@@ -167,5 +170,5 @@ if failures:
     print("\n".join(f"- {item}" for item in failures))
     raise SystemExit(1)
 
-print(f"PASS: {len(pages)} production pages, production/staging API separation, close/delete handlers, feature activation, PWA metadata, and local JavaScript syntax.")
+print(f"PASS: {len(pages)} production pages, production/staging API separation, retired service safeguards, feature activation, PWA metadata, and local JavaScript syntax.")
 

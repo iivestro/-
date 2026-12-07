@@ -117,18 +117,21 @@ def protect_page(page):
         return f"<script{attrs}></script>"
 
     html = re.sub(r"<script\b([^>]*)>([\s\S]*?)</script>", protect_script, html, flags=re.I)
-    if not hashes:
+    retired = page.name in {"emergency.html", "emergency-chat.html"}
+    if retired and hashes:
+        raise ValueError(f"{page.name}: retired service must not load scripts")
+    if not retired and not hashes:
         raise ValueError(f"{page.name}: missing script inventory")
     policy = "; ".join((
         "default-src 'none'",
         # Every entry point, including the offers module, is integrity-checked.
         # No script origin allowlist or unsafe-inline/unsafe-eval is introduced.
-        "script-src 'strict-dynamic' " + " ".join(sorted(hashes)),
+        "script-src 'none'" if retired else "script-src 'strict-dynamic' " + " ".join(sorted(hashes)),
         "script-src-attr 'none'",
         "object-src 'none'",
         "base-uri 'none'",
-        "form-action 'self'",
-        f"connect-src 'self' {PRODUCTION_API} {PRODUCTION_SOCKET}",
+        "form-action 'none'" if retired else "form-action 'self'",
+        "connect-src 'none'" if retired else f"connect-src 'self' {PRODUCTION_API} {PRODUCTION_SOCKET}",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' https: data: blob:",
         "font-src 'self' data:",

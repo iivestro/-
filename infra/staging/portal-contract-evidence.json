@@ -166,28 +166,17 @@
   },
   {
     "contracts": [
-      "invoke/emergency-chat"
-    ],
-    "scope": "original_browser",
-    "test": "web/portals/emergency-browser.test.mts",
-    "paths": [
-      "/functions/v1/emergency-chat"
-    ],
-    "behaviour": "Django serves the original guest emergency page over HTTPS. The browser creates, sends, reads and resumes without requests to Supabase or an injected SDK."
-  },
-  {
-    "contracts": [
       "action/doctor_list",
       "action/doctor_get"
     ],
-    "scope": "original_browser",
-    "test": "web/portals/booking-browser.test.mts",
+    "scope": "independent_api",
+    "test": "services/booking-api/native/tests.py::test_emergency_closure",
     "paths": [
       "/v2/emergency/chats",
       "/v2/emergency/chats/{id}/messages",
       "/v2/emergency/chats/{id}/images/{message}"
     ],
-    "behaviour": "The original clinician page lists conversations, claims the selected chat and reads its protected image from Django without injected assets."
+    "behaviour": "Archived isolated API regression exercises clinician access to chat messages; the public service is retired."
   },
   {
     "contracts": [
@@ -464,32 +453,6 @@
       "/v2/admin/home/providers/{id}/renew"
     ],
     "behaviour": "The original Django home-administration portal verifies the admin session, creates, lists, approves and renews a provider. The patient cannot open the administration route."
-  },
-  {
-    "scope": "independent_api",
-    "test": "services/booking-api/native/test_delivery.py::test_new_chats_require_an_active_emergency_doctor",
-    "paths": [
-      "/v2/admin/accounts/{pk}/access",
-      "/v2/emergency/chats",
-      "/v2/emergency/guest",
-      "/functions/v1/emergency-chat"
-    ],
-    "contracts": [
-      "from/emergency_doctor_accounts"
-    ],
-    "behaviour": "Administrative activation, expiry, and suspension determine whether existing Django routes accept new patient and guest emergency chats."
-  },
-  {
-    "scope": "independent_api",
-    "test": "services/booking-api/native/test_delivery.py::test_public_chat_token_for_images_and_messages",
-    "paths": [
-      "/v2/emergency/guest/{pk}/images",
-      "/v2/emergency/chats/{pk}/messages"
-    ],
-    "contracts": [
-      "from/emergency-chat-attachments"
-    ],
-    "behaviour": "The guest token authorizes the private image, the original bytes are served without caching, and a doctor's close removes both the conversation and the image."
   },
   {
     "contracts": [

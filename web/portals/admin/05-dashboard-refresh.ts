@@ -9,7 +9,6 @@ async function refreshAll() {
   if (visible("doctorsSection")) jobs.push(loadDoctorOptions());
   if (visible("manageDoctorsSection")) jobs.push(loadDoctors());
   if (visible("representativesSection")) jobs.push(loadRepresentatives());
-  if (visible("emergencyDoctorSection")) jobs.push(loadEmergencyDoctor());
   if (visible("medicalCentersAdminSection") && window.loadMedicalCenters)
     jobs.push(window.loadMedicalCenters());
   await Promise.all(jobs);

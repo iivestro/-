@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from .retired_services import archive_emergency_enabled
 from .chat_images import Upload
 from .medical_files import MedicalScannerUnavailable
 from django.views.decorators.cache import never_cache
@@ -50,7 +51,7 @@ def accounts(request):
         return HttpResponseForbidden()
     status = 200
     direct = settings.HADER_MOBILE_ADMIN_ONLY
-    allowed_roles = tuple(role for role in INVITABLE if not direct or role != "emergency_doctor")
+    allowed_roles = tuple(role for role in INVITABLE if archive_emergency_enabled() or role != "emergency_doctor")
     error = request.session.pop("portal_access_error", "")
     if request.method == "POST":
         data = payload(request, ("email", "role", "full_name", "governorate", "center", "daily_limit"))
@@ -72,7 +73,7 @@ def accounts(request):
     q = request.GET.get("q", "").strip()[:150]
     role = request.GET.get("role", "")
     rows = Account.objects.select_related("membership").order_by("full_name", "pk")
-    if direct:
+    if not archive_emergency_enabled():
         rows = rows.exclude(role="emergency_doctor")
     if q:
         search = Q(full_name__icontains=q) | Q(username__icontains=q) | Q(governorate__icontains=q)
@@ -88,7 +89,7 @@ def accounts(request):
         account.may_edit_membership = account.role not in ("admin", "patient")
         account.may_toggle_access = account.role in MANAGED_ROLES and account.has_usable_password()
     return admin_template(request, "admin_accounts.html", status=status, page=page, query=q, role=role,
-                          roles=[(key, label) for key, label in ROLE_LABELS.items() if not direct or key != "emergency_doctor"],
+                          roles=[(key, label) for key, label in ROLE_LABELS.items() if archive_emergency_enabled() or key != "emergency_doctor"],
                           invited=request.session.pop("portal_invitation_sent", False), direct=direct,
                           invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles], error=error)
 

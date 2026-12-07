@@ -148,12 +148,6 @@
   "from/dynamic: table": [
     "web/portals/browser/booking-read.ts"
   ],
-  "from/emergency-chat-attachments": [
-    "web/portals/patient/10-emergency-chat.ts"
-  ],
-  "from/emergency_doctor_accounts": [
-    "web/portals/admin/30-representatives-emergency.ts"
-  ],
   "from/home-service-documents": [
     "web/portals/pages/home-documents.ts",
     "web/portals/pages/home-services-inline-01.ts"
@@ -234,9 +228,6 @@
   ],
   "invoke/balsam-push": [
     "web/portals/browser/inbox.ts"
-  ],
-  "invoke/emergency-chat": [
-    "web/portals/patient/10-emergency-chat.ts"
   ],
   "invoke/patient-auth": [
     "web/portals/patient/00-core-auth.ts"

@@ -1,3 +1,4 @@
+from .retired_services import archive_emergency_enabled
 from .push import enqueue
 from datetime import datetime
 from django.conf import settings
@@ -39,6 +40,8 @@ class Invite(APIView):
         data = read(InviteData, request)
         email = data["email"].lower()
         role = data["role"]
+        if role == "emergency_doctor" and not archive_emergency_enabled():
+            raise ValidationError("Service retired.")
         if (role == "center_doctor") != ("center" in data) or (
             role == "home_service_provider") != ("provider_kind" in data):
             raise ValidationError("Invalid provider details.")
@@ -124,7 +127,8 @@ class Activate(APIView):
     def post(self, request):
         data = read(ActivationData, request)
         account = Account.objects.select_for_update().filter(pk=data["account_id"], is_active=False).first()
-        if not account or account.has_usable_password() or not default_token_generator.check_token(account, data["token"]):
+        if (not account or (account.role == "emergency_doctor" and not archive_emergency_enabled())
+                or account.has_usable_password() or not default_token_generator.check_token(account, data["token"])):
             raise ValidationError("Invalid invitation.")
         try:
             validate_password(data["password"], account)

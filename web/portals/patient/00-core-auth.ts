@@ -14,13 +14,6 @@ const patientState: {
   portalRefreshBusy: boolean;
   currentPatientId: string;
   currentPatientName: string;
-  patientEmergencyChatId: string;
-  patientEmergencyAccessToken: string;
-  patientEmergencyPoll: number | null;
-  patientEmergencyBusy: boolean;
-  patientEmergencyRefreshBusy: boolean;
-  patientEmergencyPreviewUrl: string;
-  patientEmergencyMessagesSignature: string;
 } = {
   selectedDoctor: null,
   selectedCenterDoctor: null,
@@ -32,13 +25,6 @@ const patientState: {
   portalRefreshBusy: false,
   currentPatientId: "",
   currentPatientName: "",
-  patientEmergencyChatId: "",
-  patientEmergencyAccessToken: "",
-  patientEmergencyPoll: null,
-  patientEmergencyBusy: false,
-  patientEmergencyRefreshBusy: false,
-  patientEmergencyPreviewUrl: "",
-  patientEmergencyMessagesSignature: "",
 };
 
 const DEFAULT_DOCTOR_PHOTO =

@@ -69,7 +69,6 @@ function showSection(id: string, button?: HTMLElement) {
     "doctorsSection",
     "manageDoctorsSection",
     "representativesSection",
-    "emergencyDoctorSection",
     "medicalCentersAdminSection",
   ].forEach((x) => {
     const section = document.getElementById(x);
@@ -90,7 +89,6 @@ function showSection(id: string, button?: HTMLElement) {
   if (id === "doctorsSection") loadDoctorOptions().catch(reportAdminLoadFailure);
   if (id === "manageDoctorsSection") loadDoctors().catch(reportAdminLoadFailure);
   if (id === "representativesSection") loadRepresentatives().catch(reportAdminLoadFailure);
-  if (id === "emergencyDoctorSection") loadEmergencyDoctor().catch(reportAdminLoadFailure);
   if (id === "medicalCentersAdminSection") window.loadMedicalCenters?.().catch(reportAdminLoadFailure);
 }
 

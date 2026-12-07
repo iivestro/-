@@ -21,8 +21,7 @@ await test("Public registration and medical history", async () => {
     const portals = page.getByRole("navigation", {name: "بوابات المنصة"});
     assert.deepEqual(await portals.getByRole("link").evaluateAll(links =>
       links.map(link => new URL((link as HTMLAnchorElement).href).pathname)), [
-      "/patients.html", "/home-provider.html", "/doctor.html", "/emergency-chat.html",
-      "/emergency.html", "/representatives.html", "/medical-center.html",
+      "/patients.html", "/home-provider.html", "/doctor.html", "/representatives.html", "/medical-center.html",
     ]);
     await page.locator(".portal-grid").waitFor();
     await portals.getByRole("link", {name: /بوابة المراجع/}).click();
