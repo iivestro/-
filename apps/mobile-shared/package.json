@@ -15,6 +15,7 @@
     "./design": "./src/design.tsx",
     "./medical-viewer": "./src/medical-viewer.tsx",
     "./welcome": "./src/welcome.tsx",
-    "./device-lock": "./src/device-lock.tsx"
+    "./device-lock": "./src/device-lock.tsx",
+    "./email-validation": "./src/api/email-validation.ts"
   }
 }
