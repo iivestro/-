@@ -190,7 +190,7 @@ class TransferTests(TestCase):
                 import_snapshot(source, tmp)
             self.assertFalse(Account.objects.exists())
 
-    def test_catalog_consent_payment_and_emergency_continuity(self):
+    def test_catalog_consent_payment_and_retired_emergency_archive(self):
         from hashlib import sha256
         from django.test import Client
         from .models import ChatMessage, Consent, RepPayment, ServicePrice, CenterAffiliation
@@ -225,9 +225,8 @@ class TransferTests(TestCase):
         client = Client()
         path = f"/v2/emergency/guest/resume/{chat}"
         self.assertEqual(client.post(path).status_code,404)
-        resumed = client.post(path,HTTP_X_CHAT_TOKEN=token).json()["chat_id"]
-        result = client.get(f"/v2/emergency/guest/{resumed}/messages",HTTP_X_CHAT_TOKEN=token)
-        self.assertEqual(result.json()["results"][0]["body"],"old message")
+        self.assertEqual(client.post(path, HTTP_X_CHAT_TOKEN=token).status_code, 404)
+        self.assertEqual(ChatMessage.objects.get(legacy_id=message).body, "old message")
         client.force_login(Account.objects.get(pk=patient))
         for kind in ["doctors","centers","specialties"]:
             self.assertEqual(len(client.get(f"/v2/catalog/{kind}").json()["results"]),1)
