@@ -50,7 +50,6 @@
     <button class="side-link" data-hader-action="showSection-doctorsSection">إضافة طبيب</button>
     <button class="side-link" data-hader-action="showSection-manageDoctorsSection">إدارة الأطباء</button>
     <button class="side-link" data-hader-action="showSection-representativesSection">إدارة المندوبين</button>
-    <button class="side-link" data-hader-action="showSection-emergencyDoctorSection">إدارة طبيب الطوارئ</button>
    </nav>
   </aside>
 
@@ -138,54 +137,6 @@
     </div>
    </section>
 
-   <!-- إدارة طبيب الطوارئ -->
-   <section id="emergencyDoctorSection" class="card hidden">
-    <div class="section-title">
-     <div>
-      <h2>إدارة طبيب الطوارئ</h2>
-      <p class="muted">حساب مستقل عن أطباء المنصة العاديين، ولا يمكن إنشاء أكثر من حساب واحد.</p>
-     </div>
-     <button class="btn-light" data-hader-action="loadEmergencyDoctor">تحديث الحالة</button>
-    </div>
-
-    <div class="emergency-info">
-     <strong>ملاحظة إدارية</strong>
-     <p class="muted">يمكن للمدير إنشاء حساب طبيب الطوارئ مرة واحدة. ويمكن إيقاف الحساب أو إعادة تفعيله دون حذف بياناته.</p>
-     <div id="emergencyDoctorStatus">جارٍ التحقق من حالة الحساب...</div>
-     <div id="emergencyDoctorDetails" class="small"></div>
-    </div>
-
-    <div id="emergencyDoctorCreateArea" class="emergency-form">
-     <h3>إنشاء حساب طبيب الطوارئ</h3>
-     <form id="emergencyDoctorForm">
-      <div class="form-grid">
-       <div>
-        <label for="emergencyDoctorName">اسم طبيب الطوارئ الكامل *</label>
-        <input id="emergencyDoctorName" required maxlength="150" placeholder="الاسم الكامل">
-       </div>
-       <div>
-        <label for="emergencyDoctorPhone">رقم الهاتف *</label>
-        <input id="emergencyDoctorPhone" required maxlength="30" inputmode="tel" placeholder="رقم الهاتف">
-       </div>
-       <div>
-        <label for="emergencyDoctorEmail">البريد الإلكتروني *</label>
-        <input id="emergencyDoctorEmail" type="email" required placeholder="doctor@example.com">
-       </div>
-       <div>
-        <label for="emergencyDoctorPassword">كلمة المرور الأولية *</label>
-        <input id="emergencyDoctorPassword" type="password" required minlength="10" placeholder="10 أحرف على الأقل">
-       </div>
-      </div>
-      <button id="crpZELkorMwhkkpShF5PvT8YnqRCupnLTNG" type="submit">إنشاء حساب طبيب الطوارئ</button>
-     </form>
-    </div>
-
-    <div class="emergency-actions">
-     <button id="toggleEmergencyDoctorButton" class="hidden" data-hader-action="toggleEmergencyDoctor">إيقاف الحساب</button>
-    </div>
-    <p id="emergencyDoctorMessage"></p>
-    <p id="emergencyDoctorError"></p>
-   </section>
 
    <section id="bookingsSection" class="card hidden">
     <div class="section-title">

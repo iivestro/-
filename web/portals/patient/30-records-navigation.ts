@@ -421,7 +421,6 @@ function haderGo(view: string) {
   else if (view === "bookings") openMyAppointments();
   else if (view === "doctors") openDoctorsPortal();
   else if (view === "centers") openCentersPortal();
-  else if (view === "emergency") openEmergencyChat().catch(() => alert("تعذر فتح المحادثة. حاول مجدداً."));
   haderUpdateNav();
 }
 function haderUpdateNav() {

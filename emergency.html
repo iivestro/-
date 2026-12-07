@@ -1,116 +1,17 @@
-
 <!DOCTYPE html>
-<html data-balsam="urgent" lang="ar" dir="rtl">
+<html lang="ar" dir="rtl">
 <head>
-<link rel="icon" type="image/webp" sizes="96x96" href="./visual/hader-logo.webp?v=2">
-
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>بوابة طبيب الطوارئ | حاضر</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="./assets/js/supabase-config.js"></script>
-<script src="./assets/js/api/service-gateway.js"></script>
-<script src="./assets/js/api/native-session.js"></script>
-<link rel="stylesheet" href="./assets/css/emergency-1.css">
-<link rel="stylesheet" href="visual/hader-theme.css?v=20261126-balsam">
-<link rel="stylesheet" href="./visual/atelier.css?v=1">
-<link rel="stylesheet" href="./visual/hader-unified.css?v=3">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حاضر | الخدمة متوقفة</title>
+<link rel="icon" type="image/webp" href="./visual/hader-logo.webp">
+<link rel="stylesheet" href="./visual/hader-theme.css">
 </head>
 <body>
-
-<header class="topbar">
-  <div style="display:flex;align-items:center;gap:10px;min-width:0"><img class="hader-app-logo" src="./visual/hader-logo.webp?v=2" width="48" height="48" alt="شعار حاضر" style="display:inline-block!important;visibility:visible!important;opacity:1!important;width:48px!important;height:48px!important;min-width:48px;flex:0 0 48px;object-fit:contain!important;vertical-align:middle;border-radius:13px;margin:0;box-shadow:none"><div class="brand">حاضر | HADER
-    <small>بوابة طبيب الطوارئ المستقلة</small>
-  </div></div>
-  <div class="top-actions">
-    <a href="index.html" style="text-decoration:none">
-      <button class="btn btn-light">اللوحة الرئيسية</button>
-    </a>
-    <button id="logoutBtn" class="btn btn-red hidden">تسجيل الخروج</button>
-  </div>
-</header>
-
-<main class="container">
-
-  <section id="loginSection" class="login-card">
-    <div style="font-size:38px;margin-bottom:12px">🩺</div>
-    <h2>دخول طبيب الطوارئ</h2>
-    <p style="color:var(--muted);font-size:13px;line-height:1.8">
-      سجّل الدخول بالحساب المستقل المعتمد لطبيب الطوارئ.
-    </p>
-
-    <form id="loginForm">
-      <div class="field">
-        <label for="email">البريد الإلكتروني</label>
-        <input id="email" type="email" required autocomplete="username" placeholder="البريد الإلكتروني">
-      </div>
-      <div class="field">
-        <label for="password">كلمة المرور</label>
-        <input id="password" type="password" required autocomplete="current-password" placeholder="كلمة المرور">
-      </div>
-      <button id="loginBtn" class="btn" type="submit" style="width:100%;padding:14px">
-        تسجيل الدخول
-      </button>
-      <div id="loginError" class="error"></div>
-    </form>
-  </section>
-
-  <section id="dashboardSection" class="hidden">
-    <div class="hero">
-      <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
-        <div>
-          <h1>مرحباً، <span id="doctorName">طبيب الطوارئ</span></h1>
-          <p>إدارة المحادثات المباشرة مع المراجعين والرد على رسائلهم.</p>
-        </div>
-        <span class="status">● الحساب متصل ومتحقق منه</span>
-      </div>
-    </div>
-
-    <div class="notice" style="margin-bottom:17px">
-      هذه البوابة مخصصة للرسائل والصور المرفقة مع المراجعين. لا تُعد بديلاً عن خدمات الطوارئ الطبية المباشرة.
-    </div>
-
-    <div class="dashboard">
-      <aside class="panel">
-        <div class="panel-head">
-          <h3>المحادثات الواردة</h3>
-          <button id="refreshBtn" class="btn btn-light" type="button">تحديث</button>
-        </div>
-        <div id="chatList" class="chat-list">
-          <div class="empty">جارٍ تحميل المحادثات...</div>
-        </div>
-      </aside>
-
-      <section class="panel chat-window">
-        <div id="chatHeader" class="chat-title">
-          <div>
-            <h3>محادثات الطوارئ</h3>
-            <small>اختر محادثة من القائمة لعرض الرسائل</small>
-          </div>
-        </div>
-
-        <div id="messages" class="messages">
-          <div class="empty">
-            <div style="font-size:35px">💬</div>
-            اختر محادثة من القائمة لبدء التواصل مع المراجع.
-          </div>
-        </div>
-
-        <form id="messageForm" class="composer hidden">
-          <textarea id="messageInput" aria-label="الرد على المراجع" maxlength="2000" placeholder="اكتب ردك هنا..." required></textarea>
-          <button id="sendBtn" class="btn" type="submit">إرسال</button>
-        </form>
-      </section>
-    </div>
-  </section>
-
-  <div id="globalError" class="error" style="text-align:center"></div>
+<main>
+<h1>تم إيقاف خدمة طبيب الطوارئ نهائياً</h1>
+<p>هذه الخدمة غير متاحة. للحالات الطبية الحرجة، توجّه إلى أقرب قسم طوارئ أو اتصل بخدمات الإسعاف المحلية.</p>
+<a href="index.html">العودة إلى الصفحة الرئيسية</a>
 </main>
-
-<footer class="footer">HADER | حاضر — بوابة طبيب الطوارئ</footer>
-
-<script src="./assets/js/pages/emergency-inline-01.js"></script>
-<script src="./bell.js" defer></script>
-<script src="./visual/hader-role-nav.js?v=3" defer></script>
 </body>
 </html>

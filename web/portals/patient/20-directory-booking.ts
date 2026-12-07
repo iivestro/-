@@ -1,10 +1,8 @@
 function hideAllViews() {
-  stopPatientEmergencyPolling();
   (
     [
       "status",
       "portalChoices",
-      "emergencyChat",
       "centers",
       "doctors",
       "myAppointments",
@@ -15,9 +13,7 @@ function hideAllViews() {
 }
 
 function backToPortals() {
-  stopPatientEmergencyPolling();
   patientState.currentCenterId = null;
-  el("emergencyChat").classList.add("hidden");
   el("centers").classList.add("hidden");
   el("doctors").classList.add("hidden");
   el("myAppointments").classList.add("hidden");
@@ -29,7 +25,6 @@ function backToPortals() {
 function openPatientMedicalRecord() {
   patientState.currentCenterId = null;
   el("portalChoices").classList.add("hidden");
-  el("emergencyChat").classList.add("hidden");
   el("centers").classList.add("hidden");
   el("doctors").classList.add("hidden");
   el("myAppointments").classList.add("hidden");

@@ -1,124 +1,17 @@
-
 <!DOCTYPE html>
-<html data-balsam="urgent" lang="ar" dir="rtl">
+<html lang="ar" dir="rtl">
 <head>
-<link rel="icon" type="image/webp" sizes="96x96" href="./visual/hader-logo.webp?v=2">
-
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>محادثة الطوارئ | حاضر</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="./assets/js/supabase-config.js"></script>
-
-<link rel="stylesheet" href="./assets/css/emergency-chat-1.css">
-<link rel="stylesheet" href="visual/hader-theme.css?v=20261126-balsam">
-<link rel="stylesheet" href="./visual/atelier.css?v=1">
-<link rel="stylesheet" href="./visual/hader-unified.css?v=3">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حاضر | الخدمة متوقفة</title>
+<link rel="icon" type="image/webp" href="./visual/hader-logo.webp">
+<link rel="stylesheet" href="./visual/hader-theme.css">
 </head>
-
 <body>
-
-<div class="wrap">
-
-<header>
-<img class="hader-app-logo" src="./visual/hader-logo.webp?v=2" width="48" height="48" alt="شعار حاضر" style="display:inline-block!important;visibility:visible!important;opacity:1!important;width:48px!important;height:48px!important;min-width:48px;flex:0 0 48px;object-fit:contain!important;vertical-align:middle;border-radius:13px;margin:0;box-shadow:none">
-<h1>محادثة الطوارئ</h1>
-<p class="sub">
-تواصل مباشرة مع طبيب الطوارئ.
-اكتب اسمك أولاً لبدء المحادثة.
-</p>
-</header>
-
 <main>
-
-<section id="startArea">
-
-<form id="startForm">
-
-<label for="visitorName">الاسم الكامل</label>
-
-<input
-id="visitorName"
-type="text"
-minlength="2"
-maxlength="80"
-autocomplete="name"
-placeholder="اكتب اسمك هنا"
-required
->
-
-<button
-class="primary"
-id="startButton"
-type="submit"
->
-ابدأ المحادثة
-</button>
-
-</form>
-
-<p class="small">
-لا تحتاج إلى إنشاء حساب أو تسجيل دخول.
-احتفظ بهذه الصفحة مفتوحة لمتابعة الردود.
-</p>
-
-</section>
-
-<section id="chatArea">
-
-<div class="chat-head">
-
-<strong id="chatTitle">
-المحادثة مع طبيب الطوارئ
-</strong>
-
-<button
-id="newChatButton"
-type="button"
-style="background:#eaf8ff;color:#087fae"
->
-محادثة جديدة
-</button>
-
-</div>
-
-<div id="messages" aria-live="polite"></div>
-
-<form id="sendForm" class="send">
-
-<textarea
-id="messageInput" aria-label="رسالة إلى طبيب الطوارئ"
-maxlength="2000"
-rows="2"
-placeholder="اكتب رسالتك..."
-required
-></textarea>
-
-<button id="sendButton" type="submit">
-إرسال
-</button>
-
-</form>
-
-<p class="small">
-سيجيب طبيب الطوارئ عند توفره.
-لا تعتمد على المحادثة وحدها في الحالات التي تتطلب إسعافاً فورياً.
-</p>
-
-</section>
-
-<div id="notice" class="notice" role="status"></div>
-
+<h1>تم إيقاف خدمة طبيب الطوارئ نهائياً</h1>
+<p>هذه الخدمة غير متاحة. للحالات الطبية الحرجة، توجّه إلى أقرب قسم طوارئ أو اتصل بخدمات الإسعاف المحلية.</p>
+<a href="index.html">العودة إلى الصفحة الرئيسية</a>
 </main>
-
-<a class="back" href="index.html">
-اللوحة الرئيسية
-</a>
-
-</div>
-
-<script src="./assets/js/pages/emergency-chat-inline-01.js"></script>
-
-<script src="./visual/hader-role-nav.js?v=3" defer></script>
 </body>
 </html>
