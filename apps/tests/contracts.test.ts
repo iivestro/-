@@ -25,7 +25,7 @@ async function scenario(steps:Step[],fn:()=>Promise<unknown>){
 }
 const session=(role='patient',id=uid):Step=>({path:'/v2/session',response:who(role,id)});
 const page=(results:unknown[])=>({results,next:null,previous:null});
-test('patient and pro portals are disjoint and complete',()=>{assert.deepEqual(portalsFor('patient').map(p=>p.id),['patient']);assert.deepEqual(portalsFor('pro').map(p=>p.id),['home-provider','doctor','emergency','representative','center']);assert.ok(portalsFor('pro').every(p=>!portalsFor('patient').some(q=>q.id===p.id)))});
+test('patient and pro portals are disjoint and complete',()=>{assert.deepEqual(portalsFor('patient').map(p=>p.id),['patient']);assert.deepEqual(portalsFor('pro').map(p=>p.id),['home-provider','doctor','representative','center']);assert.ok(portalsFor('pro').every(p=>!portalsFor('patient').some(q=>q.id===p.id)))});
 test('transport rejects insecure and malformed origins',()=>{for(const url of ['http://stage.invalid','https://user:pw@stage.invalid','https://stage.invalid/path','https://stage.invalid?x=1'])assert.throws(()=>createTransport(url))});
 test('transport rejects external, non API and encoded paths before fetch',async()=>{await scenario([],async()=>{const request=createTransport(origin);for(const p of ['https://other.invalid/v2/session','/admin','/v2/%2fadmin','/v2/session#secret','https://u:p@stage.invalid/v2/session'])await assert.rejects(request(p,v=>v))})});
 test('write without CSRF fails before network',async()=>scenario([],async()=>{await assert.rejects(createTransport(origin)('/v2/session',v=>v,{method:'POST',body:{}}))}));

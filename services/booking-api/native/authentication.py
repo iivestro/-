@@ -1,8 +1,14 @@
 from django.contrib.auth.backends import ModelBackend
+from django.conf import settings
 from .models import Account
 
 
 class PortalBackend(ModelBackend):
+    def user_can_authenticate(self, user):
+        if not settings.HADER_LEGACY_WORKFLOWS and user.role == "emergency_doctor":
+            return False
+        return super().user_can_authenticate(user)
+
     def authenticate(self, request, username=None, password=None, **kwargs):
         account = super().authenticate(request, username=username, password=password, **kwargs)
         if account or not username or not password or len(username) > 150:

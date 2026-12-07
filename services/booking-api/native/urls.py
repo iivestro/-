@@ -122,6 +122,7 @@ urlpatterns = [
     path("v2/admin/metrics", AdminMetrics.as_view()),
     path("v2/admin/metrics/trends", AdminTrends.as_view()),
     path("v2/admin/invitations", operations.Invite.as_view()),
+    path("v2/admin/accounts", operations.Invite.as_view()),
     path("v2/activate", operations.Activate.as_view()),
     path("v2/admin/subscriptions/<uuid:pk>", operations.Subscriptions.as_view()),
     path("v2/notifications", operations.Inbox.as_view(http_method_names=["get"])),

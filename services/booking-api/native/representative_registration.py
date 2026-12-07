@@ -52,15 +52,19 @@ class RepresentativeRegistration(APIView):
         try:
             with transaction.atomic():
                 account.save(force_insert=True)
-                RepresentativeProfile.objects.create(account=account, status="pending_email",
+                RepresentativeProfile.objects.create(account=account,
+                    status="pending_email" if settings.HADER_LEGACY_WORKFLOWS else "pending",
                     employer_type=data["employer_type"], employer_name=data["employer_name"])
                 Contact.objects.create(account=account, phone=identifier(data["phone"]))
         except IntegrityError:
             # A legitimate retry may resend verification, but never replace an existing profile.
             account = Account.objects.filter(username=email, role="representative", is_active=False,
-                representativeprofile__status="pending_email").first()
+                representativeprofile__status__in=("pending_email", "pending")).first()
             if not account or not account.check_password(data["password"]):
                 return Response(status=202)
+        if not settings.HADER_LEGACY_WORKFLOWS:
+            RepresentativeProfile.objects.filter(account=account, status="pending_email").update(status="pending")
+            return Response(status=202)
         token = default_token_generator.make_token(account)
         link = request.build_absolute_uri(reverse("portal-original-representative-login") + "#" +
             urlencode({"verify_account": str(account.pk), "verify_token": token}))
