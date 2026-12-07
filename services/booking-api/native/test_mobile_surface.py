@@ -53,6 +53,26 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertEqual(self.client.get("/portal/admin/accounts", secure=True).status_code, 200)
         self.assertEqual(self.client.get("/patients.html", secure=True).status_code, 404)
 
+    def test_admin_home_dashboard_has_live_counts_and_existing_links(self):
+        self.client.force_login(self.admin)
+        response = self.client.get("/admin.html", secure=True)
+        self.assertContains(response, 'data-hader-dashboard="true"')
+        self.assertContains(response, "/portal-assets/admin-dashboard.css")
+        self.assertContains(response, "إجمالي المراجعين المسجلين")
+        self.assertEqual(dict(response.context["metrics"])["إجمالي المراجعين المسجلين"], 1)
+        self.assertEqual(dict(response.context["metrics"])["إجمالي الحجوزات"], 0)
+        for path in ("/portal/admin/metrics", "/portal/admin/accounts", "/portal/admin/bookings",
+                     "/admin-doctor-photos.html", "/admin-representatives.html", "/home-admin.html",
+                     "/portal/notifications", "/portal/support", "/portal/offers"):
+            self.assertContains(response, f'href="{path}"')
+        self.assertNotContains(response, "<script")
+        self.assertIn("script-src 'none'", response["Content-Security-Policy"])
+        stylesheet = self.client.get("/portal-assets/admin-dashboard.css", secure=True)
+        self.assertEqual(stylesheet.status_code, 200)
+        self.assertTrue(stylesheet["Content-Type"].startswith("text/css"))
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get("/admin.html", secure=True).status_code, 403)
+
     def test_onboarding_and_health_remain_available(self):
         for path in ("/portal/activate", "/portal/register/representative",
                      "/portal/representative-verify", "/health", "/v2/session"):
