@@ -9,7 +9,7 @@ class Account(AbstractUser):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     role = models.CharField(max_length=32, default="patient", choices=[(r, r) for r in
         ("patient", "doctor", "center_doctor", "medical_center", "representative",
-         "home_service_provider", "staff", "emergency_doctor", "admin")])
+         "home_service_provider", "staff", "admin")])
     full_name = models.CharField(max_length=150, blank=True)
     governorate = models.CharField(max_length=80, blank=True)
     age = models.PositiveSmallIntegerField(null=True)
@@ -163,24 +163,6 @@ class HomeRequest(models.Model):
         ]
 
 
-class EmergencyChat(models.Model):
-    legacy_id = models.UUIDField(null=True, unique=True)
-    patient = models.ForeignKey(Account, null=True, on_delete=models.CASCADE)
-    visitor_name = models.CharField(max_length=150, blank=True)
-    visitor_digest = models.CharField(max_length=64, blank=True)
-    doctor = models.ForeignKey(Account, on_delete=models.PROTECT, null=True, related_name="emergency_chats")
-    created_at = models.DateTimeField(auto_now_add=True)
-
-
-class ChatMessage(models.Model):
-    sender_name = models.CharField(max_length=150, blank=True)
-    sender_type = models.CharField(max_length=16, blank=True)
-    legacy_id = models.UUIDField(null=True, unique=True)
-    chat = models.ForeignKey(EmergencyChat, on_delete=models.CASCADE)
-    author = models.ForeignKey(Account, null=True, on_delete=models.PROTECT)
-    body = models.TextField()
-    created_at = models.DateTimeField(auto_now_add=True)
-
 
 class Offer(models.Model):
     legacy_id = models.UUIDField(null=True, unique=True)
@@ -244,11 +226,6 @@ class Shift(models.Model):
         constraints = [models.CheckConstraint(condition=models.Q(ends__gt=models.F("starts")),
                                               name="native_valid_shift")]
 
-
-class ChatImage(models.Model):
-    message = models.OneToOneField(ChatMessage, primary_key=True, on_delete=models.CASCADE, related_name="image")
-    mime = models.CharField(max_length=32)
-    content = models.BinaryField()
 
 
 class Device(models.Model):
