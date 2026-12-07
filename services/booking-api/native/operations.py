@@ -1,4 +1,3 @@
-from .retired_services import archive_emergency_enabled
 from .push import enqueue
 from datetime import datetime
 from django.conf import settings
@@ -25,7 +24,7 @@ from .models import Account, Appointment, Clinic, HomeProvider, Membership, Noti
 class InviteData(serializers.Serializer):
     email = serializers.EmailField(max_length=150)
     role = serializers.ChoiceField(choices=["doctor", "center_doctor", "medical_center",
-        "emergency_doctor", "home_service_provider", "representative"])
+        "home_service_provider", "representative"])
     full_name = serializers.CharField(max_length=150)
     governorate = serializers.CharField(max_length=80)
     center = serializers.UUIDField(required=False)
@@ -40,8 +39,6 @@ class Invite(APIView):
         data = read(InviteData, request)
         email = data["email"].lower()
         role = data["role"]
-        if role == "emergency_doctor" and not archive_emergency_enabled():
-            raise ValidationError("Service retired.")
         if (role == "center_doctor") != ("center" in data) or (
             role == "home_service_provider") != ("provider_kind" in data):
             raise ValidationError("Invalid provider details.")
@@ -127,7 +124,7 @@ class Activate(APIView):
     def post(self, request):
         data = read(ActivationData, request)
         account = Account.objects.select_for_update().filter(pk=data["account_id"], is_active=False).first()
-        if (not account or (account.role == "emergency_doctor" and not archive_emergency_enabled())
+        if (not account or account.role == "emergency_doctor"
                 or account.has_usable_password() or not default_token_generator.check_token(account, data["token"])):
             raise ValidationError("Invalid invitation.")
         try:
