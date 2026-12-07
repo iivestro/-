@@ -4,6 +4,7 @@ _FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 from .test_documents_fixture import sample_pdf
 from copy import deepcopy
+from hashlib import sha256
 import json
 from tempfile import NamedTemporaryFile
 from uuid import uuid4
@@ -190,7 +191,6 @@ class TransferTests(TestCase):
             self.assertFalse(Account.objects.exists())
 
     def test_catalog_consent_payment_without_retired_emergency(self):
-        from hashlib import sha256
         from django.test import Client
         from .models import Consent, RepPayment, ServicePrice, CenterAffiliation
         source = fixture()
