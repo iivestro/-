@@ -1,35 +1,53 @@
 import {useEffect,useState} from 'react';
 import {AppState} from 'react-native';
 import {stageSession,type Role,type SessionAccount} from './api/session';
+import {sessionDeadline,withSessionDeadline} from './session-deadline';
 export function useSessionGuard(origin:string|undefined,accountId:string|undefined,roles:readonly Role[]|undefined,onInvalid:()=>void){
  const [verified,setVerified]=useState<string|null>(null);
- // Capture the stable identity for each effect. Never show protected UI during foreground recheck.
  const roleKey=roles?.join(',')??'';
  const identity=origin&&accountId&&roleKey?JSON.stringify([origin,accountId,roleKey]):null;
  useEffect(()=>{
   if(!origin||!accountId||!roleKey){setVerified(null);return}
   let generation=0,disposed=false;
-  const recheck=async()=>{
+  let retry:ReturnType<typeof setTimeout>|undefined;
+  const clearRetry=()=>{if(retry!==undefined){clearTimeout(retry);retry=undefined}};
+  const recheck=()=>{
+   clearRetry();
    const current=++generation;setVerified(null);
-   if(AppState.currentState!=='active')return;
-   try{await stageSession(origin,roleKey.split(',') as Role[]).verify(accountId);
-    if(!disposed&&current===generation&&AppState.currentState==='active')setVerified(identity);
-   }catch{if(!disposed&&current===generation){setVerified(null);onInvalid()}}
+   if(AppState.currentState==='background')return;
+   const started=Date.now();
+   // Native AppState can initially be null or inactive. Keep all protected data hidden.
+   const check=async()=>{
+    if(disposed||current!==generation)return;
+    if(AppState.currentState==='background')return;
+    const remaining=sessionDeadline-(Date.now()-started);
+    if(remaining<=0){onInvalid();return}
+    if(AppState.currentState!=='active'){
+     retry=setTimeout(()=>void check(),Math.min(250,remaining));return;
+    }
+    try{
+     await withSessionDeadline(()=>stageSession(origin,roleKey.split(',') as Role[]).verify(accountId),remaining);
+     if(!disposed&&current===generation){
+      if(AppState.currentState==='active')setVerified(identity);
+      else if(AppState.currentState!=='background')void check();
+     }
+    }catch{if(!disposed&&current===generation){setVerified(null);onInvalid()}}
+   };
+   void check();
   };
-  void recheck();
-  const sub=AppState.addEventListener('change',()=>void recheck());
-  return()=>{disposed=true;generation++;sub.remove()};
- // onInvalid is a stable state setter wrapper provided by the caller.
+  const sub=AppState.addEventListener('change',recheck);
+  recheck();
+  return()=>{disposed=true;generation++;clearRetry();sub.remove()};
  },[origin,accountId,roleKey,identity,onInvalid]);
  return !!identity&&verified===identity&&AppState.currentState==='active';
 }
 
-
-// Read the server's cookie-backed session on entry, including after reopening either app.
+// Read the server cookie-backed session on entry, without blocking the form indefinitely.
 export function useRestoreSession(
  origin:string|undefined,
  roles:readonly Role[]|undefined,
  onRestored:(account:SessionAccount|null)=>void,
+ onFailure:()=>void,
 ){
  const key=roles?.join(',')??'';
  const scope=origin&&key?JSON.stringify([origin,key]):null;
@@ -37,11 +55,12 @@ export function useRestoreSession(
  useEffect(()=>{
   if(!origin||!scope)return;
   let current=true;
-  Promise.resolve().then(()=>stageSession(origin,key.split(',') as Role[]).restore())
+  setChecked(null);
+  withSessionDeadline(()=>stageSession(origin,key.split(',') as Role[]).restore())
    .then(account=>{if(current)onRestored(account)})
-   .catch(()=>{if(current)onRestored(null)})
+   .catch(()=>{if(current){onRestored(null);onFailure()}})
    .finally(()=>{if(current)setChecked(scope)});
   return()=>{current=false};
- },[origin,key,scope,onRestored]);
+ },[origin,key,scope,onRestored,onFailure]);
  return scope!==null&&checked!==scope;
 }
