@@ -5,7 +5,7 @@ from django_otp.oath import totp
 from django.test import Client, TestCase, override_settings
 
 from .admin_mfa import admin_cipher
-from .models import Account, AdminAuthenticator, RepresentativeProfile
+from .models import Account, AdminAuthenticator, HomeProvider, RepresentativeProfile
 
 
 @override_settings(HADER_MOBILE_ADMIN_ONLY=True, HADER_NATIVE_ONBOARDING_ONLY=False)
@@ -53,12 +53,19 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertEqual(self.client.get("/portal/admin/accounts", secure=True).status_code, 200)
         self.assertEqual(self.client.get("/patients.html", secure=True).status_code, 404)
 
-    def test_admin_home_restores_previous_navigation_and_existing_links(self):
+    def test_admin_home_organized_dashboard_and_existing_links(self):
         self.client.force_login(self.admin)
         response = self.client.get("/admin.html", secure=True)
-        self.assertTemplateUsed(response, "portal.html")
+        self.assertTemplateUsed(response, "admin_dashboard.html")
         self.assertContains(response, 'aria-label="أقسام البوابة"')
-        self.assertNotContains(response, 'data-hader-dashboard="true"')
+        self.assertContains(response, 'data-hader-dashboard="true"')
+        self.assertContains(response, "/portal-assets/admin-dashboard.css")
+        self.assertEqual(dict(response.context["metrics"])["إجمالي المراجعين المسجلين"], 1)
+        for path in ("/portal/admin/accounts?role=patient", "/portal/admin/accounts?role=doctor",
+                     "/portal/admin/accounts?role=medical_center", "/portal/admin/accounts?role=center_doctor",
+                     "/portal/admin/accounts#create-account", "/portal/admin/specialties",
+                     "/home-admin.html?kind=laboratory", "/home-admin.html?kind=nursing"):
+            self.assertContains(response, f'href="{path}"')
         for path in ("/portal/admin/metrics", "/portal/admin/accounts", "/portal/admin/bookings",
                      "/admin-doctor-photos.html", "/admin-representatives.html", "/home-admin.html",
                      "/portal/notifications", "/portal/support", "/portal/offers"):
@@ -69,6 +76,20 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertEqual(self.client.get("/portal/admin/metrics", secure=True).status_code, 200)
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get("/admin.html", secure=True).status_code, 403)
+
+    def test_home_provider_categories_are_separate_and_admin_only(self):
+        for kind in ("lab", "nurse_male", "nurse_female"):
+            account = Account.objects.create_user(f"{kind}@surface.invalid", role="home_service_provider",
+                                                  full_name=kind, password="Surface-Test-28!")
+            HomeProvider.objects.create(account=account, kind=kind)
+        self.client.force_login(self.admin)
+        route = "/v2/admin/home/providers"
+        for category, expected in (("laboratory", {"lab"}), ("nursing", {"nurse_male", "nurse_female"})):
+            response = self.client.get(route, {"kind": category}, secure=True)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual({row["display_name"] for row in response.json()["results"]}, expected)
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get(route, {"kind": "laboratory"}, secure=True).status_code, 403)
 
     def test_onboarding_and_health_remain_available(self):
         for path in ("/portal/register/representative", "/health", "/v2/session"):
