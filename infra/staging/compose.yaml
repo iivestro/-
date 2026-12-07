@@ -26,6 +26,7 @@ x-api: &api
     AWS_SECRET_ACCESS_KEY: ${S3_PASSWORD:?}
     AWS_DEFAULT_REGION: us-east-1
   read_only: true
+  cap_drop: [ALL]
   tmpfs: [/tmp]
   security_opt: ["no-new-privileges:true"]
 services:
