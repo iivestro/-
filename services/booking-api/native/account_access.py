@@ -1,8 +1,8 @@
-from django.conf import settings
 from django.db import transaction
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .retired_services import archive_emergency_enabled
 from .care import one, read, require
 from .home_admin import ApprovalForm
 from .models import Account
@@ -16,7 +16,7 @@ class AccountAccess(APIView):
     def put(self, request, pk):
         require(request, "admin")
         approved = read(ApprovalForm, request)["approved"]
-        roles = tuple(role for role in MANAGED_ROLES if not settings.HADER_MOBILE_ADMIN_ONLY or role != "emergency_doctor")
+        roles = tuple(role for role in MANAGED_ROLES if archive_emergency_enabled() or role != "emergency_doctor")
         account = one(Account.objects.select_for_update(), pk=pk, role__in=roles)
         if approved and not account.has_usable_password():
             return Response(status=409)

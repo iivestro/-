@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 from django_otp.oath import TOTP
 
+from .retired_services import archive_emergency_enabled
 from .models import AdminAuthenticator
 
 
@@ -58,7 +59,7 @@ def verify_admin_token(account, token):
 
 
 def complete_login(request, account, token=None):
-    if settings.HADER_MOBILE_ADMIN_ONLY and account.role == "emergency_doctor":
+    if not archive_emergency_enabled() and account.role == "emergency_doctor":
         return False
     revision = None
     if account.role == "admin" and settings.HADER_ADMIN_MFA_REQUIRED:

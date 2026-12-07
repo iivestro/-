@@ -14,6 +14,7 @@ from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 
 from booking.contracts import BAGHDAD
+from .retired_services import archive_emergency_enabled
 from . import appointments, care, directory, operations, views
 from .admin_mfa import complete_login
 from .permissions import CurrentMembership
@@ -62,7 +63,8 @@ def api_call(request, view, method, data=None, **kwargs):
 
 
 def menu(role):
-    return [(key, feature.label) for key, feature in FEATURES.items() if role in feature.roles]
+    return [(key, feature.label) for key, feature in FEATURES.items()
+            if role in feature.roles and (key != "emergency" or archive_emergency_enabled())]
 
 
 def matches_portal(role, expected):

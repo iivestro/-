@@ -23,5 +23,9 @@ await test("Retired public emergency entry points have no forms or scripts", asy
       assert.equal(await page.locator("form,input,textarea,script").count(), 0);
     }
     assert.deepEqual(apiCalls, []);
+    for (const path of ["/functions/v1/emergency-chat", "/v2/emergency/chats", "/v2/emergency/guest", "/portal/emergency"]) {
+      const response = await page.request.get(origin + path);
+      assert.equal(response.status(), 404, path);
+    }
   } finally { await browser.close(); }
 });

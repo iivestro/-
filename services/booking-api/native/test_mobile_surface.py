@@ -202,3 +202,23 @@ class MobileOnlyReleaseTests(TestCase):
         account.refresh_from_db()
         self.assertTrue(account.is_active)
         self.assertEqual(RepresentativeProfile.objects.get(account=account).status, "approved")
+
+
+@override_settings(HADER_MOBILE_ADMIN_ONLY=False, HADER_ARCHIVED_EMERGENCY_TESTS=False,
+                   HADER_ADMIN_MFA_REQUIRED=False)
+class RetiredEmergencyWebTests(TestCase):
+    def test_legacy_web_profile_cannot_reopen_emergency_service(self):
+        account = Account.objects.create_user("retired-web@hader.invalid", role="emergency_doctor",
+                                               password="Synthetic-Retired-Web-26!")
+        client = Client(enforce_csrf_checks=True)
+        session = client.get("/v2/session", secure=True).json()
+        response = client.post("/v2/session", {"identifier": account.username,
+                               "password": "Synthetic-Retired-Web-26!"},
+                               content_type="application/json", secure=True,
+                               HTTP_ORIGIN="https://testserver", HTTP_X_CSRFTOKEN=session["csrfToken"])
+        self.assertEqual(response.status_code, 403)
+        for path in ("/functions/v1/emergency-chat", "/v2/emergency/chats", "/v2/emergency/guest",
+                     "/v2/emergency/chats/1/messages", "/portal/emergency", "/portal/emergency/1"):
+            self.assertEqual(client.get(path, secure=True).status_code, 404, path)
+        client.force_login(account)
+        self.assertIsNone(client.get("/v2/session", secure=True).json()["account"])

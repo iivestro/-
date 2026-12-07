@@ -3,6 +3,8 @@ from django.conf import settings
 from django.contrib.auth import logout
 from django.http import HttpResponseForbidden, HttpResponseNotFound
 
+from .retired_services import archive_emergency_enabled
+
 ADMIN_HTML = frozenset({
     "portal-start", "portal-index", "portal-login", "portal-section",
     "portal-admin-bookings", "portal-admin-metrics", "portal-accounts",
@@ -28,12 +30,17 @@ class MobileAdminSurface:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        if not settings.HADER_MOBILE_ADMIN_ONLY:
-            return None
-        if request.user.is_authenticated and request.user.role == "emergency_doctor":
-            logout(request)
         match = request.resolver_match
         route, name = match.route, match.url_name
+        if not archive_emergency_enabled():
+            if request.user.is_authenticated and request.user.role == "emergency_doctor":
+                logout(request)
+            if (route == "functions/v1/emergency-chat"
+                    or route.startswith(("v2/emergency/", "portal/emergency/"))
+                    or name == "portal-section" and view_kwargs.get("item") == "emergency"):
+                return HttpResponseNotFound()
+        if not settings.HADER_MOBILE_ADMIN_ONLY:
+            return None
         if (route in RETIRED_ROUTES or route.startswith(("v2/emergency/", "portal/emergency/"))
                 or name in {"portal-activate", "portal-representative-verify"}
                 or name == "portal-section" and view_kwargs.get("item") == "emergency"):

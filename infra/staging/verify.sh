@@ -81,7 +81,7 @@ docker compose exec -T api python manage.py makemigrations --check --dry-run
 # A broken object store must fail the suite, never skip medical-file assertions.
 docker compose ps --status running --services | grep -Fx objects
 curl --cacert "$CERT_DIR/tls.crt" -fsS "$origin/ready"
-docker compose exec -T api python manage.py test native
+docker compose exec -T -e HADER_ARCHIVED_EMERGENCY_TESTS=1 api python manage.py test native
 curl --cacert "$CERT_DIR/tls.crt" -fsS "$origin/ready"
 docker compose exec -T api python manage.py shell < home_browser_fixture.py
 node ../../web/portals/home-browser.test.mts
