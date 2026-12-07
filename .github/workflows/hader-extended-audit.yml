@@ -142,12 +142,14 @@ jobs:
         if: success() || failure()
         run: |
           mkdir -p audit-reports
-          docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/audit-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost:18443/admin.html -m 1 -J zap-admin.json
+          chmod 777 audit-reports
+          docker run --rm --network host -v "$PWD/audit-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost:18443/admin.html -m 1 -J zap-admin.json
       - name: ZAP passive scan of API session endpoint
         if: success() || failure()
         run: |
           mkdir -p audit-reports
-          docker run --rm --network host --user "$(id -u):$(id -g)" -v "$PWD/audit-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost:18443/v2/session -m 1 -J zap-api.json
+          chmod 777 audit-reports
+          docker run --rm --network host -v "$PWD/audit-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost:18443/v2/session -m 1 -J zap-api.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -162,4 +164,5 @@ jobs:
             set +a
             docker compose -f infra/staging/compose.yaml down --volumes --remove-orphans
             rm -f "$RUNNER_TEMP/hader-audit.env"
+            rm -rf "$RUNNER_TEMP/hader-audit-certs"
           fi
