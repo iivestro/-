@@ -88,7 +88,7 @@ if (process.argv.includes("--outputs")) {
 for (const file of pages) {
   const html = fs.readFileSync(path.join(root, file), "utf8");
   for (const [, attrs, body] of html.matchAll(
-    /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi,
+    /<script\b([^>]*)>([\s\S]*?)<\/script(?:[ \t\r\n\f/][^>]*)?>/gi,
   )) {
     const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(attrs!)?.[1];
     if (!src) {
