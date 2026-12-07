@@ -17,14 +17,14 @@ COPY services/booking-api/native/stage_portals/*.html ./services/booking-api/nat
 RUN mkdir -p assets/js/admin assets/js/patient assets/js/doctor assets/js/medical-center assets/js/pages assets/js/api visual \
     && npm run build --prefix web/portals
 
-FROM python:3.12-slim-trixie
-# Install available distribution security fixes and update the Python installer.
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
+FROM python:3.12-alpine3.24
+# Use the tested Alpine runtime, apply distribution security fixes and update the installer.
+RUN apk upgrade --no-cache && apk add --no-cache libstdc++ \
     && python -m pip install --no-cache-dir --upgrade pip==26.2.2
 WORKDIR /app
 COPY services/booking-api/requirements*.txt ./
 # http-ece 1.2.1 is source-only; retain a narrow exception for Web Push.
-RUN pip install --no-cache-dir --require-hashes --only-binary=:all: --no-binary=http-ece --no-deps -r requirements-native.txt && pip check && useradd --uid 10001 --create-home hader
+RUN pip install --no-cache-dir --require-hashes --only-binary=:all: --no-binary=http-ece --no-deps -r requirements-native.txt && pip check && adduser -D -u 10001 -h /home/hader hader
 # Installation utilities are not required by the deployed service. Check dependency
 # integrity again before removing the installer and its vendored libraries.
 RUN python -m pip uninstall -y setuptools msgpack \
