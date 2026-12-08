@@ -31,12 +31,20 @@ jobs:
           from pathlib import Path
           path = Path("package.json")
           data = json.loads(path.read_text())
-          data["overrides"]["react-native-svg"] = {
-              "css-select": {".": "7.0.0", "css-what": "8.1.0", "domutils": "4.1.2"}
-          }
+          versions = {"css-select": "7.0.0", "css-what": "8.1.0", "domutils": "4.1.2"}
+          data["overrides"].update(versions)
           path.write_text(json.dumps(data, indent=2) + "\n")
+          # Remove only stale resolutions for the targeted dependencies.
+          # The npm resolver, not this script, must generate versions and integrity.
+          lock_path = Path("package-lock.json")
+          lock = json.loads(lock_path.read_text())
+          for key in list(lock["packages"]):
+              if key.rsplit("node_modules/", 1)[-1] in versions:
+                  del lock["packages"][key]
+          lock_path.write_text(json.dumps(lock, indent=2) + "\n")
           PY
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ls --package-lock-only css-select css-what domutils --all
           python - <<'PY'
           import json
           from pathlib import Path
@@ -86,7 +94,44 @@ jobs:
           npm view knip@6.54.0 version dist.integrity dependencies engines --json
           npm install --prefix quality --save-dev --save-exact --package-lock-only --ignore-scripts --no-audit --no-fund knip@6.54.0
           npm ci --prefix quality --ignore-scripts --no-audit --no-fund
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for name in ("hader-patient", "hader-pro"):
+              path = Path("apps", name, "app.config.ts")
+              # Knip 6.54 invokes the config function with an empty dummy config.
+              # Load the authoritative local manifest only for a context with no
+              # static config and no application identity, keeping all security checks.
+              path.write_text("""import "tsx/cjs";
+          import type { ConfigContext, ExpoConfig } from "expo/config";
+          import manifest from "./app.json";
+          import configure from "../mobile-shared/src/app-config";
+
+          export default function appConfig(context: ConfigContext): ExpoConfig {
+            if (context.staticConfigPath === null && !context.config.name && !context.config.slug) {
+              return configure({ ...context, config: { ...context.config, ...manifest.expo } as ExpoConfig });
+            }
+            return configure(context);
+          }
+          """)
+          shared = Path("apps/mobile-shared/package.json")
+          package = json.loads(shared.read_text())
+          patient = json.loads(Path("apps/hader-patient/package.json").read_text())["dependencies"]
+          names = (
+              "expo", "react", "react-native", "expo-linear-gradient",
+              "react-native-safe-area-context", "react-native-svg", "expo-constants",
+              "expo-secure-store", "expo-document-picker", "expo-file-system",
+              "expo-sharing", "expo-notifications",
+          )
+          package["peerDependencies"] = {name: patient[name] for name in names}
+          shared.write_text(json.dumps(package, indent=2) + "\n")
+          PY
+          npm install --prefix apps --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --prefix apps --ignore-scripts --no-audit --no-fund
+          npm run typecheck --prefix apps
+          npm run test:contracts --prefix apps
+          # Preserve the candidate files across the existing formatting report's git restore.
+          git add apps/hader-patient/app.config.ts apps/hader-pro/app.config.ts apps/mobile-shared/package.json apps/package-lock.json
           python -m pip install --require-hashes --only-binary=:all: --no-deps -r quality/ruff-ci.txt
       - name: Verify existing quality checks without fix mode
         run: |
@@ -102,6 +147,69 @@ jobs:
             quality/package.json
             quality/package-lock.json
             quality/candidate-audit.json
+            apps/hader-patient/app.config.ts
+            apps/hader-pro/app.config.ts
+            apps/mobile-shared/package.json
+            apps/package-lock.json
+            quality/reports/knip.txt
+          if-no-files-found: error
+  mobile-xml:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'security/dependency-candidates-dec2026'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve published xml2js candidate
+        run: |
+          npm view xml2js@0.6.2 version dist.integrity --json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("package.json")
+          data = json.loads(path.read_text())
+          data["overrides"]["@expo/config-plugins"] = {"xml2js": "0.6.2"}
+          path.write_text(json.dumps(data, indent=2) + "\n")
+          lock_path = Path("package-lock.json")
+          lock = json.loads(lock_path.read_text())
+          for key in list(lock["packages"]):
+              if key.rsplit("node_modules/", 1)[-1] == "xml2js":
+                  del lock["packages"][key]
+          lock_path.write_text(json.dumps(lock, indent=2) + "\n")
+          PY
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          packages = json.loads(Path("package-lock.json").read_text())["packages"]
+          values = [v for k, v in packages.items() if k.rsplit("node_modules/", 1)[-1] == "xml2js"]
+          assert values and all(v["version"] == "0.6.2" and v.get("integrity") for v in values)
+          PY
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm run test:contracts
+      - name: Verify native configuration for both apps
+        run: |
+          for app in hader-patient hader-pro; do
+            (cd "$app" && ../node_modules/.bin/expo install --check && ../node_modules/.bin/expo config --type public --json >/dev/null && ../node_modules/.bin/expo prebuild --no-install --platform all)
+          done
+      - name: Audit candidate
+        run: npm audit --audit-level=low --json > candidate-xml-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xml-security-candidate
+          path: |
+            apps/package.json
+            apps/package-lock.json
+            apps/candidate-xml-audit.json
           if-no-files-found: error
   registry-evidence:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'security/dependency-candidates-dec2026'
