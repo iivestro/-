@@ -1,0 +1,6 @@
+    <section class="card" aria-labelledby="totals">
+      <h2 id="totals">إحصائيات المنصة الإجمالية</h2>
+      <dl>
+        {% for label, value in metrics %}<dt>{{ label }}</dt><dd><strong>{{ value }}</strong></dd>{% endfor %}
+      </dl>
+    </section>
