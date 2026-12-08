@@ -1,6 +1,7 @@
+import {styles as s} from './styles/onboarding.styles';
 import {isOnboardingEmail} from '@hader/mobile-shared/email-validation';
 import {useRef,useState} from 'react';
-import {StyleSheet,TextInput,View,Keyboard,Platform,InputAccessoryView,Pressable,Text} from 'react-native';
+import {TextInput,View,Keyboard,Platform,InputAccessoryView,Pressable,Text} from 'react-native';
 import {colors,PatientAction,PatientPanel,PatientLine,SectionHeading} from '@hader/mobile-shared/design';
 import {stageSession,ApiError,type RepresentativeSignup} from '@hader/mobile-shared/session';
 
@@ -57,4 +58,3 @@ export function ProOnboarding({origin,disabled}:{origin:string;disabled:boolean}
   {!!message&&<PatientLine>{message}</PatientLine>}
  </PatientPanel>;
 }
-const s=StyleSheet.create({form:{gap:10},input:{minHeight:54,padding:14,borderWidth:1,borderColor:colors.border,borderRadius:15,backgroundColor:'#f6fafb',textAlign:'right',color:colors.ink}});
