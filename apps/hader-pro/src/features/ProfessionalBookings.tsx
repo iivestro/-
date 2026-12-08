@@ -1,5 +1,5 @@
-import {txt,num} from '@hader/mobile-shared/care';
-import {PatientAction as Action,PatientPanel as Card,PatientLine as Line,PatientField as Field,PatientStatus,ProfileRow,SectionHeading,EmptyState} from '@hader/mobile-shared/design';
+import {txt} from '@hader/mobile-shared/care';
+import {PatientAction as Action,PatientPanel as Card,PatientField as Field,PatientStatus,ProfileRow} from '@hader/mobile-shared/design';
 import type {Props} from './dashboard-config';
 import type {useProDashboard} from '../hooks/useProDashboard';
 
