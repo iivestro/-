@@ -58,7 +58,7 @@ function mods(pinning?: typeof pins) {
     .mods!;
 }
 beforeEach(() => {
-  for (const key of envKeys) delete process.env[key];
+  for (const key of envKeys) Reflect.deleteProperty(process.env, key);
 });
 afterEach(() => {
   for (const [key, value] of previous) {

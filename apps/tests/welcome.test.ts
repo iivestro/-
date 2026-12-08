@@ -21,7 +21,7 @@ test('each app retains its distinct Arabic welcome copy', () => {
 
 import { withSessionDeadline } from '../mobile-shared/src/session-deadline';
 test('session deadline releases a stuck request without accepting a late result', async () => {
-  let release: (value: string) => void = () => {};
+  let release: (value: string) => void = () => undefined;
   const pending = new Promise<string>((resolve) => {
     release = resolve;
   });

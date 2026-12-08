@@ -163,7 +163,7 @@ export function mountHomeAdmin(
         let detail = '';
         try {
           detail = (await error.context?.json())?.error || '';
-        } catch {}
+        } catch { void 0; }
         throw new Error(detail || 'تعذر إنشاء الحساب.');
       }
       say(data?.message || 'تم إنشاء الحساب وإرساله للمراجعة.');

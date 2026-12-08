@@ -261,7 +261,7 @@ async function load() {
 el('kind').onchange = filter;
 el('refresh').onclick = load;
 el('send').onclick = async () => {
-  let d = el('description').value.trim(),
+  const d = el('description').value.trim(),
     address = el('address').value.trim(),
     contactPhone = normalizeIraqiPhone(el('contactPhone').value),
     f = el('kind').value === 'laboratory' ? el('prescription').files?.[0] : null;

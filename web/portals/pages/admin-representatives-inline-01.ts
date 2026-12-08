@@ -310,7 +310,7 @@ async function changeStatus(
 if (nativeRep)
   nativeAdmin()
     .then(openPanel)
-    .catch(() => {});
+    .catch(() => void 0);
 else
   db?.auth.getSession().then(async ({ data }) => {
     const user = data.session?.user;

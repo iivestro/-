@@ -98,7 +98,7 @@ Deno.serve(async (req: Request) => {
   if (
     fullName.length < 2 ||
     fullName.length > 150 ||
-    /[\u0000-\u001f]/.test(fullName) ||
+    /[\u0000-\u001f]/u.test(fullName) ||
     password.length < 1 ||
     password.length > 128
   ) {

@@ -36,8 +36,8 @@ jest.mock('../../apps/mobile-shared/src/api/care', () => ({
   careApi: () => ({ registerDevice, unregisterDevice }),
 }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-const token = 'ExpoPushToken[' + 'fixture_token' + ']';
-const previous = 'ExpoPushToken[' + 'previous_token' + ']';
+const token = 'ExpoPushToken[fixture_token]';
+const previous = 'ExpoPushToken[previous_token]';
 const projectId = accountId;
 let renderer: ReactTestRenderer | undefined;
 beforeEach(() => {
