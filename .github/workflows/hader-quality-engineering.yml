@@ -1,0 +1,77 @@
+name: HADER quality engineering baseline
+on:
+  pull_request:
+    paths:
+      - 'quality/**'
+      - 'apps/**'
+      - 'services/booking-api/**'
+      - 'web/portals/**'
+      - 'src/**'
+      - 'infra/**'
+      - '.github/workflows/hader-quality-engineering.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  typescript-and-quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Resolve first candidate tooling lock (review before adoption)
+        run: |
+          if [ ! -f quality/package-lock.json ]; then
+            npm install --prefix quality --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+          mkdir -p quality/reports
+          cp quality/package-lock.json quality/reports/tooling-package-lock.json
+      - name: Install resolved development-only tools
+        run: |
+          npm ci --prefix quality --ignore-scripts --no-audit --no-fund
+          npm ci --prefix apps --ignore-scripts --no-audit --no-fund
+          python -m pip install --require-hashes --only-binary=:all: --no-deps -r quality/ruff-ci.txt
+      - name: TypeScript contracts including architecture rules
+        run: npm run test:contracts --prefix apps
+      - name: Prettier, ESLint, Ruff, Knip and dependency graph baseline
+        run: bash quality/static-baseline.sh
+      - name: Jest component and unit tests with coverage
+        if: always()
+        run: quality/node_modules/.bin/jest --config quality/jest.config.json --coverage
+      - name: Stryker mutation test baseline
+        if: always()
+        run: quality/node_modules/.bin/stryker run quality/stryker.conf.json
+      - name: Audit all isolated tooling dependencies
+        if: always()
+        run: npm audit --prefix quality --audit-level=low --json > quality/reports/tooling-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hader-quality-baseline
+          path: quality/reports/
+          if-no-files-found: error
+  django-coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Measure native Django branch coverage on PostgreSQL and Redis
+        run: bash quality/backend-coverage.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hader-native-coverage
+          path: quality/reports/backend/
+          if-no-files-found: error
