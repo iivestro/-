@@ -62,29 +62,57 @@ def import_accounts(source):
     return profiles, centers
 
 
-def import_account(uid, profile, user, roles, affiliated, approved_home):
+def account_is_active(uid, profile, user, approved_home):
     from django.utils import timezone
     from django.utils.dateparse import parse_datetime
+
+    approval = profile["approval_status"]
+    approved = approval == "approved" or (
+        profile["role"] == "home_service_provider"
+        and approval == "pending"
+        and uid in approved_home
+    )
+    return (
+        approved
+        and bool(user.get("email_confirmed_at") or user.get("phone_confirmed_at"))
+        and (
+            not user.get("banned_until")
+            or parse_datetime(user["banned_until"]) <= timezone.now()
+        )
+        and not user.get("deleted_at")
+    )
+
+
+def legacy_username(role, profile, user):
+    if role != "patient":
+        return user["email"].strip().lower()
+    name = identifier(profile["phone"])
+    if not re.fullmatch(r"\+9647[0-9]{9}", name):
+        raise ValueError("Invalid patient phone")
+    return name
+
+
+def import_account(uid, profile, user, roles, affiliated, approved_home):
     role = profile["role"]
-    if role not in roles or profile["approval_status"] not in ("approved", "pending", "suspended", "rejected"):
+    if role not in roles or profile["approval_status"] not in (
+        "approved", "pending", "suspended", "rejected",
+    ):
         raise ValueError("Unsupported account state")
     password = user["encrypted_password"]
     if not re.fullmatch(r"\$2[aby]\$(?:0[4-9]|1[0-6])\$[./a-zA-Z0-9]{53}", password or ""):
         raise ValueError("Unsupported password algorithm or cost")
-    if role == "patient":
-        name = identifier(profile["phone"])
-        if not re.fullmatch(r"\+9647[0-9]{9}", name):
-            raise ValueError("Invalid patient phone")
-    else:
-        name = user["email"].strip().lower()
-    account = Account(id=uid, username=name, email="" if role == "patient" else name,
-        full_name=profile["full_name"], age=profile.get("age"), governorate=profile.get("governorate", ""),
-        password="bcrypt$" + password, role="center_doctor" if role == "doctor" and uid in affiliated else role,
-        is_active=(profile["approval_status"] == "approved" or (role == "home_service_provider"
-                   and profile["approval_status"] == "pending" and uid in approved_home))
-                  and bool(user.get("email_confirmed_at") or user.get("phone_confirmed_at"))
-                  and (not user.get("banned_until") or parse_datetime(user["banned_until"]) <= timezone.now())
-                  and not user.get("deleted_at"))
+    name = legacy_username(role, profile, user)
+    account = Account(
+        id=uid,
+        username=name,
+        email="" if role == "patient" else name,
+        full_name=profile["full_name"],
+        age=profile.get("age"),
+        governorate=profile.get("governorate", ""),
+        password="bcrypt$" + password,
+        role="center_doctor" if role == "doctor" and uid in affiliated else role,
+        is_active=account_is_active(uid, profile, user, approved_home),
+    )
     account.full_clean(exclude=["age"] if account.age is None else [])
     account.save(force_insert=True)
 

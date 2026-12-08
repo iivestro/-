@@ -212,10 +212,10 @@ def section_data(feature, response):
     return [response.data.get("data") or {}]
 
 
-def visible_forms(actions, role, row=None, start=0):
+def visible_forms(actions, role, row=None, index_offset=0):
     return [
         form
-        for index, action in enumerate(actions, start)
+        for index, action in enumerate(actions, index_offset)
         if (form := action_for(action, index, role, row))
     ]
 
