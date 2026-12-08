@@ -10,6 +10,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { MedicalIcon } from '../src/design';
+import brandSource from '../assets/hader-logo.webp';
+import heroArtwork from '../assets/hader-care.webp';
 
 const palette = {
   bg: '#F3F8F8',
@@ -21,7 +23,6 @@ const palette = {
   white: '#FFFFFF',
 } as const;
 type AuthMode = 'signup' | 'login';
-const heroArtwork = require('../assets/hader-care.webp');
 
 const actions = [
   {
@@ -37,88 +38,6 @@ const actions = [
     path: 'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',
   },
 ] as const;
-function openAuth(mode: AuthMode) {
-  router.push({ pathname: '/portal/[id]', params: { id: 'patient', mode } });
-}
-function AuthCard({ action }: { action: (typeof actions)[number] }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={action.title}
-      accessibilityHint={action.description}
-      onPress={() => openAuth(action.mode)}
-      style={({ pressed }) => [s.action, pressed && s.pressed]}
-    >
-      <View style={s.icon}>
-        <MedicalIcon path={action.path} color={palette.white} />
-      </View>
-      <View style={s.actionCopy}>
-        <Text style={s.actionTitle}>{action.title}</Text>
-        <Text style={s.actionDescription}>{action.description}</Text>
-      </View>
-      <MedicalIcon name="arrow" size={21} color={palette.white} />
-    </Pressable>
-  );
-}
-export default function Home() {
-  const { width } = useWindowDimensions();
-  // Explicit finite bounds avoid intrinsic asset measurements in native ScrollView layout.
-  const imageWidth = Math.max(1, Math.min(width, 640) - 40);
-  const imageHeight = Math.min(230, Math.max(120, Math.round(imageWidth * 0.58)));
-  return (
-    <SafeAreaView style={s.root}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}>
-        <View style={s.header}>
-          <View style={s.brand}>
-            <Image
-              source={require('../assets/hader-logo.webp')}
-              style={s.logo}
-              resizeMode="contain"
-            />
-            <Text style={s.brandName}>حاضر</Text>
-          </View>
-          <Text style={s.caption}>رعاية صحية رقمية</Text>
-        </View>
-        <View style={s.hero}>
-          <View style={s.heroCopy}>
-            <View style={s.accent} />
-            <Text style={s.heroTitle}>رعايتك الصحية،</Text>
-            <Text style={s.heroTitle}>أقرب إليك.</Text>
-            <Text style={s.heroText}>احجز موعدك وتابع رعايتك بسهولة.</Text>
-          </View>
-          <View style={s.heroImageFrame}>
-            <Image
-              accessibilityLabel="فريق الرعاية الطبية"
-              source={heroArtwork}
-              style={{ width: imageWidth, height: imageHeight }}
-              resizeMode="contain"
-            />
-          </View>
-        </View>
-        <View style={s.intro}>
-          <Text style={s.heading}>أهلاً بك في حاضر</Text>
-          <Text style={s.subheading}>اختر طريقة الوصول إلى حسابك</Text>
-        </View>
-        <View style={s.actions}>
-          {actions.map((action) => (
-            <AuthCard key={action.mode} action={action} />
-          ))}
-        </View>
-        <View style={s.info}>
-          <MedicalIcon name="pulse" color={palette.teal} size={26} />
-          <View style={s.actionCopy}>
-            <Text style={s.infoTitle}>صحتك أولويتنا</Text>
-            <Text style={s.infoText}>خدمات الرعاية الصحية في مكان واحد.</Text>
-          </View>
-        </View>
-        <View style={s.bottom}>
-          <Text style={s.privacy}>خصوصيتك مهمة لنا</Text>
-          <Text style={s.footer}>حاضر · 2026</Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
-}
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.bg },
   content: {
@@ -202,3 +121,86 @@ const s = StyleSheet.create({
   privacy: { fontSize: 12, fontWeight: '600', color: palette.teal, textAlign: 'center' },
   footer: { fontSize: 11, color: palette.muted, textAlign: 'center' },
 });
+
+const openAuth = (mode: AuthMode) => {
+  router.push({ pathname: '/portal/[id]', params: { id: 'patient', mode } });
+};
+const AuthCard = ({ action }: { action: (typeof actions)[number] }) => {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={action.title}
+      accessibilityHint={action.description}
+      onPress={() => openAuth(action.mode)}
+      style={({ pressed }) => [s.action, pressed && s.pressed]}
+    >
+      <View style={s.icon}>
+        <MedicalIcon path={action.path} color={palette.white} />
+      </View>
+      <View style={s.actionCopy}>
+        <Text style={s.actionTitle}>{action.title}</Text>
+        <Text style={s.actionDescription}>{action.description}</Text>
+      </View>
+      <MedicalIcon name="arrow" size={21} color={palette.white} />
+    </Pressable>
+  );
+};
+export default function Home() {
+  const { width } = useWindowDimensions();
+  // Explicit finite bounds avoid intrinsic asset measurements in native ScrollView layout.
+  const imageWidth = Math.max(1, Math.min(width, 640) - 40);
+  const imageHeight = Math.min(230, Math.max(120, Math.round(imageWidth * 0.58)));
+  return (
+    <SafeAreaView style={s.root}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}>
+        <View style={s.header}>
+          <View style={s.brand}>
+            <Image
+              source={brandSource}
+              style={s.logo}
+              resizeMode="contain"
+            />
+            <Text style={s.brandName}>حاضر</Text>
+          </View>
+          <Text style={s.caption}>رعاية صحية رقمية</Text>
+        </View>
+        <View style={s.hero}>
+          <View style={s.heroCopy}>
+            <View style={s.accent} />
+            <Text style={s.heroTitle}>رعايتك الصحية،</Text>
+            <Text style={s.heroTitle}>أقرب إليك.</Text>
+            <Text style={s.heroText}>احجز موعدك وتابع رعايتك بسهولة.</Text>
+          </View>
+          <View style={s.heroImageFrame}>
+            <Image
+              accessibilityLabel="فريق الرعاية الطبية"
+              source={heroArtwork}
+              style={{ width: imageWidth, height: imageHeight }}
+              resizeMode="contain"
+            />
+          </View>
+        </View>
+        <View style={s.intro}>
+          <Text style={s.heading}>أهلاً بك في حاضر</Text>
+          <Text style={s.subheading}>اختر طريقة الوصول إلى حسابك</Text>
+        </View>
+        <View style={s.actions}>
+          {actions.map((action) => (
+            <AuthCard key={action.mode} action={action} />
+          ))}
+        </View>
+        <View style={s.info}>
+          <MedicalIcon name="pulse" color={palette.teal} size={26} />
+          <View style={s.actionCopy}>
+            <Text style={s.infoTitle}>صحتك أولويتنا</Text>
+            <Text style={s.infoText}>خدمات الرعاية الصحية في مكان واحد.</Text>
+          </View>
+        </View>
+        <View style={s.bottom}>
+          <Text style={s.privacy}>خصوصيتك مهمة لنا</Text>
+          <Text style={s.footer}>حاضر · 2026</Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

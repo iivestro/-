@@ -41,8 +41,10 @@ test('both launch animations render the approved emblem instead of a separate tr
   for (const app of ['hader-patient', 'hader-pro']) {
     const layout = read(`apps/${app}/app/_layout.tsx`).toString('utf8');
     const home = read(`apps/${app}/app/index.tsx`).toString('utf8');
-    assert.match(layout, /brandSource=\{require\('\.\.\/assets\/hader-logo\.webp'\)\}/);
-    assert.match(home, /source=\{require\('\.\.\/assets\/hader-logo\.webp'\)\}/);
+    assert.match(layout, /import brandSource from '\.\.\/assets\/hader-logo\.webp';/);
+    assert.match(layout, /brandSource=\{brandSource\}/);
+    assert.match(home, /import brandSource from '\.\.\/assets\/hader-logo\.webp';/);
+    assert.match(home, /source=\{brandSource\}/);
   }
 });
 
