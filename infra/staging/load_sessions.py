@@ -52,8 +52,8 @@ if not directory.is_dir() or directory.is_symlink() or directory.stat().st_mode 
 output = directory / "sessions"
 
 
-def write_fixture_row(stream, *values):
-    stream.write(" ".join(str(value) for value in values) + "\n")
+def write_fixture_row(destination, *values):
+    destination.write(" ".join(str(value) for value in values) + "\n")
 
 
 with output.open("x", encoding="utf-8") as stream:

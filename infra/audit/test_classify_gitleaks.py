@@ -15,7 +15,7 @@ class HistoricalSourceTests(unittest.TestCase):
         with patch("classify_gitleaks.subprocess.run") as run:
             run.return_value = subprocess.CompletedProcess([], 0, stdout=output)
             self.assertEqual(historical_source(self.item()), "second")
-            self.assertEqual(run.call_args.args[0], ["git", "cat-file", "--batch"])
+            self.assertEqual(run.call_args.args[0], ["/usr/bin/git", "cat-file", "--batch"])
             self.assertEqual(run.call_args.kwargs["input"], b"a" * 40 + b":README.md\n")
 
     def test_curve_type_is_not_a_secret_only_at_verified_historical_location(self):

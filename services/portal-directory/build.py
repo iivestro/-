@@ -5,7 +5,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent
 subprocess.run(
-    ["c++", "-std=c++17", "-O2", "-shared", "-fPIC", "rank.cpp", "-o", "rank.so"],
+    ["/usr/bin/c++", "-std=c++17", "-O2", "-shared", "-fPIC", "rank.cpp", "-o", "rank.so"],
     cwd=root,
     check=True,
 )

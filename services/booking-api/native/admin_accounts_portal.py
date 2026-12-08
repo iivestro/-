@@ -106,7 +106,7 @@ def accounts(request):
         page=page,
         query=q,
         role=role,
-        roles=[(key, label) for key, label in ROLE_LABELS.items()],
+        roles=list(ROLE_LABELS.items()),
         invited=request.session.pop("portal_invitation_sent", False),
         direct=direct,
         invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles],

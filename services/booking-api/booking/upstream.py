@@ -75,7 +75,7 @@ def request(token, path, method="GET", payload=None, prefer=None, response_limit
         if len(raw) > response_limit:
             raise ApiError(503, "upstream_unavailable")
         return json.loads(raw) if raw else None
-    except (HTTPError, TimeoutError, OSError, ValueError):
+    except (HTTPError, OSError, ValueError):
         raise ApiError(503, "upstream_unavailable")
     finally:
         connection.close()

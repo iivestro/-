@@ -93,6 +93,7 @@ class VisitServiceTests(SimpleTestCase):
     def test_upstream_shape_fails_closed(self):
         r, req = self.post("queue_my", {}, "patient", {"unexpected": True})
         self.assertEqual(r.status_code, 503)
+        req.assert_called_once()
 
     @patch("booking.views.upstream.authenticate", return_value=(UID, "patient"))
     @patch(

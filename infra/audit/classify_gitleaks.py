@@ -14,12 +14,7 @@ FIXTURES = {
 }
 
 
-def classification(item, source):
-    if item.get("RuleID") != "generic-api-key":
-        return "review"
-    match = item.get("Match", "")
-    if item.get("Secret") != "REDACTED" or match.count("REDACTED") != 1:
-        return "review"
+def is_public_curve(item, source, match):
     # Exact historical public constant and its classifier regression fixtures.
     curve = "key.curve, " + "ec." + "SECP256R1"
     location = (item.get("Commit"), item.get("File"), item.get("StartLine"))
@@ -34,10 +29,14 @@ def classification(item, source):
         and match in ('key.curve, REDACTED', 'key.curve, REDACTED"')
         and source.strip() == curve_examples.get(location)
     ):
-        return "public_curve_type"
+        return True
+    return False
+
+
+def extract_redacted_value(match, source):
     prefix, suffix = match.split("REDACTED")
     if not prefix:
-        return "review"
+        return None
     # Match only the redacted assignment's actual historical source lines.
     candidates = re.findall(
         re.escape(prefix)
@@ -47,10 +46,11 @@ def classification(item, source):
         source,
     )
     if len(candidates) != 1:
-        return "review"
-    value = candidates[0]
-    if re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]{20,}", value):
-        return "public_supabase_publishable"
+        return None
+    return candidates[0]
+
+
+def is_anonymous_jwt(value):
     # Only an explicitly anonymous Supabase JWT can be public. Never exempt service role.
     if re.fullmatch(r"eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", value):
         try:
@@ -61,9 +61,13 @@ def classification(item, source):
                 and decoded.get("role") == "anon"
                 and re.fullmatch(r"[a-z0-9]{20}", decoded.get("ref", ""))
             ):
-                return "public_supabase_anon"
+                return True
         except (ValueError, TypeError, AttributeError):
             pass
+    return False
+
+
+def is_historical_fixture(item, match, value):
     if (
         item.get("File") == "services/booking-api/native/tests.py"
         and (item.get("Commit"), item.get("StartLine")) in FIXTURES
@@ -71,6 +75,26 @@ def classification(item, source):
         and value.startswith("Hader-fixture-")
         and len(value) == 24
     ):
+        return True
+    return False
+
+
+def classification(item, source):
+    if item.get("RuleID") != "generic-api-key":
+        return "review"
+    match = item.get("Match", "")
+    if item.get("Secret") != "REDACTED" or match.count("REDACTED") != 1:
+        return "review"
+    if is_public_curve(item, source, match):
+        return "public_curve_type"
+    value = extract_redacted_value(match, source)
+    if value is None:
+        return "review"
+    if re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]{20,}", value):
+        return "public_supabase_publishable"
+    if is_anonymous_jwt(value):
+        return "public_supabase_anon"
+    if is_historical_fixture(item, match, value):
         return "historical_test_only"
     return "review"
 
@@ -94,7 +118,7 @@ def historical_source(item):
         raise ValueError("Invalid historical range")
     # Pass the validated object selector as batch input, never a command argument.
     output = subprocess.run(
-        ["git", "cat-file", "--batch"],
+        ["/usr/bin/git", "cat-file", "--batch"],
         input=(commit + ":" + path + "\n").encode(),
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
