@@ -1,4 +1,4 @@
-import {modeLabels,type CareMode} from '../care';
+import {modeLabels,type CareMode} from './care-config';
 import type {PatientDemo} from '../demo';
 import type {NearbyDoctor,Doctor,Center,Booking,Notice,Queue} from '@hader/mobile-shared/patient';
 import type {Glyph} from '@hader/mobile-shared/design';
