@@ -11,7 +11,7 @@ export const Pressable = primitive('Pressable');
 export const TextInput = primitive('TextInput');
 export const LinearGradient = primitive('LinearGradient');
 export const Path = primitive('Path');
-export const StyleSheet = { create: <T>(value: T): T => value };
+export const StyleSheet = { create: <T>(value: T): T => value, absoluteFill: {} };
 export default primitive('Svg');
 
 export const Modal = primitive('Modal');
@@ -26,3 +26,21 @@ export const AppState = {
   currentState: 'active',
   addEventListener: (_event: string, _listener: (state: string) => void) => ({ remove: () => undefined }),
 };
+
+export const Image = primitive('Image');
+export const ActivityIndicator = primitive('ActivityIndicator');
+export const SafeAreaView = primitive('SafeAreaView');
+export const Defs = primitive('Defs');
+export const Stop = primitive('Stop');
+export const useWindowDimensions = () => ({ width: 390, height: 844 });
+export const AccessibilityInfo = {
+  isReduceMotionEnabled: async () => false,
+  isScreenReaderEnabled: async () => false,
+};
+class AnimationValue {
+  constructor(private value: number) {}
+  setValue(value: number) { this.value = value; }
+}
+const animation = () => ({ start: (_done?: (value: { finished: boolean }) => void) => undefined, stop: () => undefined });
+export const Animated = { Value: AnimationValue, View: primitive('AnimatedView'), timing: animation, parallel: animation, sequence: animation, delay: animation };
+export const Easing = { inOut: (value: unknown) => value, quad: (value: number) => value };

@@ -64,3 +64,7 @@ Use the existing synthetic preview adapters and actual production React componen
 ## Clinical and session coverage
 
 Add clinic schedule editing, representative registration, session restoration and foreground/background privacy tests plus scoped care endpoint and integrity proof tests. Keep all current source files in coverage and retain the mutation gate. Raise the measured aggregate regression floor to 42% lines, 40% statements, 50% functions and 39% branches. The 90% target remains a measured goal, not a claimed result.
+
+## Authentication and privacy UI
+
+Exercise full preview navigation and production-form HTTP contracts, local device lock enrollment and verified unlock, medical viewer lifecycle, and accessibility-aware welcome privacy shields. Use synthetic credentials and mock native interfaces, not real device biometrics or medical records. Regression floors use measured run 48057495408 (60% lines, 61% statements, 66% functions, 51% branches). No coverage exclusions were added.
