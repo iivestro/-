@@ -7,7 +7,7 @@ import type {useProDashboard} from '../hooks/useProDashboard';
 type SectionProps=Pick<ReturnType<typeof useProDashboard>, 'clinical' | 'attachments' | 'busy' | 'setAttachments'>;
 
 export function ProfessionalAttachments({clinical,attachments,busy,setAttachments}:SectionProps){
- return <>{clinical&&attachments&&<Card key={attachments.key}>
+ return clinical&&attachments?<Card key={attachments.key}>
   <SectionHeading title="المرفقات الطبية"/>
   {attachments.rows.length===0&&<EmptyState text="لا توجد مرفقات متاحة."/>}
   {attachments.rows.map(row=><View key={txt(row.id)}>
@@ -16,5 +16,5 @@ export function ProfessionalAttachments({clinical,attachments,busy,setAttachment
      load={()=>attachments.load(row)} disabled={busy} assertSession={clinical.assertSession}/>}
   </View>)}
   <Action label="إغلاق المرفقات" secondary disabled={busy} onPress={()=>setAttachments(null)}/>
- </Card>}</>;
+ </Card>:null;
 }
