@@ -41,10 +41,10 @@
   "maxWorkers": 2,
   "coverageThreshold": {
     "global": {
-      "branches": 2,
-      "functions": 2,
-      "lines": 5,
-      "statements": 3
+      "branches": 9,
+      "functions": 8,
+      "lines": 12,
+      "statements": 9
     }
   }
 }
