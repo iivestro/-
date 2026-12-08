@@ -1,0 +1,43 @@
+name: HADER Python import architecture
+on:
+  pull_request:
+    paths:
+      - 'services/booking-api/**'
+      - 'quality/python_import_graph.py'
+      - 'quality/test_python_import_graph.py'
+      - '.github/workflows/hader-python-import-graph.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python-import-graph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify detector with synthetic graph tests
+        run: python -m unittest discover -s quality -p test_python_import_graph.py -v
+      - name: Report existing circular imports and prevent new eager cycles
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/hader-import-report"
+          args=()
+          if [[ -n "$BASE_SHA" ]]; then
+            git worktree add --detach "$RUNNER_TEMP/hader-base" "$BASE_SHA"
+            args+=(--baseline "$RUNNER_TEMP/hader-base/services/booking-api")
+          fi
+          python quality/python_import_graph.py services/booking-api "${args[@]}" | tee "$RUNNER_TEMP/hader-import-report/python-imports.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hader-python-import-graph
+          path: ${{ runner.temp }}/hader-import-report/
+          if-no-files-found: warn
