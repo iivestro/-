@@ -28,6 +28,7 @@
     "../hader-pro/src/demo.ts",
     "branding.test.ts",
     "welcome.test.ts",
-    "../mobile-shared/src/welcome-plan.ts"
+    "../mobile-shared/src/welcome-plan.ts",
+    "architecture.test.ts"
   ]
 }
