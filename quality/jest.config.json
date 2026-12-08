@@ -23,7 +23,9 @@
     "^react-native$": "<rootDir>/quality/tests/native-shim.ts",
     "^expo-linear-gradient$": "<rootDir>/quality/tests/native-shim.ts",
     "^react-native-svg$": "<rootDir>/quality/tests/native-shim.ts",
-    "^@hader/mobile-shared/design$": "<rootDir>/apps/mobile-shared/src/design.tsx"
+    "^@hader/mobile-shared/design$": "<rootDir>/apps/mobile-shared/src/design.tsx",
+    "^@hader/mobile-shared/patient$": "<rootDir>/apps/mobile-shared/src/api/patient.ts",
+    "^@hader/mobile-shared/care$": "<rootDir>/apps/mobile-shared/src/api/care.ts"
   },
   "collectCoverageFrom": [
     "apps/hader-patient/src/**/*.{ts,tsx}",
@@ -41,10 +43,10 @@
   "maxWorkers": 2,
   "coverageThreshold": {
     "global": {
-      "branches": 9,
-      "functions": 8,
-      "lines": 12,
-      "statements": 9
+      "branches": 18,
+      "functions": 17,
+      "lines": 25,
+      "statements": 18
     }
   }
 }

@@ -22,6 +22,11 @@ report ruff-lint ruff check --config quality/ruff.toml --output-format json serv
 report ruff-format ruff format --config quality/ruff.toml --check services/booking-api infra services/portal-directory
 report knip bash -c 'cd apps && ../quality/node_modules/.bin/knip --config ../quality/knip.json --reporter json'
 report dependencies "$bin/depcruise" --config quality/dependency-cruiser.json --output-type json apps/hader-patient/src apps/hader-patient/app apps/hader-pro/src apps/hader-pro/app apps/mobile-shared/src
+# A verified zero-cycle/forbidden-edge baseline must not regress.
+if ! grep -qx 'dependencies 0' quality/reports/status.txt; then
+  cat quality/reports/dependencies.txt
+  exit 1
+fi
 # Generate a reviewable patch, not an unreviewed rewrite on main.
 "$bin/prettier" --config quality/prettier.json --write "${ts[@]}" > quality/reports/format-files.txt
 ruff format --config quality/ruff.toml services/booking-api infra services/portal-directory >> quality/reports/format-files.txt

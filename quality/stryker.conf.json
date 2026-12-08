@@ -1,7 +1,9 @@
 {
   "mutate": [
     "apps/mobile-shared/src/api/email-validation.ts",
-    "apps/mobile-shared/src/welcome-plan.ts"
+    "apps/mobile-shared/src/welcome-plan.ts",
+    "apps/mobile-shared/src/api/backend-origin.ts",
+    "apps/mobile-shared/src/api/push-project.ts"
   ],
   "testRunner": "jest",
   "plugins": [

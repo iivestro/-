@@ -79,3 +79,27 @@ test('medical file reader rejects missing lengths, oversized data and incorrect 
   fetch.mockResolvedValueOnce(new Response('fixture', { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': '1' } }));
   await expect(readPrivateDocument(url, 'application/pdf', assertSession)).rejects.toThrow('Unexpected medical document length');
 });
+
+test('optional push project candidates do not invalidate a configured project', () => {
+  const id = 'abcdef12-3456-4abc-8def-123456789abc';
+  for (const absent of [undefined, null, '']) {
+    expect(resolvePushProjectId(absent, id)).toBe(id);
+    expect(resolvePushProjectId(id, absent)).toBe(id);
+  }
+  expect(resolvePushProjectId(undefined, id.toUpperCase(), null, '', id)).toBe(id);
+  expect(resolvePushProjectId(id.toUpperCase())).toBe(id);
+  expect(resolvePushProjectId()).toBeUndefined();
+});
+
+test('push project IDs require exact UUID strings rather than substrings or coercible objects', () => {
+  const id = 'abcdef12-3456-4abc-8def-123456789abc';
+  for (const invalid of [
+    'prefix-' + id,
+    id + '-suffix',
+    { toString: () => id },
+    { toString: () => id, toLowerCase: () => id },
+  ]) {
+    expect(resolvePushProjectId(invalid)).toBeUndefined();
+    expect(resolvePushProjectId(id, invalid)).toBeUndefined();
+  }
+});
