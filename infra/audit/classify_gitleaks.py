@@ -24,13 +24,11 @@ def is_public_curve(item, source, match):
         ("2f153cf256261a5d8027b8ce7e0313b4f581b77f", "infra/audit/test_classify_gitleaks.py", 31): 'self.assertEqual(classification(item, "    ' + curve + '"), "public_curve_type")',
         ("2f153cf256261a5d8027b8ce7e0313b4f581b77f", "infra/audit/test_classify_gitleaks.py", 34): 'classification({**item, "Commit": "a" * 40}, "' + curve + '"), "review"',
     }
-    if (
+    return (
         item.get("StartLine") == item.get("EndLine")
         and match in ('key.curve, REDACTED', 'key.curve, REDACTED"')
         and source.strip() == curve_examples.get(location)
-    ):
-        return True
-    return False
+    )
 
 
 def extract_redacted_value(match, source):
@@ -68,15 +66,13 @@ def is_anonymous_jwt(value):
 
 
 def is_historical_fixture(item, match, value):
-    if (
+    return (
         item.get("File") == "services/booking-api/native/tests.py"
         and (item.get("Commit"), item.get("StartLine")) in FIXTURES
         and match == 'self.password = "REDACTED"'
         and value.startswith("Hader-fixture-")
         and len(value) == 24
-    ):
-        return True
-    return False
+    )
 
 
 def classification(item, source):
@@ -137,7 +133,8 @@ def historical_source(item):
 
 
 def main():
-    findings = json.loads(Path("audit-reports/gitleaks.json").read_text())
+    with Path("audit-reports/gitleaks.json").open(encoding="utf-8") as report:
+        findings = json.load(report)
     if not isinstance(findings, list):
         raise ValueError("Invalid report")
     results = []

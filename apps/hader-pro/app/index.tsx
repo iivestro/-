@@ -43,17 +43,21 @@ const styles = StyleSheet.create({
   footer: { fontSize: 11, textAlign: 'center', color: colors.muted, padding: 15 },
 });
 
+const HomeHeader = () => (
+  <View style={styles.header}>
+    <View style={styles.brand}>
+      <Image source={brandSource} style={styles.logo} />
+      <Text style={styles.title}>حاضر برو</Text>
+    </View>
+    <Text style={styles.caption}>بوابة مقدمي الرعاية</Text>
+  </View>
+);
+
 export default function Home() {
   return (
     <SafeAreaView style={styles.root}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <View style={styles.brand}>
-            <Image source={brandSource} style={styles.logo} />
-            <Text style={styles.title}>حاضر برو</Text>
-          </View>
-          <Text style={styles.caption}>بوابة مقدمي الرعاية</Text>
-        </View>
+        <HomeHeader />
         <LinearGradient
           colors={['#0b737e', '#075063', '#073b4c']}
           start={{ x: 1, y: 0 }}

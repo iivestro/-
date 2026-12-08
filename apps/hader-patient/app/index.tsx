@@ -145,6 +145,45 @@ const AuthCard = ({ action }: { action: (typeof actions)[number] }) => {
     </Pressable>
   );
 };
+const HomeHeader = () => (
+  <View style={styles.header}>
+    <View style={styles.brand}>
+      <Image source={brandSource} style={styles.logo} resizeMode="contain" />
+      <Text style={styles.brandName}>حاضر</Text>
+    </View>
+    <Text style={styles.caption}>رعاية صحية رقمية</Text>
+  </View>
+);
+
+const HomeHero = ({ imageWidth, imageHeight }: { imageWidth: number; imageHeight: number }) => (
+  <View style={styles.hero}>
+    <View style={styles.heroCopy}>
+      <View style={styles.accent} />
+      <Text style={styles.heroTitle}>رعايتك الصحية،</Text>
+      <Text style={styles.heroTitle}>أقرب إليك.</Text>
+      <Text style={styles.heroText}>احجز موعدك وتابع رعايتك بسهولة.</Text>
+    </View>
+    <View style={styles.heroImageFrame}>
+      <Image
+        accessibilityLabel="فريق الرعاية الطبية"
+        source={heroArtwork}
+        style={{ width: imageWidth, height: imageHeight }}
+        resizeMode="contain"
+      />
+    </View>
+  </View>
+);
+
+const HomeInfo = () => (
+  <View style={styles.info}>
+    <MedicalIcon name="pulse" color={palette.teal} size={26} />
+    <View style={styles.actionCopy}>
+      <Text style={styles.infoTitle}>صحتك أولويتنا</Text>
+      <Text style={styles.infoText}>خدمات الرعاية الصحية في مكان واحد.</Text>
+    </View>
+  </View>
+);
+
 export default function Home() {
   const { width } = useWindowDimensions();
   // Explicit finite bounds avoid intrinsic asset measurements in native ScrollView layout.
@@ -153,33 +192,8 @@ export default function Home() {
   return (
     <SafeAreaView style={styles.root}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <View style={styles.brand}>
-            <Image
-              source={brandSource}
-              style={styles.logo}
-              resizeMode="contain"
-            />
-            <Text style={styles.brandName}>حاضر</Text>
-          </View>
-          <Text style={styles.caption}>رعاية صحية رقمية</Text>
-        </View>
-        <View style={styles.hero}>
-          <View style={styles.heroCopy}>
-            <View style={styles.accent} />
-            <Text style={styles.heroTitle}>رعايتك الصحية،</Text>
-            <Text style={styles.heroTitle}>أقرب إليك.</Text>
-            <Text style={styles.heroText}>احجز موعدك وتابع رعايتك بسهولة.</Text>
-          </View>
-          <View style={styles.heroImageFrame}>
-            <Image
-              accessibilityLabel="فريق الرعاية الطبية"
-              source={heroArtwork}
-              style={{ width: imageWidth, height: imageHeight }}
-              resizeMode="contain"
-            />
-          </View>
-        </View>
+        <HomeHeader />
+        <HomeHero imageWidth={imageWidth} imageHeight={imageHeight} />
         <View style={styles.intro}>
           <Text style={styles.heading}>أهلاً بك في حاضر</Text>
           <Text style={styles.subheading}>اختر طريقة الوصول إلى حسابك</Text>
@@ -189,13 +203,7 @@ export default function Home() {
             <AuthCard key={action.mode} action={action} />
           ))}
         </View>
-        <View style={styles.info}>
-          <MedicalIcon name="pulse" color={palette.teal} size={26} />
-          <View style={styles.actionCopy}>
-            <Text style={styles.infoTitle}>صحتك أولويتنا</Text>
-            <Text style={styles.infoText}>خدمات الرعاية الصحية في مكان واحد.</Text>
-          </View>
-        </View>
+        <HomeInfo />
         <View style={styles.bottom}>
           <Text style={styles.privacy}>خصوصيتك مهمة لنا</Text>
           <Text style={styles.footer}>حاضر · 2026</Text>

@@ -20,6 +20,10 @@ cleanup() {
 trap cleanup EXIT
 docker compose exec -T -e HADER_LOAD_OUTPUT_DIR="$remote" -e HADER_LOAD_SESSIONS="$count" \
   -e HADER_LOAD_MIXED="$mixed" -e HADER_LOAD_ENVELOPE_KEY api python manage.py shell -v 0 < load_sessions.py
-docker compose cp "api:$remote/sessions" "$destination"
+# Read the encrypted envelope inside the container's tmpfs mount.
+(
+  set -C
+  docker compose exec -T api cat -- "$remote/sessions" > "$destination"
+)
 chmod 600 "$destination"
 [[ -s "$destination" ]]
