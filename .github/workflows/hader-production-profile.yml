@@ -3,6 +3,7 @@ on:
   pull_request:
     paths: &production-paths
       - 'infra/production/**'
+      - 'infra/images/**'
       - 'services/booking-api/**'
       - '.github/workflows/hader-production-profile.yml'
   push:
@@ -41,11 +42,19 @@ jobs:
             printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >> "$scratch/env"
           done
           echo "DJANGO_SECRET_KEY=$(openssl rand -hex 32)" >> "$scratch/env"
-          echo "TLS_CERT_DIRECTORY=$scratch" >> "$scratch/env"
+          mkdir "$scratch/certs"
+          echo "TLS_CERT_DIRECTORY=$scratch/certs" >> "$scratch/env"
           echo "HADER_ADMIN_MFA_KEY=$(python3 -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')" >> "$scratch/env"
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=hader.example.invalid             -keyout "$scratch/privkey.pem" -out "$scratch/fullchain.pem"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=hader.example.invalid \
+            -keyout "$scratch/certs/privkey.pem" -out "$scratch/certs/fullchain.pem"
+          # Match production non-root Nginx group; keep the environment file private.
+          sudo chgrp 101 "$scratch/certs" "$scratch/certs/privkey.pem" "$scratch/certs/fullchain.pem"
+          chmod 0750 "$scratch/certs"
+          chmod 0640 "$scratch/certs/privkey.pem" "$scratch/certs/fullchain.pem"
+          test "$(stat -c %a "$scratch/env")" = 600
           docker compose --env-file "$scratch/env" config --quiet
-          docker compose --env-file "$scratch/env" run --rm --no-deps -T proxy nginx -t
+          docker compose --env-file "$scratch/env" build proxy
+          docker compose --env-file "$scratch/env" run --rm --no-deps -T proxy sh -ec 'test "$(id -u)" != 0; test -r /certs/privkey.pem; test -r /certs/fullchain.pem; test ! -e /certs/env; nginx -t'
           docker compose --env-file "$scratch/env" build api
           docker compose --env-file "$scratch/env" run --rm --no-deps -T api             python manage.py check --deploy --fail-level WARNING
           docker compose --env-file "$scratch/env" run --rm --no-deps -T api \
