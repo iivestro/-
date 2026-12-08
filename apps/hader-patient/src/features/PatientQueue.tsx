@@ -6,5 +6,5 @@ import type {usePatientDashboard} from '../hooks/usePatientDashboard';
 type SectionProps=Pick<ReturnType<typeof usePatientDashboard>, 'data'>;
 
 export function PatientQueue({data}:SectionProps){
- return <>{data?.kind==='queue'&&data.items.map(q=><PatientPanel key={q.id}><ProfileRow icon="queue" title={q.provider||'الدور الإلكتروني'}/><PatientStatus status={q.status}/><View style={s.queueGrid}><View style={s.queueTile}><Text style={s.queueValue}>{q.number}</Text><PatientLine>رقم دورك</PatientLine></View><View style={s.queueTile}><Text style={s.queueValue}>{q.ahead}</Text><PatientLine>أمامك</PatientLine></View></View></PatientPanel>)}</>;
+ return data?.kind==='queue'?data.items.map(q=><PatientPanel key={q.id}><ProfileRow icon="queue" title={q.provider||'الدور الإلكتروني'}/><PatientStatus status={q.status}/><View style={s.queueGrid}><View style={s.queueTile}><Text style={s.queueValue}>{q.number}</Text><PatientLine>رقم دورك</PatientLine></View><View style={s.queueTile}><Text style={s.queueValue}>{q.ahead}</Text><PatientLine>أمامك</PatientLine></View></View></PatientPanel>):null;
 }
