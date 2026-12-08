@@ -36,3 +36,11 @@ These are candidate cross-major overrides: verify the full Jest coverage run,
 Stryker and static scans before adoption. The low-severity npm audit gate
 remains mandatory. Jest runs via its programmatic CLI with an explicit absolute
 root and the tracked configuration; an empty test run fails.
+
+## Regression gates and focused test organization
+
+- Session decoding and role validation live in session-model.ts; the public session API remains in session.ts.
+- Transport validation, response decoding and request orchestration are separate functions.
+- Jest suites are separated by contract: transport, session, patient bookings, and native components.
+- Django tests cover HTTP parsing, private responses and membership boundaries.
+- Initial minimums are conservative regression floors, not completion targets: mobile lines 5%, statements 3%, branches/functions 2%; native coverage 84% (previous rounded measurement 85%); Stryker 90% for the two selected files only. Raise floors after verified measurements. No existing security checks or coverage source files are excluded.

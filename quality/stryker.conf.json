@@ -28,7 +28,7 @@
   "thresholds": {
     "high": 90,
     "low": 70,
-    "break": 0
+    "break": 90
   },
   "tempDirName": "quality/.stryker-tmp",
   "ignorePatterns": [
