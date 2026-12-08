@@ -1,4 +1,5 @@
 import json
+import ssl
 from datetime import datetime
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -134,3 +135,44 @@ class DomainContractTests(SimpleTestCase):
         with self.assertRaises(ApiError) as err:
             authenticate("synthetic")
         self.assertEqual(err.exception.status,403)
+
+
+class UpstreamTransportTests(SimpleTestCase):
+    @patch("booking.upstream.config", return_value=("https://example.invalid", "public"))
+    @patch("booking.upstream.build_opener")
+    def test_transport_verifies_tls_and_disallows_redirects(self, build_opener, _config):
+        from .upstream import NoRedirect, request
+
+        response = build_opener.return_value.open.return_value.__enter__.return_value
+        response.read.return_value = b'{"success":true}'
+        path = "/rest/v1/profiles?id=eq." + UID
+        self.assertEqual(request("synthetic", path), {"success": True})
+        redirect_handler, tls_handler = build_opener.call_args.args
+        self.assertIsInstance(redirect_handler, NoRedirect)
+        self.assertIsNone(redirect_handler.redirect_request(None, None, 302, "", {}, "https://other.invalid"))
+        self.assertEqual(tls_handler._context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(tls_handler._context.check_hostname)
+        outgoing = build_opener.return_value.open.call_args.args[0]
+        self.assertEqual(outgoing.full_url, "https://example.invalid" + path)
+        self.assertEqual(outgoing.get_method(), "GET")
+        self.assertEqual(build_opener.return_value.open.call_args.kwargs["timeout"], 8)
+
+    @patch("booking.upstream.config", return_value=("https://example.invalid", "public"))
+    @patch("booking.upstream.build_opener")
+    def test_invalid_targets_and_methods_do_not_connect(self, build_opener, _config):
+        from .upstream import request
+
+        for path in (
+            "//other.invalid/rest/v1/profiles",
+            "https://other.invalid/rest/v1/profiles",
+            "/rest/v1/../profiles",
+            "/rest/v1/profiles?x=a\n",
+            "/rest/v1/profiles#fragment",
+        ):
+            with self.subTest(path=path), self.assertRaises(ApiError) as error:
+                request("synthetic", path)
+            self.assertEqual(error.exception.status, 400)
+        with self.assertRaises(ApiError) as error:
+            request("synthetic", "/rest/v1/profiles", method="TRACE")
+        self.assertEqual(error.exception.status, 400)
+        build_opener.assert_not_called()
