@@ -19,6 +19,7 @@ import {
 import { createPatientDemo, demoForm } from '../../apps/hader-patient/src/demo';
 import { createProDemo } from '../../apps/hader-pro/src/demo';
 import { accountId } from './api-fixtures';
+import { Alert } from 'react-native';
 
 jest.mock('@hader/mobile-shared/medical-viewer', () => ({
   MedicalViewer: () => null,
@@ -226,6 +227,40 @@ test('home care selection and lab files call only the selected provider and visi
   });
   await press(renderer, 'عرض قائمة الملفات');
   expect(setFiles).toHaveBeenCalledWith({ visit: request.id, rows: [] });
+  const setMessage = jest.fn();
+  const attach = async (
+    _kind: string,
+    _field: string,
+    extra: Record<string, string>,
+    upload: (form: FormData) => Promise<unknown>,
+  ) => {
+    await upload(demoForm(extra));
+    return true;
+  };
+  await act(async () => {
+    renderer.update(
+      <HomeCareRequests
+        {...props}
+        provider=""
+        other={[{ ...request, status: 'quoted', quoted_price: 1000 }]}
+        cancelReasons={{ [String(request.id)]: 'fixture reason' }}
+        attach={attach}
+        setMessage={setMessage}
+      />,
+    );
+  });
+  await press(renderer, 'إضافة مرفق نموذجي');
+  expect(setMessage).toHaveBeenCalledWith('تم رفع الملف');
+  await press(renderer, 'قبول العرض — 1000');
+  expect((await api.requests()).items[0]?.status).toBe('confirmed');
+  const alert = jest.spyOn(Alert, 'alert');
+  await press(renderer, 'إلغاء الحجز');
+  expect(alert).toHaveBeenCalled();
+  await act(async () => {
+    alert.mock.calls[0]?.[2]?.[1]?.onPress?.();
+  });
+  expect((await api.requests()).items[0]?.status).toBe('cancelled');
+  expect(setMessage).toHaveBeenCalledWith('تم إلغاء الحجز');
 });
 
 test('professional booking actions follow pending and confirmed state', async () => {
@@ -285,6 +320,10 @@ test('professional home service quote, arrival, completion and result actions us
   const renderer = await render(<ProfessionalHomeRequests {...props} rows={[row]} />);
   await press(renderer, 'إرسال عرض السعر');
   expect((await api.requests()).items[0]?.quoted_price).toBe(1000);
+  await press(renderer, 'قبول الطلب');
+  expect((await api.requests()).items[0]?.status).toBe('accepted');
+  await press(renderer, 'رفض الطلب');
+  expect((await api.requests()).items[0]?.status).toBe('rejected');
   for (const [status, label, expected] of [
     ['confirmed', 'في الطريق', 'en_route'],
     ['en_route', 'تم الوصول', 'arrived'],
@@ -295,6 +334,10 @@ test('professional home service quote, arrival, completion and result actions us
       renderer.update(<ProfessionalHomeRequests {...props} rows={[{ ...row, status }]} />);
     });
     expect(renderer.root.findByType(PatientStatus).props.status).toBe(status);
+    if (status === 'completed') {
+      await press(renderer, 'إضافة نتيجة نموذجية');
+      expect(props.setMessage).toHaveBeenCalledWith('تم رفع الملف، انشر النتيجة عند اكتمالها');
+    }
     await press(renderer, label);
     expect((await api.requests()).items[0]?.status).toBe(expected);
   }
