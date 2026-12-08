@@ -282,6 +282,8 @@ test('professional booking actions follow pending and confirmed state', async ()
     account: { id: accountId, full_name: 'Synthetic', role: 'doctor' },
   };
   const renderer = await render(<ProfessionalBookings {...props} rows={[row]} />);
+  await press(renderer, 'رفض');
+  expect((await api.bookings()).items[0]?.status).toBe('rejected');
   await press(renderer, 'تأكيد الموعد');
   const confirmed = (await api.bookings()).items[0]!;
   expect(confirmed.status).toBe('confirmed');

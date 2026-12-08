@@ -140,7 +140,7 @@ function selectDoctor(id: string) {
   setMsg('panelMsg', '');
 }
 
-$('photoFile').addEventListener('change', () => {
+$('photoFile').addEventListener('change', async () => {
   const f = $('photoFile').files?.[0];
 
   if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -157,8 +157,21 @@ $('photoFile').addEventListener('change', () => {
     return;
   }
 
-  previewUrl = URL.createObjectURL(f);
-  $('preview').src = previewUrl;
+  try {
+    const url = await rasterPreviewURL(f);
+    if ($('photoFile').files?.[0] !== f) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+    previewUrl = url;
+    $('preview').src = url;
+  } catch {
+    if ($('photoFile').files?.[0] === f) {
+      $('photoFile').value = '';
+      $('preview').src = selected?.photo_url || fallback;
+      setMsg('panelMsg', 'تعذر قراءة الصورة.', true);
+    }
+  }
 });
 
 function oldObjectPath(url: string | null) {

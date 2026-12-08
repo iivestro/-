@@ -46,7 +46,7 @@ def request(token, path, method="GET", payload=None, prefer=None, response_limit
     if prefer:
         headers["Prefer"] = prefer
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
-    if not re.fullmatch(r"/(?:auth|rest|functions)/v1/[A-Za-z0-9_/]+(?:\?[^#\s]*)?", path):
+    if not re.fullmatch(r"/(?:auth|rest|functions)/v1/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*(?:\?[^#\s]*)?", path):
         raise ApiError(400, "invalid_upstream_path")
     if method not in ("GET", "POST", "PATCH", "PUT", "DELETE"):
         raise ApiError(400, "invalid_upstream_method")

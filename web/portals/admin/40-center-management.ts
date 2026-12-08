@@ -250,7 +250,7 @@
     el('mcDoctorPhotoPreview').src = centerDoctorPhotoPlaceholder;
     el('mcDoctorPhotoInfo').textContent = 'ستظهر معاينة الصورة المختارة هنا.';
   }
-  el('mcDoctorPhoto').addEventListener('change', (event) => {
+  el('mcDoctorPhoto').addEventListener('change', async (event) => {
     if (!(event.target instanceof HTMLInputElement)) return;
     const file = event.target.files?.[0] || null;
     selectedCenterDoctorPhoto = null;
@@ -273,11 +273,23 @@
       el('mcDoctorPhotoInfo').textContent = 'حجم الصورة يجب ألا يتجاوز 5 ميغابايت.';
       return;
     }
-    selectedCenterDoctorPhoto = file;
-    centerDoctorPhotoPreviewUrl = URL.createObjectURL(file);
-    el('mcDoctorPhotoPreview').src = centerDoctorPhotoPreviewUrl;
-    el('mcDoctorPhotoInfo').textContent =
-      file.name + ' — ' + (file.size / 1024 / 1024).toFixed(2) + ' MB';
+    try {
+      const url = await rasterPreviewURL(file);
+      if (el('mcDoctorPhoto').files?.[0] !== file) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      selectedCenterDoctorPhoto = file;
+      centerDoctorPhotoPreviewUrl = url;
+      el('mcDoctorPhotoPreview').src = url;
+      el('mcDoctorPhotoInfo').textContent =
+        file.name + ' — ' + (file.size / 1024 / 1024).toFixed(2) + ' MB';
+    } catch {
+      if (el('mcDoctorPhoto').files?.[0] === file) {
+        resetCenterDoctorPhoto();
+        el('mcDoctorPhotoInfo').textContent = 'تعذر قراءة الصورة.';
+      }
+    }
   });
 
   function message(id: keyof PageElements, value: string) {
@@ -1171,7 +1183,13 @@
   el('mcDoctorsRefresh').addEventListener('click', loadCenterDoctors);
   el('mcUploadImage').addEventListener('click', uploadCenterImage);
 
+  let centerImagePreviewUrl: string | null = null;
+  function clearCenterImagePreview() {
+    if (centerImagePreviewUrl) URL.revokeObjectURL(centerImagePreviewUrl);
+    centerImagePreviewUrl = null;
+  }
   el('mcImageCenter').addEventListener('change', () => {
+    clearCenterImagePreview();
     const center = centers.find((c) => c.id === el('mcImageCenter').value);
     if (center?.image_url) {
       el('mcImagePreview').src = center.image_url;
@@ -1181,7 +1199,7 @@
     }
   });
 
-  el('mcImageFile').addEventListener('change', (event) => {
+  el('mcImageFile').addEventListener('change', async (event) => {
     if (!(event.target instanceof HTMLInputElement)) return;
     const file = event.target.files?.[0];
     if (!file) return;
@@ -1198,9 +1216,23 @@
       return;
     }
 
-    el('mcImagePreview').src = URL.createObjectURL(file);
-    el('mcImageInfo').textContent = file.name;
-    message('mcImageError', '');
+    clearCenterImagePreview();
+    try {
+      const url = await rasterPreviewURL(file);
+      if (el('mcImageFile').files?.[0] !== file) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      centerImagePreviewUrl = url;
+      el('mcImagePreview').src = url;
+      el('mcImageInfo').textContent = file.name;
+      message('mcImageError', '');
+    } catch {
+      if (el('mcImageFile').files?.[0] === file) {
+        el('mcImageFile').value = '';
+        message('mcImageError', 'تعذر قراءة الصورة.');
+      }
+    }
   });
 
   window.mcRenewCenter = renewCenter;
