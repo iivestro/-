@@ -11,8 +11,9 @@ import {names,icons,descriptions,type Props} from './features/dashboard-config';
 import {useProDashboard} from './hooks/useProDashboard';
 import {dashboardStyles as s} from './styles/dashboard.styles';
 
-export function ProDashboard({origin,account,roles,portal,onLogout,demo}:Props){
- const {clinical,api,attach,menu,setMenu,showHours,setShowHours,attachments,setAttachments,mode,setMode,rows,setRows,more,busy,message,setMessage,a,setA,b,setB,quote,setQuote,tabs,run,load,go,home,logout,action,kind,quotePrice,validQuote,primary}=useProDashboard({origin,account,roles,portal,onLogout,demo});
+export function ProDashboard(props:Props){
+ const {origin,account,roles,portal,demo}=props;
+ const {clinical,api,attach,menu,setMenu,showHours,setShowHours,attachments,setAttachments,mode,setMode,rows,setRows,more,busy,message,setMessage,a,setA,b,setB,quote,setQuote,tabs,run,load,go,home,logout,action,kind,quotePrice,validQuote,primary}=useProDashboard(props);
  return <View style={s.root}>{demo&&<View style={s.demo}><Text style={s.demoText}>معاينة محلية · بيانات وهمية فقط</Text></View>}<ScrollView key={showHours?'clinic-hours':menu?'menu':mode??'home'} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
  {showHours&&clinical&&<ClinicHours api={clinical}/>}
  {!showHours&&!mode&&!menu&&<><LinearGradient colors={['#0b737e','#073b4c']} style={s.hero}><View style={s.heroIcon}><MedicalIcon name="pulse" color="#c7f6e8" size={30}/></View><Text style={s.heroKicker}>لوحة العمل</Text><Text style={s.heroTitle}>{account.full_name}</Text><Text style={s.heroText}>تابع عملك اليومي من مكان واحد.</Text></LinearGradient><View style={s.shortcuts}><View style={s.shortcut}><Action label="الإشعارات" icon="notices" secondary disabled={busy} onPress={()=>go('notices')}/></View><View style={s.shortcut}><Action label="الدعم" icon="support" secondary disabled={busy} onPress={()=>go('support')}/></View></View><SectionHeading title="إدارة العمل" subtitle="الخدمات المتاحة حسب صلاحيات حسابك"/>{tabs.filter(t=>t!=='notices'&&t!=='support').map(t=><ServiceCard key={t} title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)}/>)}</>}
