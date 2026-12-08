@@ -1,0 +1,8 @@
+    <section aria-labelledby="summary">
+      <div class="dashboard-section-heading"><h2 id="summary">نظرة عامة على النشاط</h2><a href="{% url 'portal-admin-metrics' %}">المؤشرات التفصيلية</a></div>
+      {% if metrics %}
+      <dl class="dashboard-metrics">
+        {% for label, value in metrics %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+      </dl>
+      {% else %}<p class="dashboard-unavailable" role="status">تعذر تحميل المؤشرات حالياً. يمكنك متابعة إدارة الأقسام.</p>{% endif %}
+    </section>
