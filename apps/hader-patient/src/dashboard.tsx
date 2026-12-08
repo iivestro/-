@@ -1,11 +1,15 @@
+import {PatientBookingDialog} from './features/PatientBookingDialog';
+import {PatientQueue} from './features/PatientQueue';
+import {PatientNotices} from './features/PatientNotices';
+import {PatientBookings} from './features/PatientBookings';
+import {PatientDirectoryResults} from './features/PatientDirectoryResults';
 import {DeviceLockSetting} from '@hader/mobile-shared/device-lock';
 import {StageNotifications} from '@hader/mobile-shared/notifications';
 import {pushProjectId} from '@hader/mobile-shared/backend-build';
 import {PatientCare} from './care';
-import {colors,MedicalIcon,ServiceCard,SectionHeading,PatientAction,PatientPanel,PatientLine,PatientStatus,ProfileRow,EmptyState} from './design';
-import {View,Text,Pressable,ScrollView,TextInput,Image,Modal,ActivityIndicator,Keyboard,Platform} from 'react-native';
-import {canCancel} from '@hader/mobile-shared/patient';
-import {labels,nav,isCare,baghdadDay,type DashboardProps} from './features/dashboard-config';
+import {colors,MedicalIcon,ServiceCard,SectionHeading,PatientAction,PatientPanel,PatientLine,ProfileRow,EmptyState} from './design';
+import {View,Text,Pressable,ScrollView,TextInput,Image,ActivityIndicator,Platform} from 'react-native';
+import {labels,nav,isCare,type DashboardProps} from './features/dashboard-config';
 import {usePatientDashboard} from './hooks/usePatientDashboard';
 import {PatientHome} from './components/PatientHome';
 import {dashboardStyles as s} from './styles/dashboard.styles';
@@ -29,15 +33,15 @@ export function PatientDashboard(props:DashboardProps){
  {tab!=='home'&&tab!=='more'&&tab!=='nearby'&&!isCare(tab)&&<PatientAction label="تحديث القائمة" secondary icon="refresh" disabled={busy} onPress={()=>void run(()=>load(tab,query,center))}/>}
  {busy&&<ActivityIndicator color={colors.teal}/>}
  {message!==''&&<PatientPanel><PatientLine>{message}</PatientLine></PatientPanel>}
- {data?.kind==='doctors'&&data.items.map(d=><PatientPanel key={d.id}><ProfileRow title={d.name} subtitle={d.specialty||'التخصص غير محدد'}/><PatientAction label="حجز موعد" icon="bookings" disabled={busy} onPress={()=>setDoctor(d)}/></PatientPanel>)}
- {data?.kind==='centers'&&data.items.map(c=><PatientPanel key={c.id}><ProfileRow icon="centers" title={c.name} subtitle={c.address}/><PatientAction label="عرض أطباء المركز" secondary disabled={busy} onPress={()=>{setQuery('');void run(()=>load('doctors','',c.id))}}/></PatientPanel>)}
- {data?.kind==='bookings'&&<><SectionHeading title="مواعيدي الطبية"/>{data.items.map(b=><PatientPanel key={b.id}><ProfileRow icon="bookings" title={b.provider||"موعد طبي"} subtitle={b.day}/><PatientStatus status={b.status}/>{!!b.time&&<PatientLine>{new Date(b.time).toLocaleString('ar-IQ',{timeZone:'Asia/Baghdad'})}</PatientLine>}{b.patientsAhead!==undefined&&<PatientLine>ترتيب موعدك {b.patientsAhead+1} — قبلك {b.patientsAhead} مواعيد.</PatientLine>}{b.cancellationReason&&<PatientLine>سبب الإلغاء: {b.cancellationReason}</PatientLine>}{canCancel(b)&&<><TextInput accessibilityLabel="سبب إلغاء الحجز" placeholder="اكتب سبب الإلغاء" placeholderTextColor="#62828d" value={cancelReasons[b.id]??''} onChangeText={v=>setCancelReasons(previous=>({...previous,[b.id]:v}))} editable={!busy} maxLength={1000} multiline style={{textAlign:'right',color:colors.ink,borderWidth:1,borderColor:colors.border,borderRadius:12,padding:12,minHeight:52}}/><Pressable accessibilityRole="button" disabled={busy||!cancelReasons[b.id]?.trim()} onPress={()=>cancelBooking(b)} style={{backgroundColor:'#fcebec',padding:13,borderRadius:14,minHeight:48,justifyContent:'center',opacity:busy||!cancelReasons[b.id]?.trim()?0.5:1}}><Text style={{color:'#a13b42',fontWeight:'800',textAlign:'center'}}>إلغاء الحجز</Text></Pressable></>}</PatientPanel>)}</>}
+ <PatientDirectoryResults data={data} busy={busy} setDoctor={setDoctor} setQuery={setQuery} run={run} load={load}/>
+
+ <PatientBookings data={data} busy={busy} cancelReasons={cancelReasons} setCancelReasons={setCancelReasons} cancelBooking={cancelBooking}/>
  {tab==='notices'&&!demo&&!!origin&&<PatientPanel><StageNotifications origin={origin} accountId={account.id} roles={['patient']} projectId={pushProjectId} disabled={busy}/></PatientPanel>}
- {data?.kind==='notices'&&data.items.map(n=><PatientPanel key={n.id}><ProfileRow icon="notices" title={n.title||'إشعار'} subtitle={n.body}/>{!n.read&&<PatientAction label="تحديد كمقروء" icon="check" secondary disabled={busy} onPress={()=>void run(async()=>{await api.markRead(n.id);await load('notices')})}/>}</PatientPanel>)}
- {data?.kind==='queue'&&data.items.map(q=><PatientPanel key={q.id}><ProfileRow icon="queue" title={q.provider||'الدور الإلكتروني'}/><PatientStatus status={q.status}/><View style={s.queueGrid}><View style={s.queueTile}><Text style={s.queueValue}>{q.number}</Text><PatientLine>رقم دورك</PatientLine></View><View style={s.queueTile}><Text style={s.queueValue}>{q.ahead}</Text><PatientLine>أمامك</PatientLine></View></View></PatientPanel>)}
+ <PatientNotices data={data} busy={busy} api={api} run={run} load={load}/>
+ <PatientQueue data={data}/>
  {data&&data.items.length===0&&<EmptyState text="لا توجد نتائج في هذه القائمة."/>}{more&&<PatientLine>تُعرض الصفحة الأولى فقط؛ استخدم البحث عند توفره.</PatientLine>}
  </ScrollView>
  <View style={s.nav}>{nav.map(t=><Pressable key={t.id} accessibilityRole="tab" accessibilityState={{selected:tab===t.id}} disabled={busy} onPress={()=>go(t.id)} style={[s.navItem,tab===t.id&&s.navSelected]}><MedicalIcon name={t.icon} size={21} color={tab===t.id?colors.teal:colors.muted}/><Text style={[s.navText,tab===t.id&&s.navTextSelected]}>{t.label}</Text></Pressable>)}</View>
- <Modal visible={doctor!==null} transparent animationType="fade" onRequestClose={()=>{if(!busy)setDoctor(null)}}><View style={s.modalBackdrop}><View style={s.sheet}><View style={s.handle}/><SectionHeading title="اختر موعدك" subtitle="أرسل طلب الحجز للطبيب"/>{doctor&&<><ProfileRow title={doctor.name} subtitle={doctor.specialty}/>{[0,1].map(offset=><ServiceCard key={offset} title={offset===0?'اليوم':'غداً'} description={baghdadDay(offset)} icon="bookings" disabled={busy} onPress={()=>void run(async()=>{await api.book(doctor,baghdadDay(offset));await load('bookings');setMessage(demo?'أُضيف حجز وهمي محلياً.':'تم إرسال طلب الحجز.')})}/>)}</>}<PatientAction label="إلغاء" secondary disabled={busy} onPress={()=>setDoctor(null)}/></View></View></Modal>
+ <PatientBookingDialog doctor={doctor} busy={busy} setDoctor={setDoctor} run={run} api={api} load={load} setMessage={setMessage} demo={!!demo}/>
  </View>
 }
