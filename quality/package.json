@@ -10,7 +10,7 @@
     "@typescript-eslint/eslint-plugin": "8.75.0",
     "jiti": "2.6.1",
     "typescript": "5.9.2",
-    "knip": "6.33.0",
+    "knip": "6.54.0",
     "dependency-cruiser": "17.4.3",
     "jest": "30.5.2",
     "@jest/globals": "30.5.2",
