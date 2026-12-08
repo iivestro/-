@@ -31,7 +31,10 @@ x-api: &api
   security_opt: ["no-new-privileges:true"]
 services:
   db:
-    image: postgres:16-alpine
+    image: hader-postgres:local
+    build:
+      context: ../images
+      dockerfile: postgres.Dockerfile
     environment:
       POSTGRES_USER: hader
       POSTGRES_DB: hader_stage
@@ -43,7 +46,10 @@ services:
       timeout: 3s
       retries: 30
   cache:
-    image: redis:7-alpine
+    image: hader-redis:local
+    build:
+      context: ../images
+      dockerfile: redis.Dockerfile
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -51,7 +57,10 @@ services:
       timeout: 3s
       retries: 30
   task-broker:
-    image: redis:7-alpine
+    image: hader-redis:local
+    build:
+      context: ../images
+      dockerfile: redis.Dockerfile
     command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     volumes: [task-queue:/data]
     healthcheck:
@@ -76,7 +85,10 @@ services:
       init: {condition: service_completed_successfully}
       task-broker: {condition: service_healthy}
   objects:
-    image: chrislusf/seaweedfs:4.22
+    image: hader-seaweedfs:local
+    build:
+      context: ../images
+      dockerfile: seaweedfs.Dockerfile
     # Keep admin HTTP and derived gRPC (22646) below Linux's ephemeral range.
     # SeaweedFS issue #10838: default gRPC 33646 can collide with startup connections.
     command: mini -dir=/data -ip.bind=0.0.0.0 -admin.port=12646
@@ -112,7 +124,10 @@ services:
     depends_on:
       init: {condition: service_completed_successfully}
   proxy:
-    image: nginx:stable-alpine
+    image: hader-nginx:local
+    build:
+      context: ../images
+      dockerfile: nginx.Dockerfile
     ulimits:
       nofile: {soft: 16384, hard: 16384}
     ports: ["127.0.0.1:18443:8443"]

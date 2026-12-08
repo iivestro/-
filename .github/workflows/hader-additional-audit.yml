@@ -1,0 +1,233 @@
+name: HADER additional independent mobile and database audits
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hader-additional-audit.yml'
+      - 'apps/**'
+      - 'services/booking-api/**'
+      - 'infra/**'
+      - 'web/portals/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile-mobsf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [hader-patient, hader-pro]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install --only-binary :all: 'mobsfscan==1.2.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix apps
+      - name: Generate native iOS and Android configuration without production credentials
+        working-directory: apps/${{ matrix.app }}
+        env:
+          HADER_PRODUCTION_BUILD: "1"
+          HADER_PRODUCTION_ORIGIN: https://hader.example.invalid
+          CI: "1"
+        run: |
+          export HADER_TLS_SPKI_PINS="$(node -e 'console.log([Buffer.alloc(32,1),Buffer.alloc(32,2)].map(x=>x.toString("base64")).join(","))')"
+          ../node_modules/.bin/expo prebuild --no-install --platform all
+          test -s android/app/src/main/AndroidManifest.xml
+          test -n "$(find ios -name Info.plist -print -quit)"
+          python - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          manifest = ET.parse("android/app/src/main/AndroidManifest.xml").getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+          application = manifest.find("application")
+          assert application is not None
+          assert application.get(ns+"taskAffinity") == ""
+          activities = application.findall("activity")
+          assert activities
+          for activity in activities:
+              assert activity.get(ns+"taskAffinity") == ""
+              assert activity.get(ns+"launchMode") != "singleTask"
+              if activity.get(ns+"exported") == "true":
+                  assert activity.get(ns+"launchMode") == "singleInstance"
+          assert any(p.get(ns+"name") == "android.permission.HIDE_OVERLAY_WINDOWS" for p in manifest.findall("uses-permission"))
+          src = pathlib.Path("android/app/src/main")
+          activity_sources = list(src.rglob("MainActivity.kt")) + list(src.rglob("MainActivity.java"))
+          assert len(activity_sources) == 1
+          code = activity_sources[0].read_text()
+          assert "FLAG_SECURE" in code and "setHideOverlayWindows(true)" in code
+          assert "filterTouchesWhenObscured = true" in code or "setFilterTouchesWhenObscured(true)" in code
+          PY
+      - name: Scan actual app source, generated native configuration and shared code
+        run: |
+          mkdir -p audit-reports
+          mobsfscan apps/${{ matrix.app }}/app apps/${{ matrix.app }}/src apps/${{ matrix.app }}/android/app/src/main apps/${{ matrix.app }}/ios apps/mobile-shared/src --json --exit-warning -o audit-reports/mobsf.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobsf-${{ matrix.app }}
+          path: audit-reports/
+          if-no-files-found: error
+  pypi-advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install --only-binary :all: 'pip-audit==2.10.1'
+      - name: Query PyPI advisory database for backend and admin dependencies
+        run: |
+          mkdir -p audit-reports
+          pip-audit --strict --require-hashes --vulnerability-service pypi -r services/booking-api/requirements-native.txt -f json -o audit-reports/pypi.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pypi-backend-admin
+          path: audit-reports/
+          if-no-files-found: error
+  npm-advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: [apps, web/portals]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit locked dependencies including low severity
+        working-directory: ${{ matrix.directory }}
+        run: npm audit --package-lock-only --audit-level=low --json > npm-advisories.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: npm-advisories-${{ strategy.job-index }}
+          path: ${{ matrix.directory }}/npm-advisories.json
+          if-no-files-found: error
+  postgres-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build temporary database and apply actual Django migrations
+        run: bash infra/audit/start-stage.sh
+      - name: Check PostgreSQL heap and index integrity and retired tables
+        run: |
+          set -a
+          source "$RUNNER_TEMP/hader-audit.env"
+          set +a
+          mkdir -p audit-reports
+          docker compose -f infra/staging/compose.yaml exec -T db pg_amcheck --install-missing --heapallindexed --parent-check --username=hader --database=hader_stage --verbose > audit-reports/postgres-amcheck.txt 2>&1
+          docker compose -f infra/staging/compose.yaml exec -T db psql -v ON_ERROR_STOP=1 -U hader -d hader_stage <<'SQL' | tee audit-reports/schema-check.txt
+          DO $$
+          BEGIN
+            IF to_regclass('public.native_account') IS NULL OR to_regclass('public.native_appointment') IS NULL THEN
+              RAISE EXCEPTION 'Expected active tables are missing';
+            END IF;
+            IF to_regclass('public.native_emergencychat') IS NOT NULL OR to_regclass('public.native_chatmessage') IS NOT NULL OR to_regclass('public.native_chatimage') IS NOT NULL THEN
+              RAISE EXCEPTION 'Retired emergency storage still exists';
+            END IF;
+            IF EXISTS (SELECT 1 FROM pg_index WHERE NOT indisvalid OR NOT indisready) THEN
+              RAISE EXCEPTION 'Invalid index';
+            END IF;
+          END $$;
+          SELECT count(*) AS public_tables FROM pg_tables WHERE schemaname = 'public';
+          SELECT count(*) AS public_indexes FROM pg_indexes WHERE schemaname = 'public';
+          SQL
+      - name: Check production bootstrap role and public access in separate disposable database
+        run: |
+          bootstrap=$(openssl rand -hex 32)
+          app_password=$(openssl rand -hex 32)
+          export POSTGRES_PASSWORD="$bootstrap" HADER_DB_PASSWORD="$app_password"
+          docker run -d --name hader-role-audit --network none -e POSTGRES_PASSWORD -e HADER_DB_PASSWORD -e POSTGRES_DB=hader -v "$PWD/infra/production/database-init.sh:/docker-entrypoint-initdb.d/010-hader.sh:ro" hader-postgres:local
+          for attempt in $(seq 1 60); do
+            if docker exec hader-role-audit pg_isready -U postgres -d hader >/dev/null 2>&1 && docker exec hader-role-audit psql -U postgres -d hader -tAc "SELECT 1 FROM pg_roles WHERE rolname='hader_app'" | grep -qx 1; then break; fi
+            sleep 2
+          done
+          docker exec -i hader-role-audit psql -v ON_ERROR_STOP=1 -U postgres -d hader <<'SQL' | tee audit-reports/postgres-role.txt
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='hader_app' AND rolcanlogin AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls) THEN
+              RAISE EXCEPTION 'Unsafe application role or missing role';
+            END IF;
+            IF EXISTS (SELECT 1 FROM pg_database d CROSS JOIN LATERAL aclexplode(coalesce(d.datacl, acldefault('d',d.datdba))) a WHERE d.datname='hader' AND a.grantee=0) THEN
+              RAISE EXCEPTION 'PUBLIC database privileges remain';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_authid WHERE rolname='hader_app' AND rolpassword LIKE 'SCRAM-SHA-256$%') THEN
+              RAISE EXCEPTION 'Unexpected password verifier';
+            END IF;
+          END $$;
+          SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls FROM pg_roles WHERE rolname='hader_app';
+          SQL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: postgres-integrity-and-role
+          path: audit-reports/
+          if-no-files-found: error
+      - name: Remove isolated audit environments
+        if: always()
+        run: |
+          docker rm -f hader-role-audit || true
+          if [ -f "$RUNNER_TEMP/hader-audit.env" ]; then
+            set -a
+            source "$RUNNER_TEMP/hader-audit.env"
+            set +a
+            docker compose -f infra/staging/compose.yaml down --volumes --remove-orphans
+            rm -f "$RUNNER_TEMP/hader-audit.env"
+            rm -rf "$RUNNER_TEMP/hader-audit-certs"
+          fi
+  supporting-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: postgres, image: 'hader-postgres:local', dockerfile: 'postgres.Dockerfile'}
+          - {name: redis, image: 'hader-redis:local', dockerfile: 'redis.Dockerfile'}
+          - {name: nginx, image: 'hader-nginx:local', dockerfile: 'nginx.Dockerfile'}
+          - {name: clamav, image: 'clamav/clamav:1.4.7', dockerfile: ''}
+          - {name: staging-objects, image: 'hader-seaweedfs:local', dockerfile: 'seaweedfs.Dockerfile'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the actual service image used in compose
+        if: ${{ matrix.dockerfile != '' }}
+        env:
+          AUDIT_IMAGE: ${{ matrix.image }}
+          AUDIT_DOCKERFILE: ${{ matrix.dockerfile }}
+        run: docker build --pull -t "$AUDIT_IMAGE" -f "infra/images/$AUDIT_DOCKERFILE" infra/images
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ matrix.image }}
+          scanners: vuln
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          format: json
+          output: image-report.json
+          exit-code: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: image-${{ matrix.name }}
+          path: image-report.json
+          if-no-files-found: error

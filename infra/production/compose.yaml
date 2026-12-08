@@ -50,7 +50,10 @@ x-backend: &backend
     - no-new-privileges:true
 services:
   db:
-    image: postgres:16-alpine
+    image: hader-postgres:local
+    build:
+      context: ../images
+      dockerfile: postgres.Dockerfile
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
@@ -67,7 +70,10 @@ services:
       timeout: 3s
       retries: 15
   cache:
-    image: redis:7-alpine
+    image: hader-redis:local
+    build:
+      context: ../images
+      dockerfile: redis.Dockerfile
     restart: unless-stopped
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
     networks: [data]
@@ -77,7 +83,10 @@ services:
       timeout: 3s
       retries: 15
   task-broker:
-    image: redis:7-alpine
+    image: hader-redis:local
+    build:
+      context: ../images
+      dockerfile: redis.Dockerfile
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     volumes: [task-queue:/data]
@@ -145,7 +154,10 @@ services:
     networks: [data, exchange]
   proxy:
     logging: *logs
-    image: nginx:stable-alpine
+    image: hader-nginx:local
+    build:
+      context: ../images
+      dockerfile: nginx.Dockerfile
     restart: unless-stopped
     environment:
       HADER_PUBLIC_HOST: ${HADER_PUBLIC_HOST:?}

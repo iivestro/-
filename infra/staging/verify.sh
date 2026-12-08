@@ -31,6 +31,10 @@ cleanup() {
 trap cleanup EXIT
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
   -addext 'subjectAltName=DNS:localhost' -keyout "$CERT_DIR/tls.key" -out "$CERT_DIR/tls.crt"
+# Allow only the proxy's fixed group to read the temporary TLS private key.
+sudo chgrp 101 "$CERT_DIR" "$CERT_DIR/tls.key" "$CERT_DIR/tls.crt"
+chmod 0750 "$CERT_DIR"
+chmod 0640 "$CERT_DIR/tls.key" "$CERT_DIR/tls.crt"
 docker compose up --build --detach proxy worker mail task-worker scheduler
 curl --retry 30 --retry-all-errors --retry-delay 2 --cacert "$CERT_DIR/tls.crt" -fsS https://localhost:18443/ready
 # Verify actual broker-to-worker execution against an expired synthetic session.
