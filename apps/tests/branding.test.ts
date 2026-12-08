@@ -40,16 +40,17 @@ test("both launch animations render the approved emblem instead of a separate tr
     const layout = read(`apps/${app}/app/_layout.tsx`).toString("utf8");
     const home = read(`apps/${app}/app/index.tsx`).toString("utf8");
     assert.match(layout, /brandSource=\{require\('\.\.\/assets\/hader-logo\.webp'\)\}/);
-    assert.match(home, /source=\{require\('\.\.\/assets\/hader-logo\.webp'\)\}/);
+    assert.match(home, /import brandSource from '\.\.\/assets\/hader-logo\.webp';/);
+    assert.match(home, /source=\{brandSource\}/);
   }
 });
 
 
 test("patient welcome artwork uses bounded explicit native dimensions without intrinsic aspect ratio",()=>{
  const home=read("apps/hader-patient/app/index.tsx").toString("utf8");
- assert.match(home,/Math\.min\(230,Math\.max\(120,Math\.round\(imageWidth\*0\.58\)\)\)/);
- assert.match(home,/style=\{\{width:imageWidth,height:imageHeight\}\} resizeMode="contain"/);
- assert.doesNotMatch(home,/resolveAssetSource|aspectRatio:heroAspectRatio/);
+ assert.match(home, /Math\.min\(230,\s*Math\.max\(120,\s*Math\.round\(imageWidth\s*\*\s*0\.58\)\)\)/);
+ assert.match(home, /style=\{\{\s*width:\s*imageWidth,\s*height:\s*imageHeight\s*\}\}\s+resizeMode="contain"/);
+ assert.doesNotMatch(home, /resolveAssetSource|aspectRatio:\s*heroAspectRatio/);
 });
 
 import {parsePins} from '../mobile-shared/src/pinning-config';
