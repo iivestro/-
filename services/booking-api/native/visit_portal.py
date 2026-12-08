@@ -92,6 +92,10 @@ ROOT_ASSETS = {
     "balsam-192.png": ("app-icons/balsam-192.png", "image/png"),
     "balsam-512.png": ("app-icons/balsam-512.png", "image/png"),
 }
+ASSET_FILES = {
+    name: (PACKAGED / name, CHECKOUT / source, mime)
+    for name, (source, mime) in (SOURCE_ASSETS | ROOT_ASSETS).items()
+}
 SCRIPT = re.compile(r'<script\b[^>]*\bsrc="([^"]+)"[^>]*>\s*</script>', re.IGNORECASE)
 ASSET = re.compile(r'\b(href|src)="([^"]+)"', re.IGNORECASE)
 
@@ -236,18 +240,20 @@ def representative_workspace(request):
 def visit_asset(request, name):
     if name not in SOURCE_ASSETS:
         raise Http404
-    return asset_response(name, SOURCE_ASSETS[name])
+    return asset_response(ASSET_FILES[name])
 
 
 @require_safe
 def notification_asset(request, name):
-    return asset_response(name, ROOT_ASSETS[name])
+    if name not in ROOT_ASSETS:
+        raise Http404
+    return asset_response(ASSET_FILES[name])
 
 
-def asset_response(name, asset):
-    source, mime = asset
+def asset_response(asset):
+    packaged_path, checkout_path, mime = asset
     try:
-        file = static_file(name, source).open("rb")
+        file = (packaged_path if PACKAGED.is_dir() else checkout_path).open("rb")
     except FileNotFoundError as error:
         raise Http404 from error
     response = FileResponse(file, content_type=mime)

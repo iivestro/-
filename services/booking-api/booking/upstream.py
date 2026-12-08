@@ -5,18 +5,13 @@ import json
 import os
 import re
 from uuid import UUID
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, build_opener, HTTPRedirectHandler
+from http.client import HTTPException, HTTPSConnection
+from urllib.parse import urlsplit
 
 
 class ApiError(Exception):
     def __init__(self, status, code):
         self.status, self.code = status, code
-
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
 
 
 def config():
@@ -51,24 +46,33 @@ def request(token, path, method="GET", payload=None, prefer=None, response_limit
     if prefer:
         headers["Prefer"] = prefer
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    if not re.fullmatch(r"/(?:auth|rest|functions)/v1/[A-Za-z0-9_/]+(?:\?[^#\s]*)?", path):
+        raise ApiError(400, "invalid_upstream_path")
+    if method not in ("GET", "POST", "PATCH", "PUT", "DELETE"):
+        raise ApiError(400, "invalid_upstream_method")
+    host = urlsplit(url).hostname
+    connection = HTTPSConnection(host, timeout=8)
     try:
-        with build_opener(NoRedirect()).open(
-            Request(url + path, data=body, headers=headers, method=method), timeout=8
-        ) as result:
-            raw = result.read(response_limit + 1)
-            if len(raw) > response_limit:
-                raise ApiError(503, "upstream_unavailable")
-            return json.loads(raw) if raw else None
-    except HTTPError as error:
-        if error.code in (401, 403):
-            raise ApiError(error.code, "unauthorized" if error.code == 401 else "forbidden")
-        if error.code in (400, 409, 422):
+        # The HTTPS authority is fixed by config(); the request target is origin-form only.
+        # http.client does not follow redirects.
+        connection.request(method, path, body=body, headers=headers)
+        result = connection.getresponse()
+        if result.status in (401, 403):
+            raise ApiError(result.status, "unauthorized" if result.status == 401 else "forbidden")
+        if result.status in (400, 409, 422):
             raise ApiError(409, "booking_rejected")
-        if error.code == 429:
+        if result.status == 429:
             raise ApiError(429, "rate_limited")
+        if not 200 <= result.status < 300:
+            raise ApiError(503, "upstream_unavailable")
+        raw = result.read(response_limit + 1)
+        if len(raw) > response_limit:
+            raise ApiError(503, "upstream_unavailable")
+        return json.loads(raw) if raw else None
+    except (HTTPException, TimeoutError, OSError, ValueError):
         raise ApiError(503, "upstream_unavailable")
-    except (URLError, TimeoutError, OSError, ValueError):
-        raise ApiError(503, "upstream_unavailable")
+    finally:
+        connection.close()
 
 
 def verified_profile(token):

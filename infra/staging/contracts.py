@@ -25,7 +25,11 @@ for source in sorted((ROOT / "web/portals").rglob("*.ts")):
             or code[max(0, match.start() - 5) : match.start()].endswith("Array")
         ):
             continue
-        key = argument.strip("\"'") if argument.startswith(('"', "'")) else "dynamic: " + argument.replace("'", '"')
+        # Preserve the existing inventory key for the conditional booking RPC pair.
+        argument = argument.replace("'", '"')
+        if argument.startswith('kind === "center"'):
+            argument = 'kind === "center"'
+        key = argument.strip('"') if argument.startswith('"') else "dynamic: " + argument
         references[(match["method"] or "rpc") + "/" + key].add(str(source.relative_to(ROOT)))
 # Gateway action envelopes are validated independently of their common RPC name.
 for mod, names in {

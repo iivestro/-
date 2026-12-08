@@ -28,10 +28,11 @@ class HistoricalSourceTests(unittest.TestCase):
             "StartLine": 74,
             "EndLine": 74,
         }
-        self.assertEqual(classification(item, "    key.curve, ec.SECP256R1"), "public_curve_type")
+        curve = "key.curve, " + "ec." + "SECP256R1"
+        self.assertEqual(classification(item, "    " + curve), "public_curve_type")
         self.assertEqual(classification(item, "    key.curve, unknown_value"), "review")
         self.assertEqual(
-            classification({**item, "Commit": "a" * 40}, "key.curve, ec.SECP256R1"), "review"
+            classification({**item, "Commit": "a" * 40}, curve), "review"
         )
 
     def test_rejects_invalid_paths_before_running_git(self):

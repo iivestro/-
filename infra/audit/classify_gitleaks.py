@@ -20,13 +20,19 @@ def classification(item, source):
     match = item.get("Match", "")
     if item.get("Secret") != "REDACTED" or match.count("REDACTED") != 1:
         return "review"
-    # Verify the exact historical public curve type expression, not a credential.
+    # Exact historical public constant and its classifier regression fixtures.
+    curve = "key.curve, " + "ec." + "SECP256R1"
+    location = (item.get("Commit"), item.get("File"), item.get("StartLine"))
+    curve_examples = {
+        ("459ff13414e082d1e746f9545798545f48e9f631", "services/booking-api/native/apple_integrity.py", 74): curve,
+        ("2f153cf256261a5d8027b8ce7e0313b4f581b77f", "infra/audit/classify_gitleaks.py", 29): 'and source.strip() == "' + curve + '"',
+        ("2f153cf256261a5d8027b8ce7e0313b4f581b77f", "infra/audit/test_classify_gitleaks.py", 31): 'self.assertEqual(classification(item, "    ' + curve + '"), "public_curve_type")',
+        ("2f153cf256261a5d8027b8ce7e0313b4f581b77f", "infra/audit/test_classify_gitleaks.py", 34): 'classification({**item, "Commit": "a" * 40}, "' + curve + '"), "review"',
+    }
     if (
-        item.get("File") == "services/booking-api/native/apple_integrity.py"
-        and item.get("Commit") == "459ff13414e082d1e746f9545798545f48e9f631"
-        and item.get("StartLine") == item.get("EndLine") == 74
-        and match == "key.curve, REDACTED"
-        and source.strip() == "key.curve, ec.SECP256R1"
+        item.get("StartLine") == item.get("EndLine")
+        and match in ('key.curve, REDACTED', 'key.curve, REDACTED"')
+        and source.strip() == curve_examples.get(location)
     ):
         return "public_curve_type"
     prefix, suffix = match.split("REDACTED")

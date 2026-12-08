@@ -1,6 +1,7 @@
 """Issue local synthetic sessions for the isolated read benchmark."""
 
 import os
+import sys
 from datetime import time, timedelta
 
 from django.conf import settings
@@ -41,6 +42,16 @@ if mixed:
         clinics.append(clinic.pk)
     appointment_day = localdate() + timedelta(days=1)
 
+# The benchmark consumes this private pipe, not application or terminal logs.
+if sys.stdout.isatty():
+    raise RuntimeError("Redirect synthetic credentials into a private benchmark file.")
+
+
+def write_fixture_row(*values):
+    row = " ".join(str(value) for value in values) + "\n"
+    sys.stdout.write(row)
+
+
 for index, account in enumerate(users.iterator()):
     browser = Client()
     browser.force_login(account)
@@ -49,11 +60,11 @@ for index, account in enumerate(users.iterator()):
         response = browser.get("/v2/session", secure=True, HTTP_HOST="localhost")
         if response.status_code != 200 or response.json()["role"] != "patient":
             raise RuntimeError("Could not initialize a synthetic write session.")
-        print(
+        write_fixture_row(
             session,
             browser.cookies["csrftoken"].value,
             clinics[index % len(clinics)],
             appointment_day,
         )
     else:
-        print(session)
+        write_fixture_row(session)

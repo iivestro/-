@@ -89,11 +89,11 @@ def page_sources(page: Path) -> list[tuple[str, str]]:
 
 
 patient_page = "\n".join(source for _, source in page_sources(ROOT / "patients.html"))
-if 'functions.invoke("patient-auth"' not in patient_page:
+if not re.search(r"""functions\.invoke\(\s*['"]patient-auth['"]""", patient_page):
     fail("production patient page does not use its patient-auth function")
-if 'functions.invoke("patient-username-auth"' in patient_page:
+if re.search(r"""functions\.invoke\(\s*['"]patient-username-auth['"]""", patient_page):
     fail("production patient page calls the retired staging auth function")
-if 'functions.invoke("emergency-chat"' in patient_page or 'data-hader-action="haderGo-emergency"' in patient_page:
+if re.search(r"""functions\.invoke\(\s*['"]emergency-chat['"]""", patient_page) or 'data-hader-action="haderGo-emergency"' in patient_page:
     fail("retired patient emergency chat still present")
 
 
