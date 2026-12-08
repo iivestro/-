@@ -5,25 +5,7 @@
 {% block extra_head %}<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-dashboard.css' %}">{% endblock %}
 {% block content %}
 <div class="dashboard-shell">
-  <aside class="dashboard-sidebar">
-    <a class="dashboard-brand" href="{% url 'portal-start' %}">
-      <img width="48" height="48" alt="" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
-      <span><strong>حاضر</strong><small>الإدارة المركزية</small></span>
-    </a>
-    <nav aria-label="أقسام البوابة" class="dashboard-nav">
-      <a class="dashboard-current" href="{% url 'portal-start' %}" aria-current="page">نظرة عامة</a>
-      {% for heading, links in groups %}
-      <span class="dashboard-nav-heading">{{ heading }}</span>
-      {% for link in links %}
-      <a href="/{{ link.url|local_path }}">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ link.icon }}"/></svg>
-        <span>{{ link.label }}</span>
-      </a>
-      {% endfor %}
-      {% endfor %}
-    </nav>
-    <form method="post" class="dashboard-logout">{% csrf_token %}<button name="operation" value="logout">تسجيل الخروج</button></form>
-  </aside>
+  {% include "admin/dashboard/sidebar.html" %}
   <div class="dashboard-content">
     <header class="dashboard-header">
       <div><p class="dashboard-kicker">لوحة التحكم</p><h1>بوابة الإدارة</h1></div>
@@ -33,32 +15,8 @@
       <div><h2 id="welcome">أهلاً بك في حاضر</h2><p>تابع نشاط التطبيقات وأدر الحسابات والحجوزات والخدمات الطبية من مكان واحد.</p></div>
       <a href="{% url 'portal-admin-metrics' %}">عرض التقارير</a>
     </section>
-    <section aria-labelledby="summary">
-      <div class="dashboard-section-heading"><h2 id="summary">نظرة عامة على النشاط</h2><a href="{% url 'portal-admin-metrics' %}">المؤشرات التفصيلية</a></div>
-      {% if metrics %}
-      <dl class="dashboard-metrics">
-        {% for label, value in metrics %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
-      </dl>
-      {% else %}<p class="dashboard-unavailable" role="status">تعذر تحميل المؤشرات حالياً. يمكنك متابعة إدارة الأقسام.</p>{% endif %}
-    </section>
-    <section aria-labelledby="sections">
-      <div class="dashboard-section-heading"><h2 id="sections">أقسام الإدارة</h2></div>
-      {% for heading, links in groups %}
-      <section class="dashboard-group" aria-label="{{ heading }}">
-      <h3>{{ heading }}</h3>
-      <div class="dashboard-grid">
-        {% for link in links %}
-        <a class="dashboard-tile" href="/{{ link.url|local_path }}">
-          <span class="dashboard-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ link.icon }}"/></svg></span>
-          <span class="dashboard-tile-title">{{ link.label }}</span>
-          <span class="dashboard-description">{{ link.description }}</span>
-          <span class="dashboard-open">فتح القسم <span aria-hidden="true">←</span></span>
-        </a>
-        {% endfor %}
-      </div>
-      </section>
-      {% endfor %}
-    </section>
+    {% include "admin/dashboard/metrics.html" %}
+    {% include "admin/dashboard/sections.html" %}
     <footer class="dashboard-footer">حاضر · لوحة الإدارة</footer>
   </div>
 </div>

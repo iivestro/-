@@ -1,3 +1,4 @@
+import {styles as s} from './styles/auth.styles';
 import {backendOrigin,productionBuild} from "@hader/mobile-shared/backend-build";
 import {ProDashboard} from './dashboard';
 import {ProOnboarding} from './onboarding';
@@ -6,7 +7,7 @@ import {LinearGradient} from 'expo-linear-gradient';
 import {colors,MedicalIcon,PatientAction,PatientPanel,PatientLine,SectionHeading} from '@hader/mobile-shared/design';
 import {useCallback,useRef,useState,type ComponentRef} from 'react';
 import {useRestoreSession,useSessionGuard} from '@hader/mobile-shared/session-guard';
-import {View,Text,TextInput,ScrollView,StyleSheet,ActivityIndicator, Keyboard,Platform} from 'react-native';
+import {View,Text,TextInput,ScrollView,ActivityIndicator, Keyboard,Platform} from 'react-native';
 import {stageSession,type Role} from '@hader/mobile-shared/session';
 const roleMap={'doctor':['doctor','center_doctor'],'center':['medical_center'],'representative':['representative'],'home-provider':['home_service_provider']} as const;
 export function ProAuth({portal}:{portal:string}){
@@ -30,4 +31,3 @@ export function ProAuth({portal}:{portal:string}){
  {__DEV__&&!origin&&roles&&<PatientPanel><SectionHeading title="معاينة بوابة العمل"/><PatientLine>بيانات وهمية محلية. لا تُرسل أي طلبات أو رسائل أو ملفات حقيقية.</PatientLine>{portal==='home-provider'?<><PatientAction label="معاينة المختبر" onPress={()=>preview('home_service_provider','lab')}/><PatientAction label="معاينة الممرض" secondary onPress={()=>preview('home_service_provider','nurse_male')}/><PatientAction label="معاينة الممرضة" secondary onPress={()=>preview('home_service_provider','nurse_female')}/></>:<><PatientAction label="دخول تجريبي" onPress={()=>{const role=roles[0];if(role)preview(role)}}/>{portal==='doctor'&&<PatientAction label="معاينة طبيب مركز طبي" secondary onPress={()=>preview('center_doctor')}/>}</>}</PatientPanel>}
  </ScrollView>
 }
-const s=StyleSheet.create({content:{padding:18,gap:15,width:'100%',maxWidth:640,alignSelf:'center'},hero:{padding:22,gap:9,borderRadius:26},title:{fontSize:25,fontWeight:'900',textAlign:'right',color:'white'},heroText:{fontSize:13,lineHeight:23,textAlign:'right',color:'#dff7f2'},input:{minHeight:54,padding:14,borderWidth:1,borderColor:colors.border,borderRadius:15,backgroundColor:'#f6fafb',textAlign:'right',color:colors.ink}});
