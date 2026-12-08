@@ -180,31 +180,54 @@ def row_map_url(item, row):
     return map_url
 
 
+def section_row_link(item, role, row):
+    if item == "records" and row.get("file_name"):
+        return f"/v2/medical/records/{row['id']}"
+    if item == "centers":
+        return reverse("portal-section", args=["doctors"]) + f"?center={row['account_id']}"
+    if item == "home-requests" and row.get("provider_kind") == "lab":
+        return reverse("portal-home-files", args=[row["id"]])
+    if (
+        item == "bookings"
+        and role in ("doctor", "center_doctor")
+        and row["status"] in ("pending", "confirmed", "completed")
+    ):
+        return reverse("portal-patient-chart", args=[row["patient_id"]])
+    return ""
+
+
+def section_row_portrait(item, row):
+    if item not in ("doctors", "centers"):
+        return ""
+    portrait = row.get("image_url" if item == "centers" else "photo_url", "")
+    prefix = "/center-portraits/" if item == "centers" else "/doctor-portraits/"
+    return portrait if isinstance(portrait, str) and portrait.startswith(prefix) else ""
+
+
 def section_rows(feature, response, item, role):
-    rows = []
     if feature.view is directory.Phones:
         data = [response.data]
+    elif "results" in response.data:
+        data = response.data["results"]
     else:
-        data = response.data["results"] if "results" in response.data else [response.data.get("data") or {}]
+        data = [response.data.get("data") or {}]
+    rows = []
     for row in data:
-        link = ""
-        if item == "records" and row.get("file_name"):
-            link = f"/v2/medical/records/{row['id']}"
-        elif item == "centers":
-            link = reverse("portal-section", args=["doctors"]) + f"?center={row['account_id']}"
-        elif item == "home-requests" and row.get("provider_kind") == "lab":
-            link = reverse("portal-home-files", args=[row["id"]])
-        elif item == "bookings" and role in ("doctor", "center_doctor") and row["status"] in (
-                "pending", "confirmed", "completed"):
-            link = reverse("portal-patient-chart", args=[row["patient_id"]])
-        row_actions = [form for idx, action in enumerate(feature.row_actions, len(feature.actions))
-                       if (form := action_for(action, idx, role, row))]
-        portrait = row.get("image_url" if item == "centers" else "photo_url", "")
-        prefix = "/center-portraits/" if item == "centers" else "/doctor-portraits/"
-        photo = portrait if item in ("doctors", "centers") and isinstance(portrait, str) and portrait.startswith(prefix) else ""
+        link = section_row_link(item, role, row)
+        forms = [
+            form
+            for idx, action in enumerate(feature.row_actions, len(feature.actions))
+            if (form := action_for(action, idx, role, row))
+        ]
+        photo = section_row_portrait(item, row)
         map_url = row_map_url(item, row)
-        rows.append({"photo": photo, "cells": [(label, row.get(key)) for key, label in feature.columns],
-                     "forms": row_actions, "link": link, "map_url": map_url})
+        rows.append({
+            "photo": photo,
+            "cells": [(label, row.get(key)) for key, label in feature.columns],
+            "forms": forms,
+            "link": link,
+            "map_url": map_url,
+        })
     return rows
 
 
