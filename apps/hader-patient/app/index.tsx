@@ -184,33 +184,37 @@ const HomeInfo = () => (
   </View>
 );
 
-const Home = () => {
+const HomeContent = () => {
   const { width } = useWindowDimensions();
   // Explicit finite bounds avoid intrinsic asset measurements in native ScrollView layout.
   const imageWidth = Math.max(1, Math.min(width, 640) - 40);
   const imageHeight = Math.min(230, Math.max(120, Math.round(imageWidth * 0.58)));
   return (
-    <SafeAreaView style={styles.root}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <HomeHeader />
-        <HomeHero imageWidth={imageWidth} imageHeight={imageHeight} />
-        <View style={styles.intro}>
-          <Text style={styles.heading}>أهلاً بك في حاضر</Text>
-          <Text style={styles.subheading}>اختر طريقة الوصول إلى حسابك</Text>
-        </View>
-        <View style={styles.actions}>
-          {actions.map((action) => (
-            <AuthCard key={action.mode} action={action} />
-          ))}
-        </View>
-        <HomeInfo />
-        <View style={styles.bottom}>
-          <Text style={styles.privacy}>خصوصيتك مهمة لنا</Text>
-          <Text style={styles.footer}>حاضر · 2026</Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <HomeHeader />
+      <HomeHero imageWidth={imageWidth} imageHeight={imageHeight} />
+      <View style={styles.intro}>
+        <Text style={styles.heading}>أهلاً بك في حاضر</Text>
+        <Text style={styles.subheading}>اختر طريقة الوصول إلى حسابك</Text>
+      </View>
+      <View style={styles.actions}>
+        {actions.map((action) => (
+          <AuthCard key={action.mode} action={action} />
+        ))}
+      </View>
+      <HomeInfo />
+      <View style={styles.bottom}>
+        <Text style={styles.privacy}>خصوصيتك مهمة لنا</Text>
+        <Text style={styles.footer}>حاضر · 2026</Text>
+      </View>
+    </ScrollView>
   );
 };
+
+const Home = () => (
+  <SafeAreaView style={styles.root}>
+    <HomeContent />
+  </SafeAreaView>
+);
 
 export default Home;

@@ -69,26 +69,30 @@ const HomeHero = () => (
   </LinearGradient>
 );
 
-const Home = () => {
+const HomeContent = () => {
   return (
-    <SafeAreaView style={styles.root}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <HomeHeader />
-        <HomeHero />
-        <SectionHeading title="بوابات العمل" subtitle="اختر اختصاصك للدخول" />
-        {portals.map((p) => (
-          <ServiceCard
-            key={p.id}
-            title={p.title}
-            description={p.description}
-            path={p.path}
-            onPress={() => router.push({ pathname: '/portal/[id]', params: { id: p.id } })}
-          />
-        ))}
-        <Text style={styles.footer}>حاضر برو · 2026</Text>
-      </ScrollView>
-    </SafeAreaView>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <HomeHeader />
+      <HomeHero />
+      <SectionHeading title="بوابات العمل" subtitle="اختر اختصاصك للدخول" />
+      {portals.map((p) => (
+        <ServiceCard
+          key={p.id}
+          title={p.title}
+          description={p.description}
+          path={p.path}
+          onPress={() => router.push({ pathname: '/portal/[id]', params: { id: p.id } })}
+        />
+      ))}
+      <Text style={styles.footer}>حاضر برو · 2026</Text>
+    </ScrollView>
   );
 };
+
+const Home = () => (
+  <SafeAreaView style={styles.root}>
+    <HomeContent />
+  </SafeAreaView>
+);
 
 export default Home;
