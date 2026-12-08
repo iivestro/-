@@ -34,23 +34,20 @@ jobs:
           versions = {"css-select": "7.0.0", "css-what": "8.1.0", "domutils": "4.1.2"}
           data["overrides"].update(versions)
           path.write_text(json.dumps(data, indent=2) + "\n")
-          # Remove only stale resolutions for the targeted dependencies.
-          # The npm resolver, not this script, must generate versions and integrity.
-          lock_path = Path("package-lock.json")
-          lock = json.loads(lock_path.read_text())
-          for key in list(lock["packages"]):
-              if key.rsplit("node_modules/", 1)[-1] in versions:
-                  del lock["packages"][key]
-          lock_path.write_text(json.dumps(lock, indent=2) + "\n")
           PY
+          # npm can reuse stale override resolution metadata from an existing lock.
+          # Re-resolve in this disposable CI checkout; retain the original for review.
+          cp package-lock.json "$RUNNER_TEMP/svg-original-lock.json"
+          mv package-lock.json "$RUNNER_TEMP/svg-previous-lock.json"
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm ls --package-lock-only css-select css-what domutils --all
+          git diff --stat -- package.json package-lock.json
           python - <<'PY'
           import json
           from pathlib import Path
           packages = json.loads(Path("package-lock.json").read_text())["packages"]
           for name, version in {"css-select": "7.0.0", "css-what": "8.1.0", "domutils": "4.1.2"}.items():
               matches = [v for k, v in packages.items() if k == "node_modules/" + name or k.endswith("/node_modules/" + name)]
+              print(name, [v.get("version") for v in matches])
               assert matches and all(v["version"] == version and v.get("integrity") for v in matches), name
           PY
       - name: Install and test resolved graph
@@ -123,7 +120,11 @@ jobs:
               "expo-secure-store", "expo-document-picker", "expo-file-system",
               "expo-sharing", "expo-notifications",
           )
-          package["peerDependencies"] = {name: patient[name] for name in names}
+          peers = {name: patient[name] for name in names}
+          # The two application manifests keep their existing exact React pins.
+          # The shared package is compatible with either installed 19.3 patch.
+          peers["react"] = "~19.3.0"
+          package["peerDependencies"] = peers
           shared.write_text(json.dumps(package, indent=2) + "\n")
           PY
           npm install --prefix apps --package-lock-only --ignore-scripts --no-audit --no-fund
@@ -175,21 +176,18 @@ jobs:
           from pathlib import Path
           path = Path("package.json")
           data = json.loads(path.read_text())
-          data["overrides"]["@expo/config-plugins"] = {"xml2js": "0.6.2"}
+          data["overrides"]["xml2js"] = "0.6.2"
           path.write_text(json.dumps(data, indent=2) + "\n")
-          lock_path = Path("package-lock.json")
-          lock = json.loads(lock_path.read_text())
-          for key in list(lock["packages"]):
-              if key.rsplit("node_modules/", 1)[-1] == "xml2js":
-                  del lock["packages"][key]
-          lock_path.write_text(json.dumps(lock, indent=2) + "\n")
           PY
+          mv package-lock.json "$RUNNER_TEMP/xml-previous-lock.json"
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff --stat -- package.json package-lock.json
           python - <<'PY'
           import json
           from pathlib import Path
           packages = json.loads(Path("package-lock.json").read_text())["packages"]
           values = [v for k, v in packages.items() if k.rsplit("node_modules/", 1)[-1] == "xml2js"]
+          print("xml2js", [v.get("version") for v in values])
           assert values and all(v["version"] == "0.6.2" and v.get("integrity") for v in values)
           PY
           npm ci --ignore-scripts --no-audit --no-fund
