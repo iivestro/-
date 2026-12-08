@@ -1,8 +1,6 @@
 from django.conf import settings
 from uuid import uuid4
 
-from django import forms
-from django.core.validators import URLValidator
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
@@ -16,6 +14,9 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .account_access import AccountAccess, MANAGED_ROLES
+from .admin_account_forms import (
+    AccountProfileForm, CenterProfileForm, ClinicProfileForm, PracticeForm, SpecialtyForm,
+)
 from .directory import Phones
 from .models import Account, CenterPortrait, CenterProfile, Clinic, Practice, Specialty
 from .operations import Activate, CreateProfessional, Invite, Subscriptions
@@ -123,18 +124,6 @@ def patient_phone(request, account_id):
                           phone=phone, updated=updated, error=error)
 
 
-class AccountProfileForm(forms.Form):
-    full_name = forms.CharField(label="الاسم الكامل", max_length=150)
-    age = forms.IntegerField(label="العمر", min_value=1, max_value=120, required=False)
-    governorate = forms.CharField(label="المحافظة", max_length=80, required=False)
-
-    def __init__(self, *args, patient=False, **kwargs):
-        super().__init__(*args, **kwargs)
-        if not patient:
-            self.fields.pop("age")
-            self.fields.pop("governorate")
-
-
 @never_cache
 @csrf_protect
 @require_http_methods(["GET", "POST"])
@@ -163,16 +152,6 @@ def account_profile(request, account_id):
         status = 400
     return admin_template(request, "admin_account_profile.html", status=status, account=account,
                           form=form, updated=request.session.pop("portal_profile_updated", None) == str(account.pk))
-
-
-class CenterProfileForm(forms.Form):
-    name = forms.CharField(label="اسم المركز في الدليل", max_length=180)
-    city = forms.CharField(label="المدينة", max_length=120, required=False)
-    address = forms.CharField(label="العنوان", max_length=500, required=False, widget=forms.Textarea(attrs={"rows": 3}))
-    maps_url = forms.URLField(
-        label="رابط الموقع على الخريطة", max_length=2048, required=False, assume_scheme="https",
-        validators=[URLValidator(schemes=["https"])],
-    )
 
 
 @never_cache
@@ -230,43 +209,6 @@ def center_profile(request, account_id):
                           has_photo=profile is not None and CenterPortrait.objects.filter(pk=profile.pk).exists())
 
 
-class SpecialtyChoice(forms.ModelChoiceField):
-    def label_from_instance(self, specialty):
-        return specialty.name_ar
-
-
-class ClinicProfileForm(forms.ModelForm):
-    consultation_fee = forms.DecimalField(label="أجور الاستشارة", min_value=0, max_digits=14,
-                                          decimal_places=2, required=False)
-    specialty = SpecialtyChoice(
-        label="التخصص", queryset=Specialty.objects.filter(is_active=True).order_by("name_ar"), required=False,
-    )
-
-    class Meta:
-        model = Clinic
-        fields = ("specialty", "specialty_name", "qualification", "bio", "experience_years", "consultation_fee")
-        labels = {"specialty_name": "اسم التخصص عند عدم اختياره من القائمة", "qualification": "المؤهل",
-                  "bio": "النبذة", "experience_years": "سنوات الخبرة", "consultation_fee": "أجور الاستشارة"}
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if self.instance.specialty_id:
-            self.fields["specialty"].queryset = Specialty.objects.filter(
-                Q(is_active=True) | Q(pk=self.instance.specialty_id),
-            ).order_by("name_ar")
-
-
-class PracticeForm(CenterProfileForm):
-    name = forms.CharField(label="اسم العيادة", max_length=180, required=False)
-    phone = forms.RegexField(r"^\+?[0-9][0-9 ()-]{5,29}[0-9]$", label="رقم العيادة العام", required=False)
-
-    def clean(self):
-        values = super().clean()
-        if any(values.get(field) for field in ("address", "city", "maps_url", "phone")) and not values.get("name"):
-            self.add_error("name", "أدخل اسم العيادة لحفظ بياناتها.")
-        return values
-
-
 @never_cache
 @csrf_protect
 @require_http_methods(["GET", "POST"])
@@ -300,13 +242,6 @@ def clinic_profile(request, account_id):
     updated = request.session.pop("portal_clinic_updated", None) == str(account_id)
     return admin_template(request, "admin_clinic_profile.html", status=400 if data is not None else 200,
                           clinic=clinic, form=form, location=location, updated=updated)
-
-
-class SpecialtyForm(forms.ModelForm):
-    class Meta:
-        model = Specialty
-        fields = ("name_ar", "name_en", "is_active")
-        labels = {"name_ar": "اسم التخصص بالعربية", "name_en": "اسم التخصص بالإنجليزية", "is_active": "متاح للاختيار"}
 
 
 @never_cache

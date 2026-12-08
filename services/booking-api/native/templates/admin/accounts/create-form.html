@@ -1,0 +1,24 @@
+  <form id="create-account" class="card" method="post">
+    {% csrf_token %}
+    <h2>{% if direct %}إنشاء حساب مقدم رعاية{% else %}دعوة مقدم رعاية{% endif %}</h2>
+    <label for="invite-name">الاسم الكامل</label>
+    <input id="invite-name" name="full_name" maxlength="150" required>
+    <label for="invite-email">البريد الإلكتروني</label>
+    <input id="invite-email" name="email" type="email" maxlength="150" required>
+    <label for="invite-governorate">المحافظة</label>
+    <input id="invite-governorate" name="governorate" maxlength="80" required>
+    <label for="invite-role">نوع الحساب</label>
+    <select id="invite-role" name="role">{% for value,label in invite_roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+    <label for="invite-center">معرّف المركز عند إضافة طبيب مركز</label>
+    <input id="invite-center" name="center" maxlength="36">
+    <label for="invite-limit">السعة اليومية للطبيب</label>
+    <input id="invite-limit" name="daily_limit" type="number" min="1" max="1000">
+    {% if direct %}
+      <label for="new-password">كلمة المرور</label>
+      <input id="new-password" name="password" type="password" autocomplete="new-password" maxlength="128" minlength="8" required>
+      <label for="confirm-password">تأكيد كلمة المرور</label>
+      <input id="confirm-password" name="confirmation" type="password" autocomplete="new-password" maxlength="128" minlength="8" required>
+      <p>سلّم بيانات الدخول إلى مقدم الرعاية عبر قناة خاصة وآمنة بعد التحقق من هويته.</p>
+    {% endif %}
+    <button type="submit">{% if direct %}إنشاء الحساب{% else %}إرسال الدعوة{% endif %}</button>
+  </form>

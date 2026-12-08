@@ -1,0 +1,15 @@
+  {% for row in rows %}
+    <article class="card">
+      <h2>{{ row.patient_name|default:"المراجع" }}</h2>
+      <dl>
+        <dt>رقم المراجع</dt><dd>{{ row.patient_phone|default:"غير مسجل" }}</dd>
+        <dt>الطبيب</dt><dd>{{ row.doctor_name }}</dd>
+        {% if row.specialty %}<dt>التخصص</dt><dd>{{ row.specialty }}</dd>{% endif %}
+        {% if row.center_name %}<dt>المركز</dt><dd>{{ row.center_name }}</dd>{% endif %}
+        <dt>موعد الحجز</dt><dd>{% if row.appointment_at %}{{ row.appointment_at|date:"Y-m-d H:i" }}{% else %}{{ row.requested_date|date:"Y-m-d" }}، بانتظار تحديد الساعة{% endif %}</dd>
+        <dt>الحالة</dt><dd>{{ row.status_label }}</dd>
+      </dl>
+    </article>
+  {% empty %}{% if not error %}<p>لا توجد حجوزات مطابقة للبحث.</p>{% endif %}{% endfor %}
+  {% if first != None %}<a href="?{{ first }}">الصفحة الأولى</a>{% endif %}
+  {% if later %}<a href="?{{ later }}">التالي</a>{% endif %}
