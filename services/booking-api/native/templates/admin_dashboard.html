@@ -15,10 +15,8 @@
       <div><h2 id="welcome">أهلاً بك في حاضر</h2><p>تابع نشاط التطبيقات وأدر الحسابات والحجوزات والخدمات الطبية من مكان واحد.</p></div>
       <a href="{% url 'portal-admin-metrics' %}">عرض التقارير</a>
     </section>
-  {% include "admin/dashboard/metrics.html" %}
-  {% include "admin/dashboard/sections.html" %}
-      {% endfor %}
-    </section>
+    {% include "admin/dashboard/metrics.html" %}
+    {% include "admin/dashboard/sections.html" %}
     <footer class="dashboard-footer">حاضر · لوحة الإدارة</footer>
   </div>
 </div>
