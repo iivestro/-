@@ -1,12 +1,11 @@
 import base64
-from datetime import timedelta
 from unittest.mock import Mock, patch
 from cryptography.hazmat.primitives import serialization
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from py_vapid import Vapid
-from .models import Account, Delivery, Device, Membership, Notice
+from .models import Account, Delivery, Device, Notice
 from .push import enqueue, process_one
 
 
