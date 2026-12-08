@@ -7,7 +7,7 @@ export default function Layout() {
   return (
     <WelcomeGate brandSource={brandSource}>
       <DeviceLockGate>
-        <StatusBar style={{}} />
+        <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false }} />
       </DeviceLockGate>
     </WelcomeGate>

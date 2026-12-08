@@ -231,7 +231,7 @@
             )],
           ])],
         ]);
-        actions.get(role)?.get(q.status)?.();
+        actions.get(role ?? '')?.get(q.status)?.();
         return card;
       },
       'لا يوجد دور مسجّل اليوم.',

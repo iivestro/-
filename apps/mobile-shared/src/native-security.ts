@@ -27,7 +27,7 @@ export const withNativeSecurity: ConfigPlugin<PinConfig | undefined> = (config, 
     ]);
     for (const activity of app.activity ?? []) {
       activity.$['android:taskAffinity'] = '';
-      const launchMode = launchModes.get(activity.$['android:launchMode']);
+      const launchMode = launchModes.get(activity.$['android:launchMode'] ?? '');
       if (activity.$['android:exported'] === 'true' || launchMode)
         activity.$['android:launchMode'] = launchMode ?? 'singleInstance';
     }

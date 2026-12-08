@@ -184,7 +184,7 @@ const HomeInfo = () => (
   </View>
 );
 
-export default function Home() {
+const Home = () => {
   const { width } = useWindowDimensions();
   // Explicit finite bounds avoid intrinsic asset measurements in native ScrollView layout.
   const imageWidth = Math.max(1, Math.min(width, 640) - 40);
@@ -211,4 +211,6 @@ export default function Home() {
       </ScrollView>
     </SafeAreaView>
   );
-}
+};
+
+export default Home;

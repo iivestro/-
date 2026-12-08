@@ -53,24 +53,28 @@ const HomeHeader = () => (
   </View>
 );
 
-export default function Home() {
+const HomeHero = () => (
+  <LinearGradient
+    colors={['#0b737e', '#075063', '#073b4c']}
+    start={{ x: 1, y: 0 }}
+    end={{ x: 0, y: 1 }}
+    style={styles.hero}
+  >
+    <View style={styles.ring} />
+    <View style={styles.mark}>
+      <MedicalIcon name="pulse" size={30} color="#bceee0" />
+    </View>
+    <Text style={styles.heroTitle}>إدارة طبية متكاملة</Text>
+    <Text style={styles.heroText}>نظّم مواعيدك وخدماتك، وتابع عملك اليومي من مكان واحد.</Text>
+  </LinearGradient>
+);
+
+const Home = () => {
   return (
     <SafeAreaView style={styles.root}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <HomeHeader />
-        <LinearGradient
-          colors={['#0b737e', '#075063', '#073b4c']}
-          start={{ x: 1, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={styles.hero}
-        >
-          <View style={styles.ring} />
-          <View style={styles.mark}>
-            <MedicalIcon name="pulse" size={30} color="#bceee0" />
-          </View>
-          <Text style={styles.heroTitle}>إدارة طبية متكاملة</Text>
-          <Text style={styles.heroText}>نظّم مواعيدك وخدماتك، وتابع عملك اليومي من مكان واحد.</Text>
-        </LinearGradient>
+        <HomeHero />
         <SectionHeading title="بوابات العمل" subtitle="اختر اختصاصك للدخول" />
         {portals.map((p) => (
           <ServiceCard
@@ -85,4 +89,6 @@ export default function Home() {
       </ScrollView>
     </SafeAreaView>
   );
-}
+};
+
+export default Home;
