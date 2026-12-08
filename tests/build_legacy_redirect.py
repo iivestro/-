@@ -31,7 +31,7 @@ def main():
         (TARGET / page.name).write_text(redirect_document(destination), encoding="utf-8")
     (TARGET / "404.html").write_text(redirect_document(ORIGIN + "/"), encoding="utf-8")
     (TARGET / ".nojekyll").touch()
-    assert set(p.name for p in TARGET.iterdir()) == {p.name for p in SOURCE.glob("*.html")} | {"404.html", ".nojekyll"}
+    assert {p.name for p in TARGET.iterdir()} == {p.name for p in SOURCE.glob("*.html")} | {"404.html", ".nojekyll"}
     for p in TARGET.glob("*.html"):
         content = p.read_text(encoding="utf-8")
         assert 'http-equiv="refresh" content="0; url=https://worker.kraram481.workers.dev/' in content
