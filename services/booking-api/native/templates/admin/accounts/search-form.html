@@ -1,0 +1,7 @@
+  <form class="card" method="get">
+    <label for="q">ابحث بالاسم أو اسم المستخدم أو المحافظة</label>
+    <input id="q" name="q" value="{{ query }}" maxlength="150">
+    <label for="role">نوع الحساب</label>
+    <select id="role" name="role"><option value="">جميع الأدوار</option>{% for value,label in roles %}<option value="{{ value }}"{% if value == role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <button type="submit">بحث</button>
+  </form>
