@@ -1,7 +1,7 @@
 import {View} from 'react-native';
 import {MedicalViewer} from '@hader/mobile-shared/medical-viewer';
-import {txt,num} from '@hader/mobile-shared/care';
-import {PatientAction as Action,PatientPanel as Card,PatientLine as Line,PatientField as Field,PatientStatus,ProfileRow,SectionHeading,EmptyState} from '@hader/mobile-shared/design';
+import {txt} from '@hader/mobile-shared/care';
+import {PatientAction as Action,PatientPanel as Card,ProfileRow,SectionHeading,EmptyState} from '@hader/mobile-shared/design';
 import type {useProDashboard} from '../hooks/useProDashboard';
 
 type SectionProps=Pick<ReturnType<typeof useProDashboard>, 'clinical' | 'attachments' | 'busy' | 'setAttachments'>;
