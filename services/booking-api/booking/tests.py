@@ -187,3 +187,40 @@ class DomainContractTests(SimpleTestCase):
         with self.assertRaises(ApiError) as err:
             authenticate("synthetic")
         self.assertEqual(err.exception.status, 403)
+
+
+class UpstreamTransportTests(SimpleTestCase):
+    @patch("booking.upstream.config", return_value=("https://example.invalid", "public"))
+    @patch("booking.upstream.HTTPSConnection")
+    def test_transport_pins_authority_and_rejects_redirects(self, connection, _config):
+        from .upstream import request
+
+        response = connection.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = b'{"success":true}'
+        path = "/rest/v1/profiles?id=eq." + UID
+        self.assertEqual(request("synthetic", path), {"success": True})
+        connection.assert_called_once_with("example.invalid", timeout=8)
+        connection.return_value.request.assert_called_once()
+        self.assertEqual(connection.return_value.request.call_args.args, ("GET", path))
+        connection.return_value.close.assert_called_once()
+        response.status = 302
+        with self.assertRaises(ApiError) as error:
+            request("synthetic", path)
+        self.assertEqual(error.exception.status, 503)
+
+    @patch("booking.upstream.config", return_value=("https://example.invalid", "public"))
+    @patch("booking.upstream.HTTPSConnection")
+    def test_invalid_targets_never_connect(self, connection, _config):
+        from .upstream import request
+
+        for path in (
+            "//example.invalid/rest/v1/profiles",
+            "https://example.invalid/rest/v1/profiles",
+            "/rest/v1/../profiles",
+            "/rest/v1/profiles?x=a\n",
+            "/rest/v1/profiles#fragment",
+        ):
+            with self.subTest(path=path), self.assertRaises(ApiError):
+                request("synthetic", path)
+        connection.assert_not_called()

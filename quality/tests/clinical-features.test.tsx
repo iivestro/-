@@ -282,8 +282,6 @@ test('professional booking actions follow pending and confirmed state', async ()
     account: { id: accountId, full_name: 'Synthetic', role: 'doctor' },
   };
   const renderer = await render(<ProfessionalBookings {...props} rows={[row]} />);
-  await press(renderer, 'رفض');
-  expect((await api.bookings()).items[0]?.status).toBe('rejected');
   await press(renderer, 'تأكيد الموعد');
   const confirmed = (await api.bookings()).items[0]!;
   expect(confirmed.status).toBe('confirmed');
@@ -294,6 +292,13 @@ test('professional booking actions follow pending and confirmed state', async ()
   await press(renderer, 'إدخال إلى الدور');
   await press(renderer, 'إكمال الموعد');
   expect((await api.bookings()).items[0]?.status).toBe('completed');
+  const rejectedApi = createProDemo('doctor');
+  const pending = (await rejectedApi.bookings()).items[0]!;
+  await act(async () => {
+    renderer.update(<ProfessionalBookings {...props} api={rejectedApi} rows={[pending]} />);
+  });
+  await press(renderer, 'رفض');
+  expect((await rejectedApi.bookings()).items[0]?.status).toBe('rejected');
 });
 
 test('professional home service quote, arrival, completion and result actions use matching request', async () => {

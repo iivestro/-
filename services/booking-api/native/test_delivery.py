@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from py_vapid import Vapid
 from .models import Account, Delivery, Device, Notice
-from .push import enqueue, process_one
+from .push import allowed_push_host, enqueue, process_one
 
 
 class DeliveryTests(TestCase):
@@ -14,6 +14,24 @@ class DeliveryTests(TestCase):
         cache.clear()
         self.patient = Account.objects.create_user("test-patient")
         self.client.force_login(self.patient)
+
+    def test_push_hosts_have_bounded_dns_labels_and_exact_suffixes(self):
+        for host in (
+            "fcm.googleapis.com",
+            "updates.push.services.mozilla.com",
+            "push.apple.com",
+            "a.b.notify.windows.com",
+        ):
+            self.assertTrue(allowed_push_host(host))
+        for host in (
+            None,
+            "push.apple.com.example.invalid",
+            "evilpush.apple.com",
+            "a..push.apple.com",
+            "-" * 64 + ".push.apple.com",
+            "a." * 128 + "push.apple.com",
+        ):
+            self.assertFalse(allowed_push_host(host))
 
     def test_retired_chat_image_routes_are_unavailable(self):
         for method in ("get", "post", "delete"):
