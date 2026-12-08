@@ -1,0 +1,22 @@
+    <section class="card" aria-labelledby="trends">
+      <h2 id="trends">نشاط آخر 30 يوماً</h2>
+      {% if days %}
+        <table>
+          <caption>التسجيلات والحجوزات الجديدة بتوقيت بغداد</caption>
+          <thead><tr>
+            <th scope="col">التاريخ</th>
+            <th scope="col">المراجعون</th>
+            <th scope="col">الأطباء</th>
+            <th scope="col">الحجوزات</th>
+          </tr></thead>
+          <tbody>
+            {% for day in days %}
+              <tr><th scope="row"><time datetime="{{ day.date }}">{{ day.date }}</time></th>
+                <td>{{ day.patients }}</td><td>{{ day.doctors }}</td><td>{{ day.bookings }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p role="alert">تعذر تحميل النشاط اليومي.</p>
+      {% endif %}
+    </section>
