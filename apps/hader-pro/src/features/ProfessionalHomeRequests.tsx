@@ -1,5 +1,5 @@
 import {txt,num} from '@hader/mobile-shared/care';
-import {PatientAction as Action,PatientPanel as Card,PatientLine as Line,PatientField as Field,PatientStatus,ProfileRow,SectionHeading,EmptyState} from '@hader/mobile-shared/design';
+import {PatientAction as Action,PatientPanel as Card,PatientLine as Line,PatientField as Field,PatientStatus,ProfileRow} from '@hader/mobile-shared/design';
 import type {useProDashboard} from '../hooks/useProDashboard';
 
 type SectionProps=Pick<ReturnType<typeof useProDashboard>, 'mode' | 'a' | 'setA' | 'b' | 'setB' | 'quote' | 'setQuote' | 'rows' | 'busy' | 'clinical' | 'run' | 'setAttachments' | 'action' | 'api' | 'quotePrice' | 'validQuote' | 'attach' | 'setMessage'> & {demo:boolean};
