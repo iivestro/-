@@ -13,12 +13,38 @@ FIXTURES = {
 }
 
 
+# These exact historical lines contain a public elliptic-curve type, not a key.
+# Match the source, rule, commit, file and line together; unknown findings still fail.
+_CURVE_EXPRESSION = "key.curve, " + "ec.SECP256R1"
+_CURVE_MATCH = "key.curve, " + "REDACTED"
+_CURVE_HISTORY = {
+    ("459ff13414e082d1e746f9545798545f48e9f631",
+     "services/booking-api/native/apple_integrity.py", 74):
+        (_CURVE_MATCH, _CURVE_EXPRESSION),
+    ("2f153cf256261a5d8027b8ce7e0313b4f581b77f",
+     "infra/audit/classify_gitleaks.py", 29):
+        (_CURVE_MATCH + '"', f'and source.strip() == "{_CURVE_EXPRESSION}"'),
+    ("2f153cf256261a5d8027b8ce7e0313b4f581b77f",
+     "infra/audit/test_classify_gitleaks.py", 31):
+        (_CURVE_MATCH + '"',
+         f'self.assertEqual(classification(item, "    {_CURVE_EXPRESSION}"), "public_curve_type")'),
+    ("2f153cf256261a5d8027b8ce7e0313b4f581b77f",
+     "infra/audit/test_classify_gitleaks.py", 34):
+        (_CURVE_MATCH + '"',
+         f'classification({{**item, "Commit": "a" * 40}}, "{_CURVE_EXPRESSION}"), "review"'),
+}
+
+
 def classification(item, source):
     if item.get("RuleID") != "generic-api-key":
         return "review"
     match = item.get("Match", "")
     if item.get("Secret") != "REDACTED" or match.count("REDACTED") != 1:
         return "review"
+    location = (item.get("Commit"), item.get("File"), item.get("StartLine"))
+    if item.get("StartLine") == item.get("EndLine"):
+        if _CURVE_HISTORY.get(location) == (match, source.strip()):
+            return "public_curve_type"
     prefix, suffix = match.split("REDACTED")
     if not prefix:
         return "review"
