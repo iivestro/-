@@ -1,6 +1,11 @@
+from datetime import timedelta
 from unittest.mock import patch
-from django.test import SimpleTestCase
-from .tasks import clear_expired_sessions
+
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+
+from .models import Account, Appointment, Clinic, Notice
+from .tasks import clear_expired_sessions, remind_appointments
 
 
 class BackgroundTaskTests(SimpleTestCase):
@@ -8,13 +13,6 @@ class BackgroundTaskTests(SimpleTestCase):
     def test_session_cleanup(self, command):
         clear_expired_sessions.run()
         command.assert_called_once_with("clearsessions")
-
-
-from datetime import timedelta
-from django.test import TestCase
-from django.utils import timezone
-from .models import Account, Appointment, Clinic, Notice
-from .tasks import remind_appointments
 
 
 class AppointmentReminderTests(TestCase):

@@ -25,3 +25,10 @@ const report = Object.fromEntries(names.map((name) => {
 }));
 console.log(JSON.stringify(report, null, 2));
 writeFileSync('quality/reports/mobile-coverage/by-package.json', JSON.stringify(report, null, 2) + '\n');
+
+const lineFloor = 90;
+for (const [name, totals] of Object.entries(report)) {
+  if (totals.lines.pct < lineFloor) {
+    throw new Error(name + ' line coverage below ' + lineFloor + '%');
+  }
+}

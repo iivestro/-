@@ -165,6 +165,124 @@ def start(request):
     return portal(request)
 
 
+def row_map_url(item, row):
+    map_url = None
+    if item == "doctors":
+        row["specialty_name"] = row["specialty__name_ar"] or row["specialty_name"]
+        candidate = row["practice__maps_url"]
+        if candidate:
+            try:
+                parsed = urlsplit(candidate)
+                if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
+                    map_url = candidate
+            except ValueError:
+                pass
+    return map_url
+
+
+def section_row_link(item, role, row):
+    if item == "records" and row.get("file_name"):
+        return f"/v2/medical/records/{row['id']}"
+    if item == "centers":
+        return reverse("portal-section", args=["doctors"]) + f"?center={row['account_id']}"
+    if item == "home-requests" and row.get("provider_kind") == "lab":
+        return reverse("portal-home-files", args=[row["id"]])
+    if (
+        item == "bookings"
+        and role in ("doctor", "center_doctor")
+        and row["status"] in ("pending", "confirmed", "completed")
+    ):
+        return reverse("portal-patient-chart", args=[row["patient_id"]])
+    return ""
+
+
+def section_row_portrait(item, row):
+    if item not in ("doctors", "centers"):
+        return ""
+    portrait = row.get("image_url" if item == "centers" else "photo_url", "")
+    prefix = "/center-portraits/" if item == "centers" else "/doctor-portraits/"
+    return portrait if isinstance(portrait, str) and portrait.startswith(prefix) else ""
+
+
+def section_data(feature, response):
+    if feature.view is directory.Phones:
+        return [response.data]
+    if "results" in response.data:
+        return response.data["results"]
+    return [response.data.get("data") or {}]
+
+
+def visible_forms(actions, role, row=None, index_offset=0):
+    return [
+        form
+        for index, action in enumerate(actions, index_offset)
+        if (form := action_for(action, index, role, row))
+    ]
+
+
+def render_section_row(feature, item, role, row):
+    link = section_row_link(item, role, row)
+    forms = visible_forms(feature.row_actions, role, row, len(feature.actions))
+    photo = section_row_portrait(item, row)
+    map_url = row_map_url(item, row)
+    return {
+        "photo": photo,
+        "cells": [(label, row.get(key)) for key, label in feature.columns],
+        "forms": forms,
+        "link": link,
+        "map_url": map_url,
+    }
+
+
+def pagination_links(request, response):
+    pages = {}
+    for direction in ("next", "previous"):
+        if url := response.data.get(direction):
+            cursor = parse_qs(urlsplit(url).query).get("cursor")
+            if cursor:
+                query = request.GET.copy()
+                query["cursor"] = cursor[0]
+                pages[direction] = "?" + query.urlencode()
+    return pages
+
+
+def render_portal_section(request, feature, item, role, context):
+    status = 200
+    if request.method == "POST":
+        status = submit(request, feature)
+        if 200 <= status < 300:
+            return redirect("portal-section", item=item)
+        errors = {
+            400: "تحقق من الحقول المطلوبة.",
+            403: "لا تملك صلاحية تنفيذ العملية.",
+            404: "تعذر العثور على الطلب.",
+            409: "تعذر تنفيذ العملية في الحالة الحالية.",
+            429: "طلبات كثيرة. حاول بعد دقيقة.",
+        }
+        context["error"] = errors.get(status, "تعذر تنفيذ العملية.")
+    response = api_call(request, feature.view, "GET", **dict(feature.kwargs))
+    if response.status_code >= 400:
+        return screen(
+            request, response.status_code, error="تعذر عرض البيانات.",
+            **{key: value for key, value in context.items() if key != "error"},
+        )
+    rows = [
+        render_section_row(feature, item, role, row)
+        for row in section_data(feature, response)
+    ]
+    pages = pagination_links(request, response)
+    context["link_label"] = {
+        "home-requests": "مرفقات الزيارة",
+        "bookings": "السجل الطبي",
+    }.get(item, "عرض التفاصيل")
+    context.update(
+        title=feature.label, columns=[label for _, label in feature.columns],
+        rows=rows, pages=pages, in_section=True,
+        forms=visible_forms(feature.actions, role),
+    )
+    return screen(request, status, **context)
+
+
 @never_cache
 @csrf_protect
 @require_http_methods(["GET", "POST"])
@@ -191,67 +309,4 @@ def portal(request, item=None, alias=None):
     if role not in feature.roles or not CurrentMembership().has_permission(request, None):
         return HttpResponseForbidden()
 
-    if request.method == "POST":
-        status = submit(request, feature)
-        if 200 <= status < 300:
-            return redirect("portal-section", item=item)
-        errors = {400: "تحقق من الحقول المطلوبة.", 403: "لا تملك صلاحية تنفيذ العملية.",
-                  404: "تعذر العثور على الطلب.", 409: "تعذر تنفيذ العملية في الحالة الحالية.",
-                  429: "طلبات كثيرة. حاول بعد دقيقة."}
-        context["error"] = errors.get(status, "تعذر تنفيذ العملية.")
-    else:
-        status = 200
-    kwargs = dict(feature.kwargs)
-    response = api_call(request, feature.view, "GET", **kwargs)
-    if response.status_code >= 400:
-        return screen(request, response.status_code, error="تعذر عرض البيانات.", **{
-            key:value for key,value in context.items() if key != "error"})
-    rows = []
-    if feature.view is directory.Phones:
-        data = [response.data]
-    else:
-        data = response.data["results"] if "results" in response.data else [response.data.get("data") or {}]
-    for row in data:
-        link = ""
-        if item == "records" and row.get("file_name"):
-            link = f"/v2/medical/records/{row['id']}"
-        elif item == "centers":
-            link = reverse("portal-section", args=["doctors"]) + f"?center={row['account_id']}"
-        elif item == "home-requests" and row.get("provider_kind") == "lab":
-            link = reverse("portal-home-files", args=[row["id"]])
-        elif item == "bookings" and role in ("doctor", "center_doctor") and row["status"] in (
-                "pending", "confirmed", "completed"):
-            link = reverse("portal-patient-chart", args=[row["patient_id"]])
-        row_actions = [form for idx, action in enumerate(feature.row_actions, len(feature.actions))
-                       if (form := action_for(action, idx, role, row))]
-        portrait = row.get("image_url" if item == "centers" else "photo_url", "")
-        prefix = "/center-portraits/" if item == "centers" else "/doctor-portraits/"
-        photo = portrait if item in ("doctors", "centers") and isinstance(portrait, str) and portrait.startswith(prefix) else ""
-        map_url = None
-        if item == "doctors":
-            row["specialty_name"] = row["specialty__name_ar"] or row["specialty_name"]
-            candidate = row["practice__maps_url"]
-            if candidate:
-                try:
-                    parsed = urlsplit(candidate)
-                    if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
-                        map_url = candidate
-                except ValueError:
-                    pass
-        rows.append({"photo": photo, "cells": [(label, row.get(key)) for key, label in feature.columns],
-                     "forms": row_actions, "link": link, "map_url": map_url})
-    pages = {}
-    for direction in ("next", "previous"):
-        if url := response.data.get(direction):
-            cursor = parse_qs(urlsplit(url).query).get("cursor")
-            if cursor:
-                query = request.GET.copy()
-                query["cursor"] = cursor[0]
-                pages[direction] = "?" + query.urlencode()
-    context["link_label"] = {"home-requests": "مرفقات الزيارة", "bookings": "السجل الطبي"}.get(
-        item, "عرض التفاصيل")
-    context.update(title=feature.label, columns=[label for _, label in feature.columns],
-                   rows=rows, pages=pages, in_section=True,
-                   forms=[form for idx, action in enumerate(feature.actions)
-                          if (form := action_for(action, idx, role))])
-    return screen(request, status, **context)
+    return render_portal_section(request, feature, item, role, context)

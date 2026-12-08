@@ -1,4 +1,5 @@
 from django.contrib.auth.backends import ModelBackend
+from django.contrib.auth.hashers import BCryptPasswordHasher
 from .models import Account
 
 
@@ -14,9 +15,6 @@ class PortalBackend(ModelBackend):
             return None
         valid = [user for user in matches if user.check_password(password)]
         return valid[0] if len(valid) == 1 and self.user_can_authenticate(valid[0]) else None
-
-
-from django.contrib.auth.hashers import BCryptPasswordHasher
 
 
 class LegacyBCrypt(BCryptPasswordHasher):

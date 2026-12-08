@@ -1,20 +1,21 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
-_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
-_FIXTURE_CREDENTIAL_4 = "FixtureA1!" + token_urlsafe(24)
-
 from copy import deepcopy
 from unittest.mock import Mock, patch
 
 from django.core.cache import cache
-from django.test import SimpleTestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 
 from .device_integrity import (
     IntegrityDenied, IntegrityUnavailable, consume_challenge, digest,
     issue_challenge, validate_play_verdict, verify_google_play,
 )
+
+from .models import Account
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_4 = "FixtureA1!" + token_urlsafe(24)
 
 PACKAGE = "com.hader.patient"
 SIGNING = digest("synthetic signing identity")
@@ -109,9 +110,6 @@ class IntegrityTests(SimpleTestCase):
         with self.assertRaises(IntegrityUnavailable):
             verify_google_play(_FIXTURE_CREDENTIAL_2, PACKAGE, REQUEST, [SIGNING], {})
 
-
-from django.test import TestCase, Client
-from .models import Account
 
 @override_settings(HADER_MOBILE_ADMIN_ONLY=True)
 class PlayIntegrityEndpointTests(TestCase):

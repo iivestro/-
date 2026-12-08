@@ -1,7 +1,4 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-
 from datetime import datetime, time, timedelta
 
 from django.core.cache import cache
@@ -10,6 +7,8 @@ from django.test import Client, TestCase
 from booking.contracts import BAGHDAD
 from .models import Account, Appointment, CenterProfile, Clinic, Contact, HomeProvider, HomeRequest, Notice, NoticeRead, RepSlot, RepVisit, Shift
 from .portal_features import FEATURES
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 
 class HTMLPortalTests(TestCase):

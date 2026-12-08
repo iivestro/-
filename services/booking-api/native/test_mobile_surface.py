@@ -1,9 +1,4 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
-_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
-
 from cryptography.fernet import Fernet
 from django.core import mail
 from django.core.cache import cache
@@ -12,6 +7,10 @@ from django.test import Client, TestCase, override_settings
 
 from .admin_mfa import admin_cipher
 from .models import Account, AdminAuthenticator, HomeProvider, RepresentativeProfile
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
 
 
 @override_settings(HADER_MOBILE_ADMIN_ONLY=True, HADER_NATIVE_ONBOARDING_ONLY=False)

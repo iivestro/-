@@ -1,3 +1,4 @@
+from django.conf import settings
 from .openapi import schema_view
 from .home_admin import ProviderAdmin, Renew
 from .home_files import HomeFiles
@@ -122,8 +123,6 @@ urlpatterns = [
     path("v2/queue/<int:pk>", operations.Queue.as_view(http_method_names=["patch"])),
 ]
 
-
-from django.conf import settings
 
 if settings.HADER_STAGE_PORTALS:
     from .stage_views import portal

@@ -1,7 +1,4 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-
 from urllib.parse import parse_qs, urlsplit
 
 from django.core import mail
@@ -9,6 +6,8 @@ from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 
 from .models import Account
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
