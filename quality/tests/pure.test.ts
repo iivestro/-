@@ -14,6 +14,14 @@ test('screen reader preference overrides motion and both roles have distinct Ara
   expect(welcomeMode(true, false)).toBe('static');
   expect(welcomeMode(false, true)).toBe('skip');
   expect(welcomeMode(true, true)).toBe('skip');
-  expect(welcomeCopy(false).title).toBe('حاضر');
-  expect(welcomeCopy(true).title).toBe('حاضر برو');
+  expect(welcomeCopy(false)).toEqual({
+    title: 'حاضر',
+    welcome: 'مرحباً بك في حاضر',
+    subtitle: 'بوابتك للرعاية الصحية الرقمية',
+  });
+  expect(welcomeCopy(true)).toEqual({
+    title: 'حاضر برو',
+    welcome: 'مرحباً بك في حاضر برو',
+    subtitle: 'بوابتك لإدارة الرعاية الصحية',
+  });
 });
