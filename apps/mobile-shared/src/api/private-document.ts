@@ -7,14 +7,26 @@ const signatures = {
 } as const;
 
 export type MedicalMime = keyof typeof signatures;
-export type PrivateDocument = {mime: MedicalMime; base64: string};
+export type PrivateDocument = { mime: MedicalMime; base64: string };
 
 function validMime(value: string): value is MedicalMime {
   return Object.hasOwn(signatures, value);
 }
 
-export async function readPrivateDocument(url: URL, mime: string, assertSession: () => Promise<unknown>): Promise<PrivateDocument> {
-  if (url.protocol !== 'https:' || url.username || url.password || url.hash || !url.pathname.startsWith('/v2/') || /%(?:2f|5c|2e)/i.test(url.pathname)) throw new Error('Invalid medical document route');
+export async function readPrivateDocument(
+  url: URL,
+  mime: string,
+  assertSession: () => Promise<unknown>,
+): Promise<PrivateDocument> {
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    !url.pathname.startsWith('/v2/') ||
+    /%(?:2f|5c|2e)/i.test(url.pathname)
+  )
+    throw new Error('Invalid medical document route');
   if (!validMime(mime)) throw new Error('Unsupported medical document');
   await assertSession();
   const controller = new AbortController();
@@ -26,13 +38,19 @@ export async function readPrivateDocument(url: URL, mime: string, assertSession:
       cache: 'no-store',
       // DRF negotiates a renderer before returning the binary FileResponse.
       // Accept JSON for negotiation/errors; still require octet-stream below.
-      headers: {Accept: 'application/octet-stream, application/json;q=0.9'},
+      headers: { Accept: 'application/octet-stream, application/json;q=0.9' },
       signal: controller.signal,
     });
     const length = Number(response.headers.get('content-length'));
-    if (!response.ok || response.redirected || (response.url && response.url !== url.href)
-        || response.headers.get('content-type') !== 'application/octet-stream'
-        || !Number.isSafeInteger(length) || length < 1 || length > maxBytes) {
+    if (
+      !response.ok ||
+      response.redirected ||
+      (response.url && response.url !== url.href) ||
+      response.headers.get('content-type') !== 'application/octet-stream' ||
+      !Number.isSafeInteger(length) ||
+      length < 1 ||
+      length > maxBytes
+    ) {
       throw new Error('Invalid medical document response');
     }
     const blob = await response.blob();
@@ -55,7 +73,7 @@ export async function readPrivateDocument(url: URL, mime: string, assertSession:
       reader.readAsDataURL(blob);
     });
     await assertSession();
-    return {mime, base64};
+    return { mime, base64 };
   } finally {
     clearTimeout(timer);
   }

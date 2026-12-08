@@ -25,6 +25,7 @@ def health(request):
 @require_GET
 def ready(request):
     from .views import storage
+
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
@@ -36,8 +37,10 @@ def ready(request):
         return JsonResponse({"status": "unavailable"}, status=503)
     return JsonResponse({"status": "ready"})
 
+
 class PrivateAPIResponses:
     """Protect clinical, authentication and guest responses even outside the staging proxy."""
+
     def __init__(self, get_response):
         self.get_response = get_response
 
@@ -49,11 +52,14 @@ class PrivateAPIResponses:
             response["X-Content-Type-Options"] = "nosniff"
         if settings.HADER_MOBILE_ADMIN_ONLY:
             # Preserve the view-specific CSP; use a restrictive fallback for API/errors/assets.
-            response.setdefault("Content-Security-Policy",
-                                "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+            response.setdefault(
+                "Content-Security-Policy",
+                "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            )
             response.setdefault("X-Frame-Options", "DENY")
-            response.setdefault("Permissions-Policy",
-                                "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+            response.setdefault(
+                "Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+            )
             response.setdefault("Cross-Origin-Embedder-Policy", "require-corp")
             response.setdefault("Cross-Origin-Resource-Policy", "same-origin")
         return response

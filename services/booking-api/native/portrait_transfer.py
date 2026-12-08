@@ -1,4 +1,5 @@
 """Import portraits from a local, checksummed Supabase storage export."""
+
 import hashlib
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -33,8 +34,12 @@ class PortraitExport:
             return
         url = urlsplit(clinic.photo_url)
         name = unquote(url.path.removeprefix(PUBLIC_PATH))
-        if (url.scheme != "https" or not url.hostname or not url.path.startswith(PUBLIC_PATH)
-                or any(part in ("", ".", "..") for part in name.split("/"))):
+        if (
+            url.scheme != "https"
+            or not url.hostname
+            or not url.path.startswith(PUBLIC_PATH)
+            or any(part in ("", ".", "..") for part in name.split("/"))
+        ):
             raise ValueError("Doctor profile has an unmapped portrait URL")
         row = self.rows.get(name)
         if row is None or row.get("bucket_id") != BUCKET:

@@ -2,9 +2,10 @@
 import React, { type ReactNode } from 'react';
 
 type NativeProps = { children?: ReactNode } & Record<string, unknown>;
-const primitive = (name: string) => function NativePrimitive({ children, ...props }: NativeProps) {
-  return React.createElement(name, props, children);
-};
+const primitive = (name: string) =>
+  function NativePrimitive({ children, ...props }: NativeProps) {
+    return React.createElement(name, props, children);
+  };
 export const View = primitive('View');
 export const Text = primitive('Text');
 export const Pressable = primitive('Pressable');
@@ -24,7 +25,9 @@ export const InputAccessoryView = primitive('InputAccessoryView');
 export const Platform = { OS: 'ios' };
 export const AppState = {
   currentState: 'active',
-  addEventListener: (_event: string, _listener: (state: string) => void) => ({ remove: () => undefined }),
+  addEventListener: (_event: string, _listener: (state: string) => void) => ({
+    remove: () => undefined,
+  }),
 };
 
 export const Image = primitive('Image');
@@ -39,8 +42,20 @@ export const AccessibilityInfo = {
 };
 class AnimationValue {
   constructor(private value: number) {}
-  setValue(value: number) { this.value = value; }
+  setValue(value: number) {
+    this.value = value;
+  }
 }
-const animation = () => ({ start: (_done?: (value: { finished: boolean }) => void) => undefined, stop: () => undefined });
-export const Animated = { Value: AnimationValue, View: primitive('AnimatedView'), timing: animation, parallel: animation, sequence: animation, delay: animation };
+const animation = () => ({
+  start: (_done?: (value: { finished: boolean }) => void) => undefined,
+  stop: () => undefined,
+});
+export const Animated = {
+  Value: AnimationValue,
+  View: primitive('AnimatedView'),
+  timing: animation,
+  parallel: animation,
+  sequence: animation,
+  delay: animation,
+};
 export const Easing = { inOut: (value: unknown) => value, quad: (value: number) => value };

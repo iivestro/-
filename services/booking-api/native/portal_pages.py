@@ -23,7 +23,9 @@ from .views import identifier
 
 
 ALIASES = {
-    "patients.html": "patient", "doctor.html": "doctor", "medical-center.html": "medical_center",
+    "patients.html": "patient",
+    "doctor.html": "doctor",
+    "medical-center.html": "medical_center",
     "admin.html": "admin",
 }
 
@@ -41,8 +43,17 @@ def screen(request, status=200, *, template="portal.html", **context):
 
 def api_call(request, view, method, data=None, **kwargs):
     # Use the existing API authentication, permissions, throttles and validators for HTML too.
-    meta = {key: request.META[key] for key in ("REMOTE_ADDR", "HTTP_X_FORWARDED_FOR",
-            "HTTP_ORIGIN", "HTTP_REFERER", "HTTP_X_FORWARDED_PROTO") if key in request.META}
+    meta = {
+        key: request.META[key]
+        for key in (
+            "REMOTE_ADDR",
+            "HTTP_X_FORWARDED_FOR",
+            "HTTP_ORIGIN",
+            "HTTP_REFERER",
+            "HTTP_X_FORWARDED_PROTO",
+        )
+        if key in request.META
+    }
     meta["HTTP_HOST"] = request.get_host()
     if method == "POST" and request.FILES:
         return view.as_view()(request, **kwargs)
@@ -50,11 +61,21 @@ def api_call(request, view, method, data=None, **kwargs):
         meta["HTTP_X_CSRFTOKEN"] = request.POST.get("csrfmiddlewaretoken", "")
     factory = RequestFactory()
     if method == "GET":
-        data = {key: request.GET[key] for key in ("cursor", "q", "center", "kind", "status") if key in request.GET}
+        data = {
+            key: request.GET[key]
+            for key in ("cursor", "q", "center", "kind", "status")
+            if key in request.GET
+        }
         inner = factory.get(request.path, data=data, secure=request.is_secure(), **meta)
     else:
-        inner = factory.generic(method, request.path, data=json.dumps(data or {}),
-                                content_type="application/json", secure=request.is_secure(), **meta)
+        inner = factory.generic(
+            method,
+            request.path,
+            data=json.dumps(data or {}),
+            content_type="application/json",
+            secure=request.is_secure(),
+            **meta,
+        )
     inner.COOKIES = request.COOKIES
     inner.session = request.session
     inner.user = request.user
@@ -62,29 +83,48 @@ def api_call(request, view, method, data=None, **kwargs):
 
 
 def menu(role):
-    return [(key, feature.label) for key, feature in FEATURES.items()
-            if role in feature.roles]
+    return [(key, feature.label) for key, feature in FEATURES.items() if role in feature.roles]
 
 
 def matches_portal(role, expected):
-    return expected is None or role == expected or (expected == "doctor" and role == "center_doctor")
+    return (
+        expected is None or role == expected or (expected == "doctor" and role == "center_doctor")
+    )
 
 
 def login_page(request, expected=None):
     admin_mfa = settings.HADER_ADMIN_MFA_REQUIRED and expected in (None, "admin")
     title = ROLE_LABELS.get(expected, "بوابات حاضر")
-    login_context = {"title": title, "admin_mfa": admin_mfa, "signup": expected or "patient",
-                     "show_portal_links": expected is None}
+    login_context = {
+        "title": title,
+        "admin_mfa": admin_mfa,
+        "signup": expected or "patient",
+        "show_portal_links": expected is None,
+    }
     if request.method == "POST":
         if not AdminLoginThrottle().allow_request(request, None):
-            return screen(request, 429, error="محاولات دخول كثيرة. حاول بعد دقيقة.", **login_context)
-        name, password = request.POST.get("identifier", "").strip(), request.POST.get("password", "")
-        account = authenticate(request, username=identifier(name), password=password) if (
-            0 < len(name) <= 150 and 0 < len(password) <= 128) else None
-        if account and matches_portal(account.role, expected) and complete_login(request, account, request.POST.get("otp")):
+            return screen(
+                request, 429, error="محاولات دخول كثيرة. حاول بعد دقيقة.", **login_context
+            )
+        name, password = (
+            request.POST.get("identifier", "").strip(),
+            request.POST.get("password", ""),
+        )
+        account = (
+            authenticate(request, username=identifier(name), password=password)
+            if (0 < len(name) <= 150 and 0 < len(password) <= 128)
+            else None
+        )
+        if (
+            account
+            and matches_portal(account.role, expected)
+            and complete_login(request, account, request.POST.get("otp"))
+        ):
             return redirect("portal-start")
         return screen(request, 403, error="تعذر الدخول إلى البوابة بهذا الحساب.", **login_context)
-    return screen(request, notice=request.session.pop("portal_registration_message", ""), **login_context)
+    return screen(
+        request, notice=request.session.pop("portal_registration_message", ""), **login_context
+    )
 
 
 def record_id(value, uuid=False):
@@ -114,8 +154,13 @@ def action_for(action, idx, role, row=None):
             hidden["slot"] = row["id"]
         elif action.view is care.Home and action.method == "POST":
             hidden["provider"] = row["account_id"]
-    return {"index": idx, "label": action.label, "fields": action.fields, "hidden": hidden,
-            "has_file": any(field.kind == "file" for field in action.fields)}
+    return {
+        "index": idx,
+        "label": action.label,
+        "fields": action.fields,
+        "hidden": hidden,
+        "has_file": any(field.kind == "file" for field in action.fields),
+    }
 
 
 def submit(request, feature):
@@ -129,7 +174,9 @@ def submit(request, feature):
             return 403
         params = {}
         if action.pk_field:
-            uuid = action.pk_field == "account_id" or (action.view is operations.Queue and action.method == "POST")
+            uuid = action.pk_field == "account_id" or (
+                action.view is operations.Queue and action.method == "POST"
+            )
             params["pk"] = record_id(request.POST["record"], uuid=uuid)
         payload = dict(action.values)
         for field in action.fields:
@@ -159,8 +206,13 @@ def submit(request, feature):
 def start(request):
     # The public homepage keeps the original design. A signed-in visitor stays
     # in the same database-backed role workspace. No static-host fallback.
-    if not settings.HADER_MOBILE_ADMIN_ONLY and request.method == "GET" and not request.user.is_authenticated:
+    if (
+        not settings.HADER_MOBILE_ADMIN_ONLY
+        and request.method == "GET"
+        and not request.user.is_authenticated
+    ):
         from .visit_portal import landing
+
         return landing(request)
     return portal(request)
 
@@ -173,7 +225,12 @@ def row_map_url(item, row):
         if candidate:
             try:
                 parsed = urlsplit(candidate)
-                if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
+                if (
+                    parsed.scheme == "https"
+                    and parsed.hostname
+                    and not parsed.username
+                    and not parsed.password
+                ):
                     map_url = candidate
             except ValueError:
                 pass
@@ -263,21 +320,23 @@ def render_portal_section(request, feature, item, role, context):
     response = api_call(request, feature.view, "GET", **dict(feature.kwargs))
     if response.status_code >= 400:
         return screen(
-            request, response.status_code, error="تعذر عرض البيانات.",
+            request,
+            response.status_code,
+            error="تعذر عرض البيانات.",
             **{key: value for key, value in context.items() if key != "error"},
         )
-    rows = [
-        render_section_row(feature, item, role, row)
-        for row in section_data(feature, response)
-    ]
+    rows = [render_section_row(feature, item, role, row) for row in section_data(feature, response)]
     pages = pagination_links(request, response)
     context["link_label"] = {
         "home-requests": "مرفقات الزيارة",
         "bookings": "السجل الطبي",
     }.get(item, "عرض التفاصيل")
     context.update(
-        title=feature.label, columns=[label for _, label in feature.columns],
-        rows=rows, pages=pages, in_section=True,
+        title=feature.label,
+        columns=[label for _, label in feature.columns],
+        rows=rows,
+        pages=pages,
+        in_section=True,
         forms=visible_forms(feature.actions, role),
     )
     return screen(request, status, **context)
@@ -296,11 +355,18 @@ def portal(request, item=None, alias=None):
         return redirect("portal-start")
     if not matches_portal(role, expected):
         return HttpResponseForbidden()
-    context = {"active": True, "menu": menu(role), "title": ROLE_LABELS[role], "admin": role == "admin", "show_clinic_schedule": role in CLINICIANS,
-               "mobile_admin_only": settings.HADER_MOBILE_ADMIN_ONLY}
+    context = {
+        "active": True,
+        "menu": menu(role),
+        "title": ROLE_LABELS[role],
+        "admin": role == "admin",
+        "show_clinic_schedule": role in CLINICIANS,
+        "mobile_admin_only": settings.HADER_MOBILE_ADMIN_ONLY,
+    }
     if item is None:
         if role == "admin":
             from .admin_dashboard import overview
+
             return overview(request, context)
         return screen(request, **context)
     feature = FEATURES.get(item)

@@ -1,4 +1,5 @@
 """Report trusted control actions against the original HTML catalogue."""
+
 import argparse
 import csv
 import json
@@ -16,13 +17,19 @@ def controls():
 def unique_selectors(rows):
     candidates = defaultdict(list)
     for ordinal, row in rows.items():
-        for attribute, column in (("id", "id"), ("data-hader-action", "typescript_action"), ("name", "name")):
+        for attribute, column in (
+            ("id", "id"),
+            ("data-hader-action", "typescript_action"),
+            ("name", "name"),
+        ):
             if value := row[column]:
                 candidates[(row["page"], row["element"], attribute, value)].append(ordinal)
     result = defaultdict(list)
     for (page, element, attribute, value), ordinals in candidates.items():
         if len(ordinals) == 1:
-            result[page].append({"element": element, "attribute": attribute, "value": value, "ordinal": ordinals[0]})
+            result[page].append(
+                {"element": element, "attribute": attribute, "value": value, "ordinal": ordinals[0]}
+            )
     return result
 
 
@@ -59,7 +66,9 @@ def main():
     exercised = Counter(indexed[key]["page"] for key in actions)
     print(f"Trusted browser actions touched {len(actions)} of {len(indexed)} catalogued controls.")
     if args.django:
-        print("Actions ran on original pages served by independent Django over HTTPS. Only unambiguous static controls are matched.")
+        print(
+            "Actions ran on original pages served by independent Django over HTTPS. Only unambiguous static controls are matched."
+        )
     else:
         print("Original-page fixture uses simulated legacy responses.")
     print()

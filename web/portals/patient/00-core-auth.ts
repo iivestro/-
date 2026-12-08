@@ -4,7 +4,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const el = <K extends keyof PageElements>(id: K) => document.getElementById(id);
 
 const patientState: {
-  selectedDoctor: Pick<DirectoryDoctor, "id"> | null;
+  selectedDoctor: Pick<DirectoryDoctor, 'id'> | null;
   selectedCenterDoctor: DirectoryCenterDoctor | null;
   selectedSchedules: ScheduleRow[];
   currentCenterId: string | null;
@@ -21,14 +21,14 @@ const patientState: {
   currentCenterId: null,
   patientLocation: null,
   medicalCentersCache: [],
-  previousView: "portals",
+  previousView: 'portals',
   portalRefreshBusy: false,
-  currentPatientId: "",
-  currentPatientName: "",
+  currentPatientId: '',
+  currentPatientName: '',
 };
 
 const DEFAULT_DOCTOR_PHOTO =
-  "data:image/svg+xml;charset=UTF-8," +
+  'data:image/svg+xml;charset=UTF-8,' +
   encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">
 <rect width="160" height="160" rx="22" fill="#eaf8ff"/>
@@ -37,47 +37,46 @@ const DEFAULT_DOCTOR_PHOTO =
 </svg>`);
 
 function message(t: string) {
-  el("message").textContent = t;
+  el('message').textContent = t;
 }
 
 function showAuthTab(tab: string) {
-  const signup = tab === "signup";
-  el("signupPanel").classList.toggle("hidden", !signup);
-  el("loginPanel").classList.toggle("hidden", signup);
-  el("signupTab").classList.toggle("secondary", !signup);
-  el("loginTab").classList.toggle("secondary", signup);
-  message("");
+  const signup = tab === 'signup';
+  el('signupPanel').classList.toggle('hidden', !signup);
+  el('loginPanel').classList.toggle('hidden', signup);
+  el('signupTab').classList.toggle('secondary', !signup);
+  el('loginTab').classList.toggle('secondary', signup);
+  message('');
 }
 
 async function patientAuthRequest(payload: Record<string, unknown>) {
-  const { data, error } = await db.functions.invoke("patient-auth", {
+  const { data, error } = await db.functions.invoke('patient-auth', {
     body: payload,
   });
   if (error) {
-    let details = "";
+    let details = '';
     try {
-      details = (await error.context?.json())?.error || "";
+      details = (await error.context?.json())?.error || '';
     } catch {}
-    throw new Error(details || "تعذر إكمال الطلب. حاول مرة أخرى.");
+    throw new Error(details || 'تعذر إكمال الطلب. حاول مرة أخرى.');
   }
-  if (!data?.session) throw new Error(data?.error || "تعذر إنشاء جلسة الدخول.");
+  if (!data?.session) throw new Error(data?.error || 'تعذر إنشاء جلسة الدخول.');
   const { error: sessionError } = await db.auth.setSession(data.session);
-  if (sessionError)
-    throw new Error("تم إنشاء الحساب لكن تعذر فتح الجلسة. حاول تسجيل الدخول.");
+  if (sessionError) throw new Error('تم إنشاء الحساب لكن تعذر فتح الجلسة. حاول تسجيل الدخول.');
 }
 
 function normalizeIraqiPhone(value: string) {
-  let digits = String(value || "").replace(/\D/g, "");
-  if (/^9647\d{9}$/.test(digits)) digits = "0" + digits.slice(3);
-  return /^07\d{9}$/.test(digits) ? digits : "";
+  let digits = String(value || '').replace(/\D/g, '');
+  if (/^9647\d{9}$/.test(digits)) digits = '0' + digits.slice(3);
+  return /^07\d{9}$/.test(digits) ? digits : '';
 }
 
 async function signup() {
-  const full_name = el("name").value.trim().replace(/\s+/g, " ");
-  const phone = normalizeIraqiPhone(el("phone").value);
-  const age = Number(el("age").value);
-  const governorate = el("governorate").value;
-  const password = el("signupPassword").value;
+  const full_name = el('name').value.trim().replace(/\s+/g, ' ');
+  const phone = normalizeIraqiPhone(el('phone').value);
+  const age = Number(el('age').value);
+  const governorate = el('governorate').value;
+  const password = el('signupPassword').value;
 
   if (
     full_name.length < 2 ||
@@ -89,15 +88,15 @@ async function signup() {
     password.length < 8
   ) {
     message(
-      "أكمل الاسم ورقم الهاتف العراقي الصحيح والعمر والمحافظة، واجعل كلمة المرور 8 أحرف على الأقل.",
+      'أكمل الاسم ورقم الهاتف العراقي الصحيح والعمر والمحافظة، واجعل كلمة المرور 8 أحرف على الأقل.',
     );
     return;
   }
 
-  message("جاري إنشاء الحساب...");
+  message('جاري إنشاء الحساب...');
   try {
     await patientAuthRequest({
-      mode: "signup",
+      mode: 'signup',
       full_name,
       phone,
       age,
@@ -106,24 +105,24 @@ async function signup() {
     });
     await loadAccount();
   } catch (error) {
-    message(portalErrorMessage(error) || "تعذر إنشاء الحساب. حاول مرة أخرى.");
+    message(portalErrorMessage(error) || 'تعذر إنشاء الحساب. حاول مرة أخرى.');
   }
 }
 
 async function login() {
-  const full_name = el("loginName").value.trim().replace(/\s+/g, " ");
-  const password = el("password").value;
+  const full_name = el('loginName').value.trim().replace(/\s+/g, ' ');
+  const password = el('password').value;
   if (!full_name || !password) {
-    message("أدخل الاسم الكامل وكلمة المرور.");
+    message('أدخل الاسم الكامل وكلمة المرور.');
     return;
   }
 
-  message("جاري تسجيل الدخول...");
+  message('جاري تسجيل الدخول...');
   try {
-    await patientAuthRequest({ mode: "login", full_name, password });
+    await patientAuthRequest({ mode: 'login', full_name, password });
     await loadAccount();
   } catch (error) {
-    message(portalErrorMessage(error) || "الاسم أو كلمة المرور غير صحيحة.");
+    message(portalErrorMessage(error) || 'الاسم أو كلمة المرور غير صحيحة.');
   }
 }
 
@@ -138,56 +137,55 @@ async function loadAccount() {
   const user = session?.user;
   if (sessionError || !user) return;
 
-  el("portalTopbar").classList.remove("hidden");
+  el('portalTopbar').classList.remove('hidden');
 
   const { data: profile, error } = await db
-    .from("profiles")
-    .select("full_name,role,approval_status")
-    .eq("id", user.id)
+    .from('profiles')
+    .select('full_name,role,approval_status')
+    .eq('id', user.id)
     .maybeSingle();
 
   if (error) {
-    el("statusText").textContent = "تعذر قراءة حالة الحساب: " + error.message;
-    el("status").classList.remove("hidden");
+    el('statusText').textContent = 'تعذر قراءة حالة الحساب: ' + error.message;
+    el('status').classList.remove('hidden');
     return;
   }
 
   if (!profile) {
-    el("auth").classList.add("hidden");
-    el("status").classList.remove("hidden");
-    el("statusText").textContent =
-      "لم يتم العثور على ملف الحساب. يرجى مراجعة الإدارة.";
+    el('auth').classList.add('hidden');
+    el('status').classList.remove('hidden');
+    el('statusText').textContent = 'لم يتم العثور على ملف الحساب. يرجى مراجعة الإدارة.';
     return;
   }
 
-  el("auth").classList.add("hidden");
+  el('auth').classList.add('hidden');
   hideAllViews();
-  el("status").classList.remove("hidden");
+  el('status').classList.remove('hidden');
 
-  if (profile.role !== "patient") {
-    el("statusText").textContent = "هذا الحساب ليس حساب مراجع.";
+  if (profile.role !== 'patient') {
+    el('statusText').textContent = 'هذا الحساب ليس حساب مراجع.';
     return;
   }
   patientState.currentPatientId = user.id;
-  patientState.currentPatientName = profile.full_name || "المراجع";
+  patientState.currentPatientName = profile.full_name || 'المراجع';
 
-  if (profile.approval_status === "rejected") {
-    el("statusText").innerHTML =
+  if (profile.approval_status === 'rejected') {
+    el('statusText').innerHTML =
       '<div class="status-box status-rejected">تم رفض طلب الحساب. يرجى التواصل مع الإدارة.</div>';
     return;
   }
 
-  if (profile.approval_status !== "approved") {
-    el("statusText").innerHTML =
+  if (profile.approval_status !== 'approved') {
+    el('statusText').innerHTML =
       '<div class="status-box status-pending">مرحباً ' +
-      escapeHTML(profile.full_name || "بك") +
-      ". حسابك قيد مراجعة الإدارة، وستظهر البوابات بعد الموافقة.</div>";
+      escapeHTML(profile.full_name || 'بك') +
+      '. حسابك قيد مراجعة الإدارة، وستظهر البوابات بعد الموافقة.</div>';
     return;
   }
 
-  el("status").classList.add("hidden");
+  el('status').classList.add('hidden');
   haderSetApproved(true);
-  el("portalChoices").classList.remove("hidden");
-  el("myBookingsButton").classList.remove("hidden");
+  el('portalChoices').classList.remove('hidden');
+  el('myBookingsButton').classList.remove('hidden');
   await loadMyAppointments();
 }

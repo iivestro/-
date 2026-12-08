@@ -77,9 +77,18 @@ class RequireAdminMFA:
         self.get_response = get_response
 
     def __call__(self, request):
-        if settings.HADER_ADMIN_MFA_REQUIRED and request.user.is_authenticated and request.user.role == "admin":
+        if (
+            settings.HADER_ADMIN_MFA_REQUIRED
+            and request.user.is_authenticated
+            and request.user.role == "admin"
+        ):
             revision = request.session.get(SESSION_KEY)
-            if not revision or not AdminAuthenticator.objects.filter(account=request.user, revision=revision).exists():
+            if (
+                not revision
+                or not AdminAuthenticator.objects.filter(
+                    account=request.user, revision=revision
+                ).exists()
+            ):
                 # Session invalidation also revokes any devices owned by the session.
                 logout(request)
         return self.get_response(request)

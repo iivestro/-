@@ -1,8 +1,22 @@
 import { createTransport } from './transport';
 import {
-  canCancel, confirmCancellation, decodeBooking, decodeCenter, decodeDoctor, decodeNearby,
-  decodeNotice, decodePage, decodeQueue, integer, row, string, uuid, validateLocation,
-  type Booking, type Doctor, type Row,
+  canCancel,
+  confirmCancellation,
+  decodeBooking,
+  decodeCenter,
+  decodeDoctor,
+  decodeNearby,
+  decodeNotice,
+  decodePage,
+  decodeQueue,
+  integer,
+  row,
+  string,
+  uuid,
+  validateLocation,
+  type Booking,
+  type Doctor,
+  type Row,
 } from './patient-model';
 
 export { canCancel } from './patient-model';
@@ -23,7 +37,12 @@ export function patientApi(origin: string, accountId: string) {
     return string(data.csrfToken);
   }
 
-  async function scoped<T>(path: string, decode: (value: unknown) => T, method: Method = 'GET', body?: unknown) {
+  async function scoped<T>(
+    path: string,
+    decode: (value: unknown) => T,
+    method: Method = 'GET',
+    body?: unknown,
+  ) {
     const csrf = await session();
     const result = await request(path, decode, { method, csrf, body });
     await session();
@@ -35,34 +54,47 @@ export function patientApi(origin: string, accountId: string) {
   }
 
   return {
-    doctors: (query = '', centerId?: string) => page(
-      '/v2/catalog/doctors?q=' + encodeURIComponent(query) +
-        (centerId ? '&center=' + encodeURIComponent(uuid(centerId)) : ''),
-      decodeDoctor,
-    ),
-    centers: (query = '') => page('/v2/catalog/centers?q=' + encodeURIComponent(query), decodeCenter),
+    doctors: (query = '', centerId?: string) =>
+      page(
+        '/v2/catalog/doctors?q=' +
+          encodeURIComponent(query) +
+          (centerId ? '&center=' + encodeURIComponent(uuid(centerId)) : ''),
+        decodeDoctor,
+      ),
+    centers: (query = '') =>
+      page('/v2/catalog/centers?q=' + encodeURIComponent(query), decodeCenter),
     bookings: () => page('/v2/bookings', decodeBooking),
     notices: () => page('/v2/notifications', decodeNotice),
     queue: () => page('/v2/queue', decodeQueue),
-    book: (doctor: Doctor, day: string) => scoped('/v2/bookings', (value) => uuid(row(value).id), 'POST', {
-      kind: doctor.centerId ? 'center' : 'doctor',
-      doctor_id: uuid(doctor.id),
-      ...(doctor.centerId ? { center_id: uuid(doctor.centerId) } : {}),
-      requested_date: day,
-    }),
+    book: (doctor: Doctor, day: string) =>
+      scoped('/v2/bookings', (value) => uuid(row(value).id), 'POST', {
+        kind: doctor.centerId ? 'center' : 'doctor',
+        doctor_id: uuid(doctor.id),
+        ...(doctor.centerId ? { center_id: uuid(doctor.centerId) } : {}),
+        requested_date: day,
+      }),
     nearby: (latitude: number, longitude: number) => {
       validateLocation(latitude, longitude);
-      return scoped('/v2/providers/nearby?kind=doctors', decodeNearby, 'POST', { latitude, longitude });
+      return scoped('/v2/providers/nearby?kind=doctors', decodeNearby, 'POST', {
+        latitude,
+        longitude,
+      });
     },
     cancel: (booking: Booking, reason?: string) => {
       if (!canCancel(booking)) throw new Error('Booking cannot be cancelled');
-      return scoped('/v2/bookings/decision', (value) => confirmCancellation(value, booking), 'POST', {
-        kind: booking.kind,
-        appointment_id: uuid(booking.id),
-        action: 'cancel',
-        ...(reason !== undefined ? { cancellation_reason: reason.trim() } : {}),
-      });
+      return scoped(
+        '/v2/bookings/decision',
+        (value) => confirmCancellation(value, booking),
+        'POST',
+        {
+          kind: booking.kind,
+          appointment_id: uuid(booking.id),
+          action: 'cancel',
+          ...(reason !== undefined ? { cancellation_reason: reason.trim() } : {}),
+        },
+      );
     },
-    markRead: (id: number) => scoped('/v2/notifications/' + integer(id) + '/read', () => null, 'PUT'),
+    markRead: (id: number) =>
+      scoped('/v2/notifications/' + integer(id) + '/read', () => null, 'PUT'),
   };
 }

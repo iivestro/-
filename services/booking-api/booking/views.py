@@ -9,7 +9,12 @@ from . import upstream
 from .upstream import ApiError
 from .services import create, decide
 from .visit_services import visit_action, home_directory
-from .clinical_services import representative_action, medical_history, medical_records, emergency_doctor
+from .clinical_services import (
+    representative_action,
+    medical_history,
+    medical_records,
+    emergency_doctor,
+)
 from .home_services import patient_home, provider_home
 from .admin_services import admin_action
 from .read_services import schedules, appointment_dashboard
@@ -30,6 +35,7 @@ def response(request, status, payload):
 
 def legacy_method_response(view):
     """Preserve the v1 JSON/CORS contract for requests rejected by method guards."""
+
     @wraps(view)
     def checked(request, *args, **kwargs):
         result = view(request, *args, **kwargs)
@@ -42,6 +48,7 @@ def legacy_method_response(view):
         if result.has_header("Allow"):
             denied["Allow"] = result["Allow"]
         return denied
+
     # Legacy endpoints authenticate exclusively via an explicit bearer JWT.
     # They never accept session cookies as credentials; endpoint() also checks Origin.
     return csrf_exempt(checked)
@@ -92,12 +99,17 @@ def endpoint(request, operation, max_bytes=8192, provider=False):
     if request.method != "POST":
         return response(request, 405, {"error": "method_not_allowed"})
     token = request.headers.get("Authorization", "")
-    if not re.fullmatch(r"Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", token) or len(token) > 8192:
+    if (
+        not re.fullmatch(r"Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", token)
+        or len(token) > 8192
+    ):
         return response(request, 401, {"error": "unauthorized"})
     token = token[7:]
     try:
         data = read_input(request, max_bytes)
-        uid, role = (upstream.authenticate_provider(token) if provider else upstream.authenticate(token))
+        uid, role = (
+            upstream.authenticate_provider(token) if provider else upstream.authenticate(token)
+        )
         return response(request, 200, operation(token, uid, role, data))
     except ApiError as error:
         return response(request, error.status, {"error": error.code})

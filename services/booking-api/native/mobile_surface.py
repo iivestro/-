@@ -1,24 +1,53 @@
 """Production presentation boundary; existing API authorization remains authoritative."""
+
 from django.conf import settings
 from django.contrib.auth import logout
 from django.http import HttpResponseForbidden, HttpResponseNotFound
 
 
-ADMIN_HTML = frozenset({
-    "portal-start", "portal-index", "portal-login", "portal-section",
-    "portal-admin-bookings", "portal-admin-metrics", "portal-accounts",
-    "portal-account-profile", "portal-center-profile", "portal-clinic-profile",
-    "portal-specialties", "portal-specialty", "portal-patient-phone",
-    "portal-account-access", "portal-membership", "doctor-portrait-admin",
-    "portal-original-representative-admin", "portal-original-home-admin",
-    "portal-original-notifications",
-})
+ADMIN_HTML = frozenset(
+    {
+        "portal-start",
+        "portal-index",
+        "portal-login",
+        "portal-section",
+        "portal-admin-bookings",
+        "portal-admin-metrics",
+        "portal-accounts",
+        "portal-account-profile",
+        "portal-center-profile",
+        "portal-clinic-profile",
+        "portal-specialties",
+        "portal-specialty",
+        "portal-patient-phone",
+        "portal-account-access",
+        "portal-membership",
+        "doctor-portrait-admin",
+        "portal-original-representative-admin",
+        "portal-original-home-admin",
+        "portal-original-notifications",
+    }
+)
 # Transitional onboarding remains until native registration and activation are ready.
-RETIRED_ROUTES = frozenset({"v2/activate", "v2/representatives/verify", "v2/admin/invitations",
-                           "functions/v1/emergency-chat", "emergency.html", "emergency-chat.html"})
+RETIRED_ROUTES = frozenset(
+    {
+        "v2/activate",
+        "v2/representatives/verify",
+        "v2/admin/invitations",
+        "functions/v1/emergency-chat",
+        "emergency.html",
+        "emergency-chat.html",
+    }
+)
 ASSETS = frozenset({"portrait-asset", "doctor-portrait", "center-portrait", "visit-asset"})
-PUBLIC_ASSETS = frozenset({"manifest.webmanifest", "push-worker.js",
-                           "app-icons/balsam-192.png", "app-icons/balsam-512.png"})
+PUBLIC_ASSETS = frozenset(
+    {
+        "manifest.webmanifest",
+        "push-worker.js",
+        "app-icons/balsam-192.png",
+        "app-icons/balsam-512.png",
+    }
+)
 
 
 class MobileAdminSurface:
@@ -33,19 +62,29 @@ class MobileAdminSurface:
         route, name = match.route, match.url_name
         if request.user.is_authenticated and request.user.role == "emergency_doctor":
             logout(request)
-        if (route == "functions/v1/emergency-chat"
-                or route.startswith(("v2/emergency/", "portal/emergency/"))
-                or name == "portal-section" and view_kwargs.get("item") == "emergency"):
+        if (
+            route == "functions/v1/emergency-chat"
+            or route.startswith(("v2/emergency/", "portal/emergency/"))
+            or name == "portal-section"
+            and view_kwargs.get("item") == "emergency"
+        ):
             return HttpResponseNotFound()
         if not settings.HADER_MOBILE_ADMIN_ONLY:
             return None
-        if (route in RETIRED_ROUTES or route.startswith(("v2/emergency/", "portal/emergency/"))
-                or name in {"portal-activate", "portal-representative-verify"}
-                or name == "portal-section" and view_kwargs.get("item") == "emergency"):
+        if (
+            route in RETIRED_ROUTES
+            or route.startswith(("v2/emergency/", "portal/emergency/"))
+            or name in {"portal-activate", "portal-representative-verify"}
+            or name == "portal-section"
+            and view_kwargs.get("item") == "emergency"
+        ):
             return HttpResponseNotFound()
-        if (route.startswith("v2/")
-                or route in {"health", "ready"} or name in ASSETS
-                or route in PUBLIC_ASSETS):
+        if (
+            route.startswith("v2/")
+            or route in {"health", "ready"}
+            or name in ASSETS
+            or route in PUBLIC_ASSETS
+        ):
             return None
         if not settings.HADER_NATIVE_ONBOARDING_ONLY:
             if name == "portal-register" and view_kwargs.get("kind") == "representative":

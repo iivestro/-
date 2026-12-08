@@ -13,13 +13,20 @@ AUTH = {"HTTP_AUTHORIZATION": "Bearer a.b.c"}
 
 class BookingTests(SimpleTestCase):
     def setUp(self):
-        self.body = {"kind": "doctor", "doctor_id": DOC,
-                     "requested_date": datetime.now(ZoneInfo("Asia/Baghdad")).date().isoformat(),
-                     "notes": "  synthetic  "}
+        self.body = {
+            "kind": "doctor",
+            "doctor_id": DOC,
+            "requested_date": datetime.now(ZoneInfo("Asia/Baghdad")).date().isoformat(),
+            "notes": "  synthetic  ",
+        }
 
     def post(self, body=None, path="/v1/bookings", **headers):
-        return self.client.post(path, json.dumps(self.body if body is None else body),
-                                content_type="application/json", **headers)
+        return self.client.post(
+            path,
+            json.dumps(self.body if body is None else body),
+            content_type="application/json",
+            **headers,
+        )
 
     def test_missing_auth(self):
         self.assertEqual(self.post().status_code, 401)
@@ -47,7 +54,9 @@ class BookingTests(SimpleTestCase):
     @patch("booking.views.upstream.authenticate", return_value=(UID, "patient"))
     @patch("booking.views.upstream.request", side_effect=[True, None])
     def test_center_booking(self, req, auth):
-        self.assertEqual(self.post({**self.body, "kind": "center", "center_id": CENTER}, **AUTH).status_code, 200)
+        self.assertEqual(
+            self.post({**self.body, "kind": "center", "center_id": CENTER}, **AUTH).status_code, 200
+        )
         self.assertEqual(req.call_args.args[3]["patient_id"], UID)
         self.assertEqual(req.call_args.args[3]["status"], "pending")
 
@@ -58,7 +67,9 @@ class BookingTests(SimpleTestCase):
         self.assertEqual(req.call_count, 1)
 
     @patch("booking.views.upstream.authenticate", return_value=(UID, "patient"))
-    @patch("booking.views.upstream.request", side_effect=[True, ApiError(503, "upstream_unavailable")])
+    @patch(
+        "booking.views.upstream.request", side_effect=[True, ApiError(503, "upstream_unavailable")]
+    )
     def test_no_retry_after_uncertain_write(self, req, auth):
         self.assertEqual(self.post(**AUTH).status_code, 503)
         self.assertEqual(req.call_count, 2)
@@ -66,14 +77,27 @@ class BookingTests(SimpleTestCase):
     @patch("booking.views.upstream.authenticate", return_value=(UID, "doctor"))
     @patch("booking.views.upstream.request", return_value={"success": True})
     def test_reject_decision(self, req, auth):
-        result = self.post({"kind": "doctor", "appointment_id": DOC, "action": "reject", "rejection_reason": "synthetic"}, path="/v1/bookings/decision", **AUTH)
+        result = self.post(
+            {
+                "kind": "doctor",
+                "appointment_id": DOC,
+                "action": "reject",
+                "rejection_reason": "synthetic",
+            },
+            path="/v1/bookings/decision",
+            **AUTH,
+        )
         self.assertEqual(result.status_code, 200)
         self.assertEqual(req.call_args.args[1], "/rest/v1/rpc/doctor_decide_appointment")
 
     @patch("booking.views.upstream.authenticate", return_value=(UID, "patient"))
     @patch("booking.views.upstream.request")
     def test_patient_cannot_confirm(self, req, auth):
-        result = self.post({"kind": "doctor", "appointment_id": DOC, "action": "confirm"}, path="/v1/bookings/decision", **AUTH)
+        result = self.post(
+            {"kind": "doctor", "appointment_id": DOC, "action": "confirm"},
+            path="/v1/bookings/decision",
+            **AUTH,
+        )
         self.assertEqual(result.status_code, 403)
         req.assert_not_called()
 
@@ -88,49 +112,78 @@ class BookingTests(SimpleTestCase):
 class DomainContractTests(SimpleTestCase):
     def setUp(self):
         self.now = datetime.fromisoformat("2026-12-01T23:45:00+03:00")
-        self.data = {"kind":"doctor", "doctor_id":DOC, "requested_date":"2026-12-02"}
+        self.data = {"kind": "doctor", "doctor_id": DOC, "requested_date": "2026-12-02"}
 
     def test_baghdad_day_and_normalization(self):
         from .contracts import BookingRequest
-        request = BookingRequest.parse({**self.data, "notes":"  note  "}, self.now)
+
+        request = BookingRequest.parse({**self.data, "notes": "  note  "}, self.now)
         self.assertEqual(request.notes, "note")
         self.assertEqual(request.day.isoformat(), "2026-12-02")
 
     def test_invalid_inputs(self):
         from .contracts import BookingRequest
-        for change in ({"notes":False},{"notes":0},{"notes":[]},{"notes":{}},{"kind":"unknown"},
-                       {"center_id":CENTER},{"requested_date":"20261202"},{"requested_date":"2026-12-03"},
-                       {"doctor_id":"invalid"},{"patient_id":UID}):
+
+        for change in (
+            {"notes": False},
+            {"notes": 0},
+            {"notes": []},
+            {"notes": {}},
+            {"kind": "unknown"},
+            {"center_id": CENTER},
+            {"requested_date": "20261202"},
+            {"requested_date": "2026-12-03"},
+            {"doctor_id": "invalid"},
+            {"patient_id": UID},
+        ):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 BookingRequest.parse({**self.data, **change}, self.now)
 
     def test_decision_time_and_reason(self):
         from .contracts import BookingDecision
-        base = {"kind":"doctor","appointment_id":DOC,"action":"confirm"}
-        for at in ("2026-12-02T01:00:00","2026-12-01T23:00:00+03:00",None):
-            with self.subTest(at=at), self.assertRaises(ValueError):
-                BookingDecision.parse({**base,"appointment_at":at}, self.now)
-        self.assertEqual(BookingDecision.parse({**base,"appointment_at":"2026-12-02T01:00:00+03:00"},self.now).action,"confirm")
-        with self.assertRaises(ValueError):
-            BookingDecision.parse({**base,"action":"reject","rejection_reason":"  "}, self.now)
 
-    @patch("booking.views.upstream.authenticate", return_value=(UID,"patient"))
+        base = {"kind": "doctor", "appointment_id": DOC, "action": "confirm"}
+        for at in ("2026-12-02T01:00:00", "2026-12-01T23:00:00+03:00", None):
+            with self.subTest(at=at), self.assertRaises(ValueError):
+                BookingDecision.parse({**base, "appointment_at": at}, self.now)
+        self.assertEqual(
+            BookingDecision.parse(
+                {**base, "appointment_at": "2026-12-02T01:00:00+03:00"}, self.now
+            ).action,
+            "confirm",
+        )
+        with self.assertRaises(ValueError):
+            BookingDecision.parse({**base, "action": "reject", "rejection_reason": "  "}, self.now)
+
+    @patch("booking.views.upstream.authenticate", return_value=(UID, "patient"))
     @patch("booking.views.upstream.request")
     def test_invalid_inputs_never_reach_database(self, req, auth):
-        body={**self.data,"requested_date":datetime.now(ZoneInfo("Asia/Baghdad")).date().isoformat(),"notes":False}
-        result=self.client.post("/v1/bookings",json.dumps(body),content_type="application/json",**AUTH)
-        self.assertEqual(result.status_code,400)
+        body = {
+            **self.data,
+            "requested_date": datetime.now(ZoneInfo("Asia/Baghdad")).date().isoformat(),
+            "notes": False,
+        }
+        result = self.client.post(
+            "/v1/bookings", json.dumps(body), content_type="application/json", **AUTH
+        )
+        self.assertEqual(result.status_code, 400)
         req.assert_not_called()
 
     @patch("booking.views.upstream.authenticate")
     def test_duplicate_json_fields(self, auth):
-        result=self.client.post("/v1/bookings",'{"kind":"doctor","kind":"center"}',content_type="application/json",**AUTH)
-        self.assertEqual(result.status_code,400)
+        result = self.client.post(
+            "/v1/bookings",
+            '{"kind":"doctor","kind":"center"}',
+            content_type="application/json",
+            **AUTH,
+        )
+        self.assertEqual(result.status_code, 400)
         auth.assert_not_called()
 
-    @patch("booking.upstream.request", side_effect=[{"id":UID},[None]])
+    @patch("booking.upstream.request", side_effect=[{"id": UID}, [None]])
     def test_malformed_profile_denied(self, req):
         from .upstream import authenticate
+
         with self.assertRaises(ApiError) as err:
             authenticate("synthetic")
-        self.assertEqual(err.exception.status,403)
+        self.assertEqual(err.exception.status, 403)

@@ -1,13 +1,13 @@
 /* بطاقة الحجز */
 function renderAppointment(appointment: CenterAppointment) {
-  const pending = appointment.status === "pending";
+  const pending = appointment.status === 'pending';
 
   return `
     <div class="appointment">
 
       <div class="appointment-top">
         <strong>
-          المراجع: ${escapeHTML(appointment.patient_name || "غير معروف")}
+          المراجع: ${escapeHTML(appointment.patient_name || 'غير معروف')}
         </strong>
 
         <span class="badge ${statusClass(appointment.status)}">
@@ -19,7 +19,7 @@ function renderAppointment(appointment: CenterAppointment) {
 
         <div>
           <strong>الطبيب:</strong>
-          ${escapeHTML(appointment.doctor_name || "—")}
+          ${escapeHTML(appointment.doctor_name || '—')}
         </div>
 
         <div>
@@ -55,7 +55,7 @@ function renderAppointment(appointment: CenterAppointment) {
 
             </div>
           `
-          : ""
+          : ''
       }
 
     </div>
@@ -68,9 +68,9 @@ async function updateAppointment(
   newStatus: string,
   button: HTMLButtonElement,
 ) {
-  if (!["approved", "rejected"].includes(newStatus)) return;
+  if (!['approved', 'rejected'].includes(newStatus)) return;
 
-  const action = newStatus === "approved" ? "قبول" : "رفض";
+  const action = newStatus === 'approved' ? 'قبول' : 'رفض';
 
   const confirmed = confirm(`هل أنت متأكد من ${action} هذا الحجز؟`);
 
@@ -79,34 +79,33 @@ async function updateAppointment(
   if (button) button.disabled = true;
 
   try {
-    const { data, error } = await db.rpc("center_update_appointment", {
+    const { data, error } = await db.rpc('center_update_appointment', {
       p_appointment_id: appointmentId,
       p_new_status: newStatus,
     });
 
     if (error) {
-      throw new Error(error.message || "تعذر تحديث الحجز.");
+      throw new Error(error.message || 'تعذر تحديث الحجز.');
     }
 
     if (data !== true) {
-      throw new Error("لم يتم تحديث الحجز. ربما تم التعامل معه مسبقاً.");
+      throw new Error('لم يتم تحديث الحجز. ربما تم التعامل معه مسبقاً.');
     }
 
     showMessage(
-      "dashboardMessage",
-      newStatus === "approved" ? "تم قبول الحجز بنجاح." : "تم رفض الحجز بنجاح.",
-      "success",
+      'dashboardMessage',
+      newStatus === 'approved' ? 'تم قبول الحجز بنجاح.' : 'تم رفض الحجز بنجاح.',
+      'success',
     );
 
     await loadDashboard();
   } catch (error) {
     showMessage(
-      "dashboardMessage",
-      portalErrorMessage(error) || "حدث خطأ أثناء تحديث الحجز.",
-      "error",
+      'dashboardMessage',
+      portalErrorMessage(error) || 'حدث خطأ أثناء تحديث الحجز.',
+      'error',
     );
 
     if (button) button.disabled = false;
   }
 }
-

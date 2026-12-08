@@ -43,8 +43,14 @@ class RepresentativeRegistration(APIView):
         data = form.validated_data
         email = data["email"].lower()
         direct = settings.HADER_MOBILE_ADMIN_ONLY
-        account = Account(username=email, email=email, role="representative",
-                          full_name=data["full_name"], governorate=data["governorate"], is_active=False)
+        account = Account(
+            username=email,
+            email=email,
+            role="representative",
+            full_name=data["full_name"],
+            governorate=data["governorate"],
+            is_active=False,
+        )
         try:
             validate_password(data["password"], account)
         except DjangoValidationError as exc:
@@ -53,37 +59,60 @@ class RepresentativeRegistration(APIView):
         try:
             with transaction.atomic():
                 account.save(force_insert=True)
-                RepresentativeProfile.objects.create(account=account, status="pending" if direct else "pending_email",
-                    employer_type=data["employer_type"], employer_name=data["employer_name"])
+                RepresentativeProfile.objects.create(
+                    account=account,
+                    status="pending" if direct else "pending_email",
+                    employer_type=data["employer_type"],
+                    employer_name=data["employer_name"],
+                )
                 Contact.objects.create(account=account, phone=identifier(data["phone"]))
         except IntegrityError:
             # A legitimate retry may resend verification, but never replace an existing profile.
-            account = Account.objects.filter(username=email, role="representative", is_active=False,
-                representativeprofile__status="pending_email").first()
+            account = Account.objects.filter(
+                username=email,
+                role="representative",
+                is_active=False,
+                representativeprofile__status="pending_email",
+            ).first()
             if not account or not account.check_password(data["password"]):
                 return Response(status=202)
             if direct:
-                RepresentativeProfile.objects.filter(account=account, status="pending_email").update(status="pending")
+                RepresentativeProfile.objects.filter(
+                    account=account, status="pending_email"
+                ).update(status="pending")
         if direct:
             return Response(status=202)
         token = default_token_generator.make_token(account)
-        link = request.build_absolute_uri(reverse("portal-original-representative-login") + "#" +
-            urlencode({"verify_account": str(account.pk), "verify_token": token}))
-        form_link = request.build_absolute_uri(reverse("portal-representative-verify", query={"account": account.pk}))
-        message = (f"لتأكيد بريدك في بوابة حاضر، افتح نموذج التحقق:\n{form_link}\n"
-                   f"معرّف الحساب: {account.pk}\nرمز التحقق: {token}\n"
-                   f"رابط التحقق للواجهة الحالية:\n{link}")
+        link = request.build_absolute_uri(
+            reverse("portal-original-representative-login")
+            + "#"
+            + urlencode({"verify_account": str(account.pk), "verify_token": token})
+        )
+        form_link = request.build_absolute_uri(
+            reverse("portal-representative-verify", query={"account": account.pk})
+        )
+        message = (
+            f"لتأكيد بريدك في بوابة حاضر، افتح نموذج التحقق:\n{form_link}\n"
+            f"معرّف الحساب: {account.pk}\nرمز التحقق: {token}\n"
+            f"رابط التحقق للواجهة الحالية:\n{link}"
+        )
         if settings.HADER_MOBILE_ADMIN_ONLY and settings.HADER_NATIVE_ONBOARDING_ONLY:
-            message = (f"افتح تطبيق حاضر برو ثم اختر بوابة المندوب وتأكيد البريد الإلكتروني.\n"
-                       f"معرّف الحساب: {account.pk}\nرمز التحقق: {token}\n"
-                       "بعد موافقة الإدارة استخدم حسابك لتسجيل الدخول.")
+            message = (
+                f"افتح تطبيق حاضر برو ثم اختر بوابة المندوب وتأكيد البريد الإلكتروني.\n"
+                f"معرّف الحساب: {account.pk}\nرمز التحقق: {token}\n"
+                "بعد موافقة الإدارة استخدم حسابك لتسجيل الدخول."
+            )
         elif settings.HADER_MOBILE_ADMIN_ONLY:
-            message = (f"لتأكيد بريدك في حاضر، افتح نموذج التحقق:\n{form_link}\n"
-                       f"معرّف الحساب: {account.pk}\nرمز التحقق: {token}\n"
-                       "بعد موافقة الإدارة استخدم تطبيق حاضر برو.")
-        transaction.on_commit(lambda: send_mail("تأكيد البريد الإلكتروني - حاضر",
-            message,
-            settings.DEFAULT_FROM_EMAIL, [email]))
+            message = (
+                f"لتأكيد بريدك في حاضر، افتح نموذج التحقق:\n{form_link}\n"
+                f"معرّف الحساب: {account.pk}\nرمز التحقق: {token}\n"
+                "بعد موافقة الإدارة استخدم تطبيق حاضر برو."
+            )
+        transaction.on_commit(
+            lambda: send_mail(
+                "تأكيد البريد الإلكتروني - حاضر", message, settings.DEFAULT_FROM_EMAIL, [email]
+            )
+        )
         return Response(status=202)
 
 
@@ -95,11 +124,28 @@ class VerifyRepresentative(APIView):
     def post(self, request):
         account_id = serializers.UUIDField().run_validation(request.data.get("account_id"))
         token = serializers.CharField(max_length=128).run_validation(request.data.get("token"))
-        profile = RepresentativeProfile.objects.select_for_update().filter(account_id=account_id,
-            account__role="representative", account__is_active=False, status="pending_email").first()
-        password = serializers.CharField(trim_whitespace=False, max_length=128).run_validation(request.data.get("password"))
-        email = serializers.EmailField(max_length=150).run_validation(request.data.get("email")).lower()
-        if not profile or profile.account.email != email or not default_token_generator.check_token(profile.account, token) or not profile.account.check_password(password):
+        profile = (
+            RepresentativeProfile.objects.select_for_update()
+            .filter(
+                account_id=account_id,
+                account__role="representative",
+                account__is_active=False,
+                status="pending_email",
+            )
+            .first()
+        )
+        password = serializers.CharField(trim_whitespace=False, max_length=128).run_validation(
+            request.data.get("password")
+        )
+        email = (
+            serializers.EmailField(max_length=150).run_validation(request.data.get("email")).lower()
+        )
+        if (
+            not profile
+            or profile.account.email != email
+            or not default_token_generator.check_token(profile.account, token)
+            or not profile.account.check_password(password)
+        ):
             raise serializers.ValidationError("Invalid verification.")
         profile.status = "pending"
         profile.save(update_fields=["status"])

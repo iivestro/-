@@ -92,7 +92,9 @@ export function createTransport(origin: string) {
         cache: 'no-store',
         headers: {
           Accept: 'application/json',
-          ...(options.body === undefined || multipart ? {} : { 'Content-Type': 'application/json' }),
+          ...(options.body === undefined || multipart
+            ? {}
+            : { 'Content-Type': 'application/json' }),
           ...(options.csrf ? { 'X-CSRFToken': options.csrf, Origin: base.origin } : {}),
         },
         ...(body === undefined ? {} : { body }),

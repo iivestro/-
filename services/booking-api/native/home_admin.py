@@ -28,11 +28,22 @@ class ApprovalForm(serializers.Serializer):
 class ProviderAdmin(APIView):
     def get(self, request):
         require(request, "admin")
-        rows = HomeProvider.objects.annotate(display_name=F("account__full_name"),
-            governorate=F("account__governorate"), phone=F("account__contact__phone"),
-            approved=F("account__is_active"), subscription_started_at=F("account__membership__starts"),
-            subscription_expires_at=F("account__membership__ends")).values("account_id", "display_name",
-            "governorate", "phone", "approved", "subscription_started_at", "subscription_expires_at")
+        rows = HomeProvider.objects.annotate(
+            display_name=F("account__full_name"),
+            governorate=F("account__governorate"),
+            phone=F("account__contact__phone"),
+            approved=F("account__is_active"),
+            subscription_started_at=F("account__membership__starts"),
+            subscription_expires_at=F("account__membership__ends"),
+        ).values(
+            "account_id",
+            "display_name",
+            "governorate",
+            "phone",
+            "approved",
+            "subscription_started_at",
+            "subscription_expires_at",
+        )
         kind = request.query_params.get("kind")
         if kind == "laboratory":
             rows = rows.filter(kind="lab")
@@ -48,8 +59,14 @@ class ProviderAdmin(APIView):
         require(request, "admin")
         data = read(ProviderForm, request)
         email = data["email"].lower()
-        account = Account(username=email, email=email, role="home_service_provider", is_active=False,
-                          full_name=data["display_name"], governorate=data["governorate"])
+        account = Account(
+            username=email,
+            email=email,
+            role="home_service_provider",
+            is_active=False,
+            full_name=data["display_name"],
+            governorate=data["governorate"],
+        )
         try:
             validate_password(data["password"], account)
         except PasswordError as exc:
@@ -69,8 +86,12 @@ class ProviderAdmin(APIView):
     def patch(self, request, pk):
         require(request, "admin")
         data = read(ApprovalForm, request)
-        account = one(Account.objects.select_for_update(), pk=pk, role="home_service_provider",
-                      homeprovider__isnull=False)
+        account = one(
+            Account.objects.select_for_update(),
+            pk=pk,
+            role="home_service_provider",
+            homeprovider__isnull=False,
+        )
         if data["approved"] and not account.has_usable_password():
             raise serializers.ValidationError("Complete the invitation first.")
         account.set_portal_access(data["approved"])
@@ -86,6 +107,7 @@ class Renew(APIView):
         previous = Membership.objects.select_for_update().filter(pk=pk).first()
         base = max(today, previous.ends) if previous else today
         starts = previous.starts if previous and previous.ends >= today else today
-        Membership.objects.update_or_create(account_id=provider.pk,
-            defaults={"starts": starts, "ends": base + timedelta(days=30)})
+        Membership.objects.update_or_create(
+            account_id=provider.pk, defaults={"starts": starts, "ends": base + timedelta(days=30)}
+        )
         return Response(status=204)

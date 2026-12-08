@@ -29,6 +29,8 @@ export default function () {
     redirects: 0,
     timeout: '10s',
   });
-  check(denied, { 'anonymous directory read stays denied': (r) => r.status === 401 || r.status === 403 });
+  check(denied, {
+    'anonymous directory read stays denied': (r) => r.status === 401 || r.status === 403,
+  });
   sleep(2);
 }

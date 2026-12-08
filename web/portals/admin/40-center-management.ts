@@ -2,28 +2,28 @@
    إدارة المراكز الطبية والاشتراكات والأطباء
    ========================================== */
 (function () {
-  "use strict";
+  'use strict';
 
-  if (document.getElementById("medicalCentersAdminSection")) return;
+  if (document.getElementById('medicalCentersAdminSection')) return;
 
-  const workspace = document.querySelector(".workspace");
-  const sidebar = document.querySelector(".sidebar-nav");
+  const workspace = document.querySelector('.workspace');
+  const sidebar = document.querySelector('.sidebar-nav');
 
   if (!workspace || !sidebar) {
-    console.error("تعذر العثور على لوحة الإدارة.");
+    console.error('تعذر العثور على لوحة الإدارة.');
     return;
   }
 
   const PAYMENT_DAYS = 30;
-  const IMAGE_BUCKET = "medical-center-images";
+  const IMAGE_BUCKET = 'medical-center-images';
 
   let centers: ManagedCenter[] = [];
   let centerDoctors: ManagedCenterDoctor[] = [];
-  let selectedCenterId = "";
+  let selectedCenterId = '';
 
-  const section = document.createElement("section");
-  section.id = "medicalCentersAdminSection";
-  section.className = "card hidden";
+  const section = document.createElement('section');
+  section.id = 'medicalCentersAdminSection';
+  section.className = 'card hidden';
 
   section.innerHTML = `
     <div class="section-title">
@@ -227,11 +227,11 @@
 
   workspace.appendChild(section);
 
-  const navButton = document.createElement("button");
-  navButton.className = "side-link";
-  navButton.type = "button";
-  navButton.textContent = "إدارة المراكز الطبية";
-  navButton.addEventListener("click", openSection);
+  const navButton = document.createElement('button');
+  navButton.className = 'side-link';
+  navButton.type = 'button';
+  navButton.textContent = 'إدارة المراكز الطبية';
+  navButton.addEventListener('click', openSection);
   sidebar.appendChild(navButton);
 
   function el<K extends keyof PageElements>(id: K) {
@@ -239,18 +239,18 @@
   }
   let selectedCenterDoctorPhoto: File | null = null,
     centerDoctorPhotoPreviewUrl: string | null = null;
-  const centerDoctorPhotoPlaceholder = el("mcDoctorPhotoPreview").src;
+  const centerDoctorPhotoPlaceholder = el('mcDoctorPhotoPreview').src;
   function resetCenterDoctorPhoto() {
     selectedCenterDoctorPhoto = null;
     if (centerDoctorPhotoPreviewUrl) {
       URL.revokeObjectURL(centerDoctorPhotoPreviewUrl);
       centerDoctorPhotoPreviewUrl = null;
     }
-    el("mcDoctorPhoto").value = "";
-    el("mcDoctorPhotoPreview").src = centerDoctorPhotoPlaceholder;
-    el("mcDoctorPhotoInfo").textContent = "ستظهر معاينة الصورة المختارة هنا.";
+    el('mcDoctorPhoto').value = '';
+    el('mcDoctorPhotoPreview').src = centerDoctorPhotoPlaceholder;
+    el('mcDoctorPhotoInfo').textContent = 'ستظهر معاينة الصورة المختارة هنا.';
   }
-  el("mcDoctorPhoto").addEventListener("change", (event) => {
+  el('mcDoctorPhoto').addEventListener('change', (event) => {
     if (!(event.target instanceof HTMLInputElement)) return;
     const file = event.target.files?.[0] || null;
     selectedCenterDoctorPhoto = null;
@@ -259,42 +259,40 @@
       centerDoctorPhotoPreviewUrl = null;
     }
     if (!file) {
-      el("mcDoctorPhotoPreview").src = centerDoctorPhotoPlaceholder;
-      el("mcDoctorPhotoInfo").textContent = "ستظهر معاينة الصورة المختارة هنا.";
+      el('mcDoctorPhotoPreview').src = centerDoctorPhotoPlaceholder;
+      el('mcDoctorPhotoInfo').textContent = 'ستظهر معاينة الصورة المختارة هنا.';
       return;
     }
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      event.target.value = "";
-      el("mcDoctorPhotoInfo").textContent =
-        "الصيغة غير مدعومة. اختر JPG أو PNG أو WebP.";
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      event.target.value = '';
+      el('mcDoctorPhotoInfo').textContent = 'الصيغة غير مدعومة. اختر JPG أو PNG أو WebP.';
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      event.target.value = "";
-      el("mcDoctorPhotoInfo").textContent =
-        "حجم الصورة يجب ألا يتجاوز 5 ميغابايت.";
+      event.target.value = '';
+      el('mcDoctorPhotoInfo').textContent = 'حجم الصورة يجب ألا يتجاوز 5 ميغابايت.';
       return;
     }
     selectedCenterDoctorPhoto = file;
     centerDoctorPhotoPreviewUrl = URL.createObjectURL(file);
-    el("mcDoctorPhotoPreview").src = centerDoctorPhotoPreviewUrl;
-    el("mcDoctorPhotoInfo").textContent =
-      file.name + " — " + (file.size / 1024 / 1024).toFixed(2) + " MB";
+    el('mcDoctorPhotoPreview').src = centerDoctorPhotoPreviewUrl;
+    el('mcDoctorPhotoInfo').textContent =
+      file.name + ' — ' + (file.size / 1024 / 1024).toFixed(2) + ' MB';
   });
 
   function message(id: keyof PageElements, value: string) {
     const node = el(id);
-    if (node) node.textContent = value || "";
+    if (node) node.textContent = value || '';
   }
 
   function formatDate(value: string | Date | null) {
-    if (!value) return "غير محدد";
+    if (!value) return 'غير محدد';
     const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "غير محدد";
-    return date.toLocaleDateString("ar-IQ", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
+    if (Number.isNaN(date.getTime())) return 'غير محدد';
+    return date.toLocaleDateString('ar-IQ', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
     });
   }
 
@@ -303,9 +301,7 @@
       center.subscription_started_at ||
       center.last_payment_at ||
       (center.subscription_expires_at
-        ? new Date(
-            new Date(center.subscription_expires_at).getTime() - 30 * 86400000,
-          )
+        ? new Date(new Date(center.subscription_expires_at).getTime() - 30 * 86400000)
         : null)
     );
   }
@@ -334,12 +330,9 @@
     const expiry = center.subscription_expires_at
       ? new Date(center.subscription_expires_at)
       : new Date(start);
-    if (!center.subscription_expires_at)
-      expiry.setDate(expiry.getDate() + PAYMENT_DAYS);
+    if (!center.subscription_expires_at) expiry.setDate(expiry.getDate() + PAYMENT_DAYS);
 
-    const remaining = Math.ceil(
-      (expiry.getTime() - Date.now()) / (24 * 60 * 60 * 1000),
-    );
+    const remaining = Math.ceil((expiry.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
 
     return {
       overdue: remaining <= 0,
@@ -355,56 +348,51 @@
 
     const session = data.session;
     if (!session?.access_token) {
-      throw new Error("انتهت جلسة الإدارة. سجل الدخول مجدداً.");
+      throw new Error('انتهت جلسة الإدارة. سجل الدخول مجدداً.');
     }
 
     const { data: userData, error: userError } = await db.auth.getUser();
     if (userError || !userData.user) {
-      throw new Error("تعذر التحقق من حساب المدير.");
+      throw new Error('تعذر التحقق من حساب المدير.');
     }
 
     const { data: profile, error: profileError } = await db
-      .from("profiles")
-      .select("role,approval_status")
-      .eq("id", userData.user.id)
+      .from('profiles')
+      .select('role,approval_status')
+      .eq('id', userData.user.id)
       .maybeSingle();
 
-    if (
-      profileError ||
-      profile?.role !== "admin" ||
-      profile?.approval_status !== "approved"
-    ) {
-      throw new Error("ليس لديك صلاحية إدارة المراكز.");
+    if (profileError || profile?.role !== 'admin' || profile?.approval_status !== 'approved') {
+      throw new Error('ليس لديك صلاحية إدارة المراكز.');
     }
 
     return session;
   }
 
   async function loadMedicalCenters() {
-    message("mcCreateError", "");
-    message("mcPaymentError", "");
+    message('mcCreateError', '');
+    message('mcPaymentError', '');
 
-    el("mcCentersTable").innerHTML =
-      '<div class="admin-empty">جارٍ تحميل المراكز...</div>';
+    el('mcCentersTable').innerHTML = '<div class="admin-empty">جارٍ تحميل المراكز...</div>';
 
     try {
       await getAdminSession();
 
       const { data, error } = await db
-        .from("medical_centers")
+        .from('medical_centers')
         .select(
-          "id,profile_id,name,city,address,phone,maps_url,is_active,created_at,last_payment_at,subscription_started_at,image_url,subscription_expires_at",
+          'id,profile_id,name,city,address,phone,maps_url,is_active,created_at,last_payment_at,subscription_started_at,image_url,subscription_expires_at',
         )
-        .order("created_at", { ascending: false });
+        .order('created_at', { ascending: false });
 
       if (error) throw error;
 
       centers = data || [];
 
       const { data: doctorRows, error: doctorError } = await db
-        .from("center_doctors")
+        .from('center_doctors')
         .select(
-          "id,center_id,full_name,phone,specialty,qualification,bio,experience_years,consultation_fee,photo_url,is_active,created_at",
+          'id,center_id,full_name,phone,specialty,qualification,bio,experience_years,consultation_fee,photo_url,is_active,created_at',
         );
 
       if (doctorError) throw doctorError;
@@ -416,64 +404,49 @@
       fillCenterSelects();
 
       if (selectedCenterId && centers.some((c) => c.id === selectedCenterId)) {
-        el("mcDoctorsCenter").value = selectedCenterId;
+        el('mcDoctorsCenter').value = selectedCenterId;
         await loadCenterDoctors();
       } else {
-        selectedCenterId = "";
-        el("mcDoctorsTable").innerHTML =
-          '<tr><td colspan="6">اختر مركزاً لعرض الأطباء.</td></tr>';
+        selectedCenterId = '';
+        el('mcDoctorsTable').innerHTML = '<tr><td colspan="6">اختر مركزاً لعرض الأطباء.</td></tr>';
       }
     } catch (error) {
-      el("mcCentersTable").innerHTML =
-        '<div class="admin-empty">تعذر تحميل المراكز.</div>';
+      el('mcCentersTable').innerHTML = '<div class="admin-empty">تعذر تحميل المراكز.</div>';
 
-      message(
-        "mcCreateError",
-        "خطأ تحميل المراكز: " + portalErrorMessage(error),
-      );
+      message('mcCreateError', 'خطأ تحميل المراكز: ' + portalErrorMessage(error));
     }
   }
 
   function renderCenterStats() {
-    const overdueCount = centers.filter(
-      (c) => getSubscriptionInfo(c).overdue,
-    ).length;
+    const overdueCount = centers.filter((c) => getSubscriptionInfo(c).overdue).length;
     const activeCount = centers.filter((c) => c.is_active === true).length;
 
-    el("mcTotal").textContent = String(centers.length);
-    el("mcActive").textContent = String(activeCount);
-    el("mcOverdue").textContent = String(overdueCount);
-    el("mcDoctorsTotal").textContent = String(centerDoctors.length);
+    el('mcTotal').textContent = String(centers.length);
+    el('mcActive').textContent = String(activeCount);
+    el('mcOverdue').textContent = String(overdueCount);
+    el('mcDoctorsTotal').textContent = String(centerDoctors.length);
   }
 
   function renderCentersTable() {
-    const container = el("mcCentersTable");
-    const term = (el("mcCenterSearch")?.value || "")
-      .trim()
-      .toLocaleLowerCase("ar");
-    const filter = el("mcCenterFilter")?.value || "all";
+    const container = el('mcCentersTable');
+    const term = (el('mcCenterSearch')?.value || '').trim().toLocaleLowerCase('ar');
+    const filter = el('mcCenterFilter')?.value || 'all';
     const filtered = centers.filter((center) => {
       const sub = getSubscriptionInfo(center),
         active = center.is_active === true;
-      const matchesTerm = [
-        center.name,
-        center.city,
-        center.phone,
-        center.address,
-      ]
+      const matchesTerm = [center.name, center.city, center.phone, center.address]
         .filter(Boolean)
-        .join(" ")
-        .toLocaleLowerCase("ar")
+        .join(' ')
+        .toLocaleLowerCase('ar')
         .includes(term);
       const matchesFilter =
-        filter === "all" ||
-        (filter === "active" && active) ||
-        (filter === "inactive" && !active) ||
-        (filter === "overdue" && sub.overdue);
+        filter === 'all' ||
+        (filter === 'active' && active) ||
+        (filter === 'inactive' && !active) ||
+        (filter === 'overdue' && sub.overdue);
       return matchesTerm && matchesFilter;
     });
-    el("mcCenterResults").textContent =
-      filtered.length + " من " + centers.length + " مركز";
+    el('mcCenterResults').textContent = filtered.length + ' من ' + centers.length + ' مركز';
     if (!filtered.length) {
       container.innerHTML =
         '<div class="admin-empty mc-center-empty">لا توجد مراكز مطابقة للبحث أو التصفية.</div>';
@@ -483,54 +456,44 @@
       .map((center) => {
         const subscription = getSubscriptionInfo(center),
           active = center.is_active === true;
-        const doctorCount = centerDoctors.filter(
-          (d) => d.center_id === center.id,
-        ).length;
-        const startLabel = subscription.start
-          ? formatDate(subscription.start)
-          : "غير محدد";
-        const expiryLabel = subscription.expiry
-          ? formatDate(subscription.expiry)
-          : "غير محدد";
-        const initials = String(center.name || "م")
+        const doctorCount = centerDoctors.filter((d) => d.center_id === center.id).length;
+        const startLabel = subscription.start ? formatDate(subscription.start) : 'غير محدد';
+        const expiryLabel = subscription.expiry ? formatDate(subscription.expiry) : 'غير محدد';
+        const initials = String(center.name || 'م')
           .trim()
           .slice(0, 1);
         const image = center.image_url
           ? '<img src="' +
             escapeHTML(center.image_url) +
             '" alt="صورة ' +
-            escapeHTML(center.name || "المركز") +
+            escapeHTML(center.name || 'المركز') +
             '" loading="lazy">'
-          : "<span>" + escapeHTML(initials) + "</span>";
+          : '<span>' + escapeHTML(initials) + '</span>';
         return `
         <article class="mc-center-card">
           <div class="mc-center-card-top"><div class="mc-center-identity">
             <div class="mc-center-avatar">${image}</div>
-            <div class="mc-center-name"><h4>${escapeHTML(center.name || "مركز طبي")}</h4><p><span>⌖</span> ${escapeHTML(center.city || "المحافظة غير محددة")}</p></div>
-          </div><span class="mc-state-pill ${active ? "is-active" : "is-paused"}">${active ? "فعال" : "موقوف"}</span></div>
+            <div class="mc-center-name"><h4>${escapeHTML(center.name || 'مركز طبي')}</h4><p><span>⌖</span> ${escapeHTML(center.city || 'المحافظة غير محددة')}</p></div>
+          </div><span class="mc-state-pill ${active ? 'is-active' : 'is-paused'}">${active ? 'فعال' : 'موقوف'}</span></div>
           <div class="mc-center-facts">
-            <div><small>رقم الهاتف</small><strong dir="ltr">${escapeHTML(center.phone || "غير مسجل")}</strong></div>
+            <div><small>رقم الهاتف</small><strong dir="ltr">${escapeHTML(center.phone || 'غير مسجل')}</strong></div>
             <div><small>عدد الأطباء</small><strong>${doctorCount} طبيب</strong></div>
             <div><small>بداية الاشتراك</small><strong>${escapeHTML(startLabel)}</strong></div>
             <div><small>نهاية الاشتراك</small><strong>${escapeHTML(expiryLabel)}</strong></div>
           </div>
-          ${center.address ? '<p class="mc-center-address">' + escapeHTML(center.address) + "</p>" : ""}
+          ${center.address ? '<p class="mc-center-address">' + escapeHTML(center.address) + '</p>' : ''}
           <div class="mc-center-actions">
             <button type="button" class="mc-primary-action" onclick="mcChooseCenter('${center.id}')">إدارة الأطباء</button>
             <button type="button" onclick="mcRenewCenter('${center.id}')">تجديد الاشتراك</button>
-            <button type="button" class="${active ? "mc-danger-action" : "mc-enable-action"}" onclick="mcToggleCenter('${center.id}')">${active ? "إيقاف المركز" : "إعادة التفعيل"}</button>
+            <button type="button" class="${active ? 'mc-danger-action' : 'mc-enable-action'}" onclick="mcToggleCenter('${center.id}')">${active ? 'إيقاف المركز' : 'إعادة التفعيل'}</button>
           </div>
         </article>`;
       })
-      .join("");
+      .join('');
   }
 
   function fillCenterSelects() {
-    const selectIds = [
-      "mcImageCenter",
-      "mcDoctorCenter",
-      "mcDoctorsCenter",
-    ] as const;
+    const selectIds = ['mcImageCenter', 'mcDoctorCenter', 'mcDoctorsCenter'] as const;
 
     selectIds.forEach((id) => {
       const select = el(id);
@@ -546,7 +509,7 @@
           </option>
         `,
           )
-          .join("");
+          .join('');
 
       if (centers.some((c) => c.id === previous)) {
         select.value = previous;
@@ -557,70 +520,61 @@
   async function createCenter(event: Event) {
     event.preventDefault();
 
-    message("mcCreateError", "");
-    message("mcCreateMessage", "");
+    message('mcCreateError', '');
+    message('mcCreateMessage', '');
 
-    const button = el("mcCreateButton");
+    const button = el('mcCreateButton');
     button.disabled = true;
 
     try {
       const session = await getAdminSession();
 
       const payload = {
-        name: el("mcName").value.trim(),
-        phone: el("mcPhone").value.trim(),
-        city: el("mcCity").value.trim(),
-        address: el("mcAddress").value.trim(),
-        maps_url: el("mcMaps").value.trim(),
-        email: el("mcEmail").value.trim(),
-        password: el("mcPassword").value,
+        name: el('mcName').value.trim(),
+        phone: el('mcPhone').value.trim(),
+        city: el('mcCity').value.trim(),
+        address: el('mcAddress').value.trim(),
+        maps_url: el('mcMaps').value.trim(),
+        email: el('mcEmail').value.trim(),
+        password: el('mcPassword').value,
       };
 
       if (!payload.name || !payload.city || !payload.email) {
-        throw new Error("يرجى إكمال الحقول المطلوبة.");
+        throw new Error('يرجى إكمال الحقول المطلوبة.');
       }
 
       if (payload.password.length < 10) {
-        throw new Error("كلمة المرور يجب أن تكون 10 أحرف على الأقل.");
+        throw new Error('كلمة المرور يجب أن تكون 10 أحرف على الأقل.');
       }
 
-      if (!confirm("هل تريد إنشاء حساب دخول مستقل لهذا المركز؟")) return;
+      if (!confirm('هل تريد إنشاء حساب دخول مستقل لهذا المركز؟')) return;
 
-      message("mcCreateMessage", "جارٍ إنشاء حساب المركز...");
+      message('mcCreateMessage', 'جارٍ إنشاء حساب المركز...');
 
-      const response = await fetch(
-        SUPABASE_URL + "/functions/v1/admin-create-medical-center",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + session.access_token,
-            apikey: SUPABASE_KEY,
-          },
-          body: JSON.stringify(payload),
+      const response = await fetch(SUPABASE_URL + '/functions/v1/admin-create-medical-center', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + session.access_token,
+          apikey: SUPABASE_KEY,
         },
-      );
+        body: JSON.stringify(payload),
+      });
 
       const result = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(
-          result.error ||
-            "تعذر إنشاء المركز. رمز الاستجابة: " + response.status,
-        );
+        throw new Error(result.error || 'تعذر إنشاء المركز. رمز الاستجابة: ' + response.status);
       }
 
-      el("mcCreateForm").reset();
-      el("mcCity").value = "النجف";
+      el('mcCreateForm').reset();
+      el('mcCity').value = 'النجف';
 
-      message("mcCreateMessage", "تم إنشاء حساب المركز الطبي بنجاح.");
+      message('mcCreateMessage', 'تم إنشاء حساب المركز الطبي بنجاح.');
       await loadMedicalCenters();
     } catch (error) {
-      message("mcCreateMessage", "");
-      message(
-        "mcCreateError",
-        portalErrorMessage(error) || "حدث خطأ أثناء إنشاء المركز.",
-      );
+      message('mcCreateMessage', '');
+      message('mcCreateError', portalErrorMessage(error) || 'حدث خطأ أثناء إنشاء المركز.');
     } finally {
       button.disabled = false;
     }
@@ -629,31 +583,22 @@
   async function renewCenter(centerId: string) {
     const center = centers.find((c) => c.id === centerId);
     if (!center) return;
-    if (!confirm("تأكيد تجديد اشتراك مركز " + center.name + " لمدة 30 يوماً؟"))
-      return;
-    message("mcPaymentError", "");
-    message("mcPaymentMessage", "جارٍ تجديد الاشتراك...");
+    if (!confirm('تأكيد تجديد اشتراك مركز ' + center.name + ' لمدة 30 يوماً؟')) return;
+    message('mcPaymentError', '');
+    message('mcPaymentMessage', 'جارٍ تجديد الاشتراك...');
     try {
       await getAdminSession();
-      const { data, error } = await haderServiceRpc(
-        db,
-        "admin_renew_clinical_subscription",
-        { p_kind: "medical_center", p_id: centerId },
-      );
+      const { data, error } = await haderServiceRpc(db, 'admin_renew_clinical_subscription', {
+        p_kind: 'medical_center',
+        p_id: centerId,
+      });
       if (error) throw error;
-      if (!data)
-        throw new Error("لم يتم تحديث المركز. تحقق من صلاحيات قاعدة البيانات.");
+      if (!data) throw new Error('لم يتم تحديث المركز. تحقق من صلاحيات قاعدة البيانات.');
       await loadMedicalCenters();
-      message(
-        "mcPaymentMessage",
-        "تم تجديد اشتراك مركز " + center.name + " لمدة 30 يوماً.",
-      );
+      message('mcPaymentMessage', 'تم تجديد اشتراك مركز ' + center.name + ' لمدة 30 يوماً.');
     } catch (error) {
-      message("mcPaymentMessage", "");
-      message(
-        "mcPaymentError",
-        "تعذر تجديد الاشتراك: " + portalErrorMessage(error),
-      );
+      message('mcPaymentMessage', '');
+      message('mcPaymentError', 'تعذر تجديد الاشتراك: ' + portalErrorMessage(error));
     }
   }
 
@@ -666,49 +611,42 @@
     if (
       !confirm(
         nextActive
-          ? "هل تريد إعادة تفعيل مركز " + center.name + "؟"
-          : "هل تريد إيقاف مركز " + center.name + "؟ لن يتم حذف بياناته.",
+          ? 'هل تريد إعادة تفعيل مركز ' + center.name + '؟'
+          : 'هل تريد إيقاف مركز ' + center.name + '؟ لن يتم حذف بياناته.',
       )
     )
       return;
 
-    message("mcPaymentError", "");
-    message("mcPaymentMessage", "جارٍ تحديث حالة المركز...");
+    message('mcPaymentError', '');
+    message('mcPaymentMessage', 'جارٍ تحديث حالة المركز...');
 
     try {
       await getAdminSession();
 
       const { data, error } = await db
-        .from("medical_centers")
+        .from('medical_centers')
         .update({
           is_active: nextActive,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", centerId)
-        .select("id,is_active")
+        .eq('id', centerId)
+        .select('id,is_active')
         .maybeSingle();
 
       if (error) throw error;
       if (!data) {
-        throw new Error(
-          "لم يتم تحديث حالة المركز. تحقق من صلاحيات قاعدة البيانات.",
-        );
+        throw new Error('لم يتم تحديث حالة المركز. تحقق من صلاحيات قاعدة البيانات.');
       }
 
       await loadMedicalCenters();
 
       message(
-        "mcPaymentMessage",
-        nextActive
-          ? "تمت إعادة تفعيل المركز بنجاح."
-          : "تم إيقاف المركز إدارياً بنجاح.",
+        'mcPaymentMessage',
+        nextActive ? 'تمت إعادة تفعيل المركز بنجاح.' : 'تم إيقاف المركز إدارياً بنجاح.',
       );
     } catch (error) {
-      message("mcPaymentMessage", "");
-      message(
-        "mcPaymentError",
-        "تعذر تغيير حالة المركز: " + portalErrorMessage(error),
-      );
+      message('mcPaymentMessage', '');
+      message('mcPaymentError', 'تعذر تغيير حالة المركز: ' + portalErrorMessage(error));
     }
   }
 
@@ -718,28 +656,25 @@
     );
 
     if (!overdueCenters.length) {
-      message("mcPaymentError", "");
-      message(
-        "mcPaymentMessage",
-        "لا توجد مراكز فعالة متأخرة عن التسديد حالياً.",
-      );
+      message('mcPaymentError', '');
+      message('mcPaymentMessage', 'لا توجد مراكز فعالة متأخرة عن التسديد حالياً.');
       return;
     }
 
     if (
       !confirm(
-        "سيتم إيقاف " +
+        'سيتم إيقاف ' +
           overdueCenters.length +
-          " مركزاً تجاوز اشتراكه 30 يوماً دون تسجيل دفعة.\n\nهل تريد المتابعة؟",
+          ' مركزاً تجاوز اشتراكه 30 يوماً دون تسجيل دفعة.\n\nهل تريد المتابعة؟',
       )
     )
       return;
 
-    const button = el("mcStopOverdue");
+    const button = el('mcStopOverdue');
     button.disabled = true;
 
-    message("mcPaymentError", "");
-    message("mcPaymentMessage", "جارٍ إيقاف المراكز المتأخرة...");
+    message('mcPaymentError', '');
+    message('mcPaymentMessage', 'جارٍ إيقاف المراكز المتأخرة...');
 
     try {
       await getAdminSession();
@@ -747,14 +682,14 @@
       const ids = overdueCenters.map((c) => c.id);
 
       const { data, error } = await db
-        .from("medical_centers")
+        .from('medical_centers')
         .update({
           is_active: false,
           updated_at: new Date().toISOString(),
         })
-        .in("id", ids)
-        .eq("is_active", true)
-        .select("id");
+        .in('id', ids)
+        .eq('is_active', true)
+        .select('id');
 
       if (error) throw error;
 
@@ -763,17 +698,12 @@
       await loadMedicalCenters();
 
       message(
-        "mcPaymentMessage",
-        "اكتملت العملية. تم إيقاف " +
-          stoppedCount +
-          " مركزاً من المراكز المتأخرة.",
+        'mcPaymentMessage',
+        'اكتملت العملية. تم إيقاف ' + stoppedCount + ' مركزاً من المراكز المتأخرة.',
       );
     } catch (error) {
-      message("mcPaymentMessage", "");
-      message(
-        "mcPaymentError",
-        "تعذر إيقاف المراكز: " + portalErrorMessage(error),
-      );
+      message('mcPaymentMessage', '');
+      message('mcPaymentError', 'تعذر إيقاف المراكز: ' + portalErrorMessage(error));
     } finally {
       button.disabled = false;
     }
@@ -782,10 +712,10 @@
   async function createCenterDoctor(event: Event) {
     event.preventDefault();
 
-    message("mcDoctorError", "");
-    message("mcDoctorMessage", "");
+    message('mcDoctorError', '');
+    message('mcDoctorMessage', '');
 
-    const button = el("mcDoctorCreateButton");
+    const button = el('mcDoctorCreateButton');
     button.disabled = true;
 
     try {
@@ -793,32 +723,32 @@
 
       const doctorPhotoFile = selectedCenterDoctorPhoto;
       const payload = {
-        center_id: el("mcDoctorCenter").value,
-        full_name: el("mcDoctorName").value.trim(),
-        phone: el("mcDoctorPhone").value.trim(),
-        email: el("mcDoctorEmail").value.trim().toLowerCase(),
-        password: el("mcDoctorPassword").value,
-        specialty: el("mcDoctorSpecialty").value.trim(),
-        qualification: el("mcDoctorQualification").value.trim(),
-        bio: el("mcDoctorBio").value.trim(),
-        experience_years: Number(el("mcDoctorExperience").value || 0),
-        consultation_fee: Number(el("mcDoctorFee").value || 0),
+        center_id: el('mcDoctorCenter').value,
+        full_name: el('mcDoctorName').value.trim(),
+        phone: el('mcDoctorPhone').value.trim(),
+        email: el('mcDoctorEmail').value.trim().toLowerCase(),
+        password: el('mcDoctorPassword').value,
+        specialty: el('mcDoctorSpecialty').value.trim(),
+        qualification: el('mcDoctorQualification').value.trim(),
+        bio: el('mcDoctorBio').value.trim(),
+        experience_years: Number(el('mcDoctorExperience').value || 0),
+        consultation_fee: Number(el('mcDoctorFee').value || 0),
       };
 
       if (!payload.center_id) {
-        throw new Error("يرجى اختيار المركز.");
+        throw new Error('يرجى اختيار المركز.');
       }
 
       if (!payload.full_name || !payload.specialty) {
-        throw new Error("يرجى إدخال اسم الطبيب والتخصص.");
+        throw new Error('يرجى إدخال اسم الطبيب والتخصص.');
       }
 
-      if (!payload.email.includes("@")) {
-        throw new Error("يرجى إدخال بريد إلكتروني صحيح.");
+      if (!payload.email.includes('@')) {
+        throw new Error('يرجى إدخال بريد إلكتروني صحيح.');
       }
 
       if (payload.password.length < 10) {
-        throw new Error("كلمة المرور يجب أن تكون 10 أحرف على الأقل.");
+        throw new Error('كلمة المرور يجب أن تكون 10 أحرف على الأقل.');
       }
 
       if (
@@ -826,31 +756,28 @@
         payload.experience_years < 0 ||
         payload.experience_years > 70
       ) {
-        throw new Error("تحقق من سنوات الخبرة.");
+        throw new Error('تحقق من سنوات الخبرة.');
       }
 
-      if (
-        !Number.isFinite(payload.consultation_fee) ||
-        payload.consultation_fee < 0
-      ) {
-        throw new Error("أجرة الكشف غير صحيحة.");
+      if (!Number.isFinite(payload.consultation_fee) || payload.consultation_fee < 0) {
+        throw new Error('أجرة الكشف غير صحيحة.');
       }
 
       if (
         !confirm(
-          "سيتم إنشاء حساب دخول للطبيب " +
+          'سيتم إنشاء حساب دخول للطبيب ' +
             payload.full_name +
-            " وربطه بالمركز المحدد. هل تريد المتابعة؟",
+            ' وربطه بالمركز المحدد. هل تريد المتابعة؟',
         )
       ) {
         return;
       }
 
       const response = await fetch(CREATE_CENTER_DOCTOR_URL, {
-        method: "POST",
+        method: 'POST',
         headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + session.access_token,
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + session.access_token,
           apikey: SUPABASE_KEY,
         },
         body: JSON.stringify(payload),
@@ -859,128 +786,107 @@
       const result = await response.json().catch(() => ({}));
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.error ||
-            "تعذر إنشاء حساب الطبيب. رمز الخطأ: " + response.status,
-        );
+        throw new Error(result.error || 'تعذر إنشاء حساب الطبيب. رمز الخطأ: ' + response.status);
       }
 
       const center = centers.find((c) => c.id === payload.center_id);
-      let photoNote = "";
+      let photoNote = '';
       if (doctorPhotoFile) {
         try {
           const { data: createdDoctors, error: lookupError } = await db
-            .from("center_doctors")
-            .select("id")
-            .eq("center_id", payload.center_id)
-            .eq("full_name", payload.full_name)
-            .order("created_at", { ascending: false })
+            .from('center_doctors')
+            .select('id')
+            .eq('center_id', payload.center_id)
+            .eq('full_name', payload.full_name)
+            .order('created_at', { ascending: false })
             .limit(1);
           if (lookupError) throw lookupError;
           const createdDoctor = createdDoctors?.[0];
-          if (!createdDoctor?.id)
-            throw new Error("تعذر العثور على سجل الطبيب بعد إنشائه.");
+          if (!createdDoctor?.id) throw new Error('تعذر العثور على سجل الطبيب بعد إنشائه.');
           const extension =
-            doctorPhotoFile.type === "image/png"
-              ? "png"
-              : doctorPhotoFile.type === "image/webp"
-                ? "webp"
-                : "jpg";
+            doctorPhotoFile.type === 'image/png'
+              ? 'png'
+              : doctorPhotoFile.type === 'image/webp'
+                ? 'webp'
+                : 'jpg';
           const photoPath =
-            "center-doctors/" +
-            createdDoctor.id +
-            "/" +
-            Date.now() +
-            "." +
-            extension;
+            'center-doctors/' + createdDoctor.id + '/' + Date.now() + '.' + extension;
           const { error: uploadError } = await db.storage
-            .from("doctor-photos")
+            .from('doctor-photos')
             .upload(photoPath, doctorPhotoFile, {
               upsert: false,
               contentType: doctorPhotoFile.type,
-              cacheControl: "3600",
+              cacheControl: '3600',
             });
           if (uploadError) throw uploadError;
-          const { data: publicData } = db.storage
-              .from("doctor-photos")
-              .getPublicUrl(photoPath),
+          const { data: publicData } = db.storage.from('doctor-photos').getPublicUrl(photoPath),
             photoUrl = publicData?.publicUrl;
           if (!photoUrl) {
-            await db.storage.from("doctor-photos").remove([photoPath]);
-            throw new Error("تعذر استخراج رابط الصورة.");
+            await db.storage.from('doctor-photos').remove([photoPath]);
+            throw new Error('تعذر استخراج رابط الصورة.');
           }
           const { error: photoUpdateError } = await db
-            .from("center_doctors")
+            .from('center_doctors')
             .update({
               photo_url: photoUrl,
               updated_at: new Date().toISOString(),
             })
-            .eq("id", createdDoctor.id);
+            .eq('id', createdDoctor.id);
           if (photoUpdateError) {
-            await db.storage.from("doctor-photos").remove([photoPath]);
+            await db.storage.from('doctor-photos').remove([photoPath]);
             throw photoUpdateError;
           }
         } catch (photoError) {
-          photoNote = " لكن تعذر رفع الصورة: " + portalErrorMessage(photoError);
+          photoNote = ' لكن تعذر رفع الصورة: ' + portalErrorMessage(photoError);
         }
       }
-      el("mcDoctorForm").reset();
+      el('mcDoctorForm').reset();
       resetCenterDoctorPhoto();
       message(
-        "mcDoctorMessage",
-        "تم إنشاء حساب الطبيب وربطه بمركز " +
-          (center?.name || "") +
-          " بنجاح." +
-          photoNote,
+        'mcDoctorMessage',
+        'تم إنشاء حساب الطبيب وربطه بمركز ' + (center?.name || '') + ' بنجاح.' + photoNote,
       );
 
       selectedCenterId = payload.center_id;
-      el("mcDoctorsCenter").value = payload.center_id;
+      el('mcDoctorsCenter').value = payload.center_id;
 
       await loadMedicalCenters();
       await loadCenterDoctors();
     } catch (error) {
-      message("mcDoctorMessage", "");
-      message(
-        "mcDoctorError",
-        "تعذر إنشاء حساب الطبيب: " + portalErrorMessage(error),
-      );
+      message('mcDoctorMessage', '');
+      message('mcDoctorError', 'تعذر إنشاء حساب الطبيب: ' + portalErrorMessage(error));
     } finally {
       button.disabled = false;
     }
   }
   async function loadCenterDoctors() {
-    const centerId = el("mcDoctorsCenter").value;
-    const tbody = el("mcDoctorsTable");
+    const centerId = el('mcDoctorsCenter').value;
+    const tbody = el('mcDoctorsTable');
 
-    selectedCenterId = centerId || "";
+    selectedCenterId = centerId || '';
 
     if (!centerId) {
-      tbody.innerHTML =
-        '<div class="admin-empty">اختر مركزاً لعرض الأطباء.</div>';
+      tbody.innerHTML = '<div class="admin-empty">اختر مركزاً لعرض الأطباء.</div>';
       return;
     }
 
-    tbody.innerHTML =
-      '<div class="admin-empty">جارٍ تحميل أطباء المركز...</div>';
+    tbody.innerHTML = '<div class="admin-empty">جارٍ تحميل أطباء المركز...</div>';
 
     try {
       await getAdminSession();
 
       const { data, error } = await db
-        .from("center_doctors")
+        .from('center_doctors')
         .select(
-          "id,center_id,full_name,phone,specialty,qualification,bio,experience_years,consultation_fee,photo_url,is_active,created_at",
+          'id,center_id,full_name,phone,specialty,qualification,bio,experience_years,consultation_fee,photo_url,is_active,created_at',
         )
-        .eq("center_id", centerId)
-        .order("created_at", { ascending: false });
+        .eq('center_id', centerId)
+        .order('created_at', { ascending: false });
 
       if (error) throw error;
 
       const rows = data || [];
-      centerDoctors = centerDoctors
-        .filter((d) => d.center_id !== centerId)
-        .concat(rows);
+      centerDoctors = centerDoctors.filter((d) => d.center_id !== centerId).concat(rows);
 
       if (!rows.length) {
         tbody.innerHTML =
@@ -993,10 +899,10 @@
       tbody.innerHTML = rows
         .map((doctor) => {
           const active = doctor.is_active === true,
-            doctorName = doctor.full_name || "طبيب";
-          return `<article class="admin-record-card"><div class="admin-record-head"><div class="admin-avatar">${doctor.photo_url ? `<img src="${escapeHTML(doctor.photo_url)}" alt="">` : `<span>${escapeHTML(doctorName.trim().slice(0, 1) || "ط")}</span>`}</div><div class="admin-record-title"><strong>${escapeHTML(doctorName)}</strong><span>${escapeHTML(doctor.specialty || "تخصص غير محدد")}</span></div></div><div class="admin-record-details"><div class="admin-detail"><small>رقم الهاتف</small><strong>${escapeHTML(doctor.phone || "غير مسجل")}</strong></div><div class="admin-detail"><small>المؤهل العلمي</small><strong>${escapeHTML(doctor.qualification || "غير محدد")}</strong></div><div class="admin-detail"><small>سنوات الخبرة</small><strong>${escapeHTML(doctor.experience_years ?? "—")}</strong></div><div class="admin-detail"><small>أجرة الكشف</small><strong>${Number(doctor.consultation_fee || 0).toLocaleString("en-US")} د.ع</strong></div></div><div class="admin-record-foot"><span class="status ${active ? "approved" : "rejected"}">${active ? "فعال" : "موقوف"}</span><div class="admin-card-actions"><button type="button" class="btn-light" onclick="mcEditCenterDoctor('${doctor.id}')">تعديل البيانات</button><button type="button" class="${active ? "reject-btn" : "approve-btn"}" onclick="mcToggleCenterDoctor('${doctor.id}')">${active ? "إيقاف الطبيب" : "تفعيل الطبيب"}</button><button type="button" class="reject-btn" onclick="mcDeleteCenterDoctor('${doctor.id}')">حذف السجل</button></div></div></article>`;
+            doctorName = doctor.full_name || 'طبيب';
+          return `<article class="admin-record-card"><div class="admin-record-head"><div class="admin-avatar">${doctor.photo_url ? `<img src="${escapeHTML(doctor.photo_url)}" alt="">` : `<span>${escapeHTML(doctorName.trim().slice(0, 1) || 'ط')}</span>`}</div><div class="admin-record-title"><strong>${escapeHTML(doctorName)}</strong><span>${escapeHTML(doctor.specialty || 'تخصص غير محدد')}</span></div></div><div class="admin-record-details"><div class="admin-detail"><small>رقم الهاتف</small><strong>${escapeHTML(doctor.phone || 'غير مسجل')}</strong></div><div class="admin-detail"><small>المؤهل العلمي</small><strong>${escapeHTML(doctor.qualification || 'غير محدد')}</strong></div><div class="admin-detail"><small>سنوات الخبرة</small><strong>${escapeHTML(doctor.experience_years ?? '—')}</strong></div><div class="admin-detail"><small>أجرة الكشف</small><strong>${Number(doctor.consultation_fee || 0).toLocaleString('en-US')} د.ع</strong></div></div><div class="admin-record-foot"><span class="status ${active ? 'approved' : 'rejected'}">${active ? 'فعال' : 'موقوف'}</span><div class="admin-card-actions"><button type="button" class="btn-light" onclick="mcEditCenterDoctor('${doctor.id}')">تعديل البيانات</button><button type="button" class="${active ? 'reject-btn' : 'approve-btn'}" onclick="mcToggleCenterDoctor('${doctor.id}')">${active ? 'إيقاف الطبيب' : 'تفعيل الطبيب'}</button><button type="button" class="reject-btn" onclick="mcDeleteCenterDoctor('${doctor.id}')">حذف السجل</button></div></div></article>`;
         })
-        .join("");
+        .join('');
 
       renderCenterStats();
       renderCentersTable();
@@ -1004,7 +910,7 @@
       tbody.innerHTML =
         '<div class="admin-empty">تعذر تحميل الأطباء: ' +
         escapeHTML(portalErrorMessage(error)) +
-        "</div>";
+        '</div>';
     }
   }
 
@@ -1017,8 +923,8 @@
     if (
       !confirm(
         nextActive
-          ? "هل تريد إعادة تفعيل الطبيب " + doctor.full_name + "؟"
-          : "هل تريد إيقاف الطبيب " + doctor.full_name + " داخل المركز؟",
+          ? 'هل تريد إعادة تفعيل الطبيب ' + doctor.full_name + '؟'
+          : 'هل تريد إيقاف الطبيب ' + doctor.full_name + ' داخل المركز؟',
       )
     )
       return;
@@ -1027,27 +933,21 @@
       await getAdminSession();
 
       const { error } = await db
-        .from("center_doctors")
+        .from('center_doctors')
         .update({
           is_active: nextActive,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", doctorId);
+        .eq('id', doctorId);
 
       if (error) throw error;
 
-      message("mcDoctorError", "");
-      message(
-        "mcDoctorMessage",
-        nextActive ? "تم تفعيل الطبيب." : "تم إيقاف الطبيب.",
-      );
+      message('mcDoctorError', '');
+      message('mcDoctorMessage', nextActive ? 'تم تفعيل الطبيب.' : 'تم إيقاف الطبيب.');
 
       await loadCenterDoctors();
     } catch (error) {
-      message(
-        "mcDoctorError",
-        "تعذر تحديث الطبيب: " + portalErrorMessage(error),
-      );
+      message('mcDoctorError', 'تعذر تحديث الطبيب: ' + portalErrorMessage(error));
     }
   }
 
@@ -1055,28 +955,25 @@
     const doctor = centerDoctors.find((d) => d.id === doctorId);
     if (!doctor) return;
 
-    const fullName = prompt("اسم الطبيب:", doctor.full_name || "");
+    const fullName = prompt('اسم الطبيب:', doctor.full_name || '');
     if (fullName === null) return;
 
-    const phone = prompt("رقم الهاتف:", doctor.phone || "");
+    const phone = prompt('رقم الهاتف:', doctor.phone || '');
     if (phone === null) return;
 
-    const specialty = prompt("التخصص:", doctor.specialty || "");
+    const specialty = prompt('التخصص:', doctor.specialty || '');
     if (specialty === null) return;
 
-    const qualification = prompt("المؤهل العلمي:", doctor.qualification || "");
+    const qualification = prompt('المؤهل العلمي:', doctor.qualification || '');
     if (qualification === null) return;
 
-    const experienceText = prompt(
-      "سنوات الخبرة:",
-      String(doctor.experience_years ?? 0),
-    );
+    const experienceText = prompt('سنوات الخبرة:', String(doctor.experience_years ?? 0));
     if (experienceText === null) return;
 
-    const feeText = prompt("أجرة الكشف:", String(doctor.consultation_fee ?? 0));
+    const feeText = prompt('أجرة الكشف:', String(doctor.consultation_fee ?? 0));
     if (feeText === null) return;
 
-    const bio = prompt("نبذة عن الطبيب:", doctor.bio || "");
+    const bio = prompt('نبذة عن الطبيب:', doctor.bio || '');
     if (bio === null) return;
 
     const experience = Number(experienceText);
@@ -1091,7 +988,7 @@
       !Number.isFinite(fee) ||
       fee < 0
     ) {
-      alert("تحقق من الاسم والتخصص وسنوات الخبرة وأجرة الكشف.");
+      alert('تحقق من الاسم والتخصص وسنوات الخبرة وأجرة الكشف.');
       return;
     }
 
@@ -1099,7 +996,7 @@
       await getAdminSession();
 
       const { error } = await db
-        .from("center_doctors")
+        .from('center_doctors')
         .update({
           full_name: fullName.trim(),
           phone: phone.trim(),
@@ -1110,18 +1007,15 @@
           bio: bio.trim(),
           updated_at: new Date().toISOString(),
         })
-        .eq("id", doctorId);
+        .eq('id', doctorId);
 
       if (error) throw error;
 
-      message("mcDoctorError", "");
-      message("mcDoctorMessage", "تم تحديث بيانات الطبيب بنجاح.");
+      message('mcDoctorError', '');
+      message('mcDoctorMessage', 'تم تحديث بيانات الطبيب بنجاح.');
       await loadCenterDoctors();
     } catch (error) {
-      message(
-        "mcDoctorError",
-        "تعذر تعديل بيانات الطبيب: " + portalErrorMessage(error),
-      );
+      message('mcDoctorError', 'تعذر تعديل بيانات الطبيب: ' + portalErrorMessage(error));
     }
   }
 
@@ -1131,9 +1025,7 @@
 
     if (
       !confirm(
-        "هل تريد حذف سجل الطبيب " +
-          doctor.full_name +
-          " من هذا المركز؟ لا يمكن التراجع عن الحذف.",
+        'هل تريد حذف سجل الطبيب ' + doctor.full_name + ' من هذا المركز؟ لا يمكن التراجع عن الحذف.',
       )
     )
       return;
@@ -1141,104 +1033,93 @@
     try {
       await getAdminSession();
 
-      const { error } = await db
-        .from("center_doctors")
-        .delete()
-        .eq("id", doctorId);
+      const { error } = await db.from('center_doctors').delete().eq('id', doctorId);
 
       if (error) throw error;
 
-      message("mcDoctorError", "");
-      message("mcDoctorMessage", "تم حذف سجل الطبيب من المركز.");
+      message('mcDoctorError', '');
+      message('mcDoctorMessage', 'تم حذف سجل الطبيب من المركز.');
       await loadMedicalCenters();
       await loadCenterDoctors();
     } catch (error) {
-      message("mcDoctorError", "تعذر حذف الطبيب: " + portalErrorMessage(error));
+      message('mcDoctorError', 'تعذر حذف الطبيب: ' + portalErrorMessage(error));
     }
   }
 
   async function uploadCenterImage() {
-    message("mcImageMessage", "");
-    message("mcImageError", "");
+    message('mcImageMessage', '');
+    message('mcImageError', '');
 
-    const centerId = el("mcImageCenter").value;
-    const file = el("mcImageFile").files?.[0];
+    const centerId = el('mcImageCenter').value;
+    const file = el('mcImageFile').files?.[0];
 
     if (!centerId) {
-      message("mcImageError", "اختر المركز أولاً.");
+      message('mcImageError', 'اختر المركز أولاً.');
       return;
     }
 
     if (!file) {
-      message("mcImageError", "اختر صورة المركز.");
+      message('mcImageError', 'اختر صورة المركز.');
       return;
     }
 
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      message("mcImageError", "الصيغ المقبولة JPG وPNG وWebP فقط.");
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      message('mcImageError', 'الصيغ المقبولة JPG وPNG وWebP فقط.');
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      message("mcImageError", "حجم الصورة يجب ألا يتجاوز 5 ميغابايت.");
+      message('mcImageError', 'حجم الصورة يجب ألا يتجاوز 5 ميغابايت.');
       return;
     }
 
-    const button = el("mcUploadImage");
+    const button = el('mcUploadImage');
     button.disabled = true;
 
     try {
       await getAdminSession();
 
       const extension =
-        file.type === "image/png"
-          ? "png"
-          : file.type === "image/webp"
-            ? "webp"
-            : "jpg";
+        file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
 
-      const path = centerId + "/" + Date.now() + "." + extension;
+      const path = centerId + '/' + Date.now() + '.' + extension;
 
-      const { error: uploadError } = await db.storage
-        .from(IMAGE_BUCKET)
-        .upload(path, file, {
-          upsert: false,
-          contentType: file.type,
-          cacheControl: "3600",
-        });
+      const { error: uploadError } = await db.storage.from(IMAGE_BUCKET).upload(path, file, {
+        upsert: false,
+        contentType: file.type,
+        cacheControl: '3600',
+      });
 
       if (uploadError) throw uploadError;
 
-      const { data: publicData } = db.storage
-        .from(IMAGE_BUCKET)
-        .getPublicUrl(path);
+      const { data: publicData } = db.storage.from(IMAGE_BUCKET).getPublicUrl(path);
 
       const imageUrl = publicData?.publicUrl;
       if (!imageUrl) {
         await db.storage.from(IMAGE_BUCKET).remove([path]);
-        throw new Error("تعذر استخراج رابط الصورة.");
+        throw new Error('تعذر استخراج رابط الصورة.');
       }
 
       const { error: updateError } = await db
-        .from("medical_centers")
+        .from('medical_centers')
         .update({
           image_url: imageUrl,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", centerId);
+        .eq('id', centerId);
 
       if (updateError) {
         await db.storage.from(IMAGE_BUCKET).remove([path]);
         throw updateError;
       }
 
-      message("mcImageMessage", "تم رفع صورة المركز وحفظها بنجاح.");
-      el("mcImagePreview").src = imageUrl;
-      el("mcImageInfo").textContent = file.name;
+      message('mcImageMessage', 'تم رفع صورة المركز وحفظها بنجاح.');
+      el('mcImagePreview').src = imageUrl;
+      el('mcImageInfo').textContent = file.name;
 
       await loadMedicalCenters();
     } catch (error) {
-      message("mcImageError", "تعذر رفع الصورة: " + portalErrorMessage(error));
+      message('mcImageError', 'تعذر رفع الصورة: ' + portalErrorMessage(error));
     } finally {
       button.disabled = false;
     }
@@ -1246,80 +1127,80 @@
 
   function chooseCenter(centerId: string) {
     selectedCenterId = centerId;
-    el("mcDoctorsCenter").value = centerId;
-    el("mcDoctorCenter").value = centerId;
+    el('mcDoctorsCenter').value = centerId;
+    el('mcDoctorCenter').value = centerId;
     loadCenterDoctors();
-    el("mcDoctorsCenter").scrollIntoView({
-      behavior: "smooth",
-      block: "center",
+    el('mcDoctorsCenter').scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
     });
   }
 
   function openSection() {
     [
-      "homeSection",
-      "patientsSection",
-      "bookingsSection",
-      "doctorsSection",
-      "manageDoctorsSection",
-      "representativesSection",
-      "emergencyDoctorSection",
-      "medicalCentersAdminSection",
+      'homeSection',
+      'patientsSection',
+      'bookingsSection',
+      'doctorsSection',
+      'manageDoctorsSection',
+      'representativesSection',
+      'emergencyDoctorSection',
+      'medicalCentersAdminSection',
     ].forEach((id) => {
       const item = document.getElementById(id);
-      if (item) item.classList.add("hidden");
+      if (item) item.classList.add('hidden');
     });
 
-    section.classList.remove("hidden");
+    section.classList.remove('hidden');
 
-    document.querySelectorAll(".side-link").forEach((button) => {
-      button.classList.remove("active");
+    document.querySelectorAll('.side-link').forEach((button) => {
+      button.classList.remove('active');
     });
 
-    navButton.classList.add("active");
+    navButton.classList.add('active');
     loadMedicalCenters();
   }
 
-  el("mcCreateForm").addEventListener("submit", createCenter);
-  el("mcRefresh").addEventListener("click", loadMedicalCenters);
-  el("mcCenterSearch").addEventListener("input", renderCentersTable);
-  el("mcCenterFilter").addEventListener("change", renderCentersTable);
-  el("mcStopOverdue").addEventListener("click", stopOverdueCenters);
-  el("mcDoctorForm").addEventListener("submit", createCenterDoctor);
-  el("mcDoctorsCenter").addEventListener("change", loadCenterDoctors);
-  el("mcDoctorsRefresh").addEventListener("click", loadCenterDoctors);
-  el("mcUploadImage").addEventListener("click", uploadCenterImage);
+  el('mcCreateForm').addEventListener('submit', createCenter);
+  el('mcRefresh').addEventListener('click', loadMedicalCenters);
+  el('mcCenterSearch').addEventListener('input', renderCentersTable);
+  el('mcCenterFilter').addEventListener('change', renderCentersTable);
+  el('mcStopOverdue').addEventListener('click', stopOverdueCenters);
+  el('mcDoctorForm').addEventListener('submit', createCenterDoctor);
+  el('mcDoctorsCenter').addEventListener('change', loadCenterDoctors);
+  el('mcDoctorsRefresh').addEventListener('click', loadCenterDoctors);
+  el('mcUploadImage').addEventListener('click', uploadCenterImage);
 
-  el("mcImageCenter").addEventListener("change", () => {
-    const center = centers.find((c) => c.id === el("mcImageCenter").value);
+  el('mcImageCenter').addEventListener('change', () => {
+    const center = centers.find((c) => c.id === el('mcImageCenter').value);
     if (center?.image_url) {
-      el("mcImagePreview").src = center.image_url;
-      el("mcImageInfo").textContent = "الصورة الحالية للمركز.";
+      el('mcImagePreview').src = center.image_url;
+      el('mcImageInfo').textContent = 'الصورة الحالية للمركز.';
     } else {
-      el("mcImageInfo").textContent = "لا توجد صورة مسجلة لهذا المركز.";
+      el('mcImageInfo').textContent = 'لا توجد صورة مسجلة لهذا المركز.';
     }
   });
 
-  el("mcImageFile").addEventListener("change", (event) => {
+  el('mcImageFile').addEventListener('change', (event) => {
     if (!(event.target instanceof HTMLInputElement)) return;
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      message("mcImageError", "صيغة الصورة غير مدعومة.");
-      event.target.value = "";
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      message('mcImageError', 'صيغة الصورة غير مدعومة.');
+      event.target.value = '';
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      message("mcImageError", "حجم الصورة أكبر من 5 ميغابايت.");
-      event.target.value = "";
+      message('mcImageError', 'حجم الصورة أكبر من 5 ميغابايت.');
+      event.target.value = '';
       return;
     }
 
-    el("mcImagePreview").src = URL.createObjectURL(file);
-    el("mcImageInfo").textContent = file.name;
-    message("mcImageError", "");
+    el('mcImagePreview').src = URL.createObjectURL(file);
+    el('mcImageInfo').textContent = file.name;
+    message('mcImageError', '');
   });
 
   window.mcRenewCenter = renewCenter;

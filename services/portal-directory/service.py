@@ -1,4 +1,5 @@
 """Public portal directory. The catalog contains only public navigation metadata."""
+
 import ctypes
 import json
 import sqlite3
@@ -43,7 +44,10 @@ def application(env, start_response):
             if items is not None:
                 status, result = "200 OK", items
     data = json.dumps(result, ensure_ascii=False).encode()
-    headers = [("Content-Type", "application/json; charset=utf-8"), ("Content-Length", str(len(data)))]
+    headers = [
+        ("Content-Type", "application/json; charset=utf-8"),
+        ("Content-Length", str(len(data))),
+    ]
     if status.startswith("405"):
         headers.append(("Allow", "GET"))
     start_response(status, headers)

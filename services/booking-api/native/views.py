@@ -20,7 +20,16 @@ from rest_framework.views import APIView
 from rest_framework.pagination import CursorPagination
 from .admin_mfa import complete_login
 from .medical_files import validate_upload
-from .models import Account, Appointment, Clinic, History, HomeProvider, Membership, Record, RepresentativeProfile
+from .models import (
+    Account,
+    Appointment,
+    Clinic,
+    History,
+    HomeProvider,
+    Membership,
+    Record,
+    RepresentativeProfile,
+)
 
 
 class Registration(serializers.Serializer):
@@ -41,20 +50,37 @@ def session_response(request, account):
     role = None
     if account.is_authenticated:
         role = account.role
-        data = {"id": account.pk, "full_name": account.full_name, "governorate": account.governorate}
+        data = {
+            "id": account.pk,
+            "full_name": account.full_name,
+            "governorate": account.governorate,
+        }
         if role in ("doctor", "center_doctor"):
-            data["clinic"] = Clinic.objects.filter(doctor=account).values(
-                "doctor_id", "legacy_id", "center_id").first()
+            data["clinic"] = (
+                Clinic.objects.filter(doctor=account)
+                .values("doctor_id", "legacy_id", "center_id")
+                .first()
+            )
         elif role == "home_service_provider":
-            data["provider"] = HomeProvider.objects.filter(account=account).values(
-                "account_id", "legacy_id", "kind").first()
+            data["provider"] = (
+                HomeProvider.objects.filter(account=account)
+                .values("account_id", "legacy_id", "kind")
+                .first()
+            )
         if role == "representative":
-            data["representative"] = RepresentativeProfile.objects.filter(account=account).values(
-                "status", "employer_type", "employer_name").first()
+            data["representative"] = (
+                RepresentativeProfile.objects.filter(account=account)
+                .values("status", "employer_type", "employer_name")
+                .first()
+            )
         if role not in ("patient", "admin"):
-            data["membership"] = Membership.objects.filter(account=account).values("starts", "ends").first()
-    return Response({"csrfToken": get_token(request), "role": role, "account": data},
-                    headers={"Cache-Control": "private, no-store"})
+            data["membership"] = (
+                Membership.objects.filter(account=account).values("starts", "ends").first()
+            )
+    return Response(
+        {"csrfToken": get_token(request), "role": role, "account": data},
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 class Session(APIView):
@@ -66,8 +92,12 @@ class Session(APIView):
     @method_decorator(csrf_protect)
     def post(self, request):
         name, password = request.data.get("identifier"), request.data.get("password")
-        if (not isinstance(name, str) or not isinstance(password, str)
-                or not 0 < len(name.strip()) <= 150 or not 0 < len(password) <= 128):
+        if (
+            not isinstance(name, str)
+            or not isinstance(password, str)
+            or not 0 < len(name.strip()) <= 150
+            or not 0 < len(password) <= 128
+        ):
             raise AuthenticationFailed()
         account = authenticate(request, username=identifier(name.strip()), password=password)
         if account is None or not complete_login(request, account, request.data.get("otp")):
@@ -88,8 +118,11 @@ class Register(APIView):
         form = Registration(data=request.data)
         form.is_valid(raise_exception=True)
         fields = dict(form.validated_data)
-        account = Account(username=identifier(fields.pop("phone")), role="patient",
-                          **{k: fields[k] for k in ("age", "governorate", "full_name")})
+        account = Account(
+            username=identifier(fields.pop("phone")),
+            role="patient",
+            **{k: fields[k] for k in ("age", "governorate", "full_name")},
+        )
         try:
             validate_password(fields["password"], account)
         except DjangoValidationError as exc:
@@ -124,7 +157,9 @@ class PatientHistory(APIView):
     def put(self, request):
         form = HistoryForm(data=request.data)
         form.is_valid(raise_exception=True)
-        row, _ = History.objects.update_or_create(patient=request.user, defaults=form.validated_data)
+        row, _ = History.objects.update_or_create(
+            patient=request.user, defaults=form.validated_data
+        )
         return Response({"data": HistoryForm(row).data})
 
 
@@ -168,14 +203,26 @@ class PatientRecords(APIView):
         form.is_valid(raise_exception=True)
         upload = form.validated_data["file"]
         from django.utils.timezone import localdate
-        row = Record(patient=request.user, title=form.validated_data["title"], file_name=upload.name,
-                     file_size=upload.size, mime_type=validate_upload(upload),
-                     record_date=form.validated_data.get("record_date") or localdate())
+
+        row = Record(
+            patient=request.user,
+            title=form.validated_data["title"],
+            file_name=upload.name,
+            file_size=upload.size,
+            mime_type=validate_upload(upload),
+            record_date=form.validated_data.get("record_date") or localdate(),
+        )
         key = f"{row.patient_id}/{row.pk}"
         # The validator caps records at 10 MiB. A single PUT avoids starting
         # a managed transfer and process-local executor for every request.
         try:
-            storage().put_object(Bucket=settings.S3_BUCKET, Key=key, Body=upload, ContentLength=row.file_size, **settings.S3_OWNER_PARAMETERS)
+            storage().put_object(
+                Bucket=settings.S3_BUCKET,
+                Key=key,
+                Body=upload,
+                ContentLength=row.file_size,
+                **settings.S3_OWNER_PARAMETERS,
+            )
         except (BotoCoreError, ClientError) as exc:
             raise RecordStorageUnavailable() from exc
         # Immutable object first. An interrupted insert can leave an unreferenced object,
@@ -185,8 +232,14 @@ class PatientRecords(APIView):
 
 
 def clinical_owner(request, patient_id):
-    if request.user.role not in ("doctor", "center_doctor") or not Appointment.objects.filter(
-            clinic__doctor=request.user, patient_id=patient_id, status__in=["pending","confirmed","completed"]).exists():
+    if (
+        request.user.role not in ("doctor", "center_doctor")
+        or not Appointment.objects.filter(
+            clinic__doctor=request.user,
+            patient_id=patient_id,
+            status__in=["pending", "confirmed", "completed"],
+        ).exists()
+    ):
         raise NotFound()
     return patient_id
 
@@ -203,15 +256,20 @@ class ClinicalRecords(APIView):
 
 
 class Download(APIView):
-
     def get(self, request, pk, patient_id=None):
         owner = clinical_owner(request, patient_id) if patient_id else request.user.pk
         row = Record.objects.filter(patient_id=owner, pk=pk).first()
         if row is None:
             raise NotFound()
-        obj = storage().get_object(Bucket=settings.S3_BUCKET, Key=f"{row.patient_id}/{pk}", **settings.S3_OWNER_PARAMETERS)
-        result = FileResponse(obj["Body"], as_attachment=True, filename=row.file_name or str(pk),
-                              content_type="application/octet-stream")
+        obj = storage().get_object(
+            Bucket=settings.S3_BUCKET, Key=f"{row.patient_id}/{pk}", **settings.S3_OWNER_PARAMETERS
+        )
+        result = FileResponse(
+            obj["Body"],
+            as_attachment=True,
+            filename=row.file_name or str(pk),
+            content_type="application/octet-stream",
+        )
         result.block_size = 64 * 1024
         result["Content-Length"] = obj["ContentLength"]
         return result

@@ -1,26 +1,26 @@
 const worker = self as ServiceWorkerGlobalScope & typeof globalThis;
-worker.addEventListener("push", (event) => {
-  let tag = "balsam";
+worker.addEventListener('push', (event) => {
+  let tag = 'balsam';
   try {
-    if (event.data) tag += "-" + event.data.json().notice;
+    if (event.data) tag += '-' + event.data.json().notice;
   } catch {}
   event.waitUntil(
-    worker.registration.showNotification("حاضر", {
-      body: "لديك تنبيه جديد. افتح حسابك للاطلاع عليه.",
-      icon: "./app-icons/balsam-192.png",
+    worker.registration.showNotification('حاضر', {
+      body: 'لديك تنبيه جديد. افتح حسابك للاطلاع عليه.',
+      icon: './app-icons/balsam-192.png',
       tag,
-      lang: "ar",
-      dir: "rtl",
+      lang: 'ar',
+      dir: 'rtl',
     }),
   );
 });
-worker.addEventListener("notificationclick", (event) => {
+worker.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const inbox = new URL("./notifications.html", worker.registration.scope).href;
+  const inbox = new URL('./notifications.html', worker.registration.scope).href;
   event.waitUntil(
     (async () => {
       const windows = await worker.clients.matchAll({
-        type: "window",
+        type: 'window',
         includeUncontrolled: true,
       });
       const existing = windows.find((client) => client.url === inbox);

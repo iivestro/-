@@ -12,7 +12,7 @@ interface PhotoDoctor {
 
 const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const BUCKET = "doctor-photos";
+const BUCKET = 'doctor-photos';
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = <K extends keyof PageElements>(id: K) => document.getElementById(id);
@@ -21,14 +21,14 @@ let doctors: PhotoDoctor[] = [],
   previewUrl: string | null = null;
 
 const fallback =
-  "data:image/svg+xml;charset=UTF-8," +
+  'data:image/svg+xml;charset=UTF-8,' +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="100%" height="100%" rx="18" fill="#e2f5f1"/><circle cx="60" cy="43" r="21" fill="#9bcfc4"/><path d="M20 112c3-27 18-39 40-39s37 12 40 39" fill="#9bcfc4"/></svg>',
   );
 
-function setMsg(id: "panelMsg" | "loginMsg", t: string, err = false) {
+function setMsg(id: 'panelMsg' | 'loginMsg', t: string, err = false) {
   $(id).textContent = t;
-  $(id).classList.toggle("err", err);
+  $(id).classList.toggle('err', err);
 }
 
 async function isAdmin() {
@@ -38,34 +38,34 @@ async function isAdmin() {
   if (!user) return false;
 
   const { data, error } = await db
-    .from("profiles")
-    .select("role,approval_status")
-    .eq("id", user.id)
+    .from('profiles')
+    .select('role,approval_status')
+    .eq('id', user.id)
     .single();
 
-  return !error && data.role === "admin" && data.approval_status === "approved";
+  return !error && data.role === 'admin' && data.approval_status === 'approved';
 }
 
 async function login() {
-  const btn = $("loginBtn");
+  const btn = $('loginBtn');
   btn.disabled = true;
-  setMsg("loginMsg", "جارٍ التحقق...");
+  setMsg('loginMsg', 'جارٍ التحقق...');
 
   const { error } = await db.auth.signInWithPassword({
-    email: $("email").value.trim(),
-    password: $("password").value,
+    email: $('email').value.trim(),
+    password: $('password').value,
   });
 
   btn.disabled = false;
 
   if (error) {
-    setMsg("loginMsg", error.message, true);
+    setMsg('loginMsg', error.message, true);
     return;
   }
 
   if (!(await isAdmin())) {
     await db.auth.signOut();
-    setMsg("loginMsg", "هذا الحساب لا يملك صلاحية المدير المعتمد.", true);
+    setMsg('loginMsg', 'هذا الحساب لا يملك صلاحية المدير المعتمد.', true);
     return;
   }
 
@@ -73,22 +73,22 @@ async function login() {
 }
 
 async function showPanel() {
-  $("login").classList.add("hidden");
-  $("panel").classList.remove("hidden");
+  $('login').classList.add('hidden');
+  $('panel').classList.remove('hidden');
   await loadDoctors();
 }
 
 async function loadDoctors() {
-  const sel = $("doctorSelect");
+  const sel = $('doctorSelect');
   sel.innerHTML = '<option value="">اختر الطبيب</option>';
 
   const { data: ds, error } = await db
-    .from("doctors")
-    .select("id,profile_id,photo_url")
-    .order("created_at", { ascending: false });
+    .from('doctors')
+    .select('id,profile_id,photo_url')
+    .order('created_at', { ascending: false });
 
   if (error) {
-    setMsg("panelMsg", "تعذر تحميل الأطباء: " + error.message, true);
+    setMsg('panelMsg', 'تعذر تحميل الأطباء: ' + error.message, true);
     return;
   }
 
@@ -97,13 +97,10 @@ async function loadDoctors() {
   let profiles: PhotoProfile[] = [];
 
   if (ids.length) {
-    const r = await db
-      .from("profiles")
-      .select("id,full_name,role")
-      .in("id", ids);
+    const r = await db.from('profiles').select('id,full_name,role').in('id', ids);
 
     if (r.error) {
-      setMsg("panelMsg", "تعذر تحميل أسماء الأطباء: " + r.error.message, true);
+      setMsg('panelMsg', 'تعذر تحميل أسماء الأطباء: ' + r.error.message, true);
       return;
     }
 
@@ -115,105 +112,93 @@ async function loadDoctors() {
       ...d,
       profile: profiles.find((p) => p.id === d.profile_id),
     }))
-    .filter((d) => d.profile?.role === "doctor");
+    .filter((d) => d.profile?.role === 'doctor');
 
   doctors.forEach((d) => {
-    const o = document.createElement("option");
+    const o = document.createElement('option');
     o.value = d.id;
-    o.textContent = d.profile?.full_name || "طبيب";
+    o.textContent = d.profile?.full_name || 'طبيب';
     sel.appendChild(o);
   });
 
   sel.onchange = () => selectDoctor(sel.value);
 
   if (doctors.length) {
-    setMsg("panelMsg", "تم تحميل " + doctors.length + " طبيباً.");
+    setMsg('panelMsg', 'تم تحميل ' + doctors.length + ' طبيباً.');
   } else {
-    setMsg("panelMsg", "لم يتم العثور على أطباء.");
+    setMsg('panelMsg', 'لم يتم العثور على أطباء.');
   }
 }
 
 function selectDoctor(id: string) {
   selected = doctors.find((d) => d.id === id) || null;
-  $("doctorName").textContent = selected?.profile?.full_name || "اختر طبيباً";
-  $("preview").src = selected?.photo_url || fallback;
-  $("currentInfo").textContent = selected?.photo_url
-    ? "توجد صورة محفوظة حالياً."
-    : "لا توجد صورة محفوظة لهذا الطبيب.";
-  setMsg("panelMsg", "");
+  $('doctorName').textContent = selected?.profile?.full_name || 'اختر طبيباً';
+  $('preview').src = selected?.photo_url || fallback;
+  $('currentInfo').textContent = selected?.photo_url
+    ? 'توجد صورة محفوظة حالياً.'
+    : 'لا توجد صورة محفوظة لهذا الطبيب.';
+  setMsg('panelMsg', '');
 }
 
-$("photoFile").addEventListener("change", () => {
-  const f = $("photoFile").files?.[0];
+$('photoFile').addEventListener('change', () => {
+  const f = $('photoFile').files?.[0];
 
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = null;
 
   if (!f) {
-    $("preview").src = selected?.photo_url || fallback;
+    $('preview').src = selected?.photo_url || fallback;
     return;
   }
 
-  if (
-    !["image/jpeg", "image/png", "image/webp"].includes(f.type) ||
-    f.size > 5242880
-  ) {
-    setMsg(
-      "panelMsg",
-      "اختر JPG أو PNG أو WebP بحجم لا يتجاوز 5 ميغابايت.",
-      true,
-    );
-    $("photoFile").value = "";
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 5242880) {
+    setMsg('panelMsg', 'اختر JPG أو PNG أو WebP بحجم لا يتجاوز 5 ميغابايت.', true);
+    $('photoFile').value = '';
     return;
   }
 
   previewUrl = URL.createObjectURL(f);
-  $("preview").src = previewUrl;
+  $('preview').src = previewUrl;
 });
 
 function oldObjectPath(url: string | null) {
   if (!url) return null;
-  const marker = "/storage/v1/object/public/" + BUCKET + "/";
+  const marker = '/storage/v1/object/public/' + BUCKET + '/';
   const i = url.indexOf(marker);
   return i < 0 ? null : decodeURIComponent(url.slice(i + marker.length));
 }
 
 async function savePhoto() {
   if (!selected) {
-    setMsg("panelMsg", "اختر الطبيب أولاً.", true);
+    setMsg('panelMsg', 'اختر الطبيب أولاً.', true);
     return;
   }
 
-  const file = $("photoFile").files?.[0];
+  const file = $('photoFile').files?.[0];
 
   if (!file) {
-    setMsg("panelMsg", "اختر صورة قبل الحفظ.", true);
+    setMsg('panelMsg', 'اختر صورة قبل الحفظ.', true);
     return;
   }
 
   if (!(await isAdmin())) {
-    setMsg("panelMsg", "انتهت الجلسة أو لا تملك صلاحية المدير.", true);
+    setMsg('panelMsg', 'انتهت الجلسة أو لا تملك صلاحية المدير.', true);
     return;
   }
 
-  const btn = $("saveBtn");
+  const btn = $('saveBtn');
   btn.disabled = true;
-  setMsg("panelMsg", "جارٍ رفع الصورة...");
+  setMsg('panelMsg', 'جارٍ رفع الصورة...');
 
   try {
-    const ext =
-      file.type === "image/png"
-        ? "png"
-        : file.type === "image/webp"
-          ? "webp"
-          : "jpg";
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
 
-    const path = selected.id + "/" + Date.now() + "." + ext;
+    const path = selected.id + '/' + Date.now() + '.' + ext;
 
     const { error: upErr } = await db.storage.from(BUCKET).upload(path, file, {
       upsert: false,
       contentType: file.type,
-      cacheControl: "3600",
+      cacheControl: '3600',
     });
 
     if (upErr) throw upErr;
@@ -221,9 +206,9 @@ async function savePhoto() {
     const { data: urlData } = db.storage.from(BUCKET).getPublicUrl(path);
 
     const { error: dbErr } = await db
-      .from("doctors")
+      .from('doctors')
       .update({ photo_url: urlData.publicUrl })
-      .eq("id", selected.id);
+      .eq('id', selected.id);
 
     if (dbErr) {
       await db.storage.from(BUCKET).remove([path]);
@@ -237,20 +222,16 @@ async function savePhoto() {
     }
 
     selected.photo_url = urlData.publicUrl;
-    $("preview").src = urlData.publicUrl;
-    $("currentInfo").textContent = "تم حفظ الصورة بنجاح.";
-    $("photoFile").value = "";
+    $('preview').src = urlData.publicUrl;
+    $('currentInfo').textContent = 'تم حفظ الصورة بنجاح.';
+    $('photoFile').value = '';
 
     setMsg(
-      "panelMsg",
-      "تم رفع صورة الطبيب وحفظها بنجاح. ستظهر في بوابة المراجعين بعد تحديث الصفحة.",
+      'panelMsg',
+      'تم رفع صورة الطبيب وحفظها بنجاح. ستظهر في بوابة المراجعين بعد تحديث الصفحة.',
     );
   } catch (e) {
-    setMsg(
-      "panelMsg",
-      "تعذر حفظ الصورة: " + (portalErrorMessage(e) || e),
-      true,
-    );
+    setMsg('panelMsg', 'تعذر حفظ الصورة: ' + (portalErrorMessage(e) || e), true);
   } finally {
     btn.disabled = false;
   }
@@ -258,23 +239,23 @@ async function savePhoto() {
 
 async function deletePhoto() {
   if (!selected) {
-    setMsg("panelMsg", "اختر الطبيب أولاً.", true);
+    setMsg('panelMsg', 'اختر الطبيب أولاً.', true);
     return;
   }
 
   if (!selected.photo_url) {
-    setMsg("panelMsg", "لا توجد صورة لحذفها.");
+    setMsg('panelMsg', 'لا توجد صورة لحذفها.');
     return;
   }
 
-  if (!confirm("هل تريد حذف صورة هذا الطبيب؟")) return;
+  if (!confirm('هل تريد حذف صورة هذا الطبيب؟')) return;
 
   if (!(await isAdmin())) {
-    setMsg("panelMsg", "لا تملك صلاحية المدير.", true);
+    setMsg('panelMsg', 'لا تملك صلاحية المدير.', true);
     return;
   }
 
-  $("deleteBtn").disabled = true;
+  $('deleteBtn').disabled = true;
 
   try {
     const path = oldObjectPath(selected.photo_url);
@@ -284,25 +265,18 @@ async function deletePhoto() {
       if (error) throw error;
     }
 
-    const { error } = await db
-      .from("doctors")
-      .update({ photo_url: null })
-      .eq("id", selected.id);
+    const { error } = await db.from('doctors').update({ photo_url: null }).eq('id', selected.id);
 
     if (error) throw error;
 
     selected.photo_url = null;
-    $("preview").src = fallback;
-    $("currentInfo").textContent = "تم حذف الصورة.";
-    setMsg("panelMsg", "تم حذف صورة الطبيب.");
+    $('preview').src = fallback;
+    $('currentInfo').textContent = 'تم حذف الصورة.';
+    setMsg('panelMsg', 'تم حذف صورة الطبيب.');
   } catch (e) {
-    setMsg(
-      "panelMsg",
-      "تعذر حذف الصورة: " + (portalErrorMessage(e) || e),
-      true,
-    );
+    setMsg('panelMsg', 'تعذر حذف الصورة: ' + (portalErrorMessage(e) || e), true);
   } finally {
-    $("deleteBtn").disabled = false;
+    $('deleteBtn').disabled = false;
   }
 }
 

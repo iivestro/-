@@ -1,4 +1,5 @@
 """Compatibility checks for disposable curl session jars."""
+
 import tempfile
 import unittest
 from pathlib import Path

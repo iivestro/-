@@ -19,7 +19,7 @@ class HttpContractsTests(SimpleTestCase):
     def test_json_parser_accepts_objects_only(self):
         parser = ObjectParser()
         self.assertEqual(parser.parse(BytesIO(b'{"value": 1}')), {"value": 1})
-        for body in (b'[]', b'null', b'1', b'"fixture"'):
+        for body in (b"[]", b"null", b"1", b'"fixture"'):
             with self.subTest(body=body), self.assertRaises(ParseError):
                 parser.parse(BytesIO(body))
 

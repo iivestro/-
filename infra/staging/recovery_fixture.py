@@ -1,11 +1,16 @@
 """Run via manage.py shell in disposable staging only."""
+
 import os
 from django.conf import settings
 from native.models import Account, Record
 from native.views import storage
 
 restore = os.environ.get("VERIFY_RESTORE") == "1"
-expected = ("hader_restore", "hader-stage-restore-ci") if restore else ("hader_stage", "hader-stage-medical")
+expected = (
+    ("hader_restore", "hader-stage-restore-ci")
+    if restore
+    else ("hader_stage", "hader-stage-medical")
+)
 assert (settings.DATABASES["default"]["NAME"], settings.S3_BUCKET) == expected
 if restore:
     row = Record.objects.get(patient__username="restore-fixture")

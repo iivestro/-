@@ -1,4 +1,5 @@
 """Domain input validation. No HTTP, database, or client-controlled identity."""
+
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from uuid import UUID
@@ -66,10 +67,23 @@ class BookingDecision:
 
     @classmethod
     def parse(cls, data: dict, now: datetime | None = None) -> "BookingDecision":
-        if set(data) - {"kind", "appointment_id", "action", "appointment_at", "rejection_reason", "cancellation_reason"}:
+        if set(data) - {
+            "kind",
+            "appointment_id",
+            "action",
+            "appointment_at",
+            "rejection_reason",
+            "cancellation_reason",
+        }:
             raise ValueError("unknown input")
         kind, action = data["kind"], data["action"]
-        if kind not in ("doctor", "center") or action not in ("confirm", "reject", "reschedule", "complete", "cancel"):
+        if kind not in ("doctor", "center") or action not in (
+            "confirm",
+            "reject",
+            "reschedule",
+            "complete",
+            "cancel",
+        ):
             raise ValueError("invalid action")
         appointment = uuid_text(data["appointment_id"])
         at = data.get("appointment_at")
@@ -89,7 +103,9 @@ class BookingDecision:
                 raise ValueError("missing reason")
         elif reason is not None:
             raise ValueError("unexpected reason")
-        cancellation_reason = optional_text(data.get('cancellation_reason'))
-        if 'cancellation_reason' in data and (action != 'cancel' or cancellation_reason is None):
-            raise ValueError('invalid cancellation reason')
-        return cls(cast(Kind, kind), cast(Action, action), appointment, at, reason, cancellation_reason)
+        cancellation_reason = optional_text(data.get("cancellation_reason"))
+        if "cancellation_reason" in data and (action != "cancel" or cancellation_reason is None):
+            raise ValueError("invalid cancellation reason")
+        return cls(
+            cast(Kind, kind), cast(Action, action), appointment, at, reason, cancellation_reason
+        )

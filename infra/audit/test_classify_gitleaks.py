@@ -19,8 +19,17 @@ class HistoricalSourceTests(unittest.TestCase):
             self.assertEqual(run.call_args.kwargs["input"], b"a" * 40 + b":README.md\n")
 
     def test_rejects_invalid_paths_before_running_git(self):
-        for path in ("../outside", "/outside", "dir/../file", "file\nHEAD", "file\rHEAD",
-                     "file\x00", "file:other", "dir\\file", "dir//file"):
+        for path in (
+            "../outside",
+            "/outside",
+            "dir/../file",
+            "file\nHEAD",
+            "file\rHEAD",
+            "file\x00",
+            "file:other",
+            "dir\\file",
+            "dir//file",
+        ):
             with self.subTest(path=path), patch("classify_gitleaks.subprocess.run") as run:
                 with self.assertRaises(ValueError):
                     historical_source(self.item(path))
@@ -35,8 +44,7 @@ class HistoricalSourceTests(unittest.TestCase):
             run.assert_not_called()
 
     def test_rejects_missing_nonblob_and_incomplete_responses(self):
-        for response in (b"missing\n", b"b" * 40 + b" tree 1\nx\n",
-                         b"b" * 40 + b" blob 8\nx\n"):
+        for response in (b"missing\n", b"b" * 40 + b" tree 1\nx\n", b"b" * 40 + b" blob 8\nx\n"):
             with self.subTest(response=response), patch("classify_gitleaks.subprocess.run") as run:
                 run.return_value = subprocess.CompletedProcess([], 0, stdout=response)
                 with self.assertRaises(ValueError):

@@ -11,7 +11,11 @@ class ArchiveStreamTests(SimpleTestCase):
     def test_direct_path_rejected_before_network_access(self):
         with TemporaryDirectory() as temporary, patch("native.archive.boto3.client") as client:
             for action in ("backup", "restore"):
-                for filename in ("../../private.tar", str(Path(temporary) / "private.tar"), "records.tar"):
+                for filename in (
+                    "../../private.tar",
+                    str(Path(temporary) / "private.tar"),
+                    "records.tar",
+                ):
                     with self.subTest(action=action, filename=filename):
                         with self.assertRaises(ValueError):
                             run(action, filename)

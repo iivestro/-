@@ -1,4 +1,5 @@
 """Validation for private medical files before they become downloadable."""
+
 from io import BytesIO
 import socket
 import struct
@@ -37,7 +38,9 @@ def scan(content):
     if not settings.MEDICAL_CLAMAV_HOST:
         return
     try:
-        with socket.create_connection((settings.MEDICAL_CLAMAV_HOST, settings.MEDICAL_CLAMAV_PORT), timeout=5) as daemon:
+        with socket.create_connection(
+            (settings.MEDICAL_CLAMAV_HOST, settings.MEDICAL_CLAMAV_PORT), timeout=5
+        ) as daemon:
             daemon.sendall(b"zINSTREAM\x00")
             daemon.sendall(struct.pack("!I", len(content)) + content + struct.pack("!I", 0))
             received = bytearray()
@@ -67,10 +70,13 @@ def document_mime(content, image_formats=IMAGE_FORMATS):
                 form = pdf.root_object.get("/AcroForm")
                 opening = pdf.root_object.get("/OpenAction")
                 if (form and "/XFA" in form.get_object()) or isinstance(
-                        opening and opening.get_object(), DictionaryObject):
+                    opening and opening.get_object(), DictionaryObject
+                ):
                     raise ValueError
                 names = pdf.root_object.get("/Names")
-                if names and any(key in names.get_object() for key in ("/JavaScript", "/EmbeddedFiles")):
+                if names and any(
+                    key in names.get_object() for key in ("/JavaScript", "/EmbeddedFiles")
+                ):
                     raise ValueError
             return "application/pdf"
         with Image.open(BytesIO(content), formats=list(image_formats)) as image:
@@ -81,7 +87,17 @@ def document_mime(content, image_formats=IMAGE_FORMATS):
         with Image.open(BytesIO(content), formats=list(image_formats)) as image:
             image.load()
         return mime
-    except (PyPdfError, ValueError, TypeError, AttributeError, KeyError, OSError, SyntaxError, Image.DecompressionBombError, RecursionError) as exc:
+    except (
+        PyPdfError,
+        ValueError,
+        TypeError,
+        AttributeError,
+        KeyError,
+        OSError,
+        SyntaxError,
+        Image.DecompressionBombError,
+        RecursionError,
+    ) as exc:
         raise ValidationError("Select a valid PDF or supported image.") from exc
 
 

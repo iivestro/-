@@ -1,4 +1,4 @@
 bindPortalControls({
-  "loadDashboard": ["click", () => loadDashboard()],
-  "logout": ["click", () => logout()],
+  loadDashboard: ['click', () => loadDashboard()],
+  logout: ['click', () => logout()],
 });

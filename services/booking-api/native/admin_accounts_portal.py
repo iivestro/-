@@ -15,7 +15,11 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .account_access import AccountAccess, MANAGED_ROLES
 from .admin_account_forms import (
-    AccountProfileForm, CenterProfileForm, ClinicProfileForm, PracticeForm, SpecialtyForm,
+    AccountProfileForm,
+    CenterProfileForm,
+    ClinicProfileForm,
+    PracticeForm,
+    SpecialtyForm,
 )
 from .directory import Phones
 from .models import Account, CenterPortrait, CenterProfile, Clinic, Practice, Specialty
@@ -54,18 +58,26 @@ def accounts(request):
     allowed_roles = INVITABLE
     error = request.session.pop("portal_access_error", "")
     if request.method == "POST":
-        data = payload(request, ("email", "role", "full_name", "governorate", "center", "daily_limit"))
+        data = payload(
+            request, ("email", "role", "full_name", "governorate", "center", "daily_limit")
+        )
         if direct:
             data["password"] = request.POST.get("password", "")
-        if data.get("role") not in allowed_roles or (direct and data["password"] != request.POST.get("confirmation")):
+        if data.get("role") not in allowed_roles or (
+            direct and data["password"] != request.POST.get("confirmation")
+        ):
             status = 400
         else:
-            status = api_call(request, CreateProfessional if direct else Invite, "POST", data).status_code
+            status = api_call(
+                request, CreateProfessional if direct else Invite, "POST", data
+            ).status_code
         if status in (200, 201):
             request.session["portal_invitation_sent"] = True
             return redirect("portal-accounts")
         error = {
-            400: "تحقق من بيانات الحساب وكلمة المرور والمركز المرتبط." if direct else "تحقق من بيانات الدعوة والمركز المرتبط.",
+            400: "تحقق من بيانات الحساب وكلمة المرور والمركز المرتبط."
+            if direct
+            else "تحقق من بيانات الدعوة والمركز المرتبط.",
             404: "المركز المحدد غير موجود.",
             409: "يوجد حساب فعّال أو حساب بدور مختلف على هذا العنوان.",
             429: "طلبات كثيرة. حاول مجدداً بعد دقيقة.",
@@ -87,10 +99,19 @@ def accounts(request):
         account.may_edit_profile = account.role in EDITABLE_PROFILES
         account.may_edit_membership = account.role not in ("admin", "patient")
         account.may_toggle_access = account.role in MANAGED_ROLES and account.has_usable_password()
-    return admin_template(request, "admin_accounts.html", status=status, page=page, query=q, role=role,
-                          roles=[(key, label) for key, label in ROLE_LABELS.items()],
-                          invited=request.session.pop("portal_invitation_sent", False), direct=direct,
-                          invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles], error=error)
+    return admin_template(
+        request,
+        "admin_accounts.html",
+        status=status,
+        page=page,
+        query=q,
+        role=role,
+        roles=[(key, label) for key, label in ROLE_LABELS.items()],
+        invited=request.session.pop("portal_invitation_sent", False),
+        direct=direct,
+        invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles],
+        error=error,
+    )
 
 
 @never_cache
@@ -120,8 +141,15 @@ def patient_phone(request, account_id):
         if status != 200:
             error = "تعذر تحميل رقم الهاتف."
     updated = request.session.pop("portal_phone_updated", None) == str(account_id)
-    return admin_template(request, "admin_patient_phone.html", status=status, patient=patient,
-                          phone=phone, updated=updated, error=error)
+    return admin_template(
+        request,
+        "admin_patient_phone.html",
+        status=status,
+        patient=patient,
+        phone=phone,
+        updated=updated,
+        error=error,
+    )
 
 
 @never_cache
@@ -138,7 +166,11 @@ def account_profile(request, account_id):
     form = AccountProfileForm(
         request.POST if request.method == "POST" else None,
         patient=account.role == "patient",
-        initial={"full_name": account.full_name, "age": account.age, "governorate": account.governorate},
+        initial={
+            "full_name": account.full_name,
+            "age": account.age,
+            "governorate": account.governorate,
+        },
     )
     status = 200
     if request.method == "POST":
@@ -150,8 +182,14 @@ def account_profile(request, account_id):
             request.session["portal_profile_updated"] = str(account.pk)
             return redirect("portal-account-profile", account_id=account.pk)
         status = 400
-    return admin_template(request, "admin_account_profile.html", status=status, account=account,
-                          form=form, updated=request.session.pop("portal_profile_updated", None) == str(account.pk))
+    return admin_template(
+        request,
+        "admin_account_profile.html",
+        status=status,
+        account=account,
+        form=form,
+        updated=request.session.pop("portal_profile_updated", None) == str(account.pk),
+    )
 
 
 @never_cache
@@ -166,10 +204,15 @@ def center_profile(request, account_id):
         accounts = accounts.select_for_update()
     center = get_object_or_404(accounts, pk=account_id, role="medical_center")
     profile = CenterProfile.objects.filter(account=center).first()
-    initial = {key: getattr(profile, key) for key in CenterProfileForm.base_fields} if profile else {"name": center.full_name}
+    initial = (
+        {key: getattr(profile, key) for key in CenterProfileForm.base_fields}
+        if profile
+        else {"name": center.full_name}
+    )
     photo_action = request.POST.get("photo_action") if request.method == "POST" else None
-    form = CenterProfileForm(request.POST if request.method == "POST" and photo_action is None else None,
-                             initial=initial)
+    form = CenterProfileForm(
+        request.POST if request.method == "POST" and photo_action is None else None, initial=initial
+    )
     status = 200
     photo_error = ""
     if photo_action is not None:
@@ -185,8 +228,12 @@ def center_profile(request, account_id):
                 status = 503
             if valid:
                 mime, content = upload.validated_data["image"]
-                CenterPortrait.objects.update_or_create(center=profile, defaults={"mime": mime, "content": content})
-                profile.image_url = reverse("center-portrait", args=[profile.pk]) + f"?v={uuid4().hex}"
+                CenterPortrait.objects.update_or_create(
+                    center=profile, defaults={"mime": mime, "content": content}
+                )
+                profile.image_url = (
+                    reverse("center-portrait", args=[profile.pk]) + f"?v={uuid4().hex}"
+                )
             elif not photo_error:
                 photo_error = "اختر صورة JPG أو PNG أو WebP صالحة لا تتجاوز 5 ميغابايت."
                 status = 400
@@ -203,10 +250,17 @@ def center_profile(request, account_id):
             return redirect("portal-center-profile", account_id=account_id)
         status = 400
     updated = request.session.pop("portal_center_updated", None) == str(account_id)
-    return admin_template(request, "admin_center_profile.html", status=status, center=center,
-                          form=form, updated=updated, photo_error=photo_error,
-                          photo_ready=profile is not None,
-                          has_photo=profile is not None and CenterPortrait.objects.filter(pk=profile.pk).exists())
+    return admin_template(
+        request,
+        "admin_center_profile.html",
+        status=status,
+        center=center,
+        form=form,
+        updated=updated,
+        photo_error=photo_error,
+        photo_ready=profile is not None,
+        has_photo=profile is not None and CenterPortrait.objects.filter(pk=profile.pk).exists(),
+    )
 
 
 @never_cache
@@ -216,7 +270,9 @@ def center_profile(request, account_id):
 def clinic_profile(request, account_id):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
-    clinics = Clinic.objects.select_related("doctor", "practice").filter(doctor__role__in=("doctor", "center_doctor"))
+    clinics = Clinic.objects.select_related("doctor", "practice").filter(
+        doctor__role__in=("doctor", "center_doctor")
+    )
     if request.method == "POST":
         clinics = clinics.select_for_update(of=("self",))
     clinic = get_object_or_404(clinics, pk=account_id)
@@ -227,10 +283,22 @@ def clinic_profile(request, account_id):
     location = PracticeForm(data, initial=initial)
     if request.method == "POST" and all((form.is_valid(), location.is_valid())):
         if location.cleaned_data["name"]:
-            if not practice or any(getattr(practice, key) != value for key, value in location.cleaned_data.items()):
-                if not practice or Clinic.objects.filter(practice=practice).exclude(pk=clinic.pk).exists():
-                    legacy = {"latitude": practice.latitude, "longitude": practice.longitude,
-                              "is_active": practice.is_active} if practice else {}
+            if not practice or any(
+                getattr(practice, key) != value for key, value in location.cleaned_data.items()
+            ):
+                if (
+                    not practice
+                    or Clinic.objects.filter(practice=practice).exclude(pk=clinic.pk).exists()
+                ):
+                    legacy = (
+                        {
+                            "latitude": practice.latitude,
+                            "longitude": practice.longitude,
+                            "is_active": practice.is_active,
+                        }
+                        if practice
+                        else {}
+                    )
                     clinic.practice = Practice.objects.create(**legacy, **location.cleaned_data)
                 else:
                     Practice.objects.filter(pk=practice.pk).update(**location.cleaned_data)
@@ -240,8 +308,15 @@ def clinic_profile(request, account_id):
         request.session["portal_clinic_updated"] = str(account_id)
         return redirect("portal-clinic-profile", account_id=account_id)
     updated = request.session.pop("portal_clinic_updated", None) == str(account_id)
-    return admin_template(request, "admin_clinic_profile.html", status=400 if data is not None else 200,
-                          clinic=clinic, form=form, location=location, updated=updated)
+    return admin_template(
+        request,
+        "admin_clinic_profile.html",
+        status=400 if data is not None else 200,
+        clinic=clinic,
+        form=form,
+        location=location,
+        updated=updated,
+    )
 
 
 @never_cache
@@ -253,7 +328,11 @@ def specialties(request, specialty_id=None):
         return HttpResponseForbidden()
     specialty = None
     if specialty_id is not None:
-        rows = Specialty.objects.select_for_update() if request.method == "POST" else Specialty.objects.all()
+        rows = (
+            Specialty.objects.select_for_update()
+            if request.method == "POST"
+            else Specialty.objects.all()
+        )
         specialty = get_object_or_404(rows, pk=specialty_id)
     data = request.POST if request.method == "POST" else None
     form = SpecialtyForm(data, instance=specialty)
@@ -263,9 +342,18 @@ def specialties(request, specialty_id=None):
         return redirect("portal-specialty", specialty_id=specialty.pk)
     rows = Specialty.objects.order_by("name_ar", "pk")
     page = Paginator(rows, 40).get_page(request.GET.get("page"))
-    updated = specialty is not None and request.session.pop("portal_specialty_updated", None) == str(specialty.pk)
-    return admin_template(request, "admin_specialties.html", status=400 if data is not None else 200,
-                          form=form, specialty=specialty, page=page, updated=updated)
+    updated = specialty is not None and request.session.pop(
+        "portal_specialty_updated", None
+    ) == str(specialty.pk)
+    return admin_template(
+        request,
+        "admin_specialties.html",
+        status=400 if data is not None else 200,
+        form=form,
+        specialty=specialty,
+        page=page,
+        updated=updated,
+    )
 
 
 @never_cache
@@ -277,7 +365,12 @@ def access(request, account_id):
     state = request.POST.get("approved")
     if state not in ("yes", "no"):
         request.session["portal_access_error"] = "حالة الحساب غير صالحة."
-    elif api_call(request, AccountAccess, "PUT", {"approved":state == "yes"}, pk=account_id).status_code != 204:
+    elif (
+        api_call(
+            request, AccountAccess, "PUT", {"approved": state == "yes"}, pk=account_id
+        ).status_code
+        != 204
+    ):
         request.session["portal_access_error"] = "تعذر تعديل حالة الحساب."
     return redirect("portal-accounts")
 
@@ -288,18 +381,26 @@ def access(request, account_id):
 def membership(request, account_id):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
-    account = Account.objects.select_related("membership").exclude(role__in=("admin", "patient")).filter(
-        pk=account_id).first()
+    account = (
+        Account.objects.select_related("membership")
+        .exclude(role__in=("admin", "patient"))
+        .filter(pk=account_id)
+        .first()
+    )
     if account is None:
         raise Http404
     status = 200
     error = ""
     if request.method == "POST":
-        status = api_call(request, Subscriptions, "PUT", payload(request, ("starts", "ends")), pk=account_id).status_code
+        status = api_call(
+            request, Subscriptions, "PUT", payload(request, ("starts", "ends")), pk=account_id
+        ).status_code
         if status == 204:
             return redirect("portal-accounts")
         error = "تعذر حفظ الاشتراك. تحقق من تاريخ البداية والنهاية."
-    return admin_template(request, "admin_membership.html", status=status, account=account, error=error)
+    return admin_template(
+        request, "admin_membership.html", status=status, account=account, error=error
+    )
 
 
 @never_cache
@@ -320,9 +421,18 @@ def activate(request):
             if status == 204:
                 if settings.HADER_MOBILE_ADMIN_ONLY:
                     from .portal_pages import screen
-                    return screen(request, template="mobile_activation_complete.html",
-                                  message="تم تفعيل حسابك. سجّل الدخول من تطبيق حاضر برو.")
+
+                    return screen(
+                        request,
+                        template="mobile_activation_complete.html",
+                        message="تم تفعيل حسابك. سجّل الدخول من تطبيق حاضر برو.",
+                    )
                 return redirect("portal-start")
             error = "تعذر تفعيل الدعوة. تحقق من الرمز ومعرّف الحساب وقوة كلمة المرور."
-    return admin_template(request, "activate_account.html", status=status,
-                          account_id=(request.POST.get("account_id") or request.GET.get("account", ""))[:36], error=error)
+    return admin_template(
+        request,
+        "activate_account.html",
+        status=status,
+        account_id=(request.POST.get("account_id") or request.GET.get("account", ""))[:36],
+        error=error,
+    )

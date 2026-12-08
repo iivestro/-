@@ -1,4 +1,58 @@
-import {StyleSheet} from 'react-native';
-import {colors} from '@hader/mobile-shared/design';
+import { StyleSheet } from 'react-native';
+import { colors } from '@hader/mobile-shared/design';
 
-export const dashboardStyles=StyleSheet.create({root:{flex:1,backgroundColor:colors.bg},content:{padding:16,paddingBottom:24,gap:12,width:'100%',maxWidth:680,alignSelf:'center'},demo:{backgroundColor:'#fff1d6',padding:8,borderRadius:12,margin:10,marginBottom:0},demoText:{color:'#805911',textAlign:'center',fontSize:12,fontWeight:'700'},shortcuts:{flexDirection:'row-reverse',gap:8},shortcut:{flex:1},hero:{padding:19,minHeight:130,borderRadius:24,gap:6,justifyContent:'center'},heroIcon:{position:'absolute',left:17,top:21,width:58,height:58,borderRadius:19,backgroundColor:'#ffffff20',alignItems:'center',justifyContent:'center'},heroKicker:{fontSize:13,color:'#c4eee7',textAlign:'right',paddingLeft:65},heroTitle:{color:'white',fontWeight:'900',fontSize:23,textAlign:'right',paddingLeft:65},heroText:{fontSize:12,color:'#d9f3f2',textAlign:'right',paddingLeft:65},nav:{flexDirection:'row-reverse',padding:5,backgroundColor:colors.white,borderTopWidth:1,borderColor:colors.border,gap:4},item:{flex:1,minHeight:56,padding:5,borderRadius:17,alignItems:'center',justifyContent:'center',gap:4},navText:{fontSize:11,fontWeight:'600',color:colors.muted,textAlign:'center'},navTextSelected:{color:colors.teal,fontWeight:'800'}});
+export const dashboardStyles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
+  content: {
+    padding: 16,
+    paddingBottom: 24,
+    gap: 12,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+  },
+  demo: { backgroundColor: '#fff1d6', padding: 8, borderRadius: 12, margin: 10, marginBottom: 0 },
+  demoText: { color: '#805911', textAlign: 'center', fontSize: 12, fontWeight: '700' },
+  shortcuts: { flexDirection: 'row-reverse', gap: 8 },
+  shortcut: { flex: 1 },
+  hero: { padding: 19, minHeight: 130, borderRadius: 24, gap: 6, justifyContent: 'center' },
+  heroIcon: {
+    position: 'absolute',
+    left: 17,
+    top: 21,
+    width: 58,
+    height: 58,
+    borderRadius: 19,
+    backgroundColor: '#ffffff20',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroKicker: { fontSize: 13, color: '#c4eee7', textAlign: 'right', paddingLeft: 65 },
+  heroTitle: {
+    color: 'white',
+    fontWeight: '900',
+    fontSize: 23,
+    textAlign: 'right',
+    paddingLeft: 65,
+  },
+  heroText: { fontSize: 12, color: '#d9f3f2', textAlign: 'right', paddingLeft: 65 },
+  nav: {
+    flexDirection: 'row-reverse',
+    padding: 5,
+    backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderColor: colors.border,
+    gap: 4,
+  },
+  item: {
+    flex: 1,
+    minHeight: 56,
+    padding: 5,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  navText: { fontSize: 11, fontWeight: '600', color: colors.muted, textAlign: 'center' },
+  navTextSelected: { color: colors.teal, fontWeight: '800' },
+});

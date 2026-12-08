@@ -11,7 +11,7 @@ test('patient preview catalog, booking, cancellation and queue remain local and 
   const doctor = (await first.patient.doctors('الأطفال')).items[0]!;
   const center = (await first.patient.centers()).items[0]!;
   expect((await first.patient.doctors('', center.id)).items).toHaveLength(1);
-  expect((await first.patient.nearby(0, 0))).toHaveLength(2);
+  expect(await first.patient.nearby(0, 0)).toHaveLength(2);
   const day = '2027-01-01';
   const id = await first.patient.book(doctor, day);
   await expect(first.patient.book(doctor, day)).rejects.toThrow('Duplicate');
@@ -20,7 +20,9 @@ test('patient preview catalog, booking, cancellation and queue remain local and 
   await first.patient.cancel(booking, 'fixture');
   await expect(first.patient.cancel(booking)).rejects.toThrow('Invalid cancellation');
   expect((await second.patient.bookings()).items).toHaveLength(1);
-  const original = (await first.patient.bookings()).items.find((item) => item.status === 'confirmed')!;
+  const original = (await first.patient.bookings()).items.find(
+    (item) => item.status === 'confirmed',
+  )!;
   await first.patient.cancel(original);
   expect((await first.patient.queue()).items[0]?.status).toBe('cancelled');
   const notice = (await first.patient.notices()).items[0]!;
@@ -33,7 +35,10 @@ test('patient preview medical history, reports, home services and support do not
   const network = jest.spyOn(globalThis, 'fetch');
   const { care } = createPatientDemo();
   await care.saveHistory('fixture', 'fixture');
-  expect(await care.history()).toEqual({ chronic_conditions: 'fixture', current_complaints: 'fixture' });
+  expect(await care.history()).toEqual({
+    chronic_conditions: 'fixture',
+    current_complaints: 'fixture',
+  });
   await care.uploadRecord(demoForm({ title: 'fixture' }));
   expect((await care.records()).items[0]?.title).toBe('fixture');
   const provider = (await care.providers()).items[0]!;

@@ -1,4 +1,5 @@
 """Provision the first administrator without a default password or authentication factor."""
+
 from getpass import GetPassWarning, getpass
 import re
 import warnings
@@ -24,7 +25,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         if not settings.HADER_ADMIN_MFA_REQUIRED:
-            raise CommandError("Enable HADER_ADMIN_MFA_REQUIRED before provisioning the administrator.")
+            raise CommandError(
+                "Enable HADER_ADMIN_MFA_REQUIRED before provisioning the administrator."
+            )
         email = options["email"].strip().lower()
         name = options["name"].strip()
         account = Account(username=email, email=email, full_name=name, role="admin")
@@ -65,7 +68,11 @@ class Command(BaseCommand):
                 if Account.objects.filter(role="admin").exists():
                     raise CommandError("An administrator already exists.")
                 account.save(force_insert=True)
-                AdminAuthenticator.objects.create(account=account, encrypted_key=admin_cipher().encrypt(key))
+                AdminAuthenticator.objects.create(
+                    account=account, encrypted_key=admin_cipher().encrypt(key)
+                )
         except IntegrityError as exc:
-            raise CommandError("The administrator identity conflicts with an existing account.") from exc
+            raise CommandError(
+                "The administrator identity conflicts with an existing account."
+            ) from exc
         self.stdout.write(self.style.SUCCESS("Administrator and authenticator provisioned."))

@@ -1,4 +1,5 @@
 """Existing visit and home-service use cases behind a fixed, caller-scoped API."""
+
 from math import isfinite
 from . import upstream
 from .contracts import uuid_text
@@ -18,7 +19,10 @@ ACTIONS = {
     "queue_provider": (PROVIDERS, {}),
     "queue_update": (PROVIDERS, {"id": "uuid", "state": "state"}),
     "nearby": (PATIENT, {"latitude": "latitude", "longitude": "longitude"}),
-    "geo_set": (ADMIN, {"kind": "kind", "provider_id": "uuid", "latitude": "latitude", "longitude": "longitude"}),
+    "geo_set": (
+        ADMIN,
+        {"kind": "kind", "provider_id": "uuid", "latitude": "latitude", "longitude": "longitude"},
+    ),
     "geo_providers": (ADMIN, {}),
     "visit_reminders": (PATIENT, {}),
     "visit_notifications": (None, {}),
@@ -36,7 +40,11 @@ def validate(field, value):
         return value.strip()
     if field in ("latitude", "longitude"):
         maximum = 90 if field == "latitude" else 180
-        if type(value) not in (int, float) or not -maximum <= value <= maximum or not isfinite(value):
+        if (
+            type(value) not in (int, float)
+            or not -maximum <= value <= maximum
+            or not isfinite(value)
+        ):
             raise ValueError("invalid coordinate")
         return value
     allowed = {"kind": ("doctor", "center"), "state": ("called", "completed", "cancelled")}
@@ -57,11 +65,17 @@ def visit_action(token, uid, role, data):
     if set(payload) != set(fields):
         raise ValueError("invalid fields")
     validated = {key: validate(field, payload[key]) for key, field in fields.items()}
-    if action == "queue_checkin" and validated["kind"] != ("doctor" if role == "doctor" else "center"):
+    if action == "queue_checkin" and validated["kind"] != (
+        "doctor" if role == "doctor" else "center"
+    ):
         raise ApiError(403, "forbidden")
     # The RPC still validates session, ownership, enabled features and concurrency.
-    result = upstream.request(token, "/rest/v1/rpc/patient_visit_action", "POST",
-                              {"p_action": action, "p_data": validated})
+    result = upstream.request(
+        token,
+        "/rest/v1/rpc/patient_visit_action",
+        "POST",
+        {"p_action": action, "p_data": validated},
+    )
     if action in WRITES:
         if not isinstance(result, dict):
             raise ApiError(503, "upstream_unavailable")
@@ -79,5 +93,10 @@ def home_directory(token, uid, role, data):
     if not isinstance(result, list) or any(not isinstance(row, dict) for row in result):
         raise ApiError(503, "upstream_unavailable")
     # Only fields already consumed by the current patient directory.
-    return {"success": True, "data": [{key: row.get(key) for key in
-            ("id", "kind", "gender", "display_name", "governorate")} for row in result]}
+    return {
+        "success": True,
+        "data": [
+            {key: row.get(key) for key in ("id", "kind", "gender", "display_name", "governorate")}
+            for row in result
+        ],
+    }

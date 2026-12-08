@@ -1,4 +1,5 @@
 """Regression tests for the disposable Mailpit link extractor."""
+
 import io
 import json
 import runpy
@@ -9,9 +10,11 @@ from unittest.mock import patch
 
 SCRIPT = Path(__file__).with_name("representative_link.py")
 TARGET = "original-representative@staging.invalid"
-VALID_LINK = ("https://localhost:18443/representatives.html"
-              "#verify_account=00000000-0000-4000-8000-000000000001"
-              "&verify_token=abc123-" + "0" * 32)
+VALID_LINK = (
+    "https://localhost:18443/representatives.html"
+    "#verify_account=00000000-0000-4000-8000-000000000001"
+    "&verify_token=abc123-" + "0" * 32
+)
 
 
 def payload(data):
@@ -22,7 +25,9 @@ class RepresentativeLinkTests(unittest.TestCase):
     def run_script(self, message_id, link=VALID_LINK):
         listing = {"messages": [{"ID": message_id, "To": [{"Address": TARGET}]}]}
         output = io.StringIO()
-        with patch("urllib.request.urlopen", side_effect=[payload(listing), payload({"Text": link})]) as request:
+        with patch(
+            "urllib.request.urlopen", side_effect=[payload(listing), payload({"Text": link})]
+        ) as request:
             with redirect_stdout(output):
                 runpy.run_path(str(SCRIPT))
         return output.getvalue().strip(), request
@@ -52,7 +57,6 @@ class RepresentativeLinkTests(unittest.TestCase):
         ):
             with self.subTest(link=link), self.assertRaises(ValueError):
                 self.run_script("safe-ID", link)
-
 
     def test_rejects_malformed_verification_fragments(self):
         for link in (

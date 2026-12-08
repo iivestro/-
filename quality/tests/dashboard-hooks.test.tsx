@@ -14,12 +14,16 @@ jest.mock('@hader/mobile-shared/notifications', () => ({
 jest.mock('@hader/mobile-shared/files', () => ({
   pickAndUpload: jest.fn(async () => false),
 }));
-jest.mock('expo-location', () => ({
-  requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: false })),
-  hasServicesEnabledAsync: jest.fn(async () => false),
-  getCurrentPositionAsync: jest.fn(async () => ({ coords: { latitude: 32, longitude: 44 } })),
-  Accuracy: { Balanced: 3 },
-}), { virtual: true });
+jest.mock(
+  'expo-location',
+  () => ({
+    requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: false })),
+    hasServicesEnabledAsync: jest.fn(async () => false),
+    getCurrentPositionAsync: jest.fn(async () => ({ coords: { latitude: 32, longitude: 44 } })),
+    Accuracy: { Balanced: 3 },
+  }),
+  { virtual: true },
+);
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const mounted: ReactTestRenderer[] = [];
@@ -29,52 +33,84 @@ async function renderHook<T>(hook: () => T) {
     current = hook();
     return null;
   }
-  await act(async () => { mounted.push(create(<Harness />)); });
+  await act(async () => {
+    mounted.push(create(<Harness />));
+  });
   return () => current;
 }
 afterEach(async () => {
-  await act(async () => { for (const renderer of mounted.splice(0)) renderer.unmount(); });
+  await act(async () => {
+    for (const renderer of mounted.splice(0)) renderer.unmount();
+  });
   jest.restoreAllMocks();
 });
 
 test('patient navigation loads all supported lists and keeps preview location local', async () => {
   const demo = createPatientDemo();
   const onLogout = jest.fn(async () => undefined);
-  const state = await renderHook(() => usePatientDashboard({ account: demoAccount, demo, onLogout }));
+  const state = await renderHook(() =>
+    usePatientDashboard({ account: demoAccount, demo, onLogout }),
+  );
   expect(state().tab).toBe('home');
   for (const tab of ['doctors', 'centers', 'bookings', 'notices', 'queue'] as const) {
-    await act(async () => { state().go(tab); });
+    await act(async () => {
+      state().go(tab);
+    });
     expect(state().data?.kind).toBe(tab);
     expect(state().busy).toBe(false);
   }
-  await act(async () => { state().findNearby(); });
+  await act(async () => {
+    state().findNearby();
+  });
   expect(state().data?.kind).toBe('nearby');
-  await act(async () => { state().go('history'); });
+  await act(async () => {
+    state().go('history');
+  });
   expect(state().data).toBeNull();
-  await act(async () => { state().go('more'); });
+  await act(async () => {
+    state().go('more');
+  });
   expect(state().directory).toBe(false);
-  await act(async () => { state().logout(); });
+  await act(async () => {
+    state().logout();
+  });
   expect(onLogout).toHaveBeenCalledTimes(1);
 });
 
 test('patient cancellation requires a reason and explicit confirmation; failed loads clear private data', async () => {
   const demo = createPatientDemo();
-  const state = await renderHook(() => usePatientDashboard({
-    account: demoAccount, demo, onLogout: async () => undefined,
-  }));
+  const state = await renderHook(() =>
+    usePatientDashboard({
+      account: demoAccount,
+      demo,
+      onLogout: async () => undefined,
+    }),
+  );
   const booking = (await demo.patient.bookings()).items[0]!;
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-  await act(async () => { state().cancelBooking(booking); });
+  await act(async () => {
+    state().cancelBooking(booking);
+  });
   expect(alert).not.toHaveBeenCalled();
-  await act(async () => { state().setCancelReasons({ [booking.id]: ' fixture ' }); });
-  await act(async () => { state().cancelBooking(booking); });
+  await act(async () => {
+    state().setCancelReasons({ [booking.id]: ' fixture ' });
+  });
+  await act(async () => {
+    state().cancelBooking(booking);
+  });
   const confirm = alert.mock.calls[0]?.[2]?.find((button) => button.style === 'destructive');
   expect(confirm).toBeDefined();
-  await act(async () => { confirm?.onPress?.(); });
+  await act(async () => {
+    confirm?.onPress?.();
+  });
   expect((await demo.patient.bookings()).items[0]?.status).toBe('cancelled');
   expect(state().cancelReasons).toEqual({});
   expect(state().message).toContain('أُلغي');
-  await act(async () => { await state().run(async () => { throw new Error('fixture'); }); });
+  await act(async () => {
+    await state().run(async () => {
+      throw new Error('fixture');
+    });
+  });
   expect(state().data).toBeNull();
   expect(state().doctor).toBeNull();
   expect(state().busy).toBe(false);
@@ -83,45 +119,75 @@ test('patient cancellation requires a reason and explicit confirmation; failed l
 
 test('patient run lock prevents duplicate concurrent operations', async () => {
   const demo = createPatientDemo();
-  const state = await renderHook(() => usePatientDashboard({
-    account: demoAccount, demo, onLogout: async () => undefined,
-  }));
+  const state = await renderHook(() =>
+    usePatientDashboard({
+      account: demoAccount,
+      demo,
+      onLogout: async () => undefined,
+    }),
+  );
   let release!: () => void;
-  const pending = new Promise<void>((resolve) => { release = resolve; });
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   const duplicate = jest.fn(async () => undefined);
   let first!: Promise<void>;
-  await act(async () => { first = state().run(() => pending); });
+  await act(async () => {
+    first = state().run(() => pending);
+  });
   expect(state().busy).toBe(true);
-  await act(async () => { await state().run(duplicate); });
+  await act(async () => {
+    await state().run(duplicate);
+  });
   expect(duplicate).not.toHaveBeenCalled();
-  await act(async () => { release(); await first; });
+  await act(async () => {
+    release();
+    await first;
+  });
   expect(state().busy).toBe(false);
 });
 
 test('patient care loads history, separates lab and nursing, and clears stale state on failure', async () => {
   const { care } = createPatientDemo();
   await care.saveHistory('synthetic history', 'synthetic complaint');
-  const state = await renderHook(() => usePatientCare({
-    api: care, clinical: null, demo: true, section: 'history',
-  }));
+  const state = await renderHook(() =>
+    usePatientCare({
+      api: care,
+      clinical: null,
+      demo: true,
+      section: 'history',
+    }),
+  );
   expect(state().a).toBe('synthetic history');
   expect(state().b).toBe('synthetic complaint');
-  await act(async () => { state().select('lab'); });
+  await act(async () => {
+    state().select('lab');
+  });
   expect(state().rows.every((row) => row.kind === 'lab')).toBe(true);
   expect(state().rows).toHaveLength(1);
-  await act(async () => { state().select('nursing'); });
+  await act(async () => {
+    state().select('nursing');
+  });
   expect(state().rows).toHaveLength(2);
   expect(state().rows.every((row) => String(row.kind).startsWith('nurse_'))).toBe(true);
-  await act(async () => { state().select('offers'); });
+  await act(async () => {
+    state().select('offers');
+  });
   expect(state().rows).toHaveLength(1);
   expect(state().other).toHaveLength(1);
-  await act(async () => { state().select('support'); });
+  await act(async () => {
+    state().select('support');
+  });
   expect(state().rows).toEqual([]);
   await act(async () => {
     await state().attach('document', 'file', { title: 'synthetic report' }, care.uploadRecord);
   });
   expect((await care.records()).items[0]?.title).toBe('synthetic report');
-  await act(async () => { await state().run(async () => { throw new Error('fixture'); }); });
+  await act(async () => {
+    await state().run(async () => {
+      throw new Error('fixture');
+    });
+  });
   expect(state().files).toBeNull();
   expect(state().other).toEqual([]);
   expect(state().message).toContain('تعذر');
@@ -134,33 +200,57 @@ test.each([
   ['representative', 'representative', ['slots', 'visits', 'notices', 'support'], 'doctor'],
   ['home-provider', 'home_service_provider', ['home', 'notices', 'support'], 'doctor'],
   ['unknown', 'unknown', ['notices', 'support'], 'doctor'],
-] as const)('professional portal %s/%s has the correct navigation', async (portal, role, tabs, kind) => {
-  const demo = createProDemo(portal);
-  const roles = [role];
-  const state = await renderHook(() => useProDashboard({
-    account: { id: accountId, full_name: 'Synthetic', role }, portal, roles, demo,
-    onLogout: async () => undefined,
-  }));
-  expect(state().tabs).toEqual(tabs);
-  expect(state().kind).toBe(kind);
-  expect(state().primary).toEqual(tabs.filter((tab) => tab !== 'notices' && tab !== 'support').slice(0, 2));
-});
+] as const)(
+  'professional portal %s/%s has the correct navigation',
+  async (portal, role, tabs, kind) => {
+    const demo = createProDemo(portal);
+    const roles = [role];
+    const state = await renderHook(() =>
+      useProDashboard({
+        account: { id: accountId, full_name: 'Synthetic', role },
+        portal,
+        roles,
+        demo,
+        onLogout: async () => undefined,
+      }),
+    );
+    expect(state().tabs).toEqual(tabs);
+    expect(state().kind).toBe(kind);
+    expect(state().primary).toEqual(
+      tabs.filter((tab) => tab !== 'notices' && tab !== 'support').slice(0, 2),
+    );
+  },
+);
 
 test('professional dashboard reloads after actions and validates quote boundaries', async () => {
   const demo = createProDemo('home-provider');
   const roles = ['home_service_provider'];
   const logout = jest.fn(async () => undefined);
-  const state = await renderHook(() => useProDashboard({
-    account: { id: accountId, full_name: 'Synthetic', role: roles[0] },
-    portal: 'home-provider', roles, demo, onLogout: logout,
-  }));
-  await act(async () => { state().go('home'); });
+  const state = await renderHook(() =>
+    useProDashboard({
+      account: { id: accountId, full_name: 'Synthetic', role: roles[0] },
+      portal: 'home-provider',
+      roles,
+      demo,
+      onLogout: logout,
+    }),
+  );
+  await act(async () => {
+    state().go('home');
+  });
   expect(state().rows).toHaveLength(2);
-  await act(async () => { state().setA('2027-01-01T09:00:00+03:00'); state().setQuote('2147483647'); });
+  await act(async () => {
+    state().setA('2027-01-01T09:00:00+03:00');
+    state().setQuote('2147483647');
+  });
   expect(state().validQuote).toBe(true);
-  await act(async () => { state().setQuote('2147483648'); });
+  await act(async () => {
+    state().setQuote('2147483648');
+  });
   expect(state().validQuote).toBe(false);
-  await act(async () => { state().setQuote('-1'); });
+  await act(async () => {
+    state().setQuote('-1');
+  });
   expect(state().quotePrice).toBeNull();
   const id = Number(state().rows[0]?.id);
   await act(async () => {
@@ -168,12 +258,22 @@ test('professional dashboard reloads after actions and validates quote boundarie
   });
   expect(state().rows[0]?.status).toBe('accepted');
   expect(state().message).toBe('تم تنفيذ الطلب');
-  await act(async () => { state().go('support'); });
+  await act(async () => {
+    state().go('support');
+  });
   expect(state().rows).toEqual([]);
-  await act(async () => { await state().run(async () => { throw new Error('fixture'); }); });
+  await act(async () => {
+    await state().run(async () => {
+      throw new Error('fixture');
+    });
+  });
   expect(state().message).toContain('تعذر');
-  await act(async () => { state().home(); });
+  await act(async () => {
+    state().home();
+  });
   expect(state().mode).toBeNull();
-  await act(async () => { state().logout(); });
+  await act(async () => {
+    state().logout();
+  });
   expect(logout).toHaveBeenCalledTimes(1);
 });

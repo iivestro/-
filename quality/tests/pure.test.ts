@@ -5,7 +5,17 @@ import { welcomeCopy, welcomeMode } from '../../apps/mobile-shared/src/welcome-p
 test('email shape rejects whitespace, multiple at signs, missing segments and overlong values', () => {
   expect(isOnboardingEmail('a@b.co')).toBe(true);
   expect(isOnboardingEmail('x'.repeat(145) + '@a.co')).toBe(true);
-  for (const invalid of ['', '@a.co', 'a@.co', 'a@b.', 'a@b', 'a@b@c.co', 'a @b.co', 'a@b.c d', 'x'.repeat(146) + '@a.co']) {
+  for (const invalid of [
+    '',
+    '@a.co',
+    'a@.co',
+    'a@b.',
+    'a@b',
+    'a@b@c.co',
+    'a @b.co',
+    'a@b.c d',
+    'x'.repeat(146) + '@a.co',
+  ]) {
     expect(isOnboardingEmail(invalid)).toBe(false);
   }
 });

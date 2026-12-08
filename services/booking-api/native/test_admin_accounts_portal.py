@@ -29,16 +29,26 @@ class AdminAccountsPortalTests(TestCase):
 
     def post_form(self, path, **fields):
         self.client.get(path, secure=True)
-        return self.client.post(path, {"csrfmiddlewaretoken": self.client.cookies["csrftoken"].value, **fields},
-                                secure=True, HTTP_ORIGIN="https://testserver")
+        return self.client.post(
+            path,
+            {"csrfmiddlewaretoken": self.client.cookies["csrftoken"].value, **fields},
+            secure=True,
+            HTTP_ORIGIN="https://testserver",
+        )
 
     def test_admin_invites_center_doctor_and_recipient_activates(self):
         self.client.force_login(self.admin)
         self.assertContains(self.client.get("/admin.html"), "/portal/admin/accounts")
         with self.captureOnCommitCallbacks(execute=True):
-            response = self.post_form("/portal/admin/accounts", role="center_doctor",
-                                      center=str(self.center.pk), email="synthetic-doctor@stage.invalid",
-                                      full_name="Synthetic Doctor", governorate="Najaf", daily_limit="5")
+            response = self.post_form(
+                "/portal/admin/accounts",
+                role="center_doctor",
+                center=str(self.center.pk),
+                email="synthetic-doctor@stage.invalid",
+                full_name="Synthetic Doctor",
+                governorate="Najaf",
+                daily_limit="5",
+            )
         self.assertEqual(response.status_code, 302)
         doctor = Account.objects.get(username="synthetic-doctor@stage.invalid")
         self.assertFalse(doctor.is_active)
@@ -49,19 +59,36 @@ class AdminAccountsPortalTests(TestCase):
         token = message.body.strip().split()[-1]
         self.client.logout()
         password = _FIXTURE_CREDENTIAL_1
-        result = self.post_form("/portal/activate", account_id=doctor.pk, token=token,
-                                password=password, confirmation=password)
+        result = self.post_form(
+            "/portal/activate",
+            account_id=doctor.pk,
+            token=token,
+            password=password,
+            confirmation=password,
+        )
         self.assertEqual(result.status_code, 302)
         doctor.refresh_from_db()
         self.assertTrue(doctor.is_active)
         self.assertTrue(doctor.check_password(password))
-        self.assertEqual(self.post_form("/portal/activate", account_id=doctor.pk, token=token,
-                                        password=password, confirmation=password).status_code, 400)
+        self.assertEqual(
+            self.post_form(
+                "/portal/activate",
+                account_id=doctor.pk,
+                token=token,
+                password=password,
+                confirmation=password,
+            ).status_code,
+            400,
+        )
 
     def test_admin_edits_center_directory_listing(self):
         path = f"/portal/admin/center-profile/{self.center.pk}"
-        draft = {"name": "مركز حاضر التجريبي", "city": "النجف", "address": "عنوان تجريبي",
-                 "maps_url": "https://maps.example.invalid/najaf"}
+        draft = {
+            "name": "مركز حاضر التجريبي",
+            "city": "النجف",
+            "address": "عنوان تجريبي",
+            "maps_url": "https://maps.example.invalid/najaf",
+        }
         self.client.force_login(self.patient)
         self.client.get("/", secure=True)
         self.assertEqual(self.post_form(path, **draft).status_code, 403)
@@ -69,46 +96,84 @@ class AdminAccountsPortalTests(TestCase):
         self.client.force_login(self.admin)
         self.assertContains(self.client.get("/portal/admin/accounts?role=medical_center"), path)
         self.assertEqual(self.client.post(path, draft, secure=True).status_code, 403)
-        self.assertEqual(self.post_form(path, **{**draft, "maps_url": "http://maps.example.invalid"}).status_code, 400)
+        self.assertEqual(
+            self.post_form(
+                path, **{**draft, "maps_url": "http://maps.example.invalid"}
+            ).status_code,
+            400,
+        )
         self.assertFalse(CenterProfile.objects.exists())
         self.assertEqual(self.post_form(path, **draft).status_code, 302)
         self.assertContains(self.client.get(path), "تم حفظ بيانات المركز.")
-        self.assertEqual(self.post_form(path, **{**draft, "address": "عنوان محدّث"}).status_code, 302)
+        self.assertEqual(
+            self.post_form(path, **{**draft, "address": "عنوان محدّث"}).status_code, 302
+        )
         self.assertEqual(CenterProfile.objects.count(), 1)
 
         self.client.force_login(self.patient)
         self.assertContains(self.client.get("/portal/centers"), "عنوان محدّث")
         rows = self.client.get("/v2/catalog/centers", {"q": draft["name"]}).json()["results"]
-        self.assertEqual(rows, [{**draft, "account_id": str(self.center.pk), "address": "عنوان محدّث",
-                                 "image_url": ""}])
+        self.assertEqual(
+            rows,
+            [
+                {
+                    **draft,
+                    "account_id": str(self.center.pk),
+                    "address": "عنوان محدّث",
+                    "image_url": "",
+                }
+            ],
+        )
         self.center.is_active = False
         self.center.save(update_fields=["is_active"])
         self.assertEqual(self.client.get("/v2/catalog/centers").json()["results"], [])
 
     def test_clinical_directory_can_be_managed_from_a_clean_database(self):
         admin = self.admin
-        doctor = Account.objects.create_user("listed-doctor", role="doctor", full_name="Listed Doctor")
-        center_doctor = Account.objects.create_user("center-doctor", role="center_doctor", full_name="Center Doctor")
-        shared = Practice.objects.create(name="Shared clinic", address="Original address", latitude=32, longitude=44)
+        doctor = Account.objects.create_user(
+            "listed-doctor", role="doctor", full_name="Listed Doctor"
+        )
+        center_doctor = Account.objects.create_user(
+            "center-doctor", role="center_doctor", full_name="Center Doctor"
+        )
+        shared = Practice.objects.create(
+            name="Shared clinic", address="Original address", latitude=32, longitude=44
+        )
         Clinic.objects.create(doctor=doctor, daily_limit=5, practice=shared)
-        Clinic.objects.create(doctor=center_doctor, center=self.center, daily_limit=3, practice=shared)
+        Clinic.objects.create(
+            doctor=center_doctor, center=self.center, daily_limit=3, practice=shared
+        )
         path = f"/portal/admin/clinic-profile/{doctor.pk}"
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get(path).status_code, 403)
         self.assertEqual(self.client.get("/portal/admin/specialties").status_code, 403)
         self.client.force_login(admin)
         self.assertContains(self.client.get("/portal/admin/accounts?role=doctor"), path)
-        added = self.post_form("/portal/admin/specialties", name_ar="طب الأسرة", name_en="Family medicine",
-                               is_active="on")
+        added = self.post_form(
+            "/portal/admin/specialties",
+            name_ar="طب الأسرة",
+            name_en="Family medicine",
+            is_active="on",
+        )
         self.assertEqual(added.status_code, 302)
         specialty = Specialty.objects.get()
         self.assertContains(self.client.get(path), specialty.name_ar)
-        fields = {"specialty": specialty.pk, "qualification": "Board", "experience_years": 8,
-                  "consultation_fee": "12000.00", "bio":"<b>Profile</b>", "name": "HADER Clinic",
-                  "address": "New address", "city": "Najaf", "phone": "07700000111",
-                  "maps_url": "https://maps.example.invalid/location"}
+        fields = {
+            "specialty": specialty.pk,
+            "qualification": "Board",
+            "experience_years": 8,
+            "consultation_fee": "12000.00",
+            "bio": "<b>Profile</b>",
+            "name": "HADER Clinic",
+            "address": "New address",
+            "city": "Najaf",
+            "phone": "07700000111",
+            "maps_url": "https://maps.example.invalid/location",
+        }
         self.assertEqual(self.client.post(path, fields, secure=True).status_code, 403)
-        self.assertEqual(self.post_form(path, **{**fields, "consultation_fee": "-1"}).status_code, 400)
+        self.assertEqual(
+            self.post_form(path, **{**fields, "consultation_fee": "-1"}).status_code, 400
+        )
         self.assertEqual(self.post_form(path, **fields).status_code, 302)
         self.assertContains(self.client.get(path), "تم حفظ بيانات الطبيب والعيادة.")
         self.assertEqual(self.post_form(path, **fields).status_code, 302)
@@ -117,14 +182,21 @@ class AdminAccountsPortalTests(TestCase):
         shared.refresh_from_db()
         self.assertEqual(shared.address, "Original address")
         self.assertEqual(Clinic.objects.get(doctor=doctor).practice.latitude, 32)
-        self.assertEqual(self.post_form(f"/portal/admin/clinic-profile/{center_doctor.pk}", **fields).status_code, 302)
+        self.assertEqual(
+            self.post_form(
+                f"/portal/admin/clinic-profile/{center_doctor.pk}", **fields
+            ).status_code,
+            302,
+        )
 
         self.client.force_login(self.patient)
         listed = self.client.get("/portal/doctors?q=Listed").content.decode()
         self.assertIn("طب الأسرة", listed)
         self.assertIn("New address", listed)
         self.assertIn("&lt;b&gt;Profile&lt;/b&gt;", listed)
-        catalog = self.client.get("/v2/catalog/doctors", {"center": self.center.pk}).json()["results"]
+        catalog = self.client.get("/v2/catalog/doctors", {"center": self.center.pk}).json()[
+            "results"
+        ]
         self.assertEqual([row["doctor_id"] for row in catalog], [str(center_doctor.pk)])
         self.assertEqual(catalog[0]["specialty__name_ar"], "طب الأسرة")
         self.assertEqual(len(self.client.get("/v2/catalog/specialties").json()["results"]), 1)
@@ -139,19 +211,32 @@ class AdminAccountsPortalTests(TestCase):
         self.client.force_login(self.patient)
         self.client.get("/", secure=True)
         self.assertEqual(self.client.get("/portal/admin/accounts").status_code, 403)
-        self.assertEqual(self.post_form(path, starts="2026-12-01", ends="2026-12-20").status_code, 403)
+        self.assertEqual(
+            self.post_form(path, starts="2026-12-01", ends="2026-12-20").status_code, 403
+        )
         self.assertFalse(Membership.objects.exists())
         self.client.force_login(self.admin)
-        self.assertEqual(self.post_form(path, starts="2026-12-20", ends="2026-12-01").status_code, 400)
-        self.assertEqual(self.post_form(path, starts="2026-12-01", ends="2026-12-20").status_code, 302)
+        self.assertEqual(
+            self.post_form(path, starts="2026-12-20", ends="2026-12-01").status_code, 400
+        )
+        self.assertEqual(
+            self.post_form(path, starts="2026-12-01", ends="2026-12-20").status_code, 302
+        )
         self.assertEqual(Membership.objects.get(account=self.center).ends.isoformat(), "2026-12-20")
-        self.assertEqual(self.client.get(f"/portal/admin/membership/{self.patient.pk}").status_code, 404)
+        self.assertEqual(
+            self.client.get(f"/portal/admin/membership/{self.patient.pk}").status_code, 404
+        )
 
     def test_admin_can_find_and_update_patient_phone_without_exposing_it_to_other_roles(self):
         from .models import Contact
 
-        patient = Account.objects.create_user("+9647700000004", role="patient", full_name="Synthetic Patient",
-                                              governorate="Najaf", password=_FIXTURE_CREDENTIAL_2)
+        patient = Account.objects.create_user(
+            "+9647700000004",
+            role="patient",
+            full_name="Synthetic Patient",
+            governorate="Najaf",
+            password=_FIXTURE_CREDENTIAL_2,
+        )
         other_patient = Account.objects.create_user("+9647700000005", role="patient")
         path = f"/portal/admin/patient-phone/{patient.pk}"
         self.assertEqual(self.client.get(path, secure=True).status_code, 403)
@@ -160,11 +245,15 @@ class AdminAccountsPortalTests(TestCase):
 
         self.client.force_login(self.admin)
         for query in ("07700000004", "%2B9647700000004", "Najaf"):
-            self.assertContains(self.client.get(f"/portal/admin/accounts?role=patient&q={query}", secure=True), path)
+            self.assertContains(
+                self.client.get(f"/portal/admin/accounts?role=patient&q={query}", secure=True), path
+            )
         detail = self.client.get(path, secure=True)
         self.assertContains(detail, "+9647700000004")
         self.assertIn("no-store", detail["Cache-Control"])
-        self.assertEqual(self.client.post(path, {"phone": "07700000006"}, secure=True).status_code, 403)
+        self.assertEqual(
+            self.client.post(path, {"phone": "07700000006"}, secure=True).status_code, 403
+        )
         self.assertEqual(self.post_form(path, phone="invalid").status_code, 400)
         self.assertEqual(self.post_form(path, phone="07700000005").status_code, 409)
         patient.refresh_from_db()
@@ -175,10 +264,14 @@ class AdminAccountsPortalTests(TestCase):
         self.assertEqual(patient.username, "+9647700000006")
         self.assertEqual(Contact.objects.get(account=patient).phone, patient.username)
         self.assertContains(self.client.get(path, secure=True), "تم حفظ رقم الهاتف.")
-        self.assertEqual(self.client.get(f"/portal/admin/patient-phone/{self.center.pk}").status_code, 404)
+        self.assertEqual(
+            self.client.get(f"/portal/admin/patient-phone/{self.center.pk}").status_code, 404
+        )
 
         self.client.logout()
-        result = self.post_form("/patients.html", identifier="07700000006", password=_FIXTURE_CREDENTIAL_2)
+        result = self.post_form(
+            "/patients.html", identifier="07700000006", password=_FIXTURE_CREDENTIAL_2
+        )
         self.assertEqual(result.status_code, 302)
 
     def test_center_image_lifecycle_and_permissions(self):
@@ -192,8 +285,9 @@ class AdminAccountsPortalTests(TestCase):
             return buffer.getvalue()
 
         def upload(data):
-            return self.post_form(path, photo_action="save",
-                                  image=SimpleUploadedFile("center.png", data, "image/png"))
+            return self.post_form(
+                path, photo_action="save", image=SimpleUploadedFile("center.png", data, "image/png")
+            )
 
         first, second = picture("blue"), picture("green")
         self.client.force_login(self.patient)
@@ -204,6 +298,7 @@ class AdminAccountsPortalTests(TestCase):
         self.assertEqual(bytes(CenterPortrait.objects.get(pk=self.center.pk).content), first)
         self.assertEqual(upload(b"invalid").status_code, 400)
         from .medical_files import MedicalScannerUnavailable
+
         with patch("native.chat_images.scan", side_effect=MedicalScannerUnavailable()):
             self.assertEqual(upload(second).status_code, 503)
         self.assertEqual(self.client.get(image_url, secure=True).content, first)
@@ -225,9 +320,17 @@ class AdminAccountsPortalTests(TestCase):
         self.assertEqual(self.client.get(image_url, secure=True).status_code, 404)
 
     def test_admin_edits_profile_fields_without_changing_account_privileges(self):
-        patient = Account.objects.create_user("profile-patient", role="patient", full_name="Old Name", age=24,
-                                              governorate="Najaf", password=_FIXTURE_CREDENTIAL_3)
-        doctor = Account.objects.create_user("profile-doctor", role="doctor", full_name="Old Doctor")
+        patient = Account.objects.create_user(
+            "profile-patient",
+            role="patient",
+            full_name="Old Name",
+            age=24,
+            governorate="Najaf",
+            password=_FIXTURE_CREDENTIAL_3,
+        )
+        doctor = Account.objects.create_user(
+            "profile-doctor", role="doctor", full_name="Old Doctor"
+        )
         path = f"/portal/admin/account-profile/{patient.pk}"
         self.assertEqual(self.client.get(path, secure=True).status_code, 403)
         self.client.force_login(self.patient)
@@ -235,23 +338,47 @@ class AdminAccountsPortalTests(TestCase):
         self.assertEqual(self.post_form(path, full_name="Untrusted", age=25).status_code, 403)
         self.client.force_login(self.admin)
         self.assertContains(self.client.get("/portal/admin/accounts?role=patient"), path)
-        self.assertEqual(self.post_form(path, full_name="New Name", age=121, governorate="Baghdad").status_code, 400)
-        self.assertEqual(self.post_form(path, full_name="New Name", age=25, governorate="Baghdad",
-                                        role="admin", is_active="false", password=_FIXTURE_CREDENTIAL_4).status_code, 302)
+        self.assertEqual(
+            self.post_form(path, full_name="New Name", age=121, governorate="Baghdad").status_code,
+            400,
+        )
+        self.assertEqual(
+            self.post_form(
+                path,
+                full_name="New Name",
+                age=25,
+                governorate="Baghdad",
+                role="admin",
+                is_active="false",
+                password=_FIXTURE_CREDENTIAL_4,
+            ).status_code,
+            302,
+        )
         patient.refresh_from_db()
-        self.assertEqual((patient.full_name, patient.age, patient.governorate), ("New Name", 25, "Baghdad"))
+        self.assertEqual(
+            (patient.full_name, patient.age, patient.governorate), ("New Name", 25, "Baghdad")
+        )
         self.assertEqual(patient.role, "patient")
         self.assertTrue(patient.is_active)
         self.assertTrue(patient.check_password(_FIXTURE_CREDENTIAL_3))
         self.assertContains(self.client.get(path), "New Name")
         self.assertIn("no-store", self.client.get(path)["Cache-Control"])
-        self.assertEqual(self.post_form(f"/portal/admin/account-profile/{doctor.pk}", full_name="New Doctor",
-                                        role="admin", age=99).status_code, 302)
+        self.assertEqual(
+            self.post_form(
+                f"/portal/admin/account-profile/{doctor.pk}",
+                full_name="New Doctor",
+                role="admin",
+                age=99,
+            ).status_code,
+            302,
+        )
         doctor.refresh_from_db()
         self.assertEqual(doctor.full_name, "New Doctor")
         self.assertEqual(doctor.role, "doctor")
         self.assertIsNone(doctor.age)
-        self.assertEqual(self.client.get(f"/portal/admin/account-profile/{self.admin.pk}").status_code, 404)
+        self.assertEqual(
+            self.client.get(f"/portal/admin/account-profile/{self.admin.pk}").status_code, 404
+        )
         self.client.force_login(patient)
         account = self.client.get("/v2/session").json()["account"]
         self.assertEqual(account["full_name"], "New Name")

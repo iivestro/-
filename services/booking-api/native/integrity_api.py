@@ -1,4 +1,5 @@
 """Opt-in Play Integrity verification. Does not yet gate medical APIs."""
+
 import json
 from pathlib import Path
 
@@ -10,13 +11,21 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from .device_integrity import (
-    CHALLENGE_TTL, IntegrityDenied, IntegrityUnavailable, consume_challenge,
-    digest, issue_challenge, valid_digest, verify_google_play,
+    CHALLENGE_TTL,
+    IntegrityDenied,
+    IntegrityUnavailable,
+    consume_challenge,
+    digest,
+    issue_challenge,
+    valid_digest,
+    verify_google_play,
 )
 
 PATIENT = "com.hader.patient"
 PRO = "com.hader.pro"
-PRO_ROLES = frozenset({"doctor", "center_doctor", "medical_center", "representative", "home_service_provider"})
+PRO_ROLES = frozenset(
+    {"doctor", "center_doctor", "medical_center", "representative", "home_service_provider"}
+)
 # Only a session check is supported by this route. A future sensitive-operation
 # gate must derive its operation hash from the actual server request.
 OPERATION = digest("hader:mobile:session-integrity:v1")
@@ -40,15 +49,18 @@ def configuration():
     if not settings.HADER_PLAY_INTEGRITY_ENABLED:
         raise NotFound()
     try:
-        with Path(settings.HADER_PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE).open(encoding="utf-8") as source:
+        with Path(settings.HADER_PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE).open(
+            encoding="utf-8"
+        ) as source:
             credentials = json.loads(source.read(65537))
         signing = {
             PATIENT: settings.HADER_PLAY_PATIENT_SIGNING_DIGESTS,
             PRO: settings.HADER_PLAY_PRO_SIGNING_DIGESTS,
         }
         if not isinstance(credentials, dict) or not all(
-                isinstance(credentials.get(key), str) and credentials[key]
-                for key in ("client_email", "private_key")):
+            isinstance(credentials.get(key), str) and credentials[key]
+            for key in ("client_email", "private_key")
+        ):
             raise ValueError()
         if not all(values and all(valid_digest(x) for x in values) for values in signing.values()):
             raise ValueError()
@@ -75,8 +87,13 @@ class PlayChallenge(APIView):
             form = PlayChallengeForm(data=request.data)
             form.is_valid(raise_exception=True)
             challenge = issue_challenge(*scope(request, form.validated_data["app_id"]))
-            return Response({"nonce": challenge.nonce, "request_hash": challenge.request_hash,
-                             "expires_in": CHALLENGE_TTL})
+            return Response(
+                {
+                    "nonce": challenge.nonce,
+                    "request_hash": challenge.request_hash,
+                    "expires_in": CHALLENGE_TTL,
+                }
+            )
         except IntegrityUnavailable:
             return Response({"detail": "Integrity verification unavailable."}, status=503)
 
@@ -91,8 +108,9 @@ class PlayProof(APIView):
             form.is_valid(raise_exception=True)
             data = form.validated_data
             request_hash = consume_challenge(data["nonce"], *scope(request, data["app_id"]))
-            verified = verify_google_play(data["token"], data["app_id"], request_hash,
-                                          signing[data["app_id"]], credentials)
+            verified = verify_google_play(
+                data["token"], data["app_id"], request_hash, signing[data["app_id"]], credentials
+            )
             if verified is not True:
                 raise IntegrityDenied("Integrity verdict denied")
             # This response is informational. No persistent trust or authorization is granted.

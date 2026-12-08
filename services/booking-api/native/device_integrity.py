@@ -3,6 +3,7 @@
 The optional Play verification route uses these primitives. No medical API
 permission depends on the result until signed-device integration is validated.
 """
+
 import base64
 import hashlib
 import hmac
@@ -59,9 +60,13 @@ class Challenge:
 
 
 def binding(account_id, session_key, app_id, purpose, operation_hash):
-    if (not account_id or not session_key or app_id not in PACKAGES
-            or purpose not in {"android-check", "apple-attest", "apple-assert"}
-            or not valid_digest(operation_hash)):
+    if (
+        not account_id
+        or not session_key
+        or app_id not in PACKAGES
+        or purpose not in {"android-check", "apple-attest", "apple-assert"}
+        or not valid_digest(operation_hash)
+    ):
         raise IntegrityDenied("Invalid integrity scope")
     # Do not store the session cookie, account identifier or operation data in the cache.
     return digest(canonical([str(account_id), session_key, app_id, purpose, operation_hash]))
@@ -109,16 +114,20 @@ def validate_play_verdict(decoded, package, request_hash, signing_digests, now_m
         age = (int(time.time() * 1000) if now_ms is None else now_ms) - int(timestamp)
         certificates = app["certificateSha256Digest"]
         labels = device["deviceRecognitionVerdict"]
-        if (request["requestPackageName"] != package
-                or not isinstance(request["requestHash"], str)
-                or not hmac.compare_digest(request["requestHash"], request_hash)
-                or not -5000 <= age <= CHALLENGE_TTL * 1000
-                or app["appRecognitionVerdict"] != "PLAY_RECOGNIZED"
-                or app["packageName"] != package
-                or not isinstance(certificates, list) or not certificates
-                or not all(valid_digest(cert) and cert in allowed for cert in certificates)
-                or not isinstance(labels, list) or "MEETS_DEVICE_INTEGRITY" not in labels
-                or account["appLicensingVerdict"] != "LICENSED"):
+        if (
+            request["requestPackageName"] != package
+            or not isinstance(request["requestHash"], str)
+            or not hmac.compare_digest(request["requestHash"], request_hash)
+            or not -5000 <= age <= CHALLENGE_TTL * 1000
+            or app["appRecognitionVerdict"] != "PLAY_RECOGNIZED"
+            or app["packageName"] != package
+            or not isinstance(certificates, list)
+            or not certificates
+            or not all(valid_digest(cert) and cert in allowed for cert in certificates)
+            or not isinstance(labels, list)
+            or "MEETS_DEVICE_INTEGRITY" not in labels
+            or account["appLicensingVerdict"] != "LICENSED"
+        ):
             raise IntegrityDenied("Integrity verdict denied")
     except (KeyError, TypeError, AttributeError) as exc:
         raise IntegrityDenied("Malformed integrity verdict") from exc
@@ -129,14 +138,23 @@ def _oauth_assertion(service_account, now):
     email = service_account["client_email"]
     if not isinstance(email, str) or not email.endswith(".gserviceaccount.com"):
         raise ValueError("Invalid service account")
-    key = serialization.load_pem_private_key(service_account["private_key"].encode("ascii"), password=None)
+    key = serialization.load_pem_private_key(
+        service_account["private_key"].encode("ascii"), password=None
+    )
     if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:
         raise ValueError("Invalid service account key")
     header = b64url(canonical({"alg": "RS256", "typ": "JWT"}).encode("ascii"))
-    claims = b64url(canonical({"iss": email, "scope": PLAY_SCOPE, "aud": OAUTH_URL,
-                               "iat": now, "exp": now + 300}).encode("ascii"))
+    claims = b64url(
+        canonical(
+            {"iss": email, "scope": PLAY_SCOPE, "aud": OAUTH_URL, "iat": now, "exp": now + 300}
+        ).encode("ascii")
+    )
     message = (header + "." + claims).encode("ascii")
-    return message.decode("ascii") + "." + b64url(key.sign(message, padding.PKCS1v15(), hashes.SHA256()))
+    return (
+        message.decode("ascii")
+        + "."
+        + b64url(key.sign(message, padding.PKCS1v15(), hashes.SHA256()))
+    )
 
 
 def verify_google_play(token, package, request_hash, signing_digests, service_account):
@@ -145,15 +163,24 @@ def verify_google_play(token, package, request_hash, signing_digests, service_ac
     The service account is supplied only by the server secret manager. Callers
     must consume a session-bound challenge before invoking this function.
     """
-    if (package not in PACKAGES or not valid_digest(request_hash)
-            or not isinstance(token, str) or not 1 <= len(token) <= 32768):
+    if (
+        package not in PACKAGES
+        or not valid_digest(request_hash)
+        or not isinstance(token, str)
+        or not 1 <= len(token) <= 32768
+    ):
         raise IntegrityDenied("Invalid integrity token")
     try:
         assertion = _oauth_assertion(service_account, int(time.time()))
-        oauth = requests.post(OAUTH_URL, data={
-            "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-            "assertion": assertion,
-        }, timeout=(3, 8), allow_redirects=False)
+        oauth = requests.post(
+            OAUTH_URL,
+            data={
+                "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                "assertion": assertion,
+            },
+            timeout=(3, 8),
+            allow_redirects=False,
+        )
         if oauth.status_code != 200:
             raise IntegrityUnavailable("Integrity authorization unavailable")
         access = oauth.json()["access_token"]
@@ -162,7 +189,9 @@ def verify_google_play(token, package, request_hash, signing_digests, service_ac
         response = requests.post(
             "https://playintegrity.googleapis.com/v1/" + package + ":decodeIntegrityToken",
             headers={"Authorization": "Bearer " + access},
-            json={"integrity_token": token}, timeout=(3, 8), allow_redirects=False,
+            json={"integrity_token": token},
+            timeout=(3, 8),
+            allow_redirects=False,
         )
         if response.status_code == 400:
             raise IntegrityDenied("Integrity token rejected")

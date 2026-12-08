@@ -18,23 +18,42 @@ def remind_appointments():
     from .push import enqueue
 
     now = timezone.now()
-    ids = Appointment.objects.filter(
-        status="confirmed", patient__is_active=True,
-        appointment_at__gt=now, appointment_at__lte=now + timedelta(hours=1),
-    ).order_by("appointment_at", "pk").values_list("pk", flat=True)
+    ids = (
+        Appointment.objects.filter(
+            status="confirmed",
+            patient__is_active=True,
+            appointment_at__gt=now,
+            appointment_at__lte=now + timedelta(hours=1),
+        )
+        .order_by("appointment_at", "pk")
+        .values_list("pk", flat=True)
+    )
     for pk in ids.iterator(chunk_size=500):
         with transaction.atomic():
-            booking = Appointment.objects.select_for_update().filter(
-                pk=pk, status="confirmed", patient__is_active=True,
-                appointment_at__gt=timezone.now(),
-                appointment_at__lte=now + timedelta(hours=1),
-            ).first()
+            booking = (
+                Appointment.objects.select_for_update()
+                .filter(
+                    pk=pk,
+                    status="confirmed",
+                    patient__is_active=True,
+                    appointment_at__gt=timezone.now(),
+                    appointment_at__lte=now + timedelta(hours=1),
+                )
+                .first()
+            )
             if booking is None:
                 continue
-            key = uuid5(NAMESPACE_URL, f"hader:appointment-reminder:{pk}:{booking.appointment_at.isoformat()}")
+            key = uuid5(
+                NAMESPACE_URL,
+                f"hader:appointment-reminder:{pk}:{booking.appointment_at.isoformat()}",
+            )
             notice, created = Notice.objects.get_or_create(
-                legacy_id=key, defaults={"recipient_id": booking.patient_id,
-                "title": "تذكير بالموعد", "body": "لديك موعد طبي خلال الساعة القادمة."},
+                legacy_id=key,
+                defaults={
+                    "recipient_id": booking.patient_id,
+                    "title": "تذكير بالموعد",
+                    "body": "لديك موعد طبي خلال الساعة القادمة.",
+                },
             )
             if created:
                 enqueue(notice)

@@ -24,7 +24,9 @@ class AdminMetricsTests(TestCase):
         Account.objects.create_user("synthetic-center", role="medical_center")
         clinic = Clinic.objects.create(doctor=doctor, daily_limit=4)
         Appointment.objects.create(clinic=clinic, patient=patient, requested_date=localdate())
-        Appointment.objects.create(clinic=clinic, patient=patient, requested_date=localdate(), status="cancelled")
+        Appointment.objects.create(
+            clinic=clinic, patient=patient, requested_date=localdate(), status="cancelled"
+        )
 
         self.client.force_login(admin)
         self.assertContains(self.client.get("/admin.html"), 'href="/portal/admin/metrics"')
@@ -32,9 +34,15 @@ class AdminMetricsTests(TestCase):
         self.assertContains(page, "المراجعون الذين حجزوا")
         self.assertNotContains(page, "Private fixture name")
         self.assertIn("no-store", page["Cache-Control"])
-        self.assertEqual(self.client.get("/v2/admin/metrics").json(), {
-            "patients": 2, "booking_patients": 1, "doctors": 2, "bookings": 2,
-        })
+        self.assertEqual(
+            self.client.get("/v2/admin/metrics").json(),
+            {
+                "patients": 2,
+                "booking_patients": 1,
+                "doctors": 2,
+                "bookings": 2,
+            },
+        )
 
         Appointment.objects.all().delete()
         self.assertEqual(self.client.get("/v2/admin/metrics").json()["bookings"], 0)
@@ -43,13 +51,20 @@ class AdminMetricsTests(TestCase):
         routes = ("/portal/admin/metrics", "/v2/admin/metrics", "/v2/admin/metrics/trends")
         for route in routes:
             self.assertEqual(self.client.get(route).status_code, 403)
-        for role in ("patient", "doctor", "center_doctor", "medical_center", "representative",
-                     "home_service_provider", "emergency_doctor", "staff"):
+        for role in (
+            "patient",
+            "doctor",
+            "center_doctor",
+            "medical_center",
+            "representative",
+            "home_service_provider",
+            "emergency_doctor",
+            "staff",
+        ):
             self.client.force_login(Account.objects.create_user("synthetic-" + role, role=role))
             with self.subTest(role=role):
                 for route in routes:
                     self.assertEqual(self.client.get(route).status_code, 403)
-
 
     def test_daily_activity_counts_creation_time_in_baghdad_and_fills_empty_days(self):
         now = datetime(2026, 12, 3, 21, 30, tzinfo=timezone.utc)
@@ -60,9 +75,16 @@ class AdminMetricsTests(TestCase):
         Account.objects.create_user("old-patient", date_joined=now - timedelta(days=30))
         Account.objects.create_user("trend-center", role="medical_center", date_joined=now)
         clinic = Clinic.objects.create(doctor=doctor, daily_limit=4)
-        Appointment.objects.create(clinic=clinic, patient=patient, requested_date=today + timedelta(days=1),
-                                   created_at=now, status="cancelled")
-        Appointment.objects.create(clinic=clinic, patient=patient, requested_date=today, created_at=None)
+        Appointment.objects.create(
+            clinic=clinic,
+            patient=patient,
+            requested_date=today + timedelta(days=1),
+            created_at=now,
+            status="cancelled",
+        )
+        Appointment.objects.create(
+            clinic=clinic, patient=patient, requested_date=today, created_at=None
+        )
         self.client.force_login(admin)
         with patch("native.admin_metrics.timezone.localdate", return_value=today):
             response = self.client.get("/v2/admin/metrics/trends")
@@ -70,9 +92,18 @@ class AdminMetricsTests(TestCase):
             payload = response.json()
             self.assertEqual(payload["timezone"], "Asia/Baghdad")
             self.assertEqual(len(payload["days"]), 30)
-            self.assertEqual(payload["days"][0], {"date": (today - timedelta(days=29)).isoformat(),
-                                                 "patients": 0, "doctors": 0, "bookings": 0})
-            self.assertEqual(payload["days"][-1], {"date": today.isoformat(), "patients": 1,
-                                                  "doctors": 1, "bookings": 1})
+            self.assertEqual(
+                payload["days"][0],
+                {
+                    "date": (today - timedelta(days=29)).isoformat(),
+                    "patients": 0,
+                    "doctors": 0,
+                    "bookings": 0,
+                },
+            )
+            self.assertEqual(
+                payload["days"][-1],
+                {"date": today.isoformat(), "patients": 1, "doctors": 1, "bookings": 1},
+            )
             self.assertEqual(sum(day["bookings"] for day in payload["days"]), 1)
             self.assertContains(self.client.get("/portal/admin/metrics"), "نشاط آخر 30 يوماً")

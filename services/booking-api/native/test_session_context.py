@@ -20,19 +20,31 @@ class SessionContextTests(TestCase):
 
     def test_patient_login_and_logout_scope(self):
         browser = Client(enforce_csrf_checks=True)
-        account = Account.objects.create_user("+9647700000010",
-            password=_FIXTURE_CREDENTIAL_1, full_name="Synthetic Patient", governorate="Najaf")
+        account = Account.objects.create_user(
+            "+9647700000010",
+            password=_FIXTURE_CREDENTIAL_1,
+            full_name="Synthetic Patient",
+            governorate="Najaf",
+        )
         Account.objects.create_user("another", full_name="Unrelated account")
         csrf = browser.get("/v2/session").json()["csrfToken"]
-        response = browser.post("/v2/session",
-            {"identifier":"07700000010","password":_FIXTURE_CREDENTIAL_1},
-            content_type="application/json", HTTP_X_CSRFTOKEN=csrf)
+        response = browser.post(
+            "/v2/session",
+            {"identifier": "07700000010", "password": _FIXTURE_CREDENTIAL_1},
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["role"], "patient")
-        self.assertEqual(data["account"], {"id":str(account.pk),"full_name":"Synthetic Patient","governorate":"Najaf"})
+        self.assertEqual(
+            data["account"],
+            {"id": str(account.pk), "full_name": "Synthetic Patient", "governorate": "Najaf"},
+        )
         self.assertEqual(browser.get("/v2/session").json()["account"], data["account"])
-        self.assertEqual(browser.delete("/v2/session", HTTP_X_CSRFTOKEN=data["csrfToken"]).status_code, 204)
+        self.assertEqual(
+            browser.delete("/v2/session", HTTP_X_CSRFTOKEN=data["csrfToken"]).status_code, 204
+        )
         self.assertIsNone(browser.get("/v2/session").json()["account"])
 
     def test_clinician_legacy_and_native_ids_are_separate(self):
@@ -45,8 +57,10 @@ class SessionContextTests(TestCase):
         self.client.force_login(doctor)
         data = self.client.get("/v2/session").json()
         self.assertEqual(data["role"], "center_doctor")
-        self.assertEqual(data["account"]["clinic"], {"doctor_id":str(doctor.pk),
-            "center_id":str(center.pk), "legacy_id":str(legacy)})
+        self.assertEqual(
+            data["account"]["clinic"],
+            {"doctor_id": str(doctor.pk), "center_id": str(center.pk), "legacy_id": str(legacy)},
+        )
         self.assertNotIn(str(other.pk), str(data))
 
     def test_home_provider_context(self):
@@ -55,5 +69,7 @@ class SessionContextTests(TestCase):
         HomeProvider.objects.create(account=provider, legacy_id=legacy, kind="lab")
         self.client.force_login(provider)
         data = self.client.get("/v2/session").json()
-        self.assertEqual(data["account"]["provider"], {"account_id":str(provider.pk),
-            "legacy_id":str(legacy),"kind":"lab"})
+        self.assertEqual(
+            data["account"]["provider"],
+            {"account_id": str(provider.pk), "legacy_id": str(legacy), "kind": "lab"},
+        )

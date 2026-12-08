@@ -15,9 +15,16 @@ from .views import ClinicalRecords
 
 
 def files_page(request, title, back, *, status=200, **context):
-    response = render(request, "clinical_files.html", {
-        "title": title, "back": back, **context,
-    }, status=status)
+    response = render(
+        request,
+        "clinical_files.html",
+        {
+            "title": title,
+            "back": back,
+            **context,
+        },
+        status=status,
+    )
     response["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
@@ -44,13 +51,31 @@ def patient_chart(request, patient_id):
     response = api_call(request, ClinicalRecords, "GET", patient_id=patient_id)
     back = reverse("portal-section", args=["bookings"])
     if response.status_code != 200:
-        return files_page(request, "السجل الطبي", back, status=response.status_code,
-                          error="السجل غير متاح لهذا الحساب.")
+        return files_page(
+            request,
+            "السجل الطبي",
+            back,
+            status=response.status_code,
+            error="السجل غير متاح لهذا الحساب.",
+        )
     data = response.data
-    files = [{"name": row["title"], "date": row["record_date"], "url":
-              f"/v2/clinical/patients/{patient_id}/records/{row['id']}"} for row in data["results"]]
-    return files_page(request, "السجل الطبي", back, files=files, history=data["history"],
-                      next_page=page_link(data["next"]), previous_page=page_link(data["previous"]))
+    files = [
+        {
+            "name": row["title"],
+            "date": row["record_date"],
+            "url": f"/v2/clinical/patients/{patient_id}/records/{row['id']}",
+        }
+        for row in data["results"]
+    ]
+    return files_page(
+        request,
+        "السجل الطبي",
+        back,
+        files=files,
+        history=data["history"],
+        next_page=page_link(data["next"]),
+        previous_page=page_link(data["previous"]),
+    )
 
 
 @never_cache
@@ -63,8 +88,13 @@ def visit_files(request, pk):
     try:
         visit = HomeFiles().visit(request, pk)
     except APIException as exc:
-        return files_page(request, "مرفقات الزيارة", back, status=exc.status_code,
-                          error="المرفقات غير متاحة لهذا الحساب.")
+        return files_page(
+            request,
+            "مرفقات الزيارة",
+            back,
+            status=exc.status_code,
+            error="المرفقات غير متاحة لهذا الحساب.",
+        )
     can_upload = HomeFiles.can_upload(visit, request.user.role)
     error = ""
     status = 200
@@ -75,14 +105,35 @@ def visit_files(request, pk):
             status = api_call(request, HomeFiles, "POST", pk=pk).status_code
         if status == 201:
             return redirect("portal-home-files", pk=pk)
-        error = {400: "اختر ملف PDF أو صورة صالحة.", 409: "رفع الملف غير متاح في حالة الزيارة الحالية.",
-                 503: "فحص الملف غير متاح مؤقتاً."}.get(status, "تعذر رفع الملف.")
+        error = {
+            400: "اختر ملف PDF أو صورة صالحة.",
+            409: "رفع الملف غير متاح في حالة الزيارة الحالية.",
+            503: "فحص الملف غير متاح مؤقتاً.",
+        }.get(status, "تعذر رفع الملف.")
     response = api_call(request, HomeFiles, "GET", pk=pk)
     if response.status_code != 200:
-        return files_page(request, "مرفقات الزيارة", back, status=response.status_code,
-                          error="تعذر تحميل المرفقات.")
-    files = [{"name": row["name"], "kind": "الوصفة" if row["kind"] == "prescription" else "نتيجة المختبر",
-              "url": f"/v2/home/requests/{pk}/files/{row['id']}"} for row in response.data]
+        return files_page(
+            request,
+            "مرفقات الزيارة",
+            back,
+            status=response.status_code,
+            error="تعذر تحميل المرفقات.",
+        )
+    files = [
+        {
+            "name": row["name"],
+            "kind": "الوصفة" if row["kind"] == "prescription" else "نتيجة المختبر",
+            "url": f"/v2/home/requests/{pk}/files/{row['id']}",
+        }
+        for row in response.data
+    ]
     label = "رفع الوصفة" if request.user.role == "patient" else "رفع نتيجة المختبر"
-    return files_page(request, "مرفقات الزيارة", back, status=status, files=files, error=error,
-                      upload=label if can_upload else "")
+    return files_page(
+        request,
+        "مرفقات الزيارة",
+        back,
+        status=status,
+        files=files,
+        error=error,
+        upload=label if can_upload else "",
+    )

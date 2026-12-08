@@ -1,4 +1,5 @@
 """Classify redacted Gitleaks results using exact historical source, not rule suppression."""
+
 import base64
 import json
 import re
@@ -23,8 +24,13 @@ def classification(item, source):
     if not prefix:
         return "review"
     # Match only the redacted assignment's actual historical source lines.
-    candidates = re.findall(re.escape(prefix) + r'([^\s"\x27]+?)' + re.escape(suffix)
-                           + (r'(?=\s|$)' if not suffix else ""), source)
+    candidates = re.findall(
+        re.escape(prefix)
+        + r'([^\s"\x27]+?)'
+        + re.escape(suffix)
+        + (r"(?=\s|$)" if not suffix else ""),
+        source,
+    )
     if len(candidates) != 1:
         return "review"
     value = candidates[0]
@@ -35,33 +41,50 @@ def classification(item, source):
         try:
             payload = value.split(".")[1]
             decoded = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-            if (decoded.get("iss") == "supabase" and decoded.get("role") == "anon"
-                    and re.fullmatch(r"[a-z0-9]{20}", decoded.get("ref", ""))):
+            if (
+                decoded.get("iss") == "supabase"
+                and decoded.get("role") == "anon"
+                and re.fullmatch(r"[a-z0-9]{20}", decoded.get("ref", ""))
+            ):
                 return "public_supabase_anon"
         except (ValueError, TypeError, AttributeError):
             pass
-    if (item.get("File") == "services/booking-api/native/tests.py"
-            and (item.get("Commit"), item.get("StartLine")) in FIXTURES
-            and match == 'self.password = "REDACTED"'
-            and value.startswith("Hader-fixture-") and len(value) == 24):
+    if (
+        item.get("File") == "services/booking-api/native/tests.py"
+        and (item.get("Commit"), item.get("StartLine")) in FIXTURES
+        and match == 'self.password = "REDACTED"'
+        and value.startswith("Hader-fixture-")
+        and len(value) == 24
+    ):
         return "historical_test_only"
     return "review"
 
 
 def historical_source(item):
     commit, path = item["Commit"], item["File"]
-    if (not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit)
-            or not isinstance(path, str) or not path or len(path) > 4096
-            or ":" in path or "\\" in path or any(ord(ch) < 32 or ord(ch) == 127 for ch in path)
-            or any(part in ("", ".", "..") for part in path.split("/"))):
+    if (
+        not isinstance(commit, str)
+        or not re.fullmatch(r"[0-9a-f]{40}", commit)
+        or not isinstance(path, str)
+        or not path
+        or len(path) > 4096
+        or ":" in path
+        or "\\" in path
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in path)
+        or any(part in ("", ".", "..") for part in path.split("/"))
+    ):
         raise ValueError("Invalid historical location")
     start, end = item["StartLine"], item["EndLine"]
     if not (isinstance(start, int) and isinstance(end, int) and 1 <= start <= end <= start + 20):
         raise ValueError("Invalid historical range")
     # Pass the validated object selector as batch input, never a command argument.
     output = subprocess.run(
-        ["git", "cat-file", "--batch"], input=(commit + ":" + path + "\n").encode(),
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=30,
+        ["git", "cat-file", "--batch"],
+        input=(commit + ":" + path + "\n").encode(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=True,
+        timeout=30,
     ).stdout
     header, separator, payload = output.partition(b"\n")
     match = re.fullmatch(rb"[0-9a-f]{40} blob ([0-9]+)", header)
@@ -71,7 +94,7 @@ def historical_source(item):
     if len(payload) != size + 1 or not payload.endswith(b"\n"):
         raise ValueError("Invalid historical blob response")
     lines = payload[:-1].decode("utf-8").splitlines()
-    return "\n".join(lines[start-1:end])
+    return "\n".join(lines[start - 1 : end])
 
 
 def main():
@@ -84,8 +107,14 @@ def main():
             status = classification(item, historical_source(item))
         except (ValueError, KeyError, TypeError, subprocess.SubprocessError):
             status = "review"
-        results.append({"fingerprint": item["Fingerprint"], "file": item["File"],
-                        "line": item["StartLine"], "classification": status})
+        results.append(
+            {
+                "fingerprint": item["Fingerprint"],
+                "file": item["File"],
+                "line": item["StartLine"],
+                "classification": status,
+            }
+        )
     Path("audit-reports/gitleaks-triage.json").write_text(json.dumps(results, indent=2) + "\n")
     counts = {}
     for item in results:

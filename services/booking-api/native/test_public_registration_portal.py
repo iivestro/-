@@ -21,24 +21,39 @@ class PublicRegistrationPortalTests(TestCase):
     def submit(self, path, **data):
         self.browser.get(path, secure=True)
         token = self.browser.cookies["csrftoken"].value
-        return self.browser.post(path, {"csrfmiddlewaretoken":token, **data},
-                                 secure=True, HTTP_ORIGIN="https://testserver")
+        return self.browser.post(
+            path,
+            {"csrfmiddlewaretoken": token, **data},
+            secure=True,
+            HTTP_ORIGIN="https://testserver",
+        )
 
     def test_public_web_patient_registration_login_and_logout(self):
         path = "/portal/register/patient"
         self.assertContains(self.browser.get("/patients.html"), path)
-        params = {"full_name":"Synthetic Test Patient", "phone":"07700000515",
-                  "governorate":"Najaf", "password":self.password, "age":"32"}
+        params = {
+            "full_name": "Synthetic Test Patient",
+            "phone": "07700000515",
+            "governorate": "Najaf",
+            "password": self.password,
+            "age": "32",
+        }
         self.assertEqual(self.browser.post(path, params).status_code, 403)
-        self.assertRedirects(self.submit(path, **params), "/patients.html", fetch_redirect_response=False)
+        self.assertRedirects(
+            self.submit(path, **params), "/patients.html", fetch_redirect_response=False
+        )
         account = Account.objects.get(username="+9647700000515", role="patient")
         self.assertTrue(account.check_password(self.password))
         invalid = self.submit(path, **params)
         self.assertEqual(invalid.status_code, 400)
         self.assertNotContains(invalid, self.password, status_code=400)
         self.assertEqual(Account.objects.count(), 1)
-        self.assertEqual(self.submit("/patients.html", identifier=params["phone"],
-                                     password=self.password).status_code, 302)
+        self.assertEqual(
+            self.submit(
+                "/patients.html", identifier=params["phone"], password=self.password
+            ).status_code,
+            302,
+        )
         self.assertContains(self.browser.get("/"), "بوابة المراجعين")
         self.assertEqual(self.submit("/", operation="logout").status_code, 302)
         self.assertContains(self.browser.get("/patients.html"), "تسجيل الدخول")
@@ -49,8 +64,16 @@ class PublicRegistrationPortalTests(TestCase):
         self.assertContains(self.browser.get(path), "إنشاء حساب مندوب")
         email = "new-rep@fixture.invalid"
         with self.captureOnCommitCallbacks(execute=True):
-            response = self.submit(path, email=email, phone="07700000517", full_name="Synthetic New Representative",
-                governorate="Najaf", password=self.password, employer_name="Fixture office", employer_type="company")
+            response = self.submit(
+                path,
+                email=email,
+                phone="07700000517",
+                full_name="Synthetic New Representative",
+                governorate="Najaf",
+                password=self.password,
+                employer_name="Fixture office",
+                employer_type="company",
+            )
         verify = "/portal/representative-verify"
         self.assertRedirects(response, verify, fetch_redirect_response=False)
         account = Account.objects.get(username=email)
@@ -59,15 +82,29 @@ class PublicRegistrationPortalTests(TestCase):
         self.assertIn(f"{verify}?account={account.pk}", message)
         fragment = parse_qs(urlsplit(message.splitlines()[-1]).fragment)
         code = fragment["verify_token"][0]
-        self.assertEqual(self.submit(verify, account_id=account.pk, token=code, email=email,
-                                     password=self.password).status_code, 302)
+        self.assertEqual(
+            self.submit(
+                verify, account_id=account.pk, token=code, email=email, password=self.password
+            ).status_code,
+            302,
+        )
         account.refresh_from_db()
         self.assertFalse(account.is_active)
         self.assertEqual(account.representativeprofile.status, "pending")
-        self.assertEqual(self.submit("/", identifier=email, password=self.password).status_code, 403)
+        self.assertEqual(
+            self.submit("/", identifier=email, password=self.password).status_code, 403
+        )
         admin = Account.objects.create_user("fixture-admin", role="admin")
         self.client.force_login(admin)
-        self.assertEqual(self.client.put(f"/v2/admin/representatives/{account.pk}/status",
-            {"status":"approved"}, content_type="application/json").status_code, 204)
-        self.assertEqual(self.submit("/", identifier=email, password=self.password).status_code, 302)
+        self.assertEqual(
+            self.client.put(
+                f"/v2/admin/representatives/{account.pk}/status",
+                {"status": "approved"},
+                content_type="application/json",
+            ).status_code,
+            204,
+        )
+        self.assertEqual(
+            self.submit("/", identifier=email, password=self.password).status_code, 302
+        )
         self.assertContains(self.browser.get("/"), "بوابة المندوبين")

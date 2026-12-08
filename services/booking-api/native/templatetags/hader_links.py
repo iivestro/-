@@ -1,4 +1,5 @@
 """Build safe href components for Django templates with literal URL prefixes."""
+
 from urllib.parse import urlsplit
 
 from django import template
@@ -39,9 +40,14 @@ def https_target(value):
     value = clean(value)
     try:
         parsed = urlsplit(value)
-        if (parsed.scheme == "https" and parsed.hostname and not parsed.username
-                and not parsed.password and value[:8].lower() == "https://"
-                and value[8:9] != "/"):
+        if (
+            parsed.scheme == "https"
+            and parsed.hostname
+            and not parsed.username
+            and not parsed.password
+            and value[:8].lower() == "https://"
+            and value[8:9] != "/"
+        ):
             return value[8:]
     except ValueError:
         pass

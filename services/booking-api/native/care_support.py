@@ -1,4 +1,5 @@
 """Support tickets and administrator replies."""
+
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,7 +13,11 @@ class TicketForm(TextForm):
 
 class Tickets(APIView):
     def get(self, request):
-        rows = Ticket.objects.all() if request.user.role == "admin" else Ticket.objects.filter(owner=request.user)
+        rows = (
+            Ticket.objects.all()
+            if request.user.role == "admin"
+            else Ticket.objects.filter(owner=request.user)
+        )
         return listing(request, rows, "id", "subject", "body", "reply")
 
     def post(self, request):

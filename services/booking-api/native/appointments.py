@@ -27,11 +27,28 @@ class BookingData(serializers.ModelSerializer):
 
     def get_kind(self, obj):
         return "center" if obj.clinic.center_id else "doctor"
+
     class Meta:
         model = Appointment
-        fields = ["id", "clinic_id", "patient_id", "requested_date", "appointment_at", "status",
-                  "notes", "rejection_reason", "cancellation_reason", "patient_name", "provider_name", "kind", "patients_ahead",
-                  "patient_age", "patient_governorate", "provider_specialty", "center_name"]
+        fields = [
+            "id",
+            "clinic_id",
+            "patient_id",
+            "requested_date",
+            "appointment_at",
+            "status",
+            "notes",
+            "rejection_reason",
+            "cancellation_reason",
+            "patient_name",
+            "provider_name",
+            "kind",
+            "patients_ahead",
+            "patient_age",
+            "patient_governorate",
+            "provider_specialty",
+            "center_name",
+        ]
 
 
 class BookingPages(CursorPagination):
@@ -54,28 +71,45 @@ def occupancy(appointments, patient_id):
 
 
 def with_scheduled_position(rows):
-    confirmed = Appointment.objects.alias(
-        day=TruncDate("appointment_at", tzinfo=BAGHDAD),
-        recorded_at=Coalesce("created_at", "appointment_at"),
-    ).filter(
-        clinic_id=OuterRef("clinic_id"), status="confirmed",
-        appointment_at__gt=OuterRef("day_lower_bound"), appointment_at__lte=OuterRef("appointment_at"),
-        day=OuterRef("service_day"),
-    ).filter(
-        Q(appointment_at__lt=OuterRef("appointment_at")) |
-        Q(appointment_at=OuterRef("appointment_at"), recorded_at__lt=OuterRef("order_time")) |
-        Q(appointment_at=OuterRef("appointment_at"), recorded_at=OuterRef("order_time"), pk__lt=OuterRef("pk"))
+    confirmed = (
+        Appointment.objects.alias(
+            day=TruncDate("appointment_at", tzinfo=BAGHDAD),
+            recorded_at=Coalesce("created_at", "appointment_at"),
+        )
+        .filter(
+            clinic_id=OuterRef("clinic_id"),
+            status="confirmed",
+            appointment_at__gt=OuterRef("day_lower_bound"),
+            appointment_at__lte=OuterRef("appointment_at"),
+            day=OuterRef("service_day"),
+        )
+        .filter(
+            Q(appointment_at__lt=OuterRef("appointment_at"))
+            | Q(appointment_at=OuterRef("appointment_at"), recorded_at__lt=OuterRef("order_time"))
+            | Q(
+                appointment_at=OuterRef("appointment_at"),
+                recorded_at=OuterRef("order_time"),
+                pk__lt=OuterRef("pk"),
+            )
+        )
     )
-    earlier_count = confirmed.order_by().values("clinic_id").annotate(total=Count("pk")).values("total")
+    earlier_count = (
+        confirmed.order_by().values("clinic_id").annotate(total=Count("pk")).values("total")
+    )
     return rows.alias(
         service_day=TruncDate("appointment_at", tzinfo=BAGHDAD),
         day_lower_bound=F("appointment_at") - timedelta(days=1),
         order_time=Coalesce("created_at", "appointment_at"),
-    ).annotate(patients_ahead=Case(
-        When(status="confirmed", appointment_at__isnull=False,
-             then=Coalesce(Subquery(earlier_count), Value(0))),
-        output_field=IntegerField(),
-    ))
+    ).annotate(
+        patients_ahead=Case(
+            When(
+                status="confirmed",
+                appointment_at__isnull=False,
+                then=Coalesce(Subquery(earlier_count), Value(0)),
+            ),
+            output_field=IntegerField(),
+        )
+    )
 
 
 class Bookings(APIView):
@@ -95,20 +129,29 @@ class Bookings(APIView):
             rows = with_scheduled_position(rows)
         else:
             rows = rows.annotate(
-                patient_age=F("patient__age"), patient_governorate=F("patient__governorate"),
+                patient_age=F("patient__age"),
+                patient_governorate=F("patient__governorate"),
                 provider_specialty=Coalesce("clinic__specialty__name_ar", "clinic__specialty_name"),
-                center_name=Coalesce("clinic__center__centerprofile__name", "clinic__center__full_name"),
+                center_name=Coalesce(
+                    "clinic__center__centerprofile__name", "clinic__center__full_name"
+                ),
             )
-        return pages.get_paginated_response(BookingData(pages.paginate_queryset(rows, request), many=True).data)
+        return pages.get_paginated_response(
+            BookingData(pages.paginate_queryset(rows, request), many=True).data
+        )
 
     @transaction.atomic
     def post(self, request):
         if not PatientOnly().has_permission(request, self):
             raise PermissionDenied()
         item = parse(BookingRequest, request.data)
-        clinic = Clinic.objects.select_for_update(of=("self",)).filter(available("doctor__"), pk=item.doctor_id,
-            center_id=item.center_id, doctor__is_active=True,
-            doctor__role="doctor" if item.kind == "doctor" else "center_doctor")
+        clinic = Clinic.objects.select_for_update(of=("self",)).filter(
+            available("doctor__"),
+            pk=item.doctor_id,
+            center_id=item.center_id,
+            doctor__is_active=True,
+            doctor__role="doctor" if item.kind == "doctor" else "center_doctor",
+        )
         if item.kind == "center":
             clinic = clinic.filter(available("center__"), center__role="medical_center")
         clinic = clinic.select_related("doctor").first()
@@ -118,12 +161,15 @@ class Bookings(APIView):
         schedule = shifts.aggregate(shifts=Count("id"), capacity=Min("daily_limit"))
         if not schedule["shifts"]:
             return Response({"detail": "Clinic closed."}, status.HTTP_409_CONFLICT)
-        occupied = occupancy(Appointment.objects.filter(clinic=clinic, requested_date=item.day), request.user.pk)
+        occupied = occupancy(
+            Appointment.objects.filter(clinic=clinic, requested_date=item.day), request.user.pk
+        )
         capacity = clinic.daily_limit if schedule["capacity"] is None else schedule["capacity"]
         if occupied["existing"] or occupied["total"] >= capacity:
             return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
-        row = Appointment.objects.create(patient=request.user, clinic=clinic, requested_date=item.day,
-                                         notes=item.notes)
+        row = Appointment.objects.create(
+            patient=request.user, clinic=clinic, requested_date=item.day, notes=item.notes
+        )
         for uid in {clinic.doctor_id, clinic.center_id} - {None}:
             enqueue(Notice.objects.create(recipient_id=uid, body="طلب حجز جديد"))
         return Response(BookingData(row).data, status.HTTP_201_CREATED)
@@ -142,17 +188,27 @@ class Decide(APIView):
             scope = Q(clinic__center=account)
         else:
             raise PermissionDenied()
-        row = Appointment.objects.select_for_update(of=("self",)).filter(scope, pk=item.appointment_id,
-            clinic__center__isnull=item.kind == "doctor").select_related("patient", "clinic__doctor").first()
+        row = (
+            Appointment.objects.select_for_update(of=("self",))
+            .filter(scope, pk=item.appointment_id, clinic__center__isnull=item.kind == "doctor")
+            .select_related("patient", "clinic__doctor")
+            .first()
+        )
         if not row:
             raise NotFound()
-        transitions = {"confirm": ({"pending"}, "confirmed"), "reject": ({"pending"}, "rejected"),
-                       "reschedule": ({"confirmed"}, "confirmed"), "complete": ({"confirmed"}, "completed"),
-                       "cancel": ({"pending", "confirmed"}, "cancelled")}
+        transitions = {
+            "confirm": ({"pending"}, "confirmed"),
+            "reject": ({"pending"}, "rejected"),
+            "reschedule": ({"confirmed"}, "confirmed"),
+            "complete": ({"confirmed"}, "completed"),
+            "cancel": ({"pending", "confirmed"}, "cancelled"),
+        }
         allowed, target = transitions[item.action]
         if row.status not in allowed:
             return Response({"detail": "Invalid transition."}, status.HTTP_409_CONFLICT)
-        if item.action == "complete" and (row.appointment_at is None or row.appointment_at > datetime.now(BAGHDAD)):
+        if item.action == "complete" and (
+            row.appointment_at is None or row.appointment_at > datetime.now(BAGHDAD)
+        ):
             return Response({"detail": "Appointment has not occurred."}, status.HTTP_409_CONFLICT)
         if item.appointment_at:
             stamp = datetime.fromisoformat(item.appointment_at)
@@ -168,7 +224,9 @@ class Decide(APIView):
             )
             if not schedule["matches"]:
                 return Response({"detail": "Time outside clinic hours."}, status.HTTP_409_CONFLICT)
-            others = Appointment.objects.filter(clinic=clinic, requested_date=local.date()).exclude(pk=row.pk)
+            others = Appointment.objects.filter(clinic=clinic, requested_date=local.date()).exclude(
+                pk=row.pk
+            )
             occupied = occupancy(others, row.patient_id)
             capacity = clinic.daily_limit if schedule["capacity"] is None else schedule["capacity"]
             if occupied["total"] >= capacity or occupied["existing"]:
@@ -179,9 +237,19 @@ class Decide(APIView):
         row.rejection_reason = item.rejection_reason
         if item.action == "cancel":
             row.cancellation_reason = item.cancellation_reason or ""
-        row.save(update_fields=["status", "appointment_at", "requested_date", "rejection_reason", "cancellation_reason"])
+        row.save(
+            update_fields=[
+                "status",
+                "appointment_at",
+                "requested_date",
+                "rejection_reason",
+                "cancellation_reason",
+            ]
+        )
         if item.action == "cancel":
-            QueueEntry.objects.filter(appointment=row, status__in=["waiting", "called"]).update(status="cancelled")
+            QueueEntry.objects.filter(appointment=row, status__in=["waiting", "called"]).update(
+                status="cancelled"
+            )
             for uid in {row.clinic.doctor_id, row.clinic.center_id} - {None}:
                 enqueue(Notice.objects.create(recipient_id=uid, body="ألغى المراجع موعد الحجز"))
             enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم إلغاء موعدك"))
@@ -213,7 +281,8 @@ class ManagedClinics(APIView):
         require(request, "doctor", "center_doctor", "medical_center")
         pages = ManagedClinicPages()
         clinics = pages.paginate_queryset(
-            owned_clinics(request.user).values("doctor_id", "doctor__full_name"), request,
+            owned_clinics(request.user).values("doctor_id", "doctor__full_name"),
+            request,
         )
         return pages.get_paginated_response(clinics)
 
@@ -226,20 +295,34 @@ class Schedules(APIView):
         clinic = rows.filter(owner | bookable).first()
         if not clinic:
             raise NotFound()
-        return Response({"daily_limit": clinic.daily_limit,
-                         "shifts": ShiftData(clinic.shift_set.order_by("weekday", "starts"), many=True).data})
+        return Response(
+            {
+                "daily_limit": clinic.daily_limit,
+                "shifts": ShiftData(clinic.shift_set.order_by("weekday", "starts"), many=True).data,
+            }
+        )
 
     @transaction.atomic
     def put(self, request, pk):
         from .models import Shift
+
         clinic = Clinic.objects.select_for_update().filter(pk=pk).first()
         if not clinic:
             raise NotFound()
-        if not ((request.user.pk == clinic.doctor_id and request.user.role in ("doctor", "center_doctor"))
-                or (request.user.pk == clinic.center_id and request.user.role == "medical_center")):
+        if not (
+            (
+                request.user.pk == clinic.doctor_id
+                and request.user.role in ("doctor", "center_doctor")
+            )
+            or (request.user.pk == clinic.center_id and request.user.role == "medical_center")
+        ):
             raise PermissionDenied()
         data = request.data
-        if not isinstance(data, dict) or not isinstance(data.get("shifts"), list) or len(data["shifts"]) > 70:
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("shifts"), list)
+            or len(data["shifts"]) > 70
+        ):
             raise serializers.ValidationError("Invalid weekly schedule.")
         limit = data.get("daily_limit")
         if type(limit) is not int or not 1 <= limit <= 1000:

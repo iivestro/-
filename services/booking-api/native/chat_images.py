@@ -1,4 +1,5 @@
 """Shared image validation for doctor and medical-center portraits and archival imports."""
+
 from io import BytesIO
 from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
@@ -22,6 +23,12 @@ class Upload(serializers.Serializer):
                 image.verify()
             with Image.open(BytesIO(raw)) as image:
                 image.load()
-        except (ValueError, OSError, SyntaxError, UnidentifiedImageError, Image.DecompressionBombError):
+        except (
+            ValueError,
+            OSError,
+            SyntaxError,
+            UnidentifiedImageError,
+            Image.DecompressionBombError,
+        ):
             raise serializers.ValidationError("Invalid image.")
         return mime, raw

@@ -7,43 +7,63 @@ import { withNativeSecurity } from '../../apps/mobile-shared/src/native-security
 
 type Mod = (config: any) => any;
 type Fixture = { mods?: Record<string, Mod>; [key: string]: unknown };
-jest.mock('expo/config-plugins', () => {
-  const add = (name: string) => (config: Fixture, callback: Mod) => ({
-    ...config, mods: { ...config.mods, [name]: callback },
-  });
-  return {
-    withAndroidManifest: add('manifest'), withMainActivity: add('activity'),
-    withGradleProperties: add('gradle'), withAppDelegate: add('delegate'),
-    withInfoPlist: add('plist'),
-    withDangerousMod: (config: Fixture, [_platform, callback]: [string, Mod]) =>
-      add('dangerous')(config, callback),
-  };
-}, { virtual: true });
+jest.mock(
+  'expo/config-plugins',
+  () => {
+    const add = (name: string) => (config: Fixture, callback: Mod) => ({
+      ...config,
+      mods: { ...config.mods, [name]: callback },
+    });
+    return {
+      withAndroidManifest: add('manifest'),
+      withMainActivity: add('activity'),
+      withGradleProperties: add('gradle'),
+      withAppDelegate: add('delegate'),
+      withInfoPlist: add('plist'),
+      withDangerousMod: (config: Fixture, [_platform, callback]: [string, Mod]) =>
+        add('dangerous')(config, callback),
+    };
+  },
+  { virtual: true },
+);
 
 const pinA = Buffer.alloc(32, 1).toString('base64');
 const pinB = Buffer.alloc(32, 2).toString('base64');
 const pins = { host: 'stage.invalid', pins: [pinA, pinB] };
 const envKeys = [
-  'HADER_QA_BUILD', 'HADER_PRODUCTION_BUILD', 'HADER_PRODUCTION_ORIGIN',
-  'EXPO_PUBLIC_HADER_STAGE_ORIGIN', 'HADER_TLS_SPKI_PINS', 'HADER_QA_TLS_SPKI_PINS',
-  'EXPO_PUBLIC_HADER_PATIENT_EAS_PROJECT_ID', 'EXPO_PUBLIC_HADER_PRO_EAS_PROJECT_ID',
-  'HADER_PATIENT_GOOGLE_SERVICES_FILE', 'HADER_PRO_GOOGLE_SERVICES_FILE',
+  'HADER_QA_BUILD',
+  'HADER_PRODUCTION_BUILD',
+  'HADER_PRODUCTION_ORIGIN',
+  'EXPO_PUBLIC_HADER_STAGE_ORIGIN',
+  'HADER_TLS_SPKI_PINS',
+  'HADER_QA_TLS_SPKI_PINS',
+  'EXPO_PUBLIC_HADER_PATIENT_EAS_PROJECT_ID',
+  'EXPO_PUBLIC_HADER_PRO_EAS_PROJECT_ID',
+  'HADER_PATIENT_GOOGLE_SERVICES_FILE',
+  'HADER_PRO_GOOGLE_SERVICES_FILE',
 ];
-const previous = new Map(envKeys.map(key => [key, process.env[key]]));
+const previous = new Map(envKeys.map((key) => [key, process.env[key]]));
 const projectId = 'abcdef12-3456-4abc-8def-123456789abc';
-const config = { name: 'حاضر', slug: 'hader-patient',
+const config = {
+  name: 'حاضر',
+  slug: 'hader-patient',
   ios: { bundleIdentifier: 'com.hader.patient' },
-  android: { package: 'com.hader.patient' } };
+  android: { package: 'com.hader.patient' },
+};
 function build(overrides: Record<string, unknown> = {}) {
   return configure({ config: { ...config, ...overrides } } as Parameters<typeof configure>[0]);
 }
 function mods(pinning?: typeof pins) {
-  return (withNativeSecurity({ name: 'Fixture', slug: 'fixture' }, pinning) as unknown as Fixture).mods!;
+  return (withNativeSecurity({ name: 'Fixture', slug: 'fixture' }, pinning) as unknown as Fixture)
+    .mods!;
 }
-beforeEach(() => { for (const key of envKeys) delete process.env[key]; });
+beforeEach(() => {
+  for (const key of envKeys) delete process.env[key];
+});
 afterEach(() => {
   for (const [key, value] of previous) {
-    if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
   }
 });
 
@@ -87,17 +107,30 @@ test('QA and production build configuration never mix endpoints or omit release 
 
 test('Android manifest hardening is idempotent and refuses missing app', () => {
   const callback = mods().manifest!;
-  const result = { modResults: { manifest: { application: [{ $: {}, activity: [
-    { $: { 'android:exported': 'true', 'android:launchMode': 'singleTop' } },
-    { $: { 'android:exported': 'false' } },
-  ] }] } } };
+  const result = {
+    modResults: {
+      manifest: {
+        application: [
+          {
+            $: {},
+            activity: [
+              { $: { 'android:exported': 'true', 'android:launchMode': 'singleTop' } },
+              { $: { 'android:exported': 'false' } },
+            ],
+          },
+        ],
+      },
+    },
+  };
   callback(result);
   callback(result);
   const manifest = result.modResults.manifest;
   const app = manifest.application[0]!;
   expect(app.$).toMatchObject({
-    'android:allowBackup': 'false', 'android:usesCleartextTraffic': 'false',
-    'android:networkSecurityConfig': '@xml/hader_network_security', 'android:taskAffinity': '',
+    'android:allowBackup': 'false',
+    'android:usesCleartextTraffic': 'false',
+    'android:networkSecurityConfig': '@xml/hader_network_security',
+    'android:taskAffinity': '',
   });
   expect(app.activity[0]?.$['android:launchMode']).toBe('singleInstance');
   expect(app.activity[1]?.$['android:taskAffinity']).toBe('');
@@ -117,16 +150,31 @@ test('native Android window hooks protect screenshots and reject incompatible te
     callback(input);
     expect(input.modResults.contents).toBe(hardened);
   }
-  expect(() => callback({ modResults: { language: 'kt', contents: 'incompatible' } })).toThrow('Cannot install');
+  expect(() => callback({ modResults: { language: 'kt', contents: 'incompatible' } })).toThrow(
+    'Cannot install',
+  );
 });
 
 test('release minification and iOS privacy hooks are deterministic', () => {
   const { gradle, delegate, plist } = mods(pins);
   const property = 'android.enableMinifyInReleaseBuilds';
-  const input = { modResults: [{ type: 'property', key: property, value: 'false' }, { type: 'comment', value: 'fixture' }] };
+  const input = {
+    modResults: [
+      { type: 'property', key: property, value: 'false' },
+      { type: 'comment', value: 'fixture' },
+    ],
+  };
   gradle!(input);
-  expect(input.modResults.filter(x => x.key === property)).toEqual([{ type: 'property', key: property, value: 'true' }]);
-  const swift = { modResults: { language: 'swift', contents: 'return super.application(application, didFinishLaunchingWithOptions: launchOptions)' } };
+  expect(input.modResults.filter((x) => x.key === property)).toEqual([
+    { type: 'property', key: property, value: 'true' },
+  ]);
+  const swift = {
+    modResults: {
+      language: 'swift',
+      contents:
+        'return super.application(application, didFinishLaunchingWithOptions: launchOptions)',
+    },
+  };
   delegate!(swift);
   expect(swift.modResults.contents).toContain('HaderPrivacyShield.shared.install()');
   expect(swift.modResults.contents).toContain('UIScreen.capturedDidChangeNotification');
@@ -134,19 +182,27 @@ test('release minification and iOS privacy hooks are deterministic', () => {
   delegate!(swift);
   expect(swift.modResults.contents).toBe(original);
   expect(() => delegate!({ modResults: { language: 'objc', contents: '' } })).toThrow('Swift');
-  expect(() => delegate!({ modResults: { language: 'swift', contents: '' } })).toThrow('Cannot install');
+  expect(() => delegate!({ modResults: { language: 'swift', contents: '' } })).toThrow(
+    'Cannot install',
+  );
   const result = { modResults: {} };
   plist!(result);
-  expect(result.modResults).toMatchObject({ NSAppTransportSecurity: {
-    NSAllowsArbitraryLoads: false, NSPinnedDomains: { 'stage.invalid': {
-      NSIncludesSubdomains: false, NSPinnedLeafIdentities: [
-        { 'SPKI-SHA256-BASE64': pinA }, { 'SPKI-SHA256-BASE64': pinB },
-      ],
-    } },
-  } });
+  expect(result.modResults).toMatchObject({
+    NSAppTransportSecurity: {
+      NSAllowsArbitraryLoads: false,
+      NSPinnedDomains: {
+        'stage.invalid': {
+          NSIncludesSubdomains: false,
+          NSPinnedLeafIdentities: [{ 'SPKI-SHA256-BASE64': pinA }, { 'SPKI-SHA256-BASE64': pinB }],
+        },
+      },
+    },
+  });
   const preview = { modResults: {} };
   mods().plist!(preview);
-  expect(preview.modResults).toMatchObject({ NSAppTransportSecurity: { NSAllowsArbitraryLoads: false } });
+  expect(preview.modResults).toMatchObject({
+    NSAppTransportSecurity: { NSAllowsArbitraryLoads: false },
+  });
 });
 
 test('generated Android network policy uses system roots and configured host pins', async () => {
@@ -154,7 +210,10 @@ test('generated Android network policy uses system roots and configured host pin
   try {
     for (const config of [undefined, pins]) {
       await mods(config).dangerous!({ modRequest: { platformProjectRoot: root } });
-      const xml = await readFile(join(root, 'app/src/main/res/xml/hader_network_security.xml'), 'utf8');
+      const xml = await readFile(
+        join(root, 'app/src/main/res/xml/hader_network_security.xml'),
+        'utf8',
+      );
       expect(xml).toContain('cleartextTrafficPermitted="false"');
       expect(xml).toContain('certificates src="system"');
       if (config) {
@@ -163,5 +222,7 @@ test('generated Android network policy uses system roots and configured host pin
         expect(xml).toContain(pinB);
       } else expect(xml).not.toContain('<pin-set>');
     }
-  } finally { await rm(root, { recursive: true, force: true }); }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

@@ -15,7 +15,9 @@ class ReadinessTests(TestCase):
                 scanner.makefile.return_value = BytesIO(reply)
                 status = self.client.get("/ready")
                 self.assertEqual(status.status_code, expected)
-                self.assertEqual(status.json(), {"status": "ready" if expected == 200 else "unavailable"})
+                self.assertEqual(
+                    status.json(), {"status": "ready" if expected == 200 else "unavailable"}
+                )
         connect.assert_called_with(("scanner", 3310), timeout=2)
         scanner.sendall.assert_called_with(b"zPING\x00")
         connect.side_effect = ConnectionRefusedError

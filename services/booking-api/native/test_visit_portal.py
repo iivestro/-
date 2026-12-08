@@ -20,8 +20,15 @@ class ScriptInventory(HTMLParser):
 class VisitPortalTests(SimpleTestCase):
     def test_nonce_report_only_csp_for_trusted_portal_scripts(self):
         nonces = set()
-        for path in ("/visit-services.html", "/home-services.html", "/home-provider.html",
-                     "/representatives.html", "/representative.html", "/notifications.html", "/notifications.html"):
+        for path in (
+            "/visit-services.html",
+            "/home-services.html",
+            "/home-provider.html",
+            "/representatives.html",
+            "/representative.html",
+            "/notifications.html",
+            "/notifications.html",
+        ):
             with self.subTest(path=path):
                 response = self.client.get(path, secure=True)
                 self.assertEqual(response.status_code, 200)
@@ -56,25 +63,45 @@ class VisitPortalTests(SimpleTestCase):
             self.assertNotContains(response, "balsam-demo/")
             self.assertNotContains(response, "<script")
             self.assertIn("script-src 'none'", response["Content-Security-Policy"])
-            for alias in ("patients.html", "doctor.html", "medical-center.html", "home-provider.html",
-                          "representatives.html"):
+            for alias in (
+                "patients.html",
+                "doctor.html",
+                "medical-center.html",
+                "home-provider.html",
+                "representatives.html",
+            ):
                 self.assertContains(response, f'href="{alias}"')
             for alias in ("emergency.html", "emergency-chat.html"):
                 self.assertNotContains(response, f'href="{alias}"')
-        for alias in ("patients.html", "doctor.html", "medical-center.html", "admin.html",
-                      "home-provider.html", "representatives.html"):
+        for alias in (
+            "patients.html",
+            "doctor.html",
+            "medical-center.html",
+            "admin.html",
+            "home-provider.html",
+            "representatives.html",
+        ):
             page = self.client.get("/" + alias, secure=True)
             self.assertContains(page, 'data-hader-engine="django"')
             self.assertNotContains(page, "supabase-config")
             self.assertNotContains(page, "@supabase/supabase-js")
-        for name in ("index-1.css", "hader-theme.css", "atelier.css", "hader-unified.css", "hader-logo.webp"):
+        for name in (
+            "index-1.css",
+            "hader-theme.css",
+            "atelier.css",
+            "hader-unified.css",
+            "hader-logo.webp",
+        ):
             asset = self.client.get("/visit-assets/" + name, secure=True)
             self.assertEqual(asset.status_code, 200)
             asset.close()
-        for path in ("/assets/js/supabase-config.js", "/assets/js/api/service-gateway.js",
-                     "/visit-assets/supabase-config.js", "/visit-assets/service-gateway.js"):
+        for path in (
+            "/assets/js/supabase-config.js",
+            "/assets/js/api/service-gateway.js",
+            "/visit-assets/supabase-config.js",
+            "/visit-assets/service-gateway.js",
+        ):
             self.assertEqual(self.client.get(path, secure=True).status_code, 404)
-
 
     def test_retired_emergency_pages_return_not_found(self):
         for path in ("/emergency.html", "/emergency-chat.html"):
@@ -96,8 +123,14 @@ class VisitPortalTests(SimpleTestCase):
         self.assertEqual(self.client.get("/visit-assets/supabase-config.js").status_code, 404)
 
     def test_independent_service_pages_exclude_legacy_dynamic_gateway(self):
-        for path in ("/visit-services.html", "/home-services.html", "/home-provider.html",
-                     "/representatives.html", "/representative.html", "/notifications.html"):
+        for path in (
+            "/visit-services.html",
+            "/home-services.html",
+            "/home-provider.html",
+            "/representatives.html",
+            "/representative.html",
+            "/notifications.html",
+        ):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertContains(response, 'data-hader-engine="django"')
@@ -105,24 +138,41 @@ class VisitPortalTests(SimpleTestCase):
                 self.assertNotContains(response, "supabase-config")
                 self.assertNotContains(response, "cdn.jsdelivr.net/npm/@supabase")
                 self.assertIn("connect-src 'self'", response["Content-Security-Policy"])
-        for path in ("/visit-assets/service-gateway.js", "/visit-assets/supabase-config.js",
-                     "/rpc/arbitrary", "/v2/rpc/arbitrary", "/rest/v1/rpc/arbitrary"):
+        for path in (
+            "/visit-assets/service-gateway.js",
+            "/visit-assets/supabase-config.js",
+            "/rpc/arbitrary",
+            "/v2/rpc/arbitrary",
+            "/rest/v1/rpc/arbitrary",
+        ):
             self.assertEqual(self.client.get(path).status_code, 404)
 
 
 class ExplicitServiceRouteTests(TestCase):
     def setUp(self):
         cache.clear()
-        self.accounts = {role: Account.objects.create_user("route-fixture-" + role, role=role)
-                         for role in ("patient", "doctor", "representative", "home_service_provider", "admin")}
+        self.accounts = {
+            role: Account.objects.create_user("route-fixture-" + role, role=role)
+            for role in ("patient", "doctor", "representative", "home_service_provider", "admin")
+        }
 
     def test_explicit_native_routes_replace_dynamic_service_gateway(self):
         patient = self.accounts["patient"]
-        admin_routes = ("/v2/admin/locations", "/v2/admin/representatives",
-                        f"/v2/admin/profiles/{patient.pk}/phone")
+        admin_routes = (
+            "/v2/admin/locations",
+            "/v2/admin/representatives",
+            f"/v2/admin/profiles/{patient.pk}/phone",
+        )
         routes_by_role = {
-            "patient": ("/v2/home/providers", "/v2/home/requests", "/v2/queue", "/v2/notifications",
-                        "/v2/support", "/v2/bookings/reminders", "/v2/medical/history"),
+            "patient": (
+                "/v2/home/providers",
+                "/v2/home/requests",
+                "/v2/queue",
+                "/v2/notifications",
+                "/v2/support",
+                "/v2/bookings/reminders",
+                "/v2/medical/history",
+            ),
             "doctor": ("/v2/representatives/slots", "/v2/representatives/visits", "/v2/queue"),
             "representative": ("/v2/representatives/slots", "/v2/representatives/visits"),
             "home_service_provider": ("/v2/home/requests",),
@@ -138,10 +188,22 @@ class ExplicitServiceRouteTests(TestCase):
                 for path in admin_routes:
                     self.assertEqual(self.client.get(path).status_code, 403)
         self.client.force_login(patient)
-        self.assertEqual(self.client.post("/v2/providers/nearby", {"latitude": 32, "longitude": 44},
-                                          content_type="application/json").status_code, 200)
-        self.assertEqual(self.client.post("/v2/representatives/slots", {"starts": "09:00", "ends": "10:00",
-                                          "capacity": 2}, content_type="application/json").status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                "/v2/providers/nearby",
+                {"latitude": 32, "longitude": 44},
+                content_type="application/json",
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/v2/representatives/slots",
+                {"starts": "09:00", "ends": "10:00", "capacity": 2},
+                content_type="application/json",
+            ).status_code,
+            403,
+        )
         self.client.logout()
         for path in routes_by_role["patient"]:
             self.assertEqual(self.client.get(path).status_code, 403)

@@ -40,12 +40,23 @@ export type ClinicSchedule = { daily_limit: number; shifts: ClinicShift[] };
 function decodeShift(value: unknown): ClinicShift {
   const { weekday, starts, ends, is_available, daily_limit } = record(value);
   if (
-    typeof weekday !== 'number' || !Number.isInteger(weekday) || weekday < 0 || weekday > 6 ||
-    typeof starts !== 'string' || typeof ends !== 'string' || typeof is_available !== 'boolean'
+    typeof weekday !== 'number' ||
+    !Number.isInteger(weekday) ||
+    weekday < 0 ||
+    weekday > 6 ||
+    typeof starts !== 'string' ||
+    typeof ends !== 'string' ||
+    typeof is_available !== 'boolean'
   ) {
     throw new Error('Invalid shift');
   }
-  return { weekday, starts, ends, is_available, daily_limit: daily_limit === null ? null : num(daily_limit) };
+  return {
+    weekday,
+    starts,
+    ends,
+    is_available,
+    daily_limit: daily_limit === null ? null : num(daily_limit),
+  };
 }
 
 export function decodeClinicSchedule(value: unknown): ClinicSchedule {

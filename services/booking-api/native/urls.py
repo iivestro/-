@@ -11,7 +11,16 @@ from .account_access import AccountAccess
 from .appointments import Bookings, Decide, ManagedClinics, Schedules
 from django.urls import path
 from .http import health, ready
-from . import admin_accounts_portal, admin_bookings, care, clinical_portal, operations, portal_pages, portal_registration, portrait_portal
+from . import (
+    admin_accounts_portal,
+    admin_bookings,
+    care,
+    clinical_portal,
+    operations,
+    portal_pages,
+    portal_registration,
+    portrait_portal,
+)
 from .integrity_api import PlayChallenge, PlayProof
 from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Register, Session
 
@@ -23,42 +32,94 @@ urlpatterns = [
     path("portal/login", portal_pages.portal, name="portal-login"),
     path("portal/activate", admin_accounts_portal.activate, name="portal-activate"),
     path("portal/register/<str:kind>", portal_registration.register, name="portal-register"),
-    path("portal/representative-verify", portal_registration.verify_representative, name="portal-representative-verify"),
+    path(
+        "portal/representative-verify",
+        portal_registration.verify_representative,
+        name="portal-representative-verify",
+    ),
     path("portal/clinic-schedules", schedule, name="portal-clinic-schedules"),
     path("portal/clinic-schedules/<uuid:clinic_id>", schedule, name="portal-clinic-schedule"),
     path("portal/<str:item>", portal_pages.portal, name="portal-section"),
     path("portal/home-files/<int:pk>", clinical_portal.visit_files, name="portal-home-files"),
-    path("portal/charts/<uuid:patient_id>", clinical_portal.patient_chart, name="portal-patient-chart"),
+    path(
+        "portal/charts/<uuid:patient_id>",
+        clinical_portal.patient_chart,
+        name="portal-patient-chart",
+    ),
     *[path(alias, portal_pages.portal, {"alias": alias}) for alias in portal_pages.ALIASES],
     path("portal/admin/bookings", admin_bookings.bookings_page, name="portal-admin-bookings"),
     path("portal/admin/metrics", dashboard, name="portal-admin-metrics"),
     path("portal/admin/accounts", admin_accounts_portal.accounts, name="portal-accounts"),
-    path("portal/admin/account-profile/<uuid:account_id>", admin_accounts_portal.account_profile,
-         name="portal-account-profile"),
-    path("portal/admin/center-profile/<uuid:account_id>", admin_accounts_portal.center_profile,
-         name="portal-center-profile"),
-    path("portal/admin/clinic-profile/<uuid:account_id>", admin_accounts_portal.clinic_profile,
-         name="portal-clinic-profile"),
+    path(
+        "portal/admin/account-profile/<uuid:account_id>",
+        admin_accounts_portal.account_profile,
+        name="portal-account-profile",
+    ),
+    path(
+        "portal/admin/center-profile/<uuid:account_id>",
+        admin_accounts_portal.center_profile,
+        name="portal-center-profile",
+    ),
+    path(
+        "portal/admin/clinic-profile/<uuid:account_id>",
+        admin_accounts_portal.clinic_profile,
+        name="portal-clinic-profile",
+    ),
     path("portal/admin/specialties", admin_accounts_portal.specialties, name="portal-specialties"),
-    path("portal/admin/specialties/<uuid:specialty_id>", admin_accounts_portal.specialties, name="portal-specialty"),
-    path("portal/admin/patient-phone/<uuid:account_id>", admin_accounts_portal.patient_phone, name="portal-patient-phone"),
-    path("portal/admin/account-access/<uuid:account_id>", admin_accounts_portal.access, name="portal-account-access"),
-    path("portal/admin/membership/<uuid:account_id>", admin_accounts_portal.membership, name="portal-membership"),
-    path("admin-doctor-photos.html", portrait_portal.doctor_portraits, name="doctor-portrait-admin"),
+    path(
+        "portal/admin/specialties/<uuid:specialty_id>",
+        admin_accounts_portal.specialties,
+        name="portal-specialty",
+    ),
+    path(
+        "portal/admin/patient-phone/<uuid:account_id>",
+        admin_accounts_portal.patient_phone,
+        name="portal-patient-phone",
+    ),
+    path(
+        "portal/admin/account-access/<uuid:account_id>",
+        admin_accounts_portal.access,
+        name="portal-account-access",
+    ),
+    path(
+        "portal/admin/membership/<uuid:account_id>",
+        admin_accounts_portal.membership,
+        name="portal-membership",
+    ),
+    path(
+        "admin-doctor-photos.html", portrait_portal.doctor_portraits, name="doctor-portrait-admin"
+    ),
     path("portal-assets/<str:name>", portrait_portal.asset, name="portrait-asset"),
     path("doctor-portraits/<uuid:pk>", portrait_portal.portrait, name="doctor-portrait"),
     path("center-portraits/<uuid:pk>", portrait_portal.center_portrait, name="center-portrait"),
     path("home-services.html", visit_portal.home_services, name="portal-original-home-services"),
     path("home-provider.html", visit_portal.home_provider, name="portal-original-home-provider"),
-    path("representatives.html", visit_portal.representative_login, name="portal-original-representative-login"),
-    path("representative.html", visit_portal.representative_workspace, name="portal-original-representative-workspace"),
-    path("admin-representatives.html", visit_portal.representative_admin, name="portal-original-representative-admin"),
+    path(
+        "representatives.html",
+        visit_portal.representative_login,
+        name="portal-original-representative-login",
+    ),
+    path(
+        "representative.html",
+        visit_portal.representative_workspace,
+        name="portal-original-representative-workspace",
+    ),
+    path(
+        "admin-representatives.html",
+        visit_portal.representative_admin,
+        name="portal-original-representative-admin",
+    ),
     path("home-admin.html", visit_portal.home_admin, name="portal-original-home-admin"),
     path("notifications.html", visit_portal.notifications, name="portal-original-notifications"),
-    *[path(asset, visit_portal.notification_asset, {"name": name}) for asset, name in (
-        ("manifest.webmanifest", "manifest.webmanifest"), ("push-worker.js", "push-worker.js"),
-        ("app-icons/balsam-192.png", "balsam-192.png"), ("app-icons/balsam-512.png", "balsam-512.png"),
-    )],
+    *[
+        path(asset, visit_portal.notification_asset, {"name": name})
+        for asset, name in (
+            ("manifest.webmanifest", "manifest.webmanifest"),
+            ("push-worker.js", "push-worker.js"),
+            ("app-icons/balsam-192.png", "balsam-192.png"),
+            ("app-icons/balsam-512.png", "balsam-512.png"),
+        )
+    ],
     path("visit-services.html", visit_portal.visit_services, name="portal-visit-services"),
     path("visit-assets/<str:name>", visit_portal.visit_asset),
     path("openapi.json", schema_view),
@@ -71,7 +132,10 @@ urlpatterns = [
     path("v2/admin/representatives/<uuid:pk>/renew", directory.RepresentativeRenewal.as_view()),
     path("v2/admin/representatives/<uuid:pk>/status", directory.RepresentativeStatus.as_view()),
     path("v2/home/requests/<int:pk>/files", HomeFiles.as_view()),
-    path("v2/home/requests/<int:pk>/files/<uuid:document>", HomeFiles.as_view(http_method_names=["get"])),
+    path(
+        "v2/home/requests/<int:pk>/files/<uuid:document>",
+        HomeFiles.as_view(http_method_names=["get"]),
+    ),
     path("v2/home/requests/<int:pk>/decision", care.HomeDecision.as_view()),
     path("v2/clinical/patients/<uuid:patient_id>/records", ClinicalRecords.as_view()),
     path("v2/clinical/patients/<uuid:patient_id>/records/<uuid:pk>", Download.as_view()),
@@ -95,8 +159,10 @@ urlpatterns = [
     path("v2/medical/history", PatientHistory.as_view()),
     path("v2/medical/records", PatientRecords.as_view()),
     path("v2/medical/records/<uuid:pk>", Download.as_view()),
-
-    path("v2/representatives/register", representative_registration.RepresentativeRegistration.as_view()),
+    path(
+        "v2/representatives/register",
+        representative_registration.RepresentativeRegistration.as_view(),
+    ),
     path("v2/representatives/verify", representative_registration.VerifyRepresentative.as_view()),
     path("v2/representatives/slots", care.Slots.as_view()),
     path("v2/representatives/visits", care.Visits.as_view(http_method_names=["get", "post"])),
@@ -107,7 +173,6 @@ urlpatterns = [
     path("v2/offers", care.Offers.as_view()),
     path("v2/support", care.Tickets.as_view(http_method_names=["get", "post"])),
     path("v2/support/<int:pk>", care.Tickets.as_view(http_method_names=["patch"])),
-
     path("v2/admin/accounts/<uuid:pk>/access", AccountAccess.as_view()),
     path("v2/admin/metrics", AdminMetrics.as_view()),
     path("v2/admin/metrics/trends", AdminTrends.as_view()),
@@ -126,4 +191,5 @@ urlpatterns = [
 
 if settings.HADER_STAGE_PORTALS:
     from .stage_views import portal
+
     urlpatterns += [path("stage/<str:name>", portal)]
