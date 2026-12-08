@@ -98,7 +98,7 @@ def account_listing(request):
 
 @never_cache
 @csrf_protect
-@require_http_methods(["GET", "POST"])
+@require_http_methods(["POST"])
 def accounts(request):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
