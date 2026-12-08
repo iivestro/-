@@ -1,0 +1,14 @@
+  <form class="card" method="get">
+    <label for="q">اسم المراجع أو رقمه أو الطبيب أو التخصص أو المركز</label>
+    <input id="q" name="q" value="{{ query }}" maxlength="150">
+    <label for="kind">نوع الحجز</label>
+    <select id="kind" name="kind"><option value="">جميع الحجوزات</option>
+      <option value="doctor"{% if current_kind == "doctor" %} selected{% endif %}>الأطباء المستقلون</option>
+      <option value="center"{% if current_kind == "center" %} selected{% endif %}>المراكز الطبية</option>
+    </select>
+    <label for="status">الحالة</label>
+    <select id="status" name="status"><option value="">جميع الحالات</option>
+      {% for key, label in statuses %}<option value="{{ key }}"{% if key == current_status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit">بحث</button>
+  </form>
