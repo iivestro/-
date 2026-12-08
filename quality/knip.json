@@ -9,7 +9,10 @@
         "src/**/*.{ts,tsx}",
         "app/**/*.{ts,tsx}",
         "app.config.ts"
-      ]
+      ],
+      "expo": {
+        "config": "app.json"
+      }
     },
     "hader-pro": {
       "entry": [
@@ -20,11 +23,15 @@
         "src/**/*.{ts,tsx}",
         "app/**/*.{ts,tsx}",
         "app.config.ts"
-      ]
+      ],
+      "expo": {
+        "config": "app.json"
+      }
     },
     "mobile-shared": {
       "entry": [
-        "src/{native-security,pinning-config}.ts"
+        "src/{native-security,pinning-config}.ts",
+        "src/app-config.ts"
       ],
       "project": [
         "src/**/*.{ts,tsx}"
