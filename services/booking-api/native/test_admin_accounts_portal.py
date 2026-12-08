@@ -45,8 +45,12 @@ class AdminAccountsPortalTests(TestCase):
         response = self.client.get(path, secure=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn("no-store", response["Cache-Control"])
-        self.assertEqual(self.client.put(path, secure=True).status_code, 405)
-        self.assertEqual(self.client.delete(path, secure=True).status_code, 405)
+        csrf_headers = {
+            "HTTP_X_CSRFTOKEN": self.client.cookies["csrftoken"].value,
+            "HTTP_ORIGIN": "https://testserver",
+        }
+        self.assertEqual(self.client.put(path, secure=True, **csrf_headers).status_code, 405)
+        self.assertEqual(self.client.delete(path, secure=True, **csrf_headers).status_code, 405)
         self.assertEqual(self.client.post(path, secure=True).status_code, 403)
 
     def test_admin_invites_center_doctor_and_recipient_activates(self):
