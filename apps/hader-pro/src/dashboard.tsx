@@ -5,10 +5,10 @@ import {MedicalViewer} from '@hader/mobile-shared/medical-viewer';
 import {ScrollView,View,Text,Pressable,ActivityIndicator} from 'react-native';
 import {txt,num} from '@hader/mobile-shared/care';
 import {PatientAction as Action,PatientPanel as Card,PatientLine as Line,PatientField as Field,PatientStatus,ProfileRow,SectionHeading,ServiceCard,MedicalIcon,EmptyState,colors,type Glyph} from '@hader/mobile-shared/design';
-import {LinearGradient} from 'expo-linear-gradient';
 import {ClinicHours} from './clinic-hours';
 import {names,icons,descriptions,type Props} from './features/dashboard-config';
 import {useProDashboard} from './hooks/useProDashboard';
+import {ProfessionalHome} from './components/ProfessionalHome';
 import {dashboardStyles as s} from './styles/dashboard.styles';
 
 export function ProDashboard(props:Props){
@@ -16,7 +16,7 @@ export function ProDashboard(props:Props){
  const {clinical,api,attach,menu,setMenu,showHours,setShowHours,attachments,setAttachments,mode,setMode,rows,setRows,more,busy,message,setMessage,a,setA,b,setB,quote,setQuote,tabs,run,load,go,home,logout,action,kind,quotePrice,validQuote,primary}=useProDashboard(props);
  return <View style={s.root}>{demo&&<View style={s.demo}><Text style={s.demoText}>معاينة محلية · بيانات وهمية فقط</Text></View>}<ScrollView key={showHours?'clinic-hours':menu?'menu':mode??'home'} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
  {showHours&&clinical&&<ClinicHours api={clinical}/>}
- {!showHours&&!mode&&!menu&&<><LinearGradient colors={['#0b737e','#073b4c']} style={s.hero}><View style={s.heroIcon}><MedicalIcon name="pulse" color="#c7f6e8" size={30}/></View><Text style={s.heroKicker}>لوحة العمل</Text><Text style={s.heroTitle}>{account.full_name}</Text><Text style={s.heroText}>تابع عملك اليومي من مكان واحد.</Text></LinearGradient><View style={s.shortcuts}><View style={s.shortcut}><Action label="الإشعارات" icon="notices" secondary disabled={busy} onPress={()=>go('notices')}/></View><View style={s.shortcut}><Action label="الدعم" icon="support" secondary disabled={busy} onPress={()=>go('support')}/></View></View><SectionHeading title="إدارة العمل" subtitle="الخدمات المتاحة حسب صلاحيات حسابك"/>{tabs.filter(t=>t!=='notices'&&t!=='support').map(t=><ServiceCard key={t} title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)}/>)}</>}
+ {!showHours&&!mode&&!menu&&<ProfessionalHome account={account} busy={busy} go={go} tabs={tabs}/>} 
  {!showHours&&menu&&<><SectionHeading title="المزيد"/>
  {clinical&&(portal==='doctor'||portal==='center')&&<ServiceCard title="الدوام وسعة الحجوزات" description="تعديل الفترات الأسبوعية" icon="clock"
    disabled={busy} onPress={()=>{setAttachments(null);setMenu(false);setShowHours(true)}}/>}{tabs.map(t=><ServiceCard key={t} title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)}/>)}{!demo&&<DeviceLockSetting/>}<Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
