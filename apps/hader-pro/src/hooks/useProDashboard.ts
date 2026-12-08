@@ -18,7 +18,7 @@ export function useProDashboard({origin,account,roles,portal,onLogout,demo}:Prop
  function home(){if(lock.current)return;setShowHours(false);setMode(null);setAttachments(null);setMenu(false);setRows([]);setA('');setB('');setQuote('');setMessage('')}
  function logout(){void run(async()=>{try{if(!demo&&origin)await removeStagePush(careApi(origin,account.id,roles))}finally{await onLogout()}})}
  function action(fn:()=>Promise<unknown>,m:Mode){void run(async()=>{await fn();await load(m);setMessage('تم تنفيذ الطلب')})}
- const kind=portal==='center'||account.role==='center_doctor'?'center':'doctor';
+ const kind:'center'|'doctor'=portal==='center'||account.role==='center_doctor'?'center':'doctor';
  const quotePrice = /^\d{1,10}$/.test(quote.trim()) ? Number(quote.trim()) : null;
  const validQuote = quotePrice !== null && quotePrice <= 2147483647 && a.trim() !== '';
  const primary=tabs.filter(t=>t!=='notices'&&t!=='support').slice(0,2);
