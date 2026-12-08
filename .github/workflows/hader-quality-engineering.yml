@@ -1,0 +1,89 @@
+name: HADER quality engineering baseline
+on:
+  pull_request:
+    paths:
+      - 'quality/**'
+      - 'apps/**'
+      - 'services/booking-api/**'
+      - 'web/portals/**'
+      - 'src/**'
+      - 'infra/**'
+      - '.github/workflows/hader-quality-engineering.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  typescript-and-quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require the reviewed tooling lock
+        run: |
+          test -f quality/package-lock.json
+          mkdir -p quality/reports
+          cp quality/package-lock.json quality/reports/tooling-package-lock.json
+      - name: Install resolved development-only tools
+        run: |
+          npm ci --prefix quality --ignore-scripts --no-audit --no-fund
+          npm ci --prefix apps --ignore-scripts --no-audit --no-fund
+          python -m pip install --require-hashes --only-binary=:all: --no-deps -r quality/ruff-ci.txt
+      - name: TypeScript contracts including architecture rules
+        run: npm run test:contracts --prefix apps
+      - name: Prettier, ESLint, Ruff, Knip and dependency graph baseline
+        run: bash quality/static-baseline.sh
+      - name: Jest component and unit tests with coverage
+        if: always()
+        run: node --experimental-strip-types quality/run-jest.mts
+      - name: Stryker mutation test baseline
+        if: always()
+        run: quality/node_modules/.bin/stryker run quality/stryker.conf.json
+      - name: Audit all isolated tooling dependencies
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p quality/reports
+          status=0
+          npm audit --prefix quality --audit-level=low --json > quality/reports/tooling-audit.json || status=$?
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("quality/reports/tooling-audit.json").read_text())
+          print(json.dumps(report.get("metadata", {}).get("vulnerabilities", {}), indent=2))
+          for name, issue in report.get("vulnerabilities", {}).items():
+              advisories = [v.get("url") for v in issue.get("via", []) if isinstance(v, dict)]
+              print(name, issue["severity"], issue.get("range"), advisories)
+          PY
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hader-quality-baseline
+          path: quality/reports/
+          if-no-files-found: error
+  django-coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Measure native Django branch coverage on PostgreSQL and Redis
+        run: bash quality/backend-coverage.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hader-native-coverage
+          path: quality/reports/backend/
+          if-no-files-found: error

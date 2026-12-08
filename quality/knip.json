@@ -1,0 +1,42 @@
+{
+  "workspaces": {
+    "hader-patient": {
+      "entry": [
+        "app/**/*.{ts,tsx}",
+        "app.config.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "app/**/*.{ts,tsx}",
+        "app.config.ts"
+      ]
+    },
+    "hader-pro": {
+      "entry": [
+        "app/**/*.{ts,tsx}",
+        "app.config.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "app/**/*.{ts,tsx}",
+        "app.config.ts"
+      ]
+    },
+    "mobile-shared": {
+      "entry": [
+        "src/{native-security,pinning-config}.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}"
+      ]
+    },
+    ".": {
+      "entry": [
+        "tests/*.test.ts"
+      ],
+      "project": [
+        "tests/**/*.ts"
+      ]
+    }
+  }
+}

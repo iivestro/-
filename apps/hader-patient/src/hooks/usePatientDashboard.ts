@@ -1,14 +1,14 @@
 import {removeStagePush} from '@hader/mobile-shared/notifications';
 import {careApi} from '@hader/mobile-shared/care';
-import {useRef,useState,type ComponentRef} from 'react';
+import {useMemo,useRef,useState,type ComponentRef} from 'react';
 import * as Location from 'expo-location';
 import {ScrollView,Alert,Keyboard} from 'react-native';
 import {patientApi,type Doctor,type Booking} from '@hader/mobile-shared/patient';
 import {isCare,type Tab,type Data,type DashboardProps} from '../features/dashboard-config';
 
 export function usePatientDashboard({origin,account,onLogout,demo}:DashboardProps){
- const api=demo?demo.patient:patientApi(origin!,account.id);
- const clinical=origin?careApi(origin,account.id,['patient']):null;const medical=demo?demo.care:clinical!;const lock=useRef(false);
+ const api=useMemo(()=>demo?demo.patient:patientApi(origin!,account.id),[demo,origin,account.id]);
+ const clinical=useMemo(()=>origin?careApi(origin,account.id,['patient']):null,[origin,account.id]);const medical=demo?demo.care:clinical!;const lock=useRef(false);
  const [cancelReasons,setCancelReasons]=useState<Record<string,string>>({});
  const scroll=useRef<ComponentRef<typeof ScrollView>>(null);
  const [tab,setTab]=useState<Tab>('home'),[data,setData]=useState<Data|null>(null),[query,setQuery]=useState(''),[more,setMore]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[center,setCenter]=useState<string|undefined>(),[doctor,setDoctor]=useState<Doctor|null>(null);

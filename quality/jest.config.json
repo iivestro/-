@@ -1,0 +1,42 @@
+{
+  "rootDir": "..",
+  "testEnvironment": "node",
+  "testMatch": [
+    "<rootDir>/quality/tests/*.test.ts",
+    "<rootDir>/quality/tests/*.test.tsx"
+  ],
+  "transform": {
+    "^.+\\.tsx?$": [
+      "<rootDir>/quality/node_modules/ts-jest",
+      {
+        "tsconfig": "quality/tsconfig.json"
+      }
+    ]
+  },
+  "moduleDirectories": [
+    "node_modules",
+    "<rootDir>/quality/node_modules"
+  ],
+  "moduleNameMapper": {
+    "^react$": "<rootDir>/quality/node_modules/react",
+    "^react/(.*)$": "<rootDir>/quality/node_modules/react/$1",
+    "^react-native$": "<rootDir>/quality/tests/native-shim.ts",
+    "^expo-linear-gradient$": "<rootDir>/quality/tests/native-shim.ts",
+    "^react-native-svg$": "<rootDir>/quality/tests/native-shim.ts",
+    "^@hader/mobile-shared/design$": "<rootDir>/apps/mobile-shared/src/design.tsx"
+  },
+  "collectCoverageFrom": [
+    "apps/hader-patient/src/**/*.{ts,tsx}",
+    "apps/hader-pro/src/**/*.{ts,tsx}",
+    "apps/mobile-shared/src/**/*.{ts,tsx}",
+    "!**/*.d.ts"
+  ],
+  "coverageDirectory": "<rootDir>/quality/reports/mobile-coverage",
+  "coverageReporters": [
+    "text-summary",
+    "lcov",
+    "json-summary",
+    "cobertura"
+  ],
+  "maxWorkers": 2
+}

@@ -1,0 +1,40 @@
+{
+  "name": "hader-quality-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Development and CI only; never shipped with either app or the API.",
+  "devDependencies": {
+    "prettier": "3.8.1",
+    "eslint": "9.39.4",
+    "@typescript-eslint/parser": "8.75.0",
+    "@typescript-eslint/eslint-plugin": "8.75.0",
+    "jiti": "2.6.1",
+    "typescript": "5.9.2",
+    "knip": "6.33.0",
+    "dependency-cruiser": "17.4.3",
+    "jest": "30.5.2",
+    "@jest/globals": "30.5.2",
+    "ts-jest": "29.4.5",
+    "@stryker-mutator/core": "9.6.1",
+    "@stryker-mutator/jest-runner": "9.6.1",
+    "react": "19.3.0",
+    "react-test-renderer": "19.3.0",
+    "@types/react": "19.3.0",
+    "@types/react-test-renderer": "19.3.0"
+  },
+  "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "11.0.10"
+    },
+    "typed-rest-client": {
+      "qs": ">=6.16.1 <7"
+    },
+    "glob": "14.0.6",
+    "glob@14.0.6": {
+      "minimatch": "11.0.10"
+    },
+    "test-exclude": {
+      "minimatch": "11.0.10"
+    }
+  }
+}
