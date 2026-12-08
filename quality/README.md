@@ -27,3 +27,12 @@ compare resource snapshots before optimizing. Do not infer peak memory or 10,000
 capacity from a single CI snapshot. Add targeted benchmarks before changing hot paths.
 Coverage reports are artifacts for now; importing them into SonarCloud requires a
 separately verified scanner configuration. Never add scanner credentials to source.
+
+## Development dependency repair
+
+The isolated tool graph uses glob 14.0.6 and minimatch 11.0.10 for affected
+callers, in response to GHSA-c6wh-w8c3-cv3g and GHSA-c859-jr93-m5j4.
+These are candidate cross-major overrides: verify the full Jest coverage run,
+Stryker and static scans before adoption. The low-severity npm audit gate
+remains mandatory. Jest runs via its programmatic CLI with an explicit absolute
+root and the tracked configuration; an empty test run fails.
