@@ -6,8 +6,10 @@ from service import application
 class DirectoryTest(unittest.TestCase):
     def request(self, query, method="GET"):
         status = []
-        data = application({"PATH_INFO": "/related", "REQUEST_METHOD": method, "QUERY_STRING": query},
-                           lambda value, headers: status.append(value))
+        data = application(
+            {"PATH_INFO": "/related", "REQUEST_METHOD": method, "QUERY_STRING": query},
+            lambda value, headers: status.append(value),
+        )
         return status[0], json.loads(data[0])
 
     def test_related(self):

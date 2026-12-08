@@ -1,4 +1,5 @@
 """Server-rendered administration landing page using existing authorized metrics."""
+
 from django.urls import reverse
 
 from .admin_metrics import AdminMetrics, LABELS
@@ -32,8 +33,12 @@ ICONS = {
 
 
 def entry(key, label, url):
-    return {"label": label, "url": url, "description": DESCRIPTIONS.get(key, label),
-            "icon": ICONS.get(key, ICONS["services"])}
+    return {
+        "label": label,
+        "url": url,
+        "description": DESCRIPTIONS.get(key, label),
+        "icon": ICONS.get(key, ICONS["services"]),
+    }
 
 
 def overview(request, context):
@@ -41,32 +46,57 @@ def overview(request, context):
     home = reverse("portal-original-home-admin")
     menu = dict(context["menu"])
     groups = [
-        ("المراجعون والحجوزات", [
-            entry("accounts", "إدارة المراجعين", accounts + "?role=patient"),
-            entry("bookings", "حجوزات المراجعين", reverse("portal-admin-bookings")),
-            entry("metrics", "لوحة المؤشرات الرئيسية", reverse("portal-admin-metrics")),
-        ]),
-        ("الأطباء والمراكز الطبية", [
-            entry("accounts", "إدارة الأطباء", accounts + "?role=doctor"),
-            entry("accounts", "إدارة المراكز الطبية", accounts + "?role=medical_center"),
-            entry("accounts", "إدارة أطباء المراكز", accounts + "?role=center_doctor"),
-            entry("accounts", "إضافة مقدم رعاية", accounts + "#create-account"),
-            entry("services", "إدارة التخصصات", reverse("portal-specialties")),
-            entry("portraits", "إدارة صور الأطباء", reverse("doctor-portrait-admin")),
-        ]),
-        ("الخدمات المهنية والمنزلية", [
-            entry("rep-admin", menu.pop("rep-admin", "إدارة المندوبين"), reverse("portal-original-representative-admin")),
-            entry("home-admin", "إدارة المختبرات الطبية", home + "?kind=laboratory"),
-            entry("home-admin", "إدارة التمريض", home + "?kind=nursing"),
-            entry("home-admin", menu.pop("home-admin", "إدارة مقدمي الخدمات المنزلية"), home),
-        ]),
-        ("إدارة النظام", [
-            entry("accounts", "الحسابات والاشتراكات", accounts),
-            *[entry(key, label, reverse("portal-section", args=[key])) for key, label in menu.items()],
-        ]),
+        (
+            "المراجعون والحجوزات",
+            [
+                entry("accounts", "إدارة المراجعين", accounts + "?role=patient"),
+                entry("bookings", "حجوزات المراجعين", reverse("portal-admin-bookings")),
+                entry("metrics", "لوحة المؤشرات الرئيسية", reverse("portal-admin-metrics")),
+            ],
+        ),
+        (
+            "الأطباء والمراكز الطبية",
+            [
+                entry("accounts", "إدارة الأطباء", accounts + "?role=doctor"),
+                entry("accounts", "إدارة المراكز الطبية", accounts + "?role=medical_center"),
+                entry("accounts", "إدارة أطباء المراكز", accounts + "?role=center_doctor"),
+                entry("accounts", "إضافة مقدم رعاية", accounts + "#create-account"),
+                entry("services", "إدارة التخصصات", reverse("portal-specialties")),
+                entry("portraits", "إدارة صور الأطباء", reverse("doctor-portrait-admin")),
+            ],
+        ),
+        (
+            "الخدمات المهنية والمنزلية",
+            [
+                entry(
+                    "rep-admin",
+                    menu.pop("rep-admin", "إدارة المندوبين"),
+                    reverse("portal-original-representative-admin"),
+                ),
+                entry("home-admin", "إدارة المختبرات الطبية", home + "?kind=laboratory"),
+                entry("home-admin", "إدارة التمريض", home + "?kind=nursing"),
+                entry("home-admin", menu.pop("home-admin", "إدارة مقدمي الخدمات المنزلية"), home),
+            ],
+        ),
+        (
+            "إدارة النظام",
+            [
+                entry("accounts", "الحسابات والاشتراكات", accounts),
+                *[
+                    entry(key, label, reverse("portal-section", args=[key]))
+                    for key, label in menu.items()
+                ],
+            ],
+        ),
     ]
     if not context["mobile_admin_only"]:
         groups[-1][1].append(entry("services", "خدمات حاضر", reverse("portal-visit-services")))
     response = api_call(request, AdminMetrics, "GET")
-    metrics = [(label, response.data[key]) for key, label in LABELS] if response.status_code == 200 else None
-    return screen(request, template="admin_dashboard.html", groups=groups, metrics=metrics, **context)
+    metrics = (
+        [(label, response.data[key]) for key, label in LABELS]
+        if response.status_code == 200
+        else None
+    )
+    return screen(
+        request, template="admin_dashboard.html", groups=groups, metrics=metrics, **context
+    )

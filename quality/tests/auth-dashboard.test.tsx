@@ -8,7 +8,9 @@ import { PatientAction, ServiceCard, PatientField } from '../../apps/mobile-shar
 import { origin, account, anonymous, accountId, scenario } from './api-fixtures';
 
 jest.mock('@hader/mobile-shared/backend-build', () => ({
-  get backendOrigin() { return (globalThis as typeof globalThis & { fixtureOrigin?: string }).fixtureOrigin; },
+  get backendOrigin() {
+    return (globalThis as typeof globalThis & { fixtureOrigin?: string }).fixtureOrigin;
+  },
   productionBuild: false,
   pushProjectId: undefined,
 }));
@@ -19,60 +21,81 @@ jest.mock('@hader/mobile-shared/notifications', () => ({
 }));
 jest.mock('@hader/mobile-shared/files', () => ({ pickAndUpload: jest.fn(async () => false) }));
 jest.mock('@hader/mobile-shared/medical-viewer', () => ({ MedicalViewer: () => null }));
-jest.mock('expo-location', () => ({
-  requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: false })),
-  hasServicesEnabledAsync: jest.fn(async () => false),
-  getCurrentPositionAsync: jest.fn(),
-  Accuracy: { Balanced: 3 },
-}), { virtual: true });
+jest.mock(
+  'expo-location',
+  () => ({
+    requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: false })),
+    hasServicesEnabledAsync: jest.fn(async () => false),
+    getCurrentPositionAsync: jest.fn(),
+    Accuracy: { Balanced: 3 },
+  }),
+  { virtual: true },
+);
 
 const globals = globalThis as typeof globalThis & { __DEV__: boolean; fixtureOrigin?: string };
 Object.assign(globals, { IS_REACT_ACT_ENVIRONMENT: true, __DEV__: true });
 const mounted: ReactTestRenderer[] = [];
 async function render(element: React.ReactElement) {
   let renderer!: ReactTestRenderer;
-  await act(async () => { renderer = create(element); mounted.push(renderer); });
+  await act(async () => {
+    renderer = create(element);
+    mounted.push(renderer);
+  });
   return renderer;
 }
 afterEach(async () => {
-  await act(async () => { for (const r of mounted.splice(0)) r.unmount(); });
+  await act(async () => {
+    for (const r of mounted.splice(0)) r.unmount();
+  });
   delete globals.fixtureOrigin;
   globals.__DEV__ = true;
   jest.restoreAllMocks();
 });
 function host(r: ReactTestRenderer, type: string) {
-  return r.root.findAll(n => n.type === (type as unknown));
+  return r.root.findAll((n) => n.type === (type as unknown));
 }
 function text(r: ReactTestRenderer, value: string) {
-  return host(r, 'Text').some(n => String(JSON.stringify(n.props.children)).includes(value));
+  return host(r, 'Text').some((n) => String(JSON.stringify(n.props.children)).includes(value));
 }
 function nativeButton(r: ReactTestRenderer, label: string) {
-  const node = host(r, 'Pressable').find(n =>
-    n.props.accessibilityLabel === label ||
-    n.findAll(child => child.type === ('Text' as unknown)).some(child => child.props.children === label));
+  const node = host(r, 'Pressable').find(
+    (n) =>
+      n.props.accessibilityLabel === label ||
+      n
+        .findAll((child) => child.type === ('Text' as unknown))
+        .some((child) => child.props.children === label),
+  );
   expect(node).toBeDefined();
   return node!;
 }
 async function tap(r: ReactTestRenderer, label: string) {
   const node = nativeButton(r, label);
   expect(node.props.disabled).toBeFalsy();
-  await act(async () => { node.props.onPress(); });
+  await act(async () => {
+    node.props.onPress();
+  });
 }
 async function input(r: ReactTestRenderer, label: string, value: string) {
-  const node = host(r, 'TextInput').find(n => n.props.accessibilityLabel === label)!;
+  const node = host(r, 'TextInput').find((n) => n.props.accessibilityLabel === label)!;
   expect(node).toBeDefined();
-  await act(async () => { node.props.onChangeText(value); });
+  await act(async () => {
+    node.props.onChangeText(value);
+  });
 }
 async function action(r: ReactTestRenderer, label: string) {
-  const node = r.root.findAllByType(PatientAction).find(n => n.props.label === label)!;
+  const node = r.root.findAllByType(PatientAction).find((n) => n.props.label === label)!;
   expect(node).toBeDefined();
   expect(node.props.disabled).toBeFalsy();
-  await act(async () => { node.props.onPress(); });
+  await act(async () => {
+    node.props.onPress();
+  });
 }
 async function service(r: ReactTestRenderer, title: string) {
-  const node = r.root.findAllByType(ServiceCard).find(n => n.props.title === title)!;
+  const node = r.root.findAllByType(ServiceCard).find((n) => n.props.title === title)!;
   expect(node).toBeDefined();
-  await act(async () => { node.props.onPress(); });
+  await act(async () => {
+    node.props.onPress();
+  });
 }
 
 test('patient preview navigates directory, nearby, queue and private care without network', async () => {
@@ -125,14 +148,31 @@ test('patient registration rejects incomplete data then sends only validated fie
   expect(text(r, 'تعذر إكمال')).toBe(true);
   await input(r, 'العمر', '25');
   await input(r, 'كلمة المرور', password);
-  await scenario([
-    { path: '/v2/session', response: anonymous },
-    { path: '/v2/patients', method: 'POST', status: 204, response: null, body: {
-      full_name: 'Synthetic Test', phone: '07812345678', age: 25, governorate: 'النجف', password,
-    } },
-  ], async () => { await tap(r, 'إنشاء الحساب'); });
+  await scenario(
+    [
+      { path: '/v2/session', response: anonymous },
+      {
+        path: '/v2/patients',
+        method: 'POST',
+        status: 204,
+        response: null,
+        body: {
+          full_name: 'Synthetic Test',
+          phone: '07812345678',
+          age: 25,
+          governorate: 'النجف',
+          password,
+        },
+      },
+    ],
+    async () => {
+      await tap(r, 'إنشاء الحساب');
+    },
+  );
   expect(text(r, 'تم إنشاء حسابك')).toBe(true);
-  expect(host(r, 'TextInput').find(n => n.props.accessibilityLabel === 'كلمة المرور')?.props.value).toBe('');
+  expect(
+    host(r, 'TextInput').find((n) => n.props.accessibilityLabel === 'كلمة المرور')?.props.value,
+  ).toBe('');
 });
 
 test('professional doctor preview opens bookings, representative workflows and exits', async () => {
@@ -166,8 +206,12 @@ test('professional preview selects home service roles and is unavailable in rele
   await tap(r, 'المزيد');
   await action(r, 'تسجيل الخروج');
   globals.__DEV__ = false;
-  await act(async () => { r.update(<ProAuth portal="home-provider" />); });
-  expect(r.root.findAllByType(PatientAction).map(n => n.props.label)).not.toContain('معاينة المختبر');
+  await act(async () => {
+    r.update(<ProAuth portal="home-provider" />);
+  });
+  expect(r.root.findAllByType(PatientAction).map((n) => n.props.label)).not.toContain(
+    'معاينة المختبر',
+  );
 });
 
 test('professional login verifies the selected role and normalized identifier', async () => {
@@ -180,12 +224,22 @@ test('professional login verifies the selected role and normalized identifier', 
   await input(r, 'البريد الإلكتروني أو اسم المستخدم', ' TEST@example.invalid ');
   await input(r, 'كلمة المرور', password);
   const doctor = account('doctor');
-  await scenario([
-    { path: '/v2/session', response: anonymous },
-    { path: '/v2/session', response: anonymous },
-    { path: '/v2/session', method: 'POST', body: { identifier: 'test@example.invalid', password }, response: doctor },
-    { path: '/v2/session', response: doctor },
-    { path: '/v2/session', response: doctor },
-  ], async () => { await action(r, 'تسجيل الدخول'); });
+  await scenario(
+    [
+      { path: '/v2/session', response: anonymous },
+      { path: '/v2/session', response: anonymous },
+      {
+        path: '/v2/session',
+        method: 'POST',
+        body: { identifier: 'test@example.invalid', password },
+        response: doctor,
+      },
+      { path: '/v2/session', response: doctor },
+      { path: '/v2/session', response: doctor },
+    ],
+    async () => {
+      await action(r, 'تسجيل الدخول');
+    },
+  );
   expect(r.root.findByType(ProDashboard).props.account.role).toBe('doctor');
 });

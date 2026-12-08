@@ -1,11 +1,11 @@
 function setPatientDayOptions(select: HTMLSelectElement) {
   select.replaceChildren(
-    new Option("اليوم", baghdadDateOffset(0)),
-    new Option("غداً", baghdadDateOffset(1)),
+    new Option('اليوم', baghdadDateOffset(0)),
+    new Option('غداً', baghdadDateOffset(1)),
   );
 }
 function patientAppointmentDayTime(appointmentAt: string | null, requestedDate: string) {
-  return haderAppointmentDayTime(appointmentAt, requestedDate, "موعدك: ");
+  return haderAppointmentDayTime(appointmentAt, requestedDate, 'موعدك: ');
 }
 function appendQueuePosition(
   card: HTMLElement,
@@ -13,15 +13,11 @@ function appendQueuePosition(
   serviceType: string,
   appointmentId: string,
 ) {
-  const queue = queueMap.get(serviceType + ":" + appointmentId);
+  const queue = queueMap.get(serviceType + ':' + appointmentId);
   if (!queue) return;
-  const item = document.createElement("p");
-  item.className = "status-box status-pending";
+  const item = document.createElement('p');
+  item.className = 'status-box status-pending';
   item.textContent =
-    "دورك رقم " +
-    queue.queue_position +
-    " — قبلك " +
-    queue.patients_ahead +
-    " مراجع.";
+    'دورك رقم ' + queue.queue_position + ' — قبلك ' + queue.patients_ahead + ' مراجع.';
   card.append(item);
 }

@@ -1,4 +1,5 @@
 """Export original HTML controls for review, one row per occurrence in DOM order."""
+
 import argparse
 import csv
 import re
@@ -7,14 +8,20 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ACTION = re.compile(r'^\s*"([^"]+)":\s*\["(click|input)"', re.MULTILINE)
+ACTION = re.compile(
+    r"""^\s*(?:["']([\w-]+)["']|([\w-]+)):\s*\[\s*["'](click|input)["']""",
+    re.MULTILINE,
+)
 
 
 def bindings(page):
     source = ROOT / "web" / "portals" / "pages" / f"{page.stem}-actions.ts"
     if not source.exists():
         return {}
-    pairs = ACTION.findall(source.read_text(encoding="utf8"))
+    pairs = [
+        (quoted or bare, event)
+        for quoted, bare, event in ACTION.findall(source.read_text(encoding="utf8"))
+    ]
     actions = dict(pairs)
     if len(actions) != len(pairs):
         raise ValueError(f"Duplicate portal action declaration in {source.name}")
@@ -50,10 +57,21 @@ class Controls(HTMLParser):
         if not is_control(tag, attrs, handlers):
             return
         self.count += 1
-        self.writer.writerow([self.page, self.count, tag, attrs.get("id"), attrs.get("name"),
-            attrs.get("type"), attrs.get("href") or attrs.get("action"),
-            " | ".join(f"{event}={action}" for event, action in handlers.items()),
-            self.getpos()[0], action, event])
+        self.writer.writerow(
+            [
+                self.page,
+                self.count,
+                tag,
+                attrs.get("id"),
+                attrs.get("name"),
+                attrs.get("type"),
+                attrs.get("href") or attrs.get("action"),
+                " | ".join(f"{event}={action}" for event, action in handlers.items()),
+                self.getpos()[0],
+                action,
+                event,
+            ]
+        )
 
 
 class TraceMarkup(HTMLParser):
@@ -71,7 +89,12 @@ class TraceMarkup(HTMLParser):
             return
         line, column = self.getpos()
         tag_text = self.get_starttag_text()
-        end = self.line_offsets[line - 1] + column + len(tag_text) - (2 if tag_text.endswith("/>") else 1)
+        end = (
+            self.line_offsets[line - 1]
+            + column
+            + len(tag_text)
+            - (2 if tag_text.endswith("/>") else 1)
+        )
         self.insertions.append(end)
 
     def traced_source(self):
@@ -100,15 +123,30 @@ def main():
         instrument(ROOT / args.instrument)
         return
     writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(["page", "ordinal", "element", "id", "name", "type", "destination",
-                     "inline_handlers", "html_line", "typescript_action", "event"])
+    writer.writerow(
+        [
+            "page",
+            "ordinal",
+            "element",
+            "id",
+            "name",
+            "type",
+            "destination",
+            "inline_handlers",
+            "html_line",
+            "typescript_action",
+            "event",
+        ]
+    )
     for page in sorted(ROOT.glob("*.html")):
         actions = bindings(page)
         parser = Controls(writer, page.name, actions)
         parser.feed(page.read_text(encoding="utf8"))
         parser.close()
         if unused := actions.keys() - parser.bound:
-            raise ValueError(f"Portal action has no static control in {page.name}: {sorted(unused)}")
+            raise ValueError(
+                f"Portal action has no static control in {page.name}: {sorted(unused)}"
+            )
 
 
 if __name__ == "__main__":

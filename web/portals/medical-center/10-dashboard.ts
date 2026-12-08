@@ -1,8 +1,8 @@
 /* تحميل لوحة المركز من RPC الآمنة */
 async function loadDashboard() {
-  clearMessage("dashboardMessage");
+  clearMessage('dashboardMessage');
 
-  $("doctorsContainer").innerHTML =
+  $('doctorsContainer').innerHTML =
     '<div class="loading">جاري تحميل بيانات المركز والأطباء والحجوزات...</div>';
 
   try {
@@ -14,24 +14,26 @@ async function loadDashboard() {
       data: { user },
       error: authError,
     } = await db.auth.getUser();
-    if (authError || !user) throw new Error("انتهت جلسة الدخول.");
+    if (authError || !user) throw new Error('انتهت جلسة الدخول.');
     const { data: center, error: centerError } = await db
-      .from("medical_centers")
-      .select("id,profile_id,name,city,address,phone,maps_url,is_active")
-      .eq("profile_id", user.id)
+      .from('medical_centers')
+      .select('id,profile_id,name,city,address,phone,maps_url,is_active')
+      .eq('profile_id', user.id)
       .maybeSingle();
     if (centerError) throw centerError;
-    if (!center) throw new Error("لم يتم العثور على مركز مرتبط بهذا الحساب.");
+    if (!center) throw new Error('لم يتم العثور على مركز مرتبط بهذا الحساب.');
     const { data: doctors, error: doctorsError } = await db
-      .from("center_doctors")
+      .from('center_doctors')
       .select(
-        "id,center_id,profile_id,full_name,phone,specialty,qualification,experience_years,consultation_fee,is_active",
+        'id,center_id,profile_id,full_name,phone,specialty,qualification,experience_years,consultation_fee,is_active',
       )
-      .eq("center_id", center.id)
-      .order("full_name");
+      .eq('center_id', center.id)
+      .order('full_name');
     if (doctorsError) throw doctorsError;
-    const { data: appointmentRows, error: appointmentsError } =
-      await haderLoadAppointmentDashboard(db, "center");
+    const { data: appointmentRows, error: appointmentsError } = await haderLoadAppointmentDashboard(
+      db,
+      'center',
+    );
     if (appointmentsError) throw appointmentsError;
     const appointments = (appointmentRows || [])
       .filter((a) => a.center_id === center.id)
@@ -53,12 +55,12 @@ async function loadDashboard() {
     renderCenter(center);
     renderCenterManagement(doctors || [], appointments, appointments);
   } catch (error) {
-    $("doctorsContainer").innerHTML = "";
+    $('doctorsContainer').innerHTML = '';
 
     showMessage(
-      "dashboardMessage",
-      portalErrorMessage(error) || "حدث خطأ أثناء تحميل البيانات.",
-      "error",
+      'dashboardMessage',
+      portalErrorMessage(error) || 'حدث خطأ أثناء تحميل البيانات.',
+      'error',
     );
   }
 }

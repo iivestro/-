@@ -1,4 +1,5 @@
 """Synthetic clinician fixture for the disposable browser acceptance run."""
+
 from datetime import time
 
 import os
@@ -12,6 +13,5 @@ doctor = Account.objects.create_user(
 )
 clinic = Clinic.objects.create(doctor=doctor, daily_limit=4)
 Shift.objects.bulk_create(
-    Shift(clinic=clinic, weekday=day, starts=time(0), ends=time(23, 59, 59))
-    for day in range(7)
+    Shift(clinic=clinic, weekday=day, starts=time(0), ends=time(23, 59, 59)) for day in range(7)
 )

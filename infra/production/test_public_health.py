@@ -8,7 +8,10 @@ from check_public_health import check, secure_headers
 
 class PublicHealthTest(unittest.TestCase):
     def test_separate_liveness_and_readiness_results(self):
-        with patch("check_public_health.HTTPSConnection") as connection, redirect_stdout(io.StringIO()) as report:
+        with (
+            patch("check_public_health.HTTPSConnection") as connection,
+            redirect_stdout(io.StringIO()) as report,
+        ):
             response = connection.return_value.getresponse.return_value
             response.status = 200
             response.getheader.side_effect = {
@@ -18,9 +21,15 @@ class PublicHealthTest(unittest.TestCase):
                 "Referrer-Policy": "no-referrer",
                 "Content-Security-Policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
             }.get
-            response.read.side_effect = [b'{"service":"hader-native","status":"ok"}', b'{"status":"ready"}']
+            response.read.side_effect = [
+                b'{"service":"hader-native","status":"ok"}',
+                b'{"status":"ready"}',
+            ]
             self.assertTrue(check("https://hader.example.invalid"))
-            response.read.side_effect = [b'{"service":"hader-native","status":"ok"}', b'{"status":"unavailable"}']
+            response.read.side_effect = [
+                b'{"service":"hader-native","status":"ok"}',
+                b'{"status":"unavailable"}',
+            ]
             self.assertFalse(check("https://hader.example.invalid"))
         self.assertIn("| `/ready` | 200 |", report.getvalue())
         self.assertEqual(report.getvalue().count("FAIL"), 1)
@@ -48,7 +57,10 @@ class PublicHealthTest(unittest.TestCase):
             self.assertFalse(secure_headers(response))
 
     def test_redirect_or_connection_failure_fails_probe(self):
-        with patch("check_public_health.HTTPSConnection") as connection, redirect_stdout(io.StringIO()):
+        with (
+            patch("check_public_health.HTTPSConnection") as connection,
+            redirect_stdout(io.StringIO()),
+        ):
             response = connection.return_value.getresponse.return_value
             response.status = 301
             self.assertFalse(check("https://hader.example.invalid"))

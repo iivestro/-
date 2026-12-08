@@ -1,4 +1,5 @@
 """Exercise the real ClamAV daemon and private upload path on disposable staging."""
+
 from time import monotonic, sleep
 
 from django.conf import settings
@@ -35,8 +36,13 @@ def check_uploads():
 
     def upload(payload):
         assert len(payload) < MAX_SIZE
-        return client.post("/v2/medical/records", {"title": "Synthetic ClamAV check",
-            "file": SimpleUploadedFile("synthetic.pdf", payload, "application/pdf")})
+        return client.post(
+            "/v2/medical/records",
+            {
+                "title": "Synthetic ClamAV check",
+                "file": SimpleUploadedFile("synthetic.pdf", payload, "application/pdf"),
+            },
+        )
 
     if os.getenv("EXPECT_CLAMAV_OFFLINE") == "1":
         assert client.get("/ready").status_code == 503

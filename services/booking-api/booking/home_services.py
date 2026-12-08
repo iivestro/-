@@ -1,4 +1,5 @@
 """Home care API: explicit operations, validated data, caller-scoped database RPCs."""
+
 from datetime import datetime, timedelta
 from math import isfinite
 import os
@@ -9,7 +10,14 @@ from .clinical_services import clean_text
 from .upstream import ApiError
 
 PATIENT_ACTIONS = {
-    "home_service_book_location": {"p_provider", "p_description", "p_lat", "p_lon", "p_address", "p_contact_phone"},
+    "home_service_book_location": {
+        "p_provider",
+        "p_description",
+        "p_lat",
+        "p_lon",
+        "p_address",
+        "p_contact_phone",
+    },
     "home_service_accept": {"p_request", "p_lat", "p_lon"},
     "home_service_accept_saved": {"p_request"},
     "home_service_patient_queue_positions": set(),
@@ -21,17 +29,25 @@ PROVIDER_ACTIONS = {
 }
 # Catalog inspection on Dec 1, 2026 found these production contracts absent/different
 # in staging. Fail closed until staging database parity is verified.
-PRODUCTION_CONTRACTS = frozenset((
-    "home_service_book_location", "home_service_patient_queue_positions",
-    "home_service_provider_requests_v2", "home_service_progress",
-))
+PRODUCTION_CONTRACTS = frozenset(
+    (
+        "home_service_book_location",
+        "home_service_patient_queue_positions",
+        "home_service_provider_requests_v2",
+        "home_service_progress",
+    )
+)
 
 
 def coordinates(lat, lon, optional=False):
     if optional and lat is None and lon is None:
         return None, None
     for value, maximum in ((lat, 90), (lon, 180)):
-        if type(value) not in (int, float) or not -maximum <= value <= maximum or not isfinite(value):
+        if (
+            type(value) not in (int, float)
+            or not -maximum <= value <= maximum
+            or not isfinite(value)
+        ):
             raise ValueError("invalid coordinates")
     return lat, lon
 
@@ -40,7 +56,12 @@ def envelope(data, allowed):
     if set(data) != {"action", "data"}:
         raise ValueError("invalid envelope")
     action, payload = data["action"], data["data"]
-    if not isinstance(action, str) or action not in allowed or not isinstance(payload, dict) or set(payload) != allowed[action]:
+    if (
+        not isinstance(action, str)
+        or action not in allowed
+        or not isinstance(payload, dict)
+        or set(payload) != allowed[action]
+    ):
         raise ValueError("invalid action or fields")
     return action, dict(payload)
 
@@ -63,7 +84,9 @@ def arrival(value):
 def invoke(token, action, payload):
     if action in PRODUCTION_CONTRACTS and os.environ.get("HADER_ENVIRONMENT") != "production":
         raise ApiError(503, "schema_parity_required")
-    result = upstream.request(token, "/rest/v1/rpc/" + action, "POST", payload, response_limit=1048576)
+    result = upstream.request(
+        token, "/rest/v1/rpc/" + action, "POST", payload, response_limit=1048576
+    )
     if action in ("home_service_patient_queue_positions", "home_service_provider_requests_v2"):
         if not isinstance(result, list) or any(not isinstance(row, dict) for row in result):
             raise ApiError(503, "upstream_unavailable")
@@ -110,6 +133,10 @@ def provider_home(token, uid, role, data):
             if type(price) is not int or not 0 <= price <= 2147483647:
                 raise ValueError("invalid price")
             payload["p_time"] = arrival(visit)
-        elif status not in ("en_route", "arrived", "completed") or price is not None or visit is not None:
+        elif (
+            status not in ("en_route", "arrived", "completed")
+            or price is not None
+            or visit is not None
+        ):
             raise ValueError("invalid transition")
     return invoke(token, action, payload)

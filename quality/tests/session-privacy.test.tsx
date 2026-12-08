@@ -9,15 +9,22 @@ const mounted: ReactTestRenderer[] = [];
 const roles = ['patient'] as const;
 async function renderHook<T>(hook: () => T) {
   let current!: T;
-  function Harness() { current = hook(); return null; }
-  await act(async () => { mounted.push(create(<Harness />)); });
+  function Harness() {
+    current = hook();
+    return null;
+  }
+  await act(async () => {
+    mounted.push(create(<Harness />));
+  });
   return () => current;
 }
 function response(data: unknown) {
   return new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
 }
 afterEach(async () => {
-  await act(async () => { for (const r of mounted.splice(0)) r.unmount(); });
+  await act(async () => {
+    for (const r of mounted.splice(0)) r.unmount();
+  });
   AppState.currentState = 'active';
   jest.restoreAllMocks();
   jest.useRealTimers();
@@ -28,17 +35,26 @@ test('session guard hides protected data in background and rejects a changed ide
   let listener: (() => void) | undefined;
   const remove = jest.fn();
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, fn) => {
-    listener = () => fn(AppState.currentState); return { remove };
+    listener = () => fn(AppState.currentState);
+    return { remove };
   });
   const invalid = jest.fn();
-  const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(response(account()))
+  const fetch = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(response(account()))
     .mockResolvedValueOnce(response(account('patient', otherId)));
   const state = await renderHook(() => useSessionGuard(origin, accountId, roles, invalid));
   expect(state()).toBe(true);
-  await act(async () => { AppState.currentState = 'background'; listener?.(); });
+  await act(async () => {
+    AppState.currentState = 'background';
+    listener?.();
+  });
   expect(state()).toBe(false);
   expect(fetch).toHaveBeenCalledTimes(1);
-  await act(async () => { AppState.currentState = 'active'; listener?.(); });
+  await act(async () => {
+    AppState.currentState = 'active';
+    listener?.();
+  });
   expect(state()).toBe(false);
   expect(invalid).toHaveBeenCalledTimes(1);
 });
@@ -55,8 +71,11 @@ test('session guard never contacts backend without a verified account scope', as
 test('session restore verifies the backend session and fails closed on network error', async () => {
   const restored = jest.fn();
   const failure = jest.fn();
-  const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(response(account()))
-    .mockRejectedValueOnce(new Error('fixture')).mockResolvedValueOnce(response(anonymous));
+  const fetch = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(response(account()))
+    .mockRejectedValueOnce(new Error('fixture'))
+    .mockResolvedValueOnce(response(anonymous));
   const first = await renderHook(() => useRestoreSession(origin, roles, restored, failure));
   expect(first()).toBe(false);
   expect(restored).toHaveBeenCalledWith(expect.objectContaining({ id: accountId }));

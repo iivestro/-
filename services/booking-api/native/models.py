@@ -7,9 +7,23 @@ from django.utils import timezone
 
 class Account(AbstractUser):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    role = models.CharField(max_length=32, default="patient", choices=[(r, r) for r in
-        ("patient", "doctor", "center_doctor", "medical_center", "representative",
-         "home_service_provider", "staff", "admin")])
+    role = models.CharField(
+        max_length=32,
+        default="patient",
+        choices=[
+            (r, r)
+            for r in (
+                "patient",
+                "doctor",
+                "center_doctor",
+                "medical_center",
+                "representative",
+                "home_service_provider",
+                "staff",
+                "admin",
+            )
+        ],
+    )
     full_name = models.CharField(max_length=150, blank=True)
     governorate = models.CharField(max_length=80, blank=True)
     age = models.PositiveSmallIntegerField(null=True)
@@ -35,10 +49,14 @@ class Account(AbstractUser):
             algorithm="sha256",
         ).hexdigest()
 
-
     class Meta(AbstractUser.Meta):
-        indexes = [models.Index(models.functions.Upper("full_name"), name="native_patient_name_ci",
-                                condition=models.Q(role="patient"))]
+        indexes = [
+            models.Index(
+                models.functions.Upper("full_name"),
+                name="native_patient_name_ci",
+                condition=models.Q(role="patient"),
+            )
+        ]
 
 
 class History(models.Model):
@@ -87,18 +105,30 @@ class Appointment(models.Model):
     status = models.CharField(max_length=16, default="pending")
     notes = models.TextField(null=True)
     rejection_reason = models.TextField(null=True)
-    cancellation_reason = models.TextField(blank=True, default='')
+    cancellation_reason = models.TextField(blank=True, default="")
 
     class Meta:
-        indexes = [models.Index(fields=["clinic", "requested_date", "status"]),
-                   models.Index(fields=["patient", "-requested_date"]),
-                   models.Index(models.F("created_at").desc(nulls_last=True), models.F("id").desc(),
-                                name="native_admin_booking_order_idx"),
-                   models.Index(fields=["clinic", "appointment_at"],
-                                condition=models.Q(status="confirmed"),
-                                name="native_booking_time_queue_idx")]
-        constraints = [models.UniqueConstraint(fields=["patient", "clinic", "requested_date"],
-            condition=models.Q(status__in=["pending", "confirmed"]), name="native_one_active_booking")]
+        indexes = [
+            models.Index(fields=["clinic", "requested_date", "status"]),
+            models.Index(fields=["patient", "-requested_date"]),
+            models.Index(
+                models.F("created_at").desc(nulls_last=True),
+                models.F("id").desc(),
+                name="native_admin_booking_order_idx",
+            ),
+            models.Index(
+                fields=["clinic", "appointment_at"],
+                condition=models.Q(status="confirmed"),
+                name="native_booking_time_queue_idx",
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["patient", "clinic", "requested_date"],
+                condition=models.Q(status__in=["pending", "confirmed"]),
+                name="native_one_active_booking",
+            )
+        ]
 
 
 class RepSlot(models.Model):
@@ -125,14 +155,19 @@ class RepVisit(models.Model):
     entry_time = models.TimeField(null=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["representative", "doctor", "day"],
-                                               name="native_one_daily_rep_visit")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["representative", "doctor", "day"], name="native_one_daily_rep_visit"
+            )
+        ]
 
 
 class HomeProvider(models.Model):
     legacy_id = models.UUIDField(null=True, unique=True)
     account = models.OneToOneField(Account, primary_key=True, on_delete=models.PROTECT)
-    kind = models.CharField(max_length=16, choices=[(v, v) for v in ("lab", "nurse_male", "nurse_female")])
+    kind = models.CharField(
+        max_length=16, choices=[(v, v) for v in ("lab", "nurse_male", "nurse_female")]
+    )
 
 
 ACTIVE_HOME_QUEUE_STATES = ("confirmed", "en_route", "arrived")
@@ -151,7 +186,7 @@ class HomeRequest(models.Model):
     status = models.CharField(max_length=16, default="pending")
     arrival = models.DateTimeField(null=True)
     result = models.TextField(blank=True)
-    cancellation_reason = models.TextField(blank=True, default='')
+    cancellation_reason = models.TextField(blank=True, default="")
 
     class Meta:
         indexes = [
@@ -161,7 +196,6 @@ class HomeRequest(models.Model):
                 name="native_home_active_arrival_idx",
             ),
         ]
-
 
 
 class Offer(models.Model):
@@ -184,8 +218,11 @@ class Membership(models.Model):
     ends = models.DateField()
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=models.Q(ends__gte=models.F("starts")),
-                                              name="native_membership_dates")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(ends__gte=models.F("starts")), name="native_membership_dates"
+            )
+        ]
 
 
 class Notice(models.Model):
@@ -197,7 +234,10 @@ class Notice(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        indexes = [models.Index(fields=["recipient", "-id"]), models.Index(fields=["audience", "-id"])]
+        indexes = [
+            models.Index(fields=["recipient", "-id"]),
+            models.Index(fields=["audience", "-id"]),
+        ]
 
 
 class QueueEntry(models.Model):
@@ -208,7 +248,9 @@ class QueueEntry(models.Model):
     status = models.CharField(max_length=16, default="waiting")
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["clinic", "day", "number"], name="native_queue_number")]
+        constraints = [
+            models.UniqueConstraint(fields=["clinic", "day", "number"], name="native_queue_number")
+        ]
         indexes = [models.Index(fields=["clinic", "day", "status", "number"])]
 
 
@@ -223,9 +265,11 @@ class Shift(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["clinic", "weekday", "starts"])]
-        constraints = [models.CheckConstraint(condition=models.Q(ends__gt=models.F("starts")),
-                                              name="native_valid_shift")]
-
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(ends__gt=models.F("starts")), name="native_valid_shift"
+            )
+        ]
 
 
 class Device(models.Model):
@@ -244,7 +288,9 @@ class Delivery(models.Model):
     ticket = models.CharField(max_length=128, blank=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["device", "notice"], name="device_notice_once")]
+        constraints = [
+            models.UniqueConstraint(fields=["device", "notice"], name="device_notice_once")
+        ]
         indexes = [models.Index(fields=["next_try", "id"])]
 
 
@@ -253,7 +299,9 @@ class NoticeRead(models.Model):
     account = models.ForeignKey(Account, on_delete=models.CASCADE)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["notice", "account"], name="native_one_read_receipt")]
+        constraints = [
+            models.UniqueConstraint(fields=["notice", "account"], name="native_one_read_receipt")
+        ]
 
 
 class ProviderLocation(models.Model):
@@ -308,7 +356,9 @@ class CenterAffiliation(models.Model):
     doctor = models.ForeignKey(Clinic, on_delete=models.CASCADE)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["center","doctor"], name="native_center_affiliation")]
+        constraints = [
+            models.UniqueConstraint(fields=["center", "doctor"], name="native_center_affiliation")
+        ]
 
 
 class Consent(models.Model):
@@ -333,6 +383,7 @@ class RepPayment(models.Model):
     period_days = models.PositiveIntegerField()
     paid_at = models.DateTimeField()
     expires_at = models.DateTimeField()
+
 
 class CenterProfile(models.Model):
     account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)

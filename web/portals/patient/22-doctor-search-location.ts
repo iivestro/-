@@ -1,15 +1,14 @@
 function normalizeSearch(value: unknown) {
-  return String(value || "")
-    .toLocaleLowerCase("ar")
-    .normalize("NFD")
-    .replace(/[\u064B-\u065F\u0670]/g, "")
-    .replace(/ـ/g, "")
+  return String(value || '')
+    .toLocaleLowerCase('ar')
+    .normalize('NFD')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/ـ/g, '')
     .trim();
 }
 
 function clinicCoordinates(clinic: DirectoryClinic | null) {
-  if (!clinic || clinic.latitude == null || clinic.longitude == null)
-    return null;
+  if (!clinic || clinic.latitude == null || clinic.longitude == null) return null;
   const latitude = Number(clinic.latitude),
     longitude = Number(clinic.longitude);
   if (
@@ -38,27 +37,27 @@ function distanceBetweenKm(first: Coordinates, second: Coordinates) {
 
 function formatDistance(kilometers: number) {
   return kilometers < 1
-    ? Math.max(1, Math.round(kilometers * 1000)) + " م"
-    : kilometers.toFixed(1) + " كم";
+    ? Math.max(1, Math.round(kilometers * 1000)) + ' م'
+    : kilometers.toFixed(1) + ' كم';
 }
 
 function findNearestDoctor() {
-  const button = el("nearestDoctorButton"),
-    status = el("nearestDoctorStatus");
+  const button = el('nearestDoctorButton'),
+    status = el('nearestDoctorStatus');
   if (!navigator.geolocation) {
-    status.textContent = "المتصفح لا يدعم تحديد الموقع.";
+    status.textContent = 'المتصفح لا يدعم تحديد الموقع.';
     return;
   }
   button.disabled = true;
-  status.textContent = "جارٍ تحديد موقعك...";
+  status.textContent = 'جارٍ تحديد موقعك...';
   navigator.geolocation.getCurrentPosition(
     async (position) => {
       patientState.patientLocation = {
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
       };
-      el("doctorsTitle").textContent = "الأطباء الأقرب إليك";
-      status.textContent = "تم تحديد موقعك. جارٍ ترتيب الأطباء...";
+      el('doctorsTitle').textContent = 'الأطباء الأقرب إليك';
+      status.textContent = 'تم تحديد موقعك. جارٍ ترتيب الأطباء...';
       try {
         await loadDoctors();
       } finally {
@@ -69,31 +68,28 @@ function findNearestDoctor() {
       button.disabled = false;
       status.textContent =
         error.code === 1
-          ? "اسمح للمتصفح باستخدام موقعك ثم أعد المحاولة."
+          ? 'اسمح للمتصفح باستخدام موقعك ثم أعد المحاولة.'
           : error.code === 3
-            ? "انتهت مهلة تحديد الموقع؛ حاول مرة أخرى."
-            : "تعذر تحديد موقعك حالياً.";
+            ? 'انتهت مهلة تحديد الموقع؛ حاول مرة أخرى.'
+            : 'تعذر تحديد موقعك حالياً.';
     },
     { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
   );
 }
 
 function filterDoctors() {
-  const query = normalizeSearch(el("doctorSearch").value);
-  const cards = [
-    ...el("doctorList").querySelectorAll<HTMLElement>(".doctor[data-name]"),
-  ];
+  const query = normalizeSearch(el('doctorSearch').value);
+  const cards = [...el('doctorList').querySelectorAll<HTMLElement>('.doctor[data-name]')];
   let visible = 0;
 
   cards.forEach((card) => {
     const match =
       !query ||
-      (card.dataset.name ?? "").includes(query) ||
-      (card.dataset.specialty ?? "").includes(query);
-    card.classList.toggle("hidden", !match);
+      (card.dataset.name ?? '').includes(query) ||
+      (card.dataset.specialty ?? '').includes(query);
+    card.classList.toggle('hidden', !match);
     if (match) visible++;
   });
 
-  el("doctorSearchEmpty").classList.toggle("hidden", !query || visible > 0);
+  el('doctorSearchEmpty').classList.toggle('hidden', !query || visible > 0);
 }
-

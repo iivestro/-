@@ -11,25 +11,42 @@ class AdminBookingTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.admin = Account.objects.create_user("listing-admin", role="admin")
-        cls.patient = Account.objects.create_user("+9647700000021", full_name="<b>Patient Name</b>",
-                                                 age=37, governorate="Najaf")
-        cls.doctor = Account.objects.create_user("listed-independent", full_name="Independent Doctor", role="doctor")
+        cls.patient = Account.objects.create_user(
+            "+9647700000021", full_name="<b>Patient Name</b>", age=37, governorate="Najaf"
+        )
+        cls.doctor = Account.objects.create_user(
+            "listed-independent", full_name="Independent Doctor", role="doctor"
+        )
         cls.center = Account.objects.create_user("listed-center", role="medical_center")
-        center_doctor = Account.objects.create_user("listed-center-doctor", full_name="Center Doctor",
-                                                    role="center_doctor")
+        center_doctor = Account.objects.create_user(
+            "listed-center-doctor", full_name="Center Doctor", role="center_doctor"
+        )
         CenterProfile.objects.create(account=cls.center, name="Center Registry")
-        cls.independent = Clinic.objects.create(doctor=cls.doctor, specialty_name="Family medicine", daily_limit=3)
-        cls.affiliated = Clinic.objects.create(doctor=center_doctor, center=cls.center,
-                                               specialty_name="General practice", daily_limit=3)
+        cls.independent = Clinic.objects.create(
+            doctor=cls.doctor, specialty_name="Family medicine", daily_limit=3
+        )
+        cls.affiliated = Clinic.objects.create(
+            doctor=center_doctor,
+            center=cls.center,
+            specialty_name="General practice",
+            daily_limit=3,
+        )
         Contact.objects.create(account=cls.patient, phone="+9647700000021")
         cls.day = timezone.localdate()
         cls.stamp = timezone.now()
         cls.independent_id = Appointment.objects.create(
-            clinic=cls.independent, patient=cls.patient, requested_date=cls.day,
-            created_at=cls.stamp, status="confirmed", appointment_at=cls.stamp,
+            clinic=cls.independent,
+            patient=cls.patient,
+            requested_date=cls.day,
+            created_at=cls.stamp,
+            status="confirmed",
+            appointment_at=cls.stamp,
         ).pk
         cls.center_id = Appointment.objects.create(
-            clinic=cls.affiliated, patient=cls.patient, requested_date=cls.day, status="pending",
+            clinic=cls.affiliated,
+            patient=cls.patient,
+            requested_date=cls.day,
+            status="pending",
             created_at=cls.stamp - timedelta(seconds=1),
         ).pk
 
@@ -51,16 +68,29 @@ class AdminBookingTests(TestCase):
         self.assertContains(page, "&lt;b&gt;Patient Name&lt;/b&gt;")
         self.assertContains(page, "+9647700000021")
         self.assertIn("no-store", page["Cache-Control"])
-        self.assertContains(self.client.get("/portal/admin/bookings", {**search, "kind": "center"}), "Center Doctor")
-        self.assertNotContains(self.client.get("/portal/admin/bookings", {"status": "confirmed"}), "Center Doctor")
-        self.assertEqual(self.client.get("/v2/admin/bookings", {"status": "unknown"}).status_code, 400)
+        self.assertContains(
+            self.client.get("/portal/admin/bookings", {**search, "kind": "center"}), "Center Doctor"
+        )
+        self.assertNotContains(
+            self.client.get("/portal/admin/bookings", {"status": "confirmed"}), "Center Doctor"
+        )
+        self.assertEqual(
+            self.client.get("/v2/admin/bookings", {"status": "unknown"}).status_code, 400
+        )
 
     def test_cursor_uses_stable_order_across_ties_and_missing_times(self):
-        Appointment.objects.bulk_create([
-            Appointment(clinic=self.independent, patient=self.patient, requested_date=self.day,
-                        created_at=self.stamp if n < 51 else None, status="cancelled")
-            for n in range(106)
-        ])
+        Appointment.objects.bulk_create(
+            [
+                Appointment(
+                    clinic=self.independent,
+                    patient=self.patient,
+                    requested_date=self.day,
+                    created_at=self.stamp if n < 51 else None,
+                    status="cancelled",
+                )
+                for n in range(106)
+            ]
+        )
         self.client.force_login(self.admin)
         cursor = None
         ids = []
@@ -72,11 +102,17 @@ class AdminBookingTests(TestCase):
             ids.extend(row["id"] for row in batch)
             cursor = response["next"]
             if cursor:
-                self.assertEqual(self.client.get("/v2/admin/bookings", {"cursor": cursor, "kind": "center"}).status_code,
-                                 400)
+                self.assertEqual(
+                    self.client.get(
+                        "/v2/admin/bookings", {"cursor": cursor, "kind": "center"}
+                    ).status_code,
+                    400,
+                )
         self.assertIsNone(cursor)
         self.assertEqual(len(set(ids)), 108)
-        self.assertEqual(self.client.get("/v2/admin/bookings", {"cursor": "invalid"}).status_code, 400)
+        self.assertEqual(
+            self.client.get("/v2/admin/bookings", {"cursor": "invalid"}).status_code, 400
+        )
 
     def test_clinicians_only_see_assigned_bookings_with_patient_summary(self):
         for account, booking_id, specialty in (

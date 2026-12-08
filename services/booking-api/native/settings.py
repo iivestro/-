@@ -1,44 +1,74 @@
 """Independent deployment. Only native.urls is mounted in this process."""
+
 import os
 from django.conf.global_settings import PASSWORD_HASHERS as DJANGO_HASHERS
 from .storage_owner import bucket_owner_parameters
 from booking.settings import *  # noqa: F403
 
 ROOT_URLCONF = "native.urls"
-INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
-                  "rest_framework", "native"]
-MIDDLEWARE = ["django.middleware.security.SecurityMiddleware",
-               "native.http.PrivateAPIResponses",
-               "django.contrib.sessions.middleware.SessionMiddleware",
-               "django.middleware.csrf.CsrfViewMiddleware",
-               "django.contrib.auth.middleware.AuthenticationMiddleware",
-               "native.security_audit.SecurityAudit",
-               "native.admin_mfa.RequireAdminMFA",
-               "native.mobile_surface.MobileAdminSurface"]
+INSTALLED_APPS = [
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "rest_framework",
+    "native",
+]
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "native.http.PrivateAPIResponses",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "native.security_audit.SecurityAudit",
+    "native.admin_mfa.RequireAdminMFA",
+    "native.mobile_surface.MobileAdminSurface",
+]
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {"security_audit": {"class": "logging.StreamHandler", "stream": "ext://sys.stdout"}},
-    "loggers": {"hader.security_audit": {"handlers": ["security_audit"], "level": "INFO", "propagate": False}},
+    "handlers": {
+        "security_audit": {"class": "logging.StreamHandler", "stream": "ext://sys.stdout"}
+    },
+    "loggers": {
+        "hader.security_audit": {
+            "handlers": ["security_audit"],
+            "level": "INFO",
+            "propagate": False,
+        }
+    },
 }
 
 AUTH_USER_MODEL = "native.Account"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql",
-    "NAME": os.environ["PGDATABASE"], "USER": os.environ["PGUSER"],
-    "PASSWORD": os.environ["PGPASSWORD"], "HOST": os.environ["PGHOST"],
-    "PORT": os.getenv("PGPORT", "5432"), "CONN_MAX_AGE": 30, "CONN_HEALTH_CHECKS": True}}
-CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache",
-                     "LOCATION": os.environ["REDIS_URL"]}}
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ["PGDATABASE"],
+        "USER": os.environ["PGUSER"],
+        "PASSWORD": os.environ["PGPASSWORD"],
+        "HOST": os.environ["PGHOST"],
+        "PORT": os.getenv("PGPORT", "5432"),
+        "CONN_MAX_AGE": 30,
+        "CONN_HEALTH_CHECKS": True,
+    }
+}
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": os.environ["REDIS_URL"],
+    }
+}
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["native.permissions.CurrentMembership"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["native.http.ObjectParser"],
     "DEFAULT_THROTTLE_RATES": {"anon": "12/min", "user": "240/min"},
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle",
-                                 "rest_framework.throttling.UserRateThrottle"],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
     "NUM_PROXIES": 1,
 }
 SESSION_COOKIE_NAME = "hader_native_session"
@@ -46,9 +76,15 @@ SESSION_COOKIE_SAMESITE = "Strict"
 CSRF_COOKIE_SAMESITE = "Strict"
 # Forms use Django-generated tokens; mobile and browser API clients use /v2/session.
 CSRF_COOKIE_HTTPONLY = True
-AUTH_PASSWORD_VALIDATORS = [{"NAME": "django.contrib.auth.password_validation." + name}
-    for name in ("MinimumLengthValidator", "CommonPasswordValidator", "NumericPasswordValidator",
-                 "UserAttributeSimilarityValidator")]
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation." + name}
+    for name in (
+        "MinimumLengthValidator",
+        "CommonPasswordValidator",
+        "NumericPasswordValidator",
+        "UserAttributeSimilarityValidator",
+    )
+]
 S3_BUCKET = os.environ["S3_BUCKET"]
 S3_ENDPOINT = os.environ.get("S3_ENDPOINT")
 S3_OWNER_PARAMETERS = bucket_owner_parameters(S3_ENDPOINT)
@@ -86,6 +122,7 @@ HADER_ADMIN_MFA_KEY = os.environ.get("HADER_ADMIN_MFA_KEY", "")
 if HADER_ADMIN_MFA_REQUIRED:
     from cryptography.fernet import Fernet
     from django.core.exceptions import ImproperlyConfigured
+
     try:
         Fernet(HADER_ADMIN_MFA_KEY)
     except (TypeError, ValueError) as exc:
@@ -100,7 +137,9 @@ if os.environ.get("HADER_PRODUCTION") == "1":
     from django.core.exceptions import ImproperlyConfigured
 
     if not HADER_MOBILE_ADMIN_ONLY or not HADER_NATIVE_ONBOARDING_ONLY:
-        raise ImproperlyConfigured("Production requires the mobile-only administration and onboarding surface.")
+        raise ImproperlyConfigured(
+            "Production requires the mobile-only administration and onboarding surface."
+        )
     if HADER_STAGE_PORTALS or not HADER_ADMIN_MFA_REQUIRED or not MEDICAL_CLAMAV_HOST:
         raise ImproperlyConfigured("Production requires enforced MFA and attachment scanning.")
     if not S3_ENDPOINT or urlsplit(S3_ENDPOINT).scheme != "https":
@@ -114,7 +153,15 @@ if os.environ.get("HADER_PRODUCTION") == "1":
     SECURE_SSL_REDIRECT = True
 
 # Optional, disabled until both signed apps and server credentials are configured.
-HADER_PLAY_INTEGRITY_ENABLED = os.environ.get('HADER_PLAY_INTEGRITY_ENABLED') == '1'
-HADER_PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE = os.environ.get('HADER_PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE', '')
-HADER_PLAY_PATIENT_SIGNING_DIGESTS = tuple(x.strip() for x in os.environ.get('HADER_PLAY_PATIENT_SIGNING_DIGESTS', '').split(',') if x.strip())
-HADER_PLAY_PRO_SIGNING_DIGESTS = tuple(x.strip() for x in os.environ.get('HADER_PLAY_PRO_SIGNING_DIGESTS', '').split(',') if x.strip())
+HADER_PLAY_INTEGRITY_ENABLED = os.environ.get("HADER_PLAY_INTEGRITY_ENABLED") == "1"
+HADER_PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE = os.environ.get(
+    "HADER_PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE", ""
+)
+HADER_PLAY_PATIENT_SIGNING_DIGESTS = tuple(
+    x.strip()
+    for x in os.environ.get("HADER_PLAY_PATIENT_SIGNING_DIGESTS", "").split(",")
+    if x.strip()
+)
+HADER_PLAY_PRO_SIGNING_DIGESTS = tuple(
+    x.strip() for x in os.environ.get("HADER_PLAY_PRO_SIGNING_DIGESTS", "").split(",") if x.strip()
+)

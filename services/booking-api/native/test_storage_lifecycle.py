@@ -105,10 +105,13 @@ class ArchiveLifecycleTests(SimpleTestCase):
             patch("native.archive.boto3.client", return_value=self.s3),
             patch("native.archive._backup") as backup,
             patch("native.archive._restore") as restore,
-            patch("native.archive.sys", SimpleNamespace(
-                stdin=SimpleNamespace(buffer=io.BytesIO()),
-                stdout=SimpleNamespace(buffer=io.BytesIO()),
-            )) as streams,
+            patch(
+                "native.archive.sys",
+                SimpleNamespace(
+                    stdin=SimpleNamespace(buffer=io.BytesIO()),
+                    stdout=SimpleNamespace(buffer=io.BytesIO()),
+                ),
+            ) as streams,
         ):
             run("backup", "-")
             run("restore", "-")

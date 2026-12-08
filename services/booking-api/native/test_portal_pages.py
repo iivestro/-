@@ -5,7 +5,20 @@ from django.core.cache import cache
 from django.test import Client, TestCase
 
 from booking.contracts import BAGHDAD
-from .models import Account, Appointment, CenterProfile, Clinic, Contact, HomeProvider, HomeRequest, Notice, NoticeRead, RepSlot, RepVisit, Shift
+from .models import (
+    Account,
+    Appointment,
+    CenterProfile,
+    Clinic,
+    Contact,
+    HomeProvider,
+    HomeRequest,
+    Notice,
+    NoticeRead,
+    RepSlot,
+    RepVisit,
+    Shift,
+)
 from .portal_features import FEATURES
 
 _FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
@@ -14,14 +27,32 @@ _FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 class HTMLPortalTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.accounts = {role: Account.objects.create_user(role + "@hader.invalid", role=role, full_name=role,
-                        password=_FIXTURE_CREDENTIAL_1) for role in ("patient", "doctor", "center_doctor",
-                        "medical_center", "representative", "home_service_provider", "admin")}
+        cls.accounts = {
+            role: Account.objects.create_user(
+                role + "@hader.invalid", role=role, full_name=role, password=_FIXTURE_CREDENTIAL_1
+            )
+            for role in (
+                "patient",
+                "doctor",
+                "center_doctor",
+                "medical_center",
+                "representative",
+                "home_service_provider",
+                "admin",
+            )
+        }
         cls.day = datetime.now(BAGHDAD).date()
         cls.clinic = Clinic.objects.create(doctor=cls.accounts["doctor"], daily_limit=5)
-        Shift.objects.create(clinic=cls.clinic, weekday=cls.day.isoweekday() % 7, starts=time(0),
-                             ends=time(23, 59), is_available=True)
-        cls.provider = HomeProvider.objects.create(account=cls.accounts["home_service_provider"], kind="lab")
+        Shift.objects.create(
+            clinic=cls.clinic,
+            weekday=cls.day.isoweekday() % 7,
+            starts=time(0),
+            ends=time(23, 59),
+            is_available=True,
+        )
+        cls.provider = HomeProvider.objects.create(
+            account=cls.accounts["home_service_provider"], kind="lab"
+        )
 
     def setUp(self):
         cache.clear()
@@ -33,8 +64,12 @@ class HTMLPortalTests(TestCase):
     def post_form(self, path, operation, expected=302, **fields):
         self.client.get(path, secure=True)
         csrf = self.client.cookies["csrftoken"].value
-        response = self.client.post(path, {"operation":operation, "csrfmiddlewaretoken":csrf, **fields},
-                                    secure=True, HTTP_ORIGIN="https://testserver")
+        response = self.client.post(
+            path,
+            {"operation": operation, "csrfmiddlewaretoken": csrf, **fields},
+            secure=True,
+            HTTP_ORIGIN="https://testserver",
+        )
         self.assertEqual(response.status_code, expected, response.content[:300])
         return response
 
@@ -52,18 +87,30 @@ class HTMLPortalTests(TestCase):
                         self.assertEqual(response.status_code, 403)
 
     def test_four_original_entry_paths_share_database_session_without_legacy_fallback(self):
-        aliases = {"patient": "/patients.html", "doctor": "/doctor.html",
-                   "center_doctor": "/doctor.html", "medical_center": "/medical-center.html",
-                   "admin": "/admin.html"}
+        aliases = {
+            "patient": "/patients.html",
+            "doctor": "/doctor.html",
+            "center_doctor": "/doctor.html",
+            "medical_center": "/medical-center.html",
+            "admin": "/admin.html",
+        }
         for role, path in aliases.items():
             with self.subTest(role=role):
                 self.client.logout()
                 # Login through the actual public alias, not a staging-only path.
-                self.assertContains(self.client.get(path, secure=True), 'data-hader-engine="django"')
-                response = self.client.post(path, {"identifier": self.accounts[role].username,
-                    "password": _FIXTURE_CREDENTIAL_1,
-                    "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value},
-                    secure=True, HTTP_ORIGIN="https://testserver")
+                self.assertContains(
+                    self.client.get(path, secure=True), 'data-hader-engine="django"'
+                )
+                response = self.client.post(
+                    path,
+                    {
+                        "identifier": self.accounts[role].username,
+                        "password": _FIXTURE_CREDENTIAL_1,
+                        "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value,
+                    },
+                    secure=True,
+                    HTTP_ORIGIN="https://testserver",
+                )
                 self.assertRedirects(response, "/", fetch_redirect_response=False)
                 identity = self.client.get("/v2/session", secure=True).json()
                 self.assertEqual(identity["role"], role)
@@ -82,46 +129,86 @@ class HTMLPortalTests(TestCase):
     def test_form_login_booking_and_cancel(self):
         self.client.get("/patients.html", secure=True)
         csrf = self.client.cookies["csrftoken"].value
-        logged_in = self.client.post("/patients.html", {"identifier":self.accounts["patient"].username,
-            "password":_FIXTURE_CREDENTIAL_1, "csrfmiddlewaretoken":csrf},
-            secure=True, HTTP_ORIGIN="https://testserver")
+        logged_in = self.client.post(
+            "/patients.html",
+            {
+                "identifier": self.accounts["patient"].username,
+                "password": _FIXTURE_CREDENTIAL_1,
+                "csrfmiddlewaretoken": csrf,
+            },
+            secure=True,
+            HTTP_ORIGIN="https://testserver",
+        )
         self.assertEqual(logged_in.status_code, 302)
-        booked = self.post_form("/portal/doctors?next=https%3A%2F%2Fexample.invalid", 0,
-                                doctor_id=self.clinic.pk, requested_date=self.day.isoformat())
+        booked = self.post_form(
+            "/portal/doctors?next=https%3A%2F%2Fexample.invalid",
+            0,
+            doctor_id=self.clinic.pk,
+            requested_date=self.day.isoformat(),
+        )
         self.assertEqual(booked["Location"], "/portal/doctors")
         booking = Appointment.objects.get(patient=self.accounts["patient"])
         self.as_role("doctor")
         self.assertContains(self.client.get("/portal/bookings"), self.accounts["patient"].full_name)
-        self.post_form("/portal/bookings", 0, expected=403, appointment_id=booking.pk, kind="doctor")
+        self.post_form(
+            "/portal/bookings", 0, expected=403, appointment_id=booking.pk, kind="doctor"
+        )
         self.as_role("patient")
         self.post_form("/portal/bookings", 0, appointment_id=booking.pk, kind="doctor")
         booking.refresh_from_db()
         self.assertEqual(booking.status, "cancelled")
-        self.assertEqual(self.client.post("/portal/support", {"operation":0}, secure=True).status_code, 403)
+        self.assertEqual(
+            self.client.post("/portal/support", {"operation": 0}, secure=True).status_code, 403
+        )
 
     def test_confirmed_booking_shows_schedule_position_before_check_in(self):
         center = self.accounts["medical_center"]
-        center_clinic = Clinic.objects.create(doctor=self.accounts["center_doctor"], center=center,
-                                              daily_limit=10)
+        center_clinic = Clinic.objects.create(
+            doctor=self.accounts["center_doctor"], center=center, daily_limit=10
+        )
         patient = self.accounts["patient"]
         arrival = datetime.combine(self.day, time(0, 20), BAGHDAD)
         other = Account.objects.create_user("booking-queue-peer", full_name="Private queue peer")
         for index, clinic in enumerate((self.clinic, center_clinic)):
             tie = arrival - timedelta(minutes=5)
-            for offset, state in ((-25, "confirmed"), (-10, "cancelled"), (-5, "confirmed"), (0, "confirmed")):
+            for offset, state in (
+                (-25, "confirmed"),
+                (-10, "cancelled"),
+                (-5, "confirmed"),
+                (0, "confirmed"),
+            ):
                 peer = Account.objects.create_user(f"booking-peer-{index}-{offset}")
                 time_at = arrival + timedelta(minutes=offset)
-                Appointment.objects.create(clinic=clinic, patient=peer, appointment_at=time_at,
-                                           requested_date=time_at.date(), created_at=tie, status=state)
-            Appointment.objects.create(clinic=clinic, patient=patient, appointment_at=arrival,
-                                       requested_date=self.day, created_at=arrival, status="confirmed")
-            Appointment.objects.create(clinic=clinic, patient=other, appointment_at=arrival,
-                                       requested_date=self.day, created_at=arrival + timedelta(seconds=2),
-                                       status="confirmed")
+                Appointment.objects.create(
+                    clinic=clinic,
+                    patient=peer,
+                    appointment_at=time_at,
+                    requested_date=time_at.date(),
+                    created_at=tie,
+                    status=state,
+                )
+            Appointment.objects.create(
+                clinic=clinic,
+                patient=patient,
+                appointment_at=arrival,
+                requested_date=self.day,
+                created_at=arrival,
+                status="confirmed",
+            )
+            Appointment.objects.create(
+                clinic=clinic,
+                patient=other,
+                appointment_at=arrival,
+                requested_date=self.day,
+                created_at=arrival + timedelta(seconds=2),
+                status="confirmed",
+            )
 
         self.as_role("patient")
         rows = self.client.get("/v2/bookings").json()["results"]
-        self.assertEqual({row["kind"]: row["patients_ahead"] for row in rows}, {"doctor": 2, "center": 2})
+        self.assertEqual(
+            {row["kind"]: row["patients_ahead"] for row in rows}, {"doctor": 2, "center": 2}
+        )
         self.assertEqual(self.client.get("/v2/queue").json()["results"], [])
         self.assertContains(self.client.get("/portal/bookings"), "المواعيد المؤكدة قبلك", count=2)
         self.assertNotContains(self.client.get("/portal/bookings"), "Private queue peer")
@@ -136,12 +223,24 @@ class HTMLPortalTests(TestCase):
         day = self.day + timedelta(days=1)
         weekday = day.isoweekday() % 7
         Shift.objects.create(clinic=clinic, weekday=weekday, starts=time(10), ends=time(16))
-        Shift.objects.create(clinic=clinic, weekday=weekday, starts=time(8), ends=time(9), daily_limit=1)
+        Shift.objects.create(
+            clinic=clinic, weekday=weekday, starts=time(8), ends=time(9), daily_limit=1
+        )
 
         self.as_role("patient")
-        self.assertContains(self.client.get("/portal/centers"), f"/portal/doctors?center={center.pk}")
-        self.assertContains(self.client.get(f"/portal/doctors?center={center.pk}"), clinician.full_name)
-        self.post_form("/portal/doctors", 0, doctor_id=clinic.pk, center_id=center.pk, requested_date=day.isoformat())
+        self.assertContains(
+            self.client.get("/portal/centers"), f"/portal/doctors?center={center.pk}"
+        )
+        self.assertContains(
+            self.client.get(f"/portal/doctors?center={center.pk}"), clinician.full_name
+        )
+        self.post_form(
+            "/portal/doctors",
+            0,
+            doctor_id=clinic.pk,
+            center_id=center.pk,
+            requested_date=day.isoformat(),
+        )
         booking = Appointment.objects.get(patient=self.accounts["patient"])
         fields = {"appointment_id": booking.pk, "kind": "center"}
 
@@ -157,7 +256,9 @@ class HTMLPortalTests(TestCase):
         self.as_role("center_doctor")
         self.post_form("/portal/bookings", 2, expected=409, appointment_at=f"{day}T16:00", **fields)
         other = Account.objects.create_user("fixture-other-center-patient")
-        blocker = Appointment.objects.create(patient=other, clinic=clinic, requested_date=day, status="pending")
+        blocker = Appointment.objects.create(
+            patient=other, clinic=clinic, requested_date=day, status="pending"
+        )
         self.post_form("/portal/bookings", 2, expected=409, appointment_at=f"{day}T12:00", **fields)
         blocker.delete()
         self.post_form("/portal/bookings", 2, appointment_at=f"{day}T12:00", **fields)
@@ -168,8 +269,9 @@ class HTMLPortalTests(TestCase):
         self.assertEqual(booking.appointment_at.astimezone(BAGHDAD).time(), time(12))
 
     def test_representative_home_and_notice_scope(self):
-        slot = RepSlot.objects.create(doctor=self.accounts["doctor"], day=self.day, starts=time(8),
-                                      ends=time(17), capacity=2)
+        slot = RepSlot.objects.create(
+            doctor=self.accounts["doctor"], day=self.day, starts=time(8), ends=time(17), capacity=2
+        )
         self.as_role("representative")
         self.post_form("/portal/rep-slots", 1, slot=slot.pk)
         visit = RepVisit.objects.get()
@@ -178,25 +280,36 @@ class HTMLPortalTests(TestCase):
         visit.refresh_from_db()
         self.assertEqual(visit.status, "approved")
         self.as_role("patient")
-        self.post_form("/portal/providers", 0, provider=self.provider.pk, description="Synthetic test", address="Test")
+        self.post_form(
+            "/portal/providers",
+            0,
+            provider=self.provider.pk,
+            description="Synthetic test",
+            address="Test",
+        )
         home = HomeRequest.objects.get()
         self.as_role("home_service_provider")
         self.post_form("/portal/home-requests", 2, record=home.pk, arrival=f"{self.day}T12:00")
         home.refresh_from_db()
         self.assertEqual(home.status, "accepted")
-        notice = Notice.objects.create(recipient=self.accounts["doctor"], body="Private test notice")
+        notice = Notice.objects.create(
+            recipient=self.accounts["doctor"], body="Private test notice"
+        )
         self.as_role("patient")
         self.post_form("/portal/notifications", 0, expected=404, record=notice.pk)
         self.assertFalse(NoticeRead.objects.filter(notice=notice).exists())
         self.as_role("doctor")
         self.post_form("/portal/notifications", 0, record=notice.pk)
-        self.assertTrue(NoticeRead.objects.filter(notice=notice, account=self.accounts["doctor"]).exists())
+        self.assertTrue(
+            NoticeRead.objects.filter(notice=notice, account=self.accounts["doctor"]).exists()
+        )
 
     def test_retired_emergency_pages_are_unavailable(self):
         self.as_role("patient")
         for path in ("/portal/emergency", "/portal/emergency/1"):
             self.assertEqual(self.client.get(path, secure=True).status_code, 404)
         from django.db import connection
+
         self.assertNotIn("native_emergencychat", connection.introspection.table_names())
 
     def test_clinician_private_phone_is_read_from_own_database_account(self):
@@ -205,24 +318,38 @@ class HTMLPortalTests(TestCase):
         Contact.objects.create(account=doctor, phone="07700000181")
         Contact.objects.create(account=center_doctor, phone="07700000182")
         path = "/portal/private-phone"
-        for role, own, other in (("doctor", "07700000181", "07700000182"),
-                                 ("center_doctor", "07700000182", "07700000181")):
+        for role, own, other in (
+            ("doctor", "07700000181", "07700000182"),
+            ("center_doctor", "07700000182", "07700000181"),
+        ):
             with self.subTest(role=role):
                 self.client.logout()
                 self.client.get("/doctor.html", secure=True)
-                response = self.client.post("/doctor.html", {
-                    "identifier": self.accounts[role].username,
-                    "password": _FIXTURE_CREDENTIAL_1,
-                    "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value,
-                }, secure=True, HTTP_ORIGIN="https://testserver")
+                response = self.client.post(
+                    "/doctor.html",
+                    {
+                        "identifier": self.accounts[role].username,
+                        "password": _FIXTURE_CREDENTIAL_1,
+                        "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value,
+                    },
+                    secure=True,
+                    HTTP_ORIGIN="https://testserver",
+                )
                 self.assertEqual(response.status_code, 302)
                 self.assertContains(self.client.get("/doctor.html", secure=True), path)
                 response = self.client.get(path, secure=True)
                 self.assertContains(response, own)
                 self.assertNotContains(response, other)
                 self.assertIn("no-store", response["Cache-Control"])
-                self.assertEqual(self.client.get("/v2/profile/phone", secure=True).json(), {"phone": own})
-                self.assertEqual(self.client.get(f"/v2/admin/profiles/{doctor.pk}/phone", secure=True).status_code, 403)
+                self.assertEqual(
+                    self.client.get("/v2/profile/phone", secure=True).json(), {"phone": own}
+                )
+                self.assertEqual(
+                    self.client.get(
+                        f"/v2/admin/profiles/{doctor.pk}/phone", secure=True
+                    ).status_code,
+                    403,
+                )
         self.as_role("patient")
         self.assertEqual(self.client.get(path, secure=True).status_code, 403)
         self.client.logout()

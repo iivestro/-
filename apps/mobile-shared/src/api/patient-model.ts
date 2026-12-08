@@ -86,7 +86,12 @@ export function decodeBooking(data: Row): Booking {
 }
 
 export function decodeNotice(data: Row): Notice {
-  return { id: integer(data.id), title: optional(data.title), body: string(data.body), read: data.is_read === true };
+  return {
+    id: integer(data.id),
+    title: optional(data.title),
+    body: string(data.body),
+    read: data.is_read === true,
+  };
 }
 
 export function decodeQueue(data: Row): Queue {
@@ -100,23 +105,38 @@ export function decodeQueue(data: Row): Queue {
 }
 
 export function validateLocation(latitude: number, longitude: number): void {
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
-      Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    Math.abs(latitude) > 90 ||
+    Math.abs(longitude) > 180
+  ) {
     throw new Error('Invalid location');
   }
 }
 
 export function decodeNearby(value: unknown): NearbyDoctor[] {
   if (!Array.isArray(value)) throw new Error('Invalid nearby result');
-  return value.map(row).filter((item) => item.account__role === 'doctor').map((item) => {
-    if (typeof item.distance_km !== 'number' || !Number.isFinite(item.distance_km) || item.distance_km < 0) {
-      throw new Error('Invalid distance');
-    }
-    return {
-      id: uuid(item.account_id), name: string(item.account__full_name),
-      specialty: '', centerId: null, distanceKm: item.distance_km,
-    };
-  }).sort((a, b) => a.distanceKm - b.distanceKm);
+  return value
+    .map(row)
+    .filter((item) => item.account__role === 'doctor')
+    .map((item) => {
+      if (
+        typeof item.distance_km !== 'number' ||
+        !Number.isFinite(item.distance_km) ||
+        item.distance_km < 0
+      ) {
+        throw new Error('Invalid distance');
+      }
+      return {
+        id: uuid(item.account_id),
+        name: string(item.account__full_name),
+        specialty: '',
+        centerId: null,
+        distanceKm: item.distance_km,
+      };
+    })
+    .sort((a, b) => a.distanceKm - b.distanceKm);
 }
 
 export function confirmCancellation(value: unknown, booking: Booking): null {

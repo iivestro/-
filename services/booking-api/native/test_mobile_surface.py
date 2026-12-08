@@ -17,10 +17,15 @@ _FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
 class MobileAdminSurfaceTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.admin = Account.objects.create_user("admin@surface.invalid", role="admin",
-                                                full_name="Admin", password=_FIXTURE_CREDENTIAL_1)
-        cls.patient = Account.objects.create_user("patient@surface.invalid", role="patient",
-                                                  full_name="Patient", password=_FIXTURE_CREDENTIAL_1)
+        cls.admin = Account.objects.create_user(
+            "admin@surface.invalid", role="admin", full_name="Admin", password=_FIXTURE_CREDENTIAL_1
+        )
+        cls.patient = Account.objects.create_user(
+            "patient@surface.invalid",
+            role="patient",
+            full_name="Patient",
+            password=_FIXTURE_CREDENTIAL_1,
+        )
 
     def setUp(self):
         cache.clear()
@@ -33,18 +38,35 @@ class MobileAdminSurfaceTests(TestCase):
             self.assertNotContains(response, "بوابة المراجعين")
             self.assertNotContains(response, "إنشاء حساب مراجع")
             self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
-        for path in ("/patients.html", "/doctor.html", "/medical-center.html",
-                     "/home-provider.html", "/home-services.html", "/emergency-chat.html",
-                     "/emergency.html", "/representatives.html", "/representative.html",
-                     "/visit-services.html", "/portal/register/patient", "/openapi.json"):
+        for path in (
+            "/patients.html",
+            "/doctor.html",
+            "/medical-center.html",
+            "/home-provider.html",
+            "/home-services.html",
+            "/emergency-chat.html",
+            "/emergency.html",
+            "/representatives.html",
+            "/representative.html",
+            "/visit-services.html",
+            "/portal/register/patient",
+            "/openapi.json",
+        ):
             self.assertEqual(self.client.get(path, secure=True).status_code, 404, path)
 
     def test_admin_login_and_native_patient_session_are_independent(self):
         self.client.get("/", secure=True)
         csrf = self.client.cookies["csrftoken"].value
-        response = self.client.post("/", {"identifier": self.patient.username,
-                    "password": _FIXTURE_CREDENTIAL_1, "csrfmiddlewaretoken": csrf},
-                    secure=True, HTTP_ORIGIN="https://testserver")
+        response = self.client.post(
+            "/",
+            {
+                "identifier": self.patient.username,
+                "password": _FIXTURE_CREDENTIAL_1,
+                "csrfmiddlewaretoken": csrf,
+            },
+            secure=True,
+            HTTP_ORIGIN="https://testserver",
+        )
         self.assertEqual(response.status_code, 403)
         self.assertIsNone(self.client.get("/v2/session", secure=True).json()["account"])
         self.client.force_login(self.patient)
@@ -66,14 +88,28 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertContains(response, 'data-hader-dashboard="true"')
         self.assertContains(response, "/portal-assets/admin-dashboard.css")
         self.assertEqual(dict(response.context["metrics"])["إجمالي المراجعين المسجلين"], 1)
-        for path in ("/portal/admin/accounts?role=patient", "/portal/admin/accounts?role=doctor",
-                     "/portal/admin/accounts?role=medical_center", "/portal/admin/accounts?role=center_doctor",
-                     "/portal/admin/accounts#create-account", "/portal/admin/specialties",
-                     "/home-admin.html?kind=laboratory", "/home-admin.html?kind=nursing"):
+        for path in (
+            "/portal/admin/accounts?role=patient",
+            "/portal/admin/accounts?role=doctor",
+            "/portal/admin/accounts?role=medical_center",
+            "/portal/admin/accounts?role=center_doctor",
+            "/portal/admin/accounts#create-account",
+            "/portal/admin/specialties",
+            "/home-admin.html?kind=laboratory",
+            "/home-admin.html?kind=nursing",
+        ):
             self.assertContains(response, f'href="{path}"')
-        for path in ("/portal/admin/metrics", "/portal/admin/accounts", "/portal/admin/bookings",
-                     "/admin-doctor-photos.html", "/admin-representatives.html", "/home-admin.html",
-                     "/portal/notifications", "/portal/support", "/portal/offers"):
+        for path in (
+            "/portal/admin/metrics",
+            "/portal/admin/accounts",
+            "/portal/admin/bookings",
+            "/admin-doctor-photos.html",
+            "/admin-representatives.html",
+            "/home-admin.html",
+            "/portal/notifications",
+            "/portal/support",
+            "/portal/offers",
+        ):
             self.assertContains(response, f'href="{path}"')
         self.assertNotContains(response, "/portal/emergency")
         self.assertNotContains(response, "<script")
@@ -84,50 +120,81 @@ class MobileAdminSurfaceTests(TestCase):
 
     def test_home_provider_categories_are_separate_and_admin_only(self):
         for kind in ("lab", "nurse_male", "nurse_female"):
-            account = Account.objects.create_user(f"{kind}@surface.invalid", role="home_service_provider",
-                                                  full_name=kind, password=_FIXTURE_CREDENTIAL_1)
+            account = Account.objects.create_user(
+                f"{kind}@surface.invalid",
+                role="home_service_provider",
+                full_name=kind,
+                password=_FIXTURE_CREDENTIAL_1,
+            )
             HomeProvider.objects.create(account=account, kind=kind)
         self.client.force_login(self.admin)
         route = "/v2/admin/home/providers"
-        for category, expected in (("laboratory", {"lab"}), ("nursing", {"nurse_male", "nurse_female"})):
+        for category, expected in (
+            ("laboratory", {"lab"}),
+            ("nursing", {"nurse_male", "nurse_female"}),
+        ):
             response = self.client.get(route, {"kind": category}, secure=True)
             self.assertEqual(response.status_code, 200)
             self.assertEqual({row["display_name"] for row in response.json()["results"]}, expected)
         self.client.force_login(self.patient)
-        self.assertEqual(self.client.get(route, {"kind": "laboratory"}, secure=True).status_code, 403)
+        self.assertEqual(
+            self.client.get(route, {"kind": "laboratory"}, secure=True).status_code, 403
+        )
 
     def test_onboarding_and_health_remain_available(self):
         for path in ("/portal/register/representative", "/health", "/v2/session"):
             self.assertEqual(self.client.get(path, secure=True).status_code, 200, path)
-        for path in ("/portal/activate", "/portal/representative-verify", "/portal/emergency",
-                     "/portal/emergency/1", "/v2/emergency/chats", "/v2/emergency/chats/1/messages",
-                     "/v2/emergency/chats/1/images", "/v2/emergency/guest", "/functions/v1/emergency-chat",
-                     "/v2/activate", "/v2/representatives/verify", "/v2/admin/invitations"):
+        for path in (
+            "/portal/activate",
+            "/portal/representative-verify",
+            "/portal/emergency",
+            "/portal/emergency/1",
+            "/v2/emergency/chats",
+            "/v2/emergency/chats/1/messages",
+            "/v2/emergency/chats/1/images",
+            "/v2/emergency/guest",
+            "/functions/v1/emergency-chat",
+            "/v2/activate",
+            "/v2/representatives/verify",
+            "/v2/admin/invitations",
+        ):
             self.assertEqual(self.client.get(path, secure=True).status_code, 404, path)
         self.assertEqual(self.client.get("/notifications.html", secure=True).status_code, 403)
 
     @override_settings(HADER_NATIVE_ONBOARDING_ONLY=True)
     def test_native_only_onboarding_closes_browser_forms_not_api(self):
-        for path in ("/portal/activate", "/portal/register/representative",
-                     "/portal/representative-verify"):
+        for path in (
+            "/portal/activate",
+            "/portal/register/representative",
+            "/portal/representative-verify",
+        ):
             self.assertEqual(self.client.get(path, secure=True).status_code, 404, path)
         self.assertEqual(self.client.get("/v2/session", secure=True).status_code, 200)
         self.assertContains(self.client.get("/", secure=True), "بوابة الإدارة")
 
 
-
-@override_settings(HADER_MOBILE_ADMIN_ONLY=True, HADER_NATIVE_ONBOARDING_ONLY=True,
-                   HADER_ADMIN_MFA_REQUIRED=True, HADER_ADMIN_MFA_KEY=Fernet.generate_key().decode(),
-                   EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+@override_settings(
+    HADER_MOBILE_ADMIN_ONLY=True,
+    HADER_NATIVE_ONBOARDING_ONLY=True,
+    HADER_ADMIN_MFA_REQUIRED=True,
+    HADER_ADMIN_MFA_KEY=Fernet.generate_key().decode(),
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+)
 class MobileOnlyReleaseTests(TestCase):
     password = _FIXTURE_CREDENTIAL_2
     key = b"synthetic-release-mfa"
 
     @classmethod
     def setUpTestData(cls):
-        cls.admin = Account.objects.create_user("admin@mobile-release.invalid", role="admin",
-                                                full_name="Synthetic Admin", password=cls.password)
-        AdminAuthenticator.objects.create(account=cls.admin, encrypted_key=admin_cipher().encrypt(cls.key))
+        cls.admin = Account.objects.create_user(
+            "admin@mobile-release.invalid",
+            role="admin",
+            full_name="Synthetic Admin",
+            password=cls.password,
+        )
+        AdminAuthenticator.objects.create(
+            account=cls.admin, encrypted_key=admin_cipher().encrypt(cls.key)
+        )
 
     def setUp(self):
         cache.clear()
@@ -136,26 +203,46 @@ class MobileOnlyReleaseTests(TestCase):
 
     def api(self, client, path, body, method="post"):
         csrf = client.get("/v2/session", secure=True).json()["csrfToken"]
-        return getattr(client, method)(path, body, content_type="application/json", secure=True,
-                                        HTTP_ORIGIN="https://testserver", HTTP_X_CSRFTOKEN=csrf)
+        return getattr(client, method)(
+            path,
+            body,
+            content_type="application/json",
+            secure=True,
+            HTTP_ORIGIN="https://testserver",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
 
     def login_admin(self):
         page = self.admin_browser.get("/", secure=True)
         self.assertContains(page, 'name="otp"')
         self.assertNotContains(page, "بوابة المراجعين")
-        form = {"identifier": self.admin.username, "password": self.password,
-                "csrfmiddlewaretoken": self.admin_browser.cookies["csrftoken"].value}
+        form = {
+            "identifier": self.admin.username,
+            "password": self.password,
+            "csrfmiddlewaretoken": self.admin_browser.cookies["csrftoken"].value,
+        }
+
         def submit(fields):
-            return self.admin_browser.post("/", fields, secure=True, HTTP_ORIGIN="https://testserver")
+            return self.admin_browser.post(
+                "/", fields, secure=True, HTTP_ORIGIN="https://testserver"
+            )
+
         self.assertEqual(submit(form).status_code, 403)
         self.assertEqual(submit({**form, "otp": f"{totp(self.key):06d}"}).status_code, 302)
         self.assertContains(self.admin_browser.get("/", secure=True), "إدارة صور الأطباء")
-        self.assertEqual(self.admin_browser.get("/portal/admin/accounts", secure=True).status_code, 200)
+        self.assertEqual(
+            self.admin_browser.get("/portal/admin/accounts", secure=True).status_code, 200
+        )
 
     def test_admin_creates_professional_with_password_and_no_invitation(self):
         self.login_admin()
-        data = {"email": "doctor@mobile-release.invalid", "role": "doctor",
-                "full_name": "Synthetic Doctor", "governorate": "Najaf", "password": self.password}
+        data = {
+            "email": "doctor@mobile-release.invalid",
+            "role": "doctor",
+            "full_name": "Synthetic Doctor",
+            "governorate": "Najaf",
+            "password": self.password,
+        }
         self.assertEqual(self.api(self.mobile, "/v2/admin/accounts", data).status_code, 403)
         with self.captureOnCommitCallbacks(execute=True):
             created = self.api(self.admin_browser, "/v2/admin/accounts", data)
@@ -166,22 +253,41 @@ class MobileOnlyReleaseTests(TestCase):
         self.assertTrue(account.check_password(self.password))
         self.assertNotIn("password", created.json())
         self.assertEqual(self.api(self.admin_browser, "/v2/admin/accounts", data).status_code, 409)
-        self.assertEqual(self.api(self.admin_browser, "/v2/admin/accounts",
-                                  {**data, "email": "emergency@mobile-release.invalid",
-                                   "role": "emergency_doctor"}).status_code, 400)
-        response = self.api(self.mobile, "/v2/session", {"identifier": account.username, "password": self.password})
+        self.assertEqual(
+            self.api(
+                self.admin_browser,
+                "/v2/admin/accounts",
+                {**data, "email": "emergency@mobile-release.invalid", "role": "emergency_doctor"},
+            ).status_code,
+            400,
+        )
+        response = self.api(
+            self.mobile, "/v2/session", {"identifier": account.username, "password": self.password}
+        )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["role"], "doctor")
         self.assertEqual(self.mobile.get("/portal/admin/accounts", secure=True).status_code, 403)
         self.assertEqual(self.mobile.get("/v2/clinics/managed", secure=True).status_code, 200)
 
     def test_old_emergency_login_and_endpoints_are_retired(self):
-        account = Account.objects.create_user("retired@mobile-release.invalid", role="emergency_doctor",
-                                              password=self.password)
-        self.assertEqual(self.api(self.mobile, "/v2/session",
-                         {"identifier": account.username, "password": self.password}).status_code, 403)
-        for path in ("/v2/emergency/chats", "/v2/emergency/guest",
-                     "/functions/v1/emergency-chat", "/v2/activate", "/v2/representatives/verify"):
+        account = Account.objects.create_user(
+            "retired@mobile-release.invalid", role="emergency_doctor", password=self.password
+        )
+        self.assertEqual(
+            self.api(
+                self.mobile,
+                "/v2/session",
+                {"identifier": account.username, "password": self.password},
+            ).status_code,
+            403,
+        )
+        for path in (
+            "/v2/emergency/chats",
+            "/v2/emergency/guest",
+            "/functions/v1/emergency-chat",
+            "/v2/activate",
+            "/v2/representatives/verify",
+        ):
             self.assertEqual(self.api(self.mobile, path, {}).status_code, 404)
         self.mobile.force_login(account)
         self.assertIsNone(self.mobile.get("/v2/session", secure=True).json()["account"])
@@ -190,22 +296,37 @@ class MobileOnlyReleaseTests(TestCase):
         self.login_admin()
         email = "rep@mobile-release.invalid"
         with self.captureOnCommitCallbacks(execute=True):
-            response = self.api(self.mobile, "/v2/representatives/register",
-                                {"email": email, "password": self.password, "full_name": "Synthetic Rep Name",
-                                 "phone": "07700000142", "governorate": "Najaf",
-                                 "employer_type": "company", "employer_name": "Synthetic employer"})
+            response = self.api(
+                self.mobile,
+                "/v2/representatives/register",
+                {
+                    "email": email,
+                    "password": self.password,
+                    "full_name": "Synthetic Rep Name",
+                    "phone": "07700000142",
+                    "governorate": "Najaf",
+                    "employer_type": "company",
+                    "employer_name": "Synthetic employer",
+                },
+            )
         self.assertEqual(response.status_code, 202)
         account = Account.objects.get(username=email)
         self.assertEqual(len(mail.outbox), 0)
         self.assertFalse(account.is_active)
         self.assertEqual(RepresentativeProfile.objects.get(account=account).status, "pending")
         status = f"/v2/admin/representatives/{account.pk}/status"
-        directory = self.admin_browser.get("/v2/admin/representatives", secure=True).json()["results"]
+        directory = self.admin_browser.get("/v2/admin/representatives", secure=True).json()[
+            "results"
+        ]
         self.assertEqual(directory[0]["status"], "pending")
-        self.assertEqual(self.api(self.mobile, status, {"status": "approved"}, "put").status_code, 403)
+        self.assertEqual(
+            self.api(self.mobile, status, {"status": "approved"}, "put").status_code, 403
+        )
         credentials = {"identifier": email, "password": self.password}
         self.assertEqual(self.api(self.mobile, "/v2/session", credentials).status_code, 403)
-        self.assertEqual(self.api(self.admin_browser, status, {"status": "approved"}, "put").status_code, 204)
+        self.assertEqual(
+            self.api(self.admin_browser, status, {"status": "approved"}, "put").status_code, 204
+        )
         login = self.api(self.mobile, "/v2/session", credentials)
         self.assertEqual(login.status_code, 200)
         self.assertEqual(login.json()["role"], "representative")
@@ -214,34 +335,56 @@ class MobileOnlyReleaseTests(TestCase):
 
     def test_old_pending_email_request_can_be_reviewed_without_mail(self):
         self.login_admin()
-        account = Account.objects.create_user("old-rep@mobile-release.invalid", role="representative",
-                                              is_active=False, password=self.password)
-        RepresentativeProfile.objects.create(account=account, status="pending_email",
-                                             employer_type="company", employer_name="Synthetic employer")
-        directory = self.admin_browser.get("/v2/admin/representatives", secure=True).json()["results"]
+        account = Account.objects.create_user(
+            "old-rep@mobile-release.invalid",
+            role="representative",
+            is_active=False,
+            password=self.password,
+        )
+        RepresentativeProfile.objects.create(
+            account=account,
+            status="pending_email",
+            employer_type="company",
+            employer_name="Synthetic employer",
+        )
+        directory = self.admin_browser.get("/v2/admin/representatives", secure=True).json()[
+            "results"
+        ]
         self.assertEqual(directory[0]["status"], "pending")
         path = f"/v2/admin/representatives/{account.pk}/status"
-        self.assertEqual(self.api(self.admin_browser, path, {"status": "approved"}, "put").status_code, 204)
+        self.assertEqual(
+            self.api(self.admin_browser, path, {"status": "approved"}, "put").status_code, 204
+        )
         account.refresh_from_db()
         self.assertTrue(account.is_active)
         self.assertEqual(RepresentativeProfile.objects.get(account=account).status, "approved")
 
 
-@override_settings(HADER_MOBILE_ADMIN_ONLY=False,
-                   HADER_ADMIN_MFA_REQUIRED=False)
+@override_settings(HADER_MOBILE_ADMIN_ONLY=False, HADER_ADMIN_MFA_REQUIRED=False)
 class RetiredEmergencyWebTests(TestCase):
     def test_legacy_web_profile_cannot_reopen_emergency_service(self):
-        account = Account.objects.create_user("retired-web@hader.invalid", role="emergency_doctor",
-                                               password=_FIXTURE_CREDENTIAL_3)
+        account = Account.objects.create_user(
+            "retired-web@hader.invalid", role="emergency_doctor", password=_FIXTURE_CREDENTIAL_3
+        )
         client = Client(enforce_csrf_checks=True)
         session = client.get("/v2/session", secure=True).json()
-        response = client.post("/v2/session", {"identifier": account.username,
-                               "password": _FIXTURE_CREDENTIAL_3},
-                               content_type="application/json", secure=True,
-                               HTTP_ORIGIN="https://testserver", HTTP_X_CSRFTOKEN=session["csrfToken"])
+        response = client.post(
+            "/v2/session",
+            {"identifier": account.username, "password": _FIXTURE_CREDENTIAL_3},
+            content_type="application/json",
+            secure=True,
+            HTTP_ORIGIN="https://testserver",
+            HTTP_X_CSRFTOKEN=session["csrfToken"],
+        )
         self.assertEqual(response.status_code, 403)
-        for path in ("/functions/v1/emergency-chat", "/v2/emergency/chats", "/v2/emergency/guest",
-                     "/v2/emergency/chats/1/messages", "/portal/emergency", "/portal/emergency/1"):
+        for path in (
+            "/functions/v1/emergency-chat",
+            "/v2/emergency/chats",
+            "/v2/emergency/guest",
+            "/v2/emergency/chats/1/messages",
+            "/portal/emergency",
+            "/portal/emergency/1",
+        ):
             self.assertEqual(client.get(path, secure=True).status_code, 404, path)
         client.force_login(account)
         self.assertIsNone(client.get("/v2/session", secure=True).json()["account"])

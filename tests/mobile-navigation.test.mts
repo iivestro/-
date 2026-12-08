@@ -8,7 +8,12 @@ test('allows portal pages, queries and fragments', () => {
   }
 });
 test('keeps unrelated origins, sibling sites and local files outside the portal', () => {
-  for (const url of ['https://example.org/', portalUrl + '../other/', 'file:///tmp/page', 'invalid']) {
+  for (const url of [
+    'https://example.org/',
+    portalUrl + '../other/',
+    'file:///tmp/page',
+    'invalid',
+  ]) {
     assert.equal(isPortalNavigation(url), false);
   }
 });

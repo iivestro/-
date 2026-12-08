@@ -15,6 +15,10 @@ export function welcomeMode(reducedMotion: boolean, screenReader: boolean): Welc
 }
 export function welcomeCopy(professional: boolean) {
   return professional
-    ? { title: 'حاضر برو', welcome: 'مرحباً بك في حاضر برو', subtitle: 'بوابتك لإدارة الرعاية الصحية' }
+    ? {
+        title: 'حاضر برو',
+        welcome: 'مرحباً بك في حاضر برو',
+        subtitle: 'بوابتك لإدارة الرعاية الصحية',
+      }
     : { title: 'حاضر', welcome: 'مرحباً بك في حاضر', subtitle: 'بوابتك للرعاية الصحية الرقمية' };
 }

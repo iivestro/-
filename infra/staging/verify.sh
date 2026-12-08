@@ -85,8 +85,12 @@ docker compose ps --status running --services | grep -Fx objects
 curl --cacert "$CERT_DIR/tls.crt" -fsS "$origin/ready"
 docker compose exec -T api python manage.py test native
 curl --cacert "$CERT_DIR/tls.crt" -fsS "$origin/ready"
-docker compose exec -T api python manage.py shell < home_browser_fixture.py
+export HADER_CI_HOME_PATIENT_PASSWORD="$(generate_fixture_credential)"
+export HADER_CI_HOME_LAB_PASSWORD="$(generate_fixture_credential)"
+export HADER_CI_HOME_NURSE_PASSWORD="$(generate_fixture_credential)"
+docker compose exec -T -e HADER_CI_HOME_PATIENT_PASSWORD -e HADER_CI_HOME_LAB_PASSWORD -e HADER_CI_HOME_NURSE_PASSWORD api python manage.py shell < home_browser_fixture.py
 node ../../web/portals/home-browser.test.mts
+unset HADER_CI_HOME_PATIENT_PASSWORD HADER_CI_HOME_LAB_PASSWORD HADER_CI_HOME_NURSE_PASSWORD
 export HADER_CI_OFFERS_ADMIN_PASSWORD="$(generate_fixture_credential)"
 export HADER_CI_OFFERS_PATIENT_PASSWORD="$(generate_fixture_credential)"
 docker compose exec -T -e HADER_CI_OFFERS_ADMIN_PASSWORD -e HADER_CI_OFFERS_PATIENT_PASSWORD api python manage.py shell < offers_browser_fixture.py
@@ -136,15 +140,15 @@ unset representative_link
 sleep 61
 node ../../web/portals/representative-browser.test.mts booking
 unset HADER_CI_CLINICIAN_PASSWORD HADER_CI_OFFERS_ADMIN_PASSWORD
-# The session file is written with the restrictive umask and removed by cleanup.
-docker compose exec -T api python manage.py shell -v 0 < load_sessions.py > "$scratch/load-sessions"
-python3 concurrent_reads.py --ca "$CERT_DIR/tls.crt" --sessions "$scratch/load-sessions"
-head -16 "$scratch/load-sessions" > "$scratch/connection-sessions"
+# Only authenticated encrypted envelopes are stored; plaintext is piped to the benchmark.
+export HADER_LOAD_ENVELOPE_KEY="$(openssl rand -hex 32)"
+bash load-session-file.sh "$scratch/load-sessions" 120 0
+node load-envelope.mts "$scratch/load-sessions" | python3 concurrent_reads.py --ca "$CERT_DIR/tls.crt" --sessions -
 node connection-load.mts --mode tls --clients 16 3< "$CERT_DIR/tls.crt"
-node connection-load.mts --mode reuse --clients 16 --sockets 4 3< "$CERT_DIR/tls.crt" 4< "$scratch/connection-sessions"
-docker compose exec -T -e HADER_LOAD_MIXED=1 -e HADER_LOAD_SESSIONS=24 api python manage.py shell -v 0 \
-  < load_sessions.py > "$scratch/write-sessions"
-python3 concurrent_reads.py --mixed --clients 8 16 --cycles 1 --ca "$CERT_DIR/tls.crt" --sessions "$scratch/write-sessions"
+node connection-load.mts --mode reuse --clients 16 --sockets 4 3< "$CERT_DIR/tls.crt" 4< <(node load-envelope.mts "$scratch/load-sessions" 16)
+bash load-session-file.sh "$scratch/write-sessions" 24 1
+node load-envelope.mts "$scratch/write-sessions" | python3 concurrent_reads.py --mixed --clients 8 16 --cycles 1 --ca "$CERT_DIR/tls.crt" --sessions -
+unset HADER_LOAD_ENVELOPE_KEY
 docker compose exec -T api python manage.py shell -v 0 -c 'from native.models import Appointment, History, Record; assert Appointment.objects.filter(clinic__doctor__username__startswith="load-clinic-").count() == 24; assert History.objects.filter(patient__username__startswith="fixture-").count() == 24; assert Record.objects.filter(patient__username__startswith="fixture-").count() == 24; print("PASS mixed load persisted 24 bookings, 24 histories and 24 patient attachments")'
 docker compose exec -T db psql -U hader -d hader_stage -c "SELECT current_setting('max_connections') AS max_connections, count(*) AS observed_connections FROM pg_stat_activity"
 docker stats --no-stream --format '{{.Name}} CPU={{.CPUPerc}} memory={{.MemUsage}}' $(docker compose ps -q --status running)

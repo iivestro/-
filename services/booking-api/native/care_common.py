@@ -1,4 +1,5 @@
 """Shared care API authorization, validation, and pagination."""
+
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.pagination import CursorPagination

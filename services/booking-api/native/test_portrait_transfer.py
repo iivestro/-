@@ -16,14 +16,19 @@ class PortraitTransferTests(TestCase):
         self.source = fixture()
         self.doctor = self.source["doctors"][0]
         self.name = self.doctor["id"] + "/synthetic portrait.png"
-        self.doctor["photo_url"] = "https://export.invalid/storage/v1/object/public/doctor-photos/" + self.name.replace(
-            " ", "%20")
+        self.doctor["photo_url"] = (
+            "https://export.invalid/storage/v1/object/public/doctor-photos/"
+            + self.name.replace(" ", "%20")
+        )
         output = BytesIO()
         Image.new("RGB", (2, 2), "green").save(output, "PNG")
         self.bytes = output.getvalue()
-        self.row = {"bucket_id": "doctor-photos", "name": self.name,
-                    "metadata": {"size": len(self.bytes), "mimetype": "image/png"},
-                    "sha256": sha256(self.bytes).hexdigest()}
+        self.row = {
+            "bucket_id": "doctor-photos",
+            "name": self.name,
+            "metadata": {"size": len(self.bytes), "mimetype": "image/png"},
+            "sha256": sha256(self.bytes).hexdigest(),
+        }
 
     def export(self, folder):
         file = Path(folder) / "doctor-photos" / self.name

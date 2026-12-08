@@ -14,7 +14,9 @@ from .models import Account, AdminAuthenticator
 _FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 
-@override_settings(HADER_ADMIN_MFA_REQUIRED=True, HADER_ADMIN_MFA_KEY=Fernet.generate_key().decode())
+@override_settings(
+    HADER_ADMIN_MFA_REQUIRED=True, HADER_ADMIN_MFA_KEY=Fernet.generate_key().decode()
+)
 class BootstrapAdministratorTests(TestCase):
     key = b"synthetic-stage-key!"
     email = "first-admin@fixture.invalid"
@@ -23,8 +25,10 @@ class BootstrapAdministratorTests(TestCase):
     def create_admin(self, code):
         output = StringIO()
         seed = base64.b32encode(self.key).decode().rstrip("=")
-        with patch("native.management.commands.bootstrap_admin.getpass",
-                   side_effect=[self.password, self.password, seed, code]):
+        with patch(
+            "native.management.commands.bootstrap_admin.getpass",
+            side_effect=[self.password, self.password, seed, code],
+        ):
             call_command("bootstrap_admin", self.email, name="Synthetic Admin", stdout=output)
         self.assertNotIn(seed, output.getvalue())
         self.assertNotIn(self.password, output.getvalue())
@@ -36,11 +40,19 @@ class BootstrapAdministratorTests(TestCase):
         admin = Account.objects.get(role="admin")
         self.assertTrue(admin.check_password(self.password))
         self.assertFalse(admin.is_superuser)
-        self.assertNotEqual(bytes(AdminAuthenticator.objects.get(account=admin).encrypted_key), self.key)
+        self.assertNotEqual(
+            bytes(AdminAuthenticator.objects.get(account=admin).encrypted_key), self.key
+        )
         data = {"identifier": self.email, "password": self.password}
-        self.assertEqual(self.client.post("/v2/session", data, content_type="application/json").status_code, 403)
-        self.assertEqual(self.client.post("/v2/session", {**data, "otp":code},
-                                         content_type="application/json").status_code, 200)
+        self.assertEqual(
+            self.client.post("/v2/session", data, content_type="application/json").status_code, 403
+        )
+        self.assertEqual(
+            self.client.post(
+                "/v2/session", {**data, "otp": code}, content_type="application/json"
+            ).status_code,
+            200,
+        )
         with self.assertRaisesMessage(CommandError, "already exists"):
             call_command("bootstrap_admin", "another@fixture.invalid", name="Other")
         self.assertEqual(Account.objects.count(), 1)

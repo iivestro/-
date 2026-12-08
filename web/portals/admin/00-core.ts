@@ -21,7 +21,7 @@ interface AdminBooking {
     specialty?: { name_ar?: string };
   };
 }
-interface AdminDoctor extends Omit<DirectoryDoctor, "profiles"> {
+interface AdminDoctor extends Omit<DirectoryDoctor, 'profiles'> {
   clinic_id: string;
   admin_is_active: boolean;
   subscription_started_at: string | null;
@@ -65,9 +65,8 @@ interface Window {
 
 const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
 const SUPABASE_KEY = HADER_SUPABASE_CONFIG.publishableKey;
-const CREATE_DOCTOR_URL = SUPABASE_URL + "/functions/v1/admin-create-doctor";
-const CREATE_CENTER_DOCTOR_URL =
-  SUPABASE_URL + "/functions/v1/admin-create-center-doctor";
+const CREATE_DOCTOR_URL = SUPABASE_URL + '/functions/v1/admin-create-doctor';
+const CREATE_CENTER_DOCTOR_URL = SUPABASE_URL + '/functions/v1/admin-create-center-doctor';
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const adminState: {
@@ -76,10 +75,7 @@ const adminState: {
   managedDoctors: AdminDoctor[];
   managedRepresentatives: AdminRepresentative[];
   bookingsRefreshTimer: number | null;
-  chartData: Record<
-  "patients" | "appointments" | "doctors",
-  { created_at: string }[]
->;
+  chartData: Record<'patients' | 'appointments' | 'doctors', { created_at: string }[]>;
 } = {
   patientList: [],
   appointmentList: [],
@@ -91,6 +87,5 @@ const adminState: {
 
 function setText(id: string, value: string | number) {
   const el = document.getElementById(id);
-  if (el) el.textContent = String(value ?? "");
+  if (el) el.textContent = String(value ?? '');
 }
-

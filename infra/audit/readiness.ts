@@ -16,8 +16,8 @@ export const options = {
 };
 export default function (): void {
   const response = http.get(origin + '/health');
-  check(response, {'health returns 200': r => r.status === 200});
+  check(response, { 'health returns 200': (r) => r.status === 200 });
   const ready = http.get(origin + '/ready');
-  check(ready, {'readiness returns 200': r => r.status === 200});
+  check(ready, { 'readiness returns 200': (r) => r.status === 200 });
   sleep(1);
 }

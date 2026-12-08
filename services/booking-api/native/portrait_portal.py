@@ -22,10 +22,11 @@ from .models import CenterPortrait, Clinic, DoctorPortrait
 
 
 CLINICS = Clinic.objects.filter(center__isnull=True, doctor__role="doctor")
+ASSET_DIRECTORY = Path(__file__).with_name("portal_assets")
 ASSETS = {
-    "admin-doctor-photos-1.css": "text/css",
-    "admin-dashboard.css": "text/css",
-    "hader-logo.webp": "image/webp",
+    "admin-doctor-photos-1.css": (ASSET_DIRECTORY / "admin-doctor-photos-1.css", "text/css"),
+    "admin-dashboard.css": (ASSET_DIRECTORY / "admin-dashboard.css", "text/css"),
+    "hader-logo.webp": (ASSET_DIRECTORY / "hader-logo.webp", "image/webp"),
 }
 
 
@@ -50,8 +51,8 @@ class DoctorSelection(forms.Form):
 def asset(request, name):
     if name not in ASSETS:
         raise Http404
-    path = Path(__file__).with_name("portal_assets") / name
-    return FileResponse(path.open("rb"), content_type=ASSETS[name])
+    path, mime = ASSETS[name]
+    return FileResponse(path.open("rb"), content_type=mime)
 
 
 @never_cache
@@ -62,7 +63,8 @@ def portrait(request, pk):
     photos = DoctorPortrait.objects.filter(clinic__doctor__role__in=("doctor", "center_doctor"))
     if request.user.role != "admin":
         photos = photos.filter(available("clinic__doctor__")).filter(
-            Q(clinic__center__isnull=True) | available("clinic__center__"))
+            Q(clinic__center__isnull=True) | available("clinic__center__")
+        )
     photo = get_object_or_404(photos, pk=pk)
     return HttpResponse(bytes(photo.content), content_type=photo.mime)
 
@@ -87,12 +89,18 @@ def page(request, *, error="", status=200):
     if admin:
         query = request.GET.get("q", "").strip()[:150]
         directory = CLINICS.select_related("doctor").order_by("doctor__full_name", "pk")
-        context.update(query=query, doctors=Paginator(directory.filter(
-            doctor__full_name__icontains=query), 50).get_page(request.GET.get("page")))
+        context.update(
+            query=query,
+            doctors=Paginator(directory.filter(doctor__full_name__icontains=query), 50).get_page(
+                request.GET.get("page")
+            ),
+        )
         selection = DoctorSelection(request.GET)
         if request.GET.get("doctor") and selection.is_valid():
             clinic = get_object_or_404(directory, pk=selection.cleaned_data["doctor"])
-            context.update(clinic=clinic, has_portrait=DoctorPortrait.objects.filter(pk=clinic.pk).exists())
+            context.update(
+                clinic=clinic, has_portrait=DoctorPortrait.objects.filter(pk=clinic.pk).exists()
+            )
     response = render(request, "doctor_portraits.html", context, status=status)
     response["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
@@ -109,7 +117,9 @@ def update_portrait(request, clinic, action):
         if not upload.is_valid():
             return "اختر صورة JPG أو PNG أو WebP صالحة لا تتجاوز 5 ميغابايت."
         mime, content = upload.validated_data["image"]
-        DoctorPortrait.objects.update_or_create(clinic=clinic, defaults={"mime": mime, "content": content})
+        DoctorPortrait.objects.update_or_create(
+            clinic=clinic, defaults={"mime": mime, "content": content}
+        )
         clinic.photo_url = reverse("doctor-portrait", args=[clinic.pk]) + f"?v={uuid4().hex}"
     else:
         DoctorPortrait.objects.filter(clinic=clinic).delete()
@@ -130,9 +140,16 @@ def doctor_portraits(request):
             return page(request, error="محاولات دخول كثيرة. حاول مجدداً بعد دقيقة.", status=429)
         credentials = LoginForm(request.POST)
         if credentials.is_valid():
-            account = authenticate(request, username=credentials.cleaned_data["email"],
-                                   password=credentials.cleaned_data["password"])
-            if account is not None and account.role == "admin" and complete_login(request, account, request.POST.get("otp")):
+            account = authenticate(
+                request,
+                username=credentials.cleaned_data["email"],
+                password=credentials.cleaned_data["password"],
+            )
+            if (
+                account is not None
+                and account.role == "admin"
+                and complete_login(request, account, request.POST.get("otp"))
+            ):
                 return redirect("doctor-portrait-admin")
         return page(request, error="تعذر تسجيل الدخول بحساب مدير.", status=403)
     if action == "logout":

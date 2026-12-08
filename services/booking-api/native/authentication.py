@@ -10,7 +10,11 @@ class PortalBackend(ModelBackend):
             return account
         if "@" in username or username.startswith(("+", "07")):
             return None
-        matches = list(Account.objects.filter(role="patient", full_name__iexact=" ".join(username.split()))[:21])
+        matches = list(
+            Account.objects.filter(role="patient", full_name__iexact=" ".join(username.split()))[
+                :21
+            ]
+        )
         if len(matches) > 20:
             return None
         valid = [user for user in matches if user.check_password(password)]

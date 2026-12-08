@@ -1,21 +1,20 @@
 /* تسجيل الخروج */
 async function logout() {
-  const confirmed = confirm("هل تريد تسجيل الخروج؟");
+  const confirmed = confirm('هل تريد تسجيل الخروج؟');
 
   if (!confirmed) return;
 
   const { error } = await db.auth.signOut();
 
   if (error) {
-    alert("تعذر تسجيل الخروج: " + error.message);
+    alert('تعذر تسجيل الخروج: ' + error.message);
     return;
   }
 
-  
-  $("loginForm").reset();
+  $('loginForm').reset();
 
-  clearMessage("loginMessage");
-  clearMessage("dashboardMessage");
+  clearMessage('loginMessage');
+  clearMessage('dashboardMessage');
 
   showLogin();
 }
@@ -42,22 +41,18 @@ async function initializePage() {
     showMedicalCenterDashboard();
     await loadDashboard();
   } catch (error) {
-    console.error("Initialization error:", error);
+    console.error('Initialization error:', error);
 
     showLogin();
 
-    showMessage(
-      "loginMessage",
-      "تعذر التحقق من الجلسة. يرجى تسجيل الدخول مجدداً.",
-      "error",
-    );
+    showMessage('loginMessage', 'تعذر التحقق من الجلسة. يرجى تسجيل الدخول مجدداً.', 'error');
   }
 }
 
 /* متابعة انتهاء الجلسة وتغييرات الدخول */
 db.auth.onAuthStateChange((event, session) => {
-  if (event === "SIGNED_OUT" || !session) {
-        showLogin();
+  if (event === 'SIGNED_OUT' || !session) {
+    showLogin();
   }
 });
 

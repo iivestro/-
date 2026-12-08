@@ -6,7 +6,10 @@ import { parsePins } from '../../apps/mobile-shared/src/pinning-config';
 import { withSessionDeadline } from '../../apps/mobile-shared/src/session-deadline';
 import { accountId, origin, otherId } from './api-fixtures';
 
-afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
 
 test('release channels reject ambiguous, malformed and non-HTTPS origins', () => {
   expect(resolveBackendOrigin(true, origin, undefined, undefined)).toBe(origin);
@@ -14,7 +17,14 @@ test('release channels reject ambiguous, malformed and non-HTTPS origins', () =>
   expect(resolveBackendOrigin(false, undefined, origin + '/', undefined)).toBe(origin);
   expect(resolveBackendOrigin(false, undefined, undefined, origin)).toBe(origin);
   expect(resolveBackendOrigin(false, undefined, origin, origin)).toBeUndefined();
-  for (const value of [null, 1, 'not a URL', 'http://stage.invalid', origin + '/path', origin + '?x=1']) {
+  for (const value of [
+    null,
+    1,
+    'not a URL',
+    'http://stage.invalid',
+    origin + '/path',
+    origin + '?x=1',
+  ]) {
     expect(resolveBackendOrigin(false, undefined, undefined, value)).toBeUndefined();
   }
 });
@@ -43,7 +53,11 @@ test('TLS pin configuration requires distinct canonical 32-byte keys for HTTPS',
 test('session deadline releases timers after success, rejection and timeout', async () => {
   jest.useFakeTimers();
   await expect(withSessionDeadline(async () => 'ok')).resolves.toBe('ok');
-  await expect(withSessionDeadline(async () => { throw new Error('fixture'); })).rejects.toThrow('fixture');
+  await expect(
+    withSessionDeadline(async () => {
+      throw new Error('fixture');
+    }),
+  ).rejects.toThrow('fixture');
   const pending = withSessionDeadline(() => new Promise<never>(() => {}), 20);
   const assertion = expect(pending).rejects.toThrow('Session verification timed out');
   await jest.advanceTimersByTimeAsync(20);
@@ -54,11 +68,18 @@ test('session deadline releases timers after success, rejection and timeout', as
 test('medical file reader rejects unsafe route and MIME before network or session access', async () => {
   const fetch = jest.spyOn(globalThis, 'fetch');
   const assertSession = jest.fn(async () => undefined);
-  for (const path of ['http://stage.invalid/v2/medical/records', origin + '/admin', origin + '/v2/%2fadmin']) {
-    await expect(readPrivateDocument(new URL(path), 'application/pdf', assertSession)).rejects.toThrow('Invalid medical document route');
+  for (const path of [
+    'http://stage.invalid/v2/medical/records',
+    origin + '/admin',
+    origin + '/v2/%2fadmin',
+  ]) {
+    await expect(
+      readPrivateDocument(new URL(path), 'application/pdf', assertSession),
+    ).rejects.toThrow('Invalid medical document route');
   }
-  await expect(readPrivateDocument(new URL(origin + '/v2/medical/records'), 'text/html', assertSession))
-    .rejects.toThrow('Unsupported medical document');
+  await expect(
+    readPrivateDocument(new URL(origin + '/v2/medical/records'), 'text/html', assertSession),
+  ).rejects.toThrow('Unsupported medical document');
   expect(fetch).not.toHaveBeenCalled();
   expect(assertSession).not.toHaveBeenCalled();
 });
@@ -70,14 +91,24 @@ test('medical file reader rejects missing lengths, oversized data and incorrect 
   for (const response of [
     new Response('fixture', { status: 403 }),
     new Response('fixture', { headers: { 'Content-Type': 'application/octet-stream' } }),
-    new Response('fixture', { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': '10485761' } }),
+    new Response('fixture', {
+      headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': '10485761' },
+    }),
     new Response('fixture', { headers: { 'Content-Type': 'text/html', 'Content-Length': '7' } }),
   ]) {
     fetch.mockResolvedValueOnce(response);
-    await expect(readPrivateDocument(url, 'application/pdf', assertSession)).rejects.toThrow('Invalid medical document response');
+    await expect(readPrivateDocument(url, 'application/pdf', assertSession)).rejects.toThrow(
+      'Invalid medical document response',
+    );
   }
-  fetch.mockResolvedValueOnce(new Response('fixture', { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': '1' } }));
-  await expect(readPrivateDocument(url, 'application/pdf', assertSession)).rejects.toThrow('Unexpected medical document length');
+  fetch.mockResolvedValueOnce(
+    new Response('fixture', {
+      headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': '1' },
+    }),
+  );
+  await expect(readPrivateDocument(url, 'application/pdf', assertSession)).rejects.toThrow(
+    'Unexpected medical document length',
+  );
 });
 
 test('optional push project candidates do not invalidate a configured project', () => {

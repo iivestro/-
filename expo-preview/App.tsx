@@ -46,10 +46,18 @@ export default function App() {
       const rows: unknown = await response.json();
       if (!Array.isArray(rows)) throw new Error();
       const choices = rows.slice(0, 2).flatMap((row: unknown) => {
-        if (!row || typeof row !== "object" || !("path" in row) || typeof row.path !== "string" || !("title" in row)) return [];
+        if (
+          !row ||
+          typeof row !== 'object' ||
+          !('path' in row) ||
+          typeof row.path !== 'string' ||
+          !('title' in row)
+        )
+          return [];
         const link = new URL(row.path, navigation.portalUrl).href;
         return navigation.isPortalNavigation(link)
-          ? [{ text: String(row.title), onPress: () => setSource(link) }] : [];
+          ? [{ text: String(row.title), onPress: () => setSource(link) }]
+          : [];
       });
       Alert.alert('بوابات ذات صلة', undefined, [...choices, { text: 'إغلاق' }]);
     } catch {
@@ -68,7 +76,8 @@ export default function App() {
           style={{ flex: 1 }}
           source={{ uri: source }}
           onNavigationStateChange={({ url }) => {
-            if (navigation.isPortalNavigation(url)) setActivePage(new URL(url).pathname.split('/').pop() || 'index.html');
+            if (navigation.isPortalNavigation(url))
+              setActivePage(new URL(url).pathname.split('/').pop() || 'index.html');
           }}
           originWhitelist={['*']}
           onShouldStartLoadWithRequest={routeNavigation}
@@ -81,4 +90,3 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
-

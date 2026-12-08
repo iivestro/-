@@ -1,6 +1,6 @@
 function dateKey(value: string | Date) {
   const d = new Date(value);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function last30Days() {
@@ -21,8 +21,7 @@ function buildSeries(rows: { created_at: string }[], days: string[]) {
   (rows || []).forEach((row) => {
     if (!row.created_at) return;
     const key = dateKey(row.created_at);
-    if (Object.prototype.hasOwnProperty.call(counts, key))
-      counts[key] = (counts[key] ?? 0) + 1;
+    if (Object.prototype.hasOwnProperty.call(counts, key)) counts[key] = (counts[key] ?? 0) + 1;
   });
   return days.map((d) => counts[d] ?? 0);
 }
@@ -35,7 +34,7 @@ function drawLineChart(canvasId: string, labels: string[], values: number[]) {
   const ratio = window.devicePixelRatio || 1;
   canvas.width = rect.width * ratio;
   canvas.height = rect.height * ratio;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   const w = rect.width,
@@ -47,11 +46,11 @@ function drawLineChart(canvasId: string, labels: string[], values: number[]) {
     step = Math.ceil(max / 4),
     top = step * 4;
   ctx.clearRect(0, 0, w, h);
-  ctx.font = "11px Arial";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  ctx.strokeStyle = "#cceeff";
-  ctx.fillStyle = "#668397";
+  ctx.font = '11px Arial';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = '#cceeff';
+  ctx.fillStyle = '#668397';
   ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
     const y = pad.top + ch - (i / 4) * ch;
@@ -61,10 +60,9 @@ function drawLineChart(canvasId: string, labels: string[], values: number[]) {
     ctx.stroke();
     ctx.fillText(String(i * step), pad.left - 8, y);
   }
-  const xAt = (i: number) =>
-    pad.left + (i / Math.max(1, values.length - 1)) * cw;
+  const xAt = (i: number) => pad.left + (i / Math.max(1, values.length - 1)) * cw;
   const yAt = (v: number) => pad.top + ch - (v / top) * ch;
-  ctx.strokeStyle = "#0284c7";
+  ctx.strokeStyle = '#0284c7';
   ctx.lineWidth = 2.8;
   ctx.beginPath();
   values.forEach((v, i) => {
@@ -77,25 +75,20 @@ function drawLineChart(canvasId: string, labels: string[], values: number[]) {
   values.forEach((v, i) => {
     ctx.beginPath();
     ctx.arc(xAt(i), yAt(v), 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = "#38bdf8";
+    ctx.fillStyle = '#38bdf8';
     ctx.fill();
   });
-  ctx.fillStyle = "#668397";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
+  ctx.fillStyle = '#668397';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
   [0, 7, 14, 21, 29].forEach((i) =>
-    ctx.fillText(labels[i]?.slice(5) ?? "", xAt(i), h - pad.bottom + 12),
+    ctx.fillText(labels[i]?.slice(5) ?? '', xAt(i), h - pad.bottom + 12),
   );
 }
 
 function renderCharts() {
   const days = last30Days();
-  drawLineChart("patientsChart", days, buildSeries(adminState.chartData.patients, days));
-  drawLineChart(
-    "appointmentsChart",
-    days,
-    buildSeries(adminState.chartData.appointments, days),
-  );
-  drawLineChart("doctorsChart", days, buildSeries(adminState.chartData.doctors, days));
+  drawLineChart('patientsChart', days, buildSeries(adminState.chartData.patients, days));
+  drawLineChart('appointmentsChart', days, buildSeries(adminState.chartData.appointments, days));
+  drawLineChart('doctorsChart', days, buildSeries(adminState.chartData.doctors, days));
 }
-

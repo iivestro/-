@@ -1,4 +1,4 @@
-"use strict";
+'use strict';
 
 /* إعداد الاتصال */
 const SUPABASE_URL = HADER_SUPABASE_CONFIG.url;
@@ -12,86 +12,81 @@ let isBusy = false;
 const $ = <K extends keyof PageElements>(id: K) => document.getElementById(id);
 
 function escapeHTML(value: unknown) {
-  return String(value ?? "").replace(
+  return String(value ?? '').replace(
     /[&<>"']/g,
     (char) =>
       ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;",
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;',
       })[char] ?? char,
   );
 }
 
-function showMessage(
-  elementId: keyof PageElements,
-  message: string,
-  type = "info",
-) {
+function showMessage(elementId: keyof PageElements, message: string, type = 'info') {
   const element = $(elementId);
 
   if (!element) return;
 
-  const box = document.createElement("div");
-  box.className = "message";
-  if (["info", "success", "error", "warning"].includes(type))
-    box.classList.add(type);
-  box.textContent = String(message ?? "");
+  const box = document.createElement('div');
+  box.className = 'message';
+  if (['info', 'success', 'error', 'warning'].includes(type)) box.classList.add(type);
+  box.textContent = String(message ?? '');
   element.replaceChildren(box);
 }
 
 function clearMessage(elementId: keyof PageElements) {
   const element = $(elementId);
-  if (element) element.innerHTML = "";
+  if (element) element.innerHTML = '';
 }
 
 function formatDate(value: string | null) {
-  if (!value) return "غير محدد";
+  if (!value) return 'غير محدد';
 
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
-    return "غير محدد";
+    return 'غير محدد';
   }
 
-  return date.toLocaleString("ar-IQ", {
-    dateStyle: "medium",
-    timeStyle: "short",
+  return date.toLocaleString('ar-IQ', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
   });
 }
 
 function statusText(status: string) {
   const statuses: Record<string, string> = {
-    pending: "بانتظار الموافقة",
-    approved: "تمت الموافقة",
-    rejected: "مرفوض",
-    completed: "مكتمل",
-    cancelled: "ملغي",
+    pending: 'بانتظار الموافقة',
+    approved: 'تمت الموافقة',
+    rejected: 'مرفوض',
+    completed: 'مكتمل',
+    cancelled: 'ملغي',
   };
 
-  return statuses[status] || status || "غير معروف";
+  return statuses[status] || status || 'غير معروف';
 }
 
 function statusClass(status: string) {
-  if (status === "pending") return "pending";
-  if (status === "approved" || status === "completed") return "approved";
-  if (status === "rejected" || status === "cancelled") return "rejected";
+  if (status === 'pending') return 'pending';
+  if (status === 'approved' || status === 'completed') return 'approved';
+  if (status === 'rejected' || status === 'cancelled') return 'rejected';
 
-  return "pending";
+  return 'pending';
 }
 
 function showLogin() {
-  $("loginSection").classList.remove("hidden");
-  $("dashboardSection").classList.add("hidden");
-  $("dashboardActions").classList.add("hidden");
+  $('loginSection').classList.remove('hidden');
+  $('dashboardSection').classList.add('hidden');
+  $('dashboardActions').classList.add('hidden');
 }
 
 function showMedicalCenterDashboard() {
-  $("loginSection").classList.add("hidden");
-  $("dashboardSection").classList.remove("hidden");
-  $("dashboardActions").classList.remove("hidden");
+  $('loginSection').classList.add('hidden');
+  $('dashboardSection').classList.remove('hidden');
+  $('dashboardActions').classList.remove('hidden');
 }
 
 /* التحقق من الحساب */
@@ -107,27 +102,23 @@ async function verifyCenterAccount() {
   }
 
   const { data: profile, error } = await db
-    .from("profiles")
-    .select("id, role, approval_status, full_name")
-    .eq("id", user.id)
+    .from('profiles')
+    .select('id, role, approval_status, full_name')
+    .eq('id', user.id)
     .maybeSingle();
 
   if (error) {
-    throw new Error("تعذر التحقق من بيانات الحساب.");
+    throw new Error('تعذر التحقق من بيانات الحساب.');
   }
 
-  if (
-    !profile ||
-    profile.role !== "medical_center" ||
-    profile.approval_status !== "approved"
-  ) {
+  if (!profile || profile.role !== 'medical_center' || profile.approval_status !== 'approved') {
     await db.auth.signOut();
     showLogin();
 
     showMessage(
-      "loginMessage",
-      "هذا الحساب ليس حساب مركز طبي معتمداً أو أن صلاحية دخوله غير مفعلة.",
-      "error",
+      'loginMessage',
+      'هذا الحساب ليس حساب مركز طبي معتمداً أو أن صلاحية دخوله غير مفعلة.',
+      'error',
     );
 
     return false;
@@ -137,22 +128,22 @@ async function verifyCenterAccount() {
 }
 
 /* تسجيل الدخول */
-$("loginForm").addEventListener("submit", async (event) => {
+$('loginForm').addEventListener('submit', async (event) => {
   event.preventDefault();
 
   if (isBusy) return;
 
   isBusy = true;
 
-  const button = $("loginButton");
+  const button = $('loginButton');
   button.disabled = true;
-  button.textContent = "جاري التحقق...";
+  button.textContent = 'جاري التحقق...';
 
-  clearMessage("loginMessage");
+  clearMessage('loginMessage');
 
   try {
-    const email = $("email").value.trim();
-    const password = $("password").value;
+    const email = $('email').value.trim();
+    const password = $('password').value;
 
     const { error } = await db.auth.signInWithPassword({
       email,
@@ -160,7 +151,7 @@ $("loginForm").addEventListener("submit", async (event) => {
     });
 
     if (error) {
-      throw new Error("بيانات الدخول غير صحيحة أو تعذر تسجيل الدخول.");
+      throw new Error('بيانات الدخول غير صحيحة أو تعذر تسجيل الدخول.');
     }
 
     const valid = await verifyCenterAccount();
@@ -171,13 +162,13 @@ $("loginForm").addEventListener("submit", async (event) => {
     await loadDashboard();
   } catch (error) {
     showMessage(
-      "loginMessage",
-      portalErrorMessage(error) || "حدث خطأ أثناء تسجيل الدخول.",
-      "error",
+      'loginMessage',
+      portalErrorMessage(error) || 'حدث خطأ أثناء تسجيل الدخول.',
+      'error',
     );
   } finally {
     isBusy = false;
     button.disabled = false;
-    button.textContent = "تسجيل الدخول";
+    button.textContent = 'تسجيل الدخول';
   }
 });

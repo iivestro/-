@@ -1,21 +1,25 @@
-const independent = document.documentElement.dataset.haderEngine === "django";
+const independent = document.documentElement.dataset.haderEngine === 'django';
 const legacyConfig = independent ? undefined : HADER_SUPABASE_CONFIG;
-const nativeHome = independent || legacyConfig?.nativeHome === true
-  ? new HaderNativeHome("home_service_provider") : undefined;
-const db = legacyConfig && !nativeHome
-  ? supabase.createClient(legacyConfig.url, legacyConfig.publishableKey) : undefined;
+const nativeHome =
+  independent || legacyConfig?.nativeHome === true
+    ? new HaderNativeHome('home_service_provider')
+    : undefined;
+const db =
+  legacyConfig && !nativeHome
+    ? supabase.createClient(legacyConfig.url, legacyConfig.publishableKey)
+    : undefined;
 const el = <K extends keyof PageElements>(id: K) => document.getElementById(id);
-const say = (t: string) => (el("notice").textContent = t);
+const say = (t: string) => (el('notice').textContent = t);
 let provider: { kind: string } | null = null;
 const labels: Record<string, string> = {
-  pending: "جديد",
-  quoted: "بانتظار قبول المراجع",
-  confirmed: "مؤكد",
-  en_route: "في الطريق",
-  arrived: "وصل",
-  completed: "مكتمل",
-  results_ready: "النتائج جاهزة",
-  cancelled: "ملغي",
+  pending: 'جديد',
+  quoted: 'بانتظار قبول المراجع',
+  confirmed: 'مؤكد',
+  en_route: 'في الطريق',
+  arrived: 'وصل',
+  completed: 'مكتمل',
+  results_ready: 'النتائج جاهزة',
+  cancelled: 'ملغي',
 };
 async function action(
   id: string,
@@ -25,197 +29,206 @@ async function action(
   day: string | null = null,
 ) {
   let scheduledTime = time;
-  if (time && day)
-    scheduledTime = new Date(day + "T" + time + ":00+03:00").toISOString();
+  if (time && day) scheduledTime = new Date(day + 'T' + time + ':00+03:00').toISOString();
   if (nativeHome) {
     try {
       await nativeHome.verify();
-      await nativeHome.transport.request(nativeHome.path(id),"PATCH",{status,
-        ...(price !== null ? {quoted_price:price} : {}),
-        ...(scheduledTime ? {arrival:scheduledTime} : {})});
+      await nativeHome.transport.request(nativeHome.path(id), 'PATCH', {
+        status,
+        ...(price !== null ? { quoted_price: price } : {}),
+        ...(scheduledTime ? { arrival: scheduledTime } : {}),
+      });
       await load();
-      say("تم تحديث الطلب");
-    } catch { say("تعذر تحديث الطلب."); }
+      say('تم تحديث الطلب');
+    } catch {
+      say('تعذر تحديث الطلب.');
+    }
     return;
   }
   if (!db) return;
-  const { error } = await haderServiceRpc(db, "home_service_progress", {
+  const { error } = await haderServiceRpc(db, 'home_service_progress', {
     p_request: id,
     p_status: status,
     p_price: price,
     p_time: scheduledTime,
   });
-  say(error ? error.message : "تم تحديث الطلب");
+  say(error ? error.message : 'تم تحديث الطلب');
   await load();
 }
 async function documents(
   container: HTMLElement,
   id: string,
-  folder: "result" | "prescription",
+  folder: 'result' | 'prescription',
   upload: boolean,
   publish = false,
 ) {
-  if (nativeHome) return nativeHome.docs(container,id,folder,upload,publish,load,say);
+  if (nativeHome) return nativeHome.docs(container, id, folder, upload, publish, load, say);
   if (!db) return;
-  return renderLegacyHomeDocuments(
-    db, container, id, folder, upload, publish, load, say,
-    () => haderServiceRpc(db, "home_service_publish_results", { p_request: id }),
+  return renderLegacyHomeDocuments(db, container, id, folder, upload, publish, load, say, () =>
+    haderServiceRpc(db, 'home_service_publish_results', { p_request: id }),
   );
-}async function load() {
+}
+async function load() {
   if (!provider) return;
   let requests: HomeVisit[];
   try {
     if (nativeHome) {
       await nativeHome.verify();
-      const rows = await nativeHome.list<NativeHomeRow>("/v2/home/requests");
-      requests = rows.map(r => ({
-        id:String(r.id), description:r.description, status:r.status, patient_name:r.patient_name,
-        patient_phone:r.contact_phone, visit_address:r.address,
-        latitude:r.latitude === null ? null : Number(r.latitude),
-        longitude:r.longitude === null ? null : Number(r.longitude),
-        quoted_price:r.quoted_price,
-        arrival_time:r.arrival ? new Date(r.arrival).toLocaleTimeString("en-GB",{timeZone:"Asia/Baghdad",hour:"2-digit",minute:"2-digit"}) : null,
-        arrival_date:r.arrival ? new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(r.arrival)) : null
+      const rows = await nativeHome.list<NativeHomeRow>('/v2/home/requests');
+      requests = rows.map((r) => ({
+        id: String(r.id),
+        description: r.description,
+        status: r.status,
+        patient_name: r.patient_name,
+        patient_phone: r.contact_phone,
+        visit_address: r.address,
+        latitude: r.latitude === null ? null : Number(r.latitude),
+        longitude: r.longitude === null ? null : Number(r.longitude),
+        quoted_price: r.quoted_price,
+        arrival_time: r.arrival
+          ? new Date(r.arrival).toLocaleTimeString('en-GB', {
+              timeZone: 'Asia/Baghdad',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : null,
+        arrival_date: r.arrival
+          ? new Intl.DateTimeFormat('en-CA', {
+              timeZone: 'Asia/Baghdad',
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+            }).format(new Date(r.arrival))
+          : null,
       }));
       await nativeHome.verify();
     } else {
       if (!db) return;
-      const result = await haderServiceRpc(db,"home_service_provider_requests_v2");
+      const result = await haderServiceRpc(db, 'home_service_provider_requests_v2');
       if (result.error) throw result.error;
       requests = result.data || [];
     }
   } catch (error) {
-    el("requests").replaceChildren();
-    say(nativeHome ? "تعذر تحميل الطلبات." : portalErrorMessage(error) || "تعذر تحميل الطلبات.");
+    el('requests').replaceChildren();
+    say(nativeHome ? 'تعذر تحميل الطلبات.' : portalErrorMessage(error) || 'تعذر تحميل الطلبات.');
     return;
   }
   const fragment = document.createDocumentFragment();
   for (const r of requests || []) {
-    const card = document.createElement("article");
-    const summary = document.createElement("p");
-    summary.textContent =
-      r.description + " — " + (labels[r.status] || r.status);
+    const card = document.createElement('article');
+    const summary = document.createElement('p');
+    summary.textContent = r.description + ' — ' + (labels[r.status] || r.status);
     card.append(summary);
 
-    const contact = document.createElement("div");
-    contact.className = "request-contact";
-    const patient = document.createElement("p");
-    const patientLabel = document.createElement("strong");
-    patientLabel.textContent = "اسم المراجع: ";
-    patient.append(
-      patientLabel,
-      document.createTextNode(r.patient_name || "غير مسجل"),
-    );
+    const contact = document.createElement('div');
+    contact.className = 'request-contact';
+    const patient = document.createElement('p');
+    const patientLabel = document.createElement('strong');
+    patientLabel.textContent = 'اسم المراجع: ';
+    patient.append(patientLabel, document.createTextNode(r.patient_name || 'غير مسجل'));
     contact.append(patient);
 
-    const phone = document.createElement("p");
-    const phoneLabel = document.createElement("strong");
-    phoneLabel.textContent = "رقم المراجع: ";
+    const phone = document.createElement('p');
+    const phoneLabel = document.createElement('strong');
+    phoneLabel.textContent = 'رقم المراجع: ';
     phone.append(phoneLabel);
-    const phoneNumber = String(r.patient_phone || "").trim();
+    const phoneNumber = String(r.patient_phone || '').trim();
     if (phoneNumber) {
-      const link = document.createElement("a");
-      link.href = "tel:" + phoneNumber.replace(/[^0-9+]/g, "");
+      const link = document.createElement('a');
+      link.href = 'tel:' + phoneNumber.replace(/[^0-9+]/g, '');
       link.textContent = phoneNumber;
       phone.append(link);
     } else {
-      phone.append(document.createTextNode("لم يُسجّل رقم تواصل"));
+      phone.append(document.createTextNode('لم يُسجّل رقم تواصل'));
     }
     contact.append(phone);
 
-    const visit = document.createElement("p");
-    const visitLabel = document.createElement("strong");
-    visitLabel.textContent = "موقع الزيارة: ";
+    const visit = document.createElement('p');
+    const visitLabel = document.createElement('strong');
+    visitLabel.textContent = 'موقع الزيارة: ';
     visit.append(visitLabel);
     if (r.visit_address) {
       visit.append(document.createTextNode(r.visit_address));
     } else if (r.latitude !== null && r.longitude !== null) {
-      visit.append(document.createTextNode("الموقع محدد على الخريطة"));
+      visit.append(document.createTextNode('الموقع محدد على الخريطة'));
     } else {
-      visit.append(document.createTextNode("لم يُسجّل عنوان نصي"));
+      visit.append(document.createTextNode('لم يُسجّل عنوان نصي'));
     }
     contact.append(visit);
 
     if (r.latitude !== null && r.longitude !== null) {
-      const map = document.createElement("a");
-      map.textContent = "فتح موقع الزيارة على الخريطة";
+      const map = document.createElement('a');
+      map.textContent = 'فتح موقع الزيارة على الخريطة';
       map.href =
-        "https://www.google.com/maps/search/?api=1&query=" +
-        encodeURIComponent(r.latitude + "," + r.longitude);
-      map.target = "_blank";
-      map.rel = "noopener noreferrer";
+        'https://www.google.com/maps/search/?api=1&query=' +
+        encodeURIComponent(r.latitude + ',' + r.longitude);
+      map.target = '_blank';
+      map.rel = 'noopener noreferrer';
       contact.append(map);
     } else if (r.visit_address) {
-      const map = document.createElement("a");
-      map.textContent = "البحث عن العنوان على الخريطة";
+      const map = document.createElement('a');
+      map.textContent = 'البحث عن العنوان على الخريطة';
       map.href =
-        "https://www.google.com/maps/search/?api=1&query=" +
-        encodeURIComponent(r.visit_address);
-      map.target = "_blank";
-      map.rel = "noopener noreferrer";
+        'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(r.visit_address);
+      map.target = '_blank';
+      map.rel = 'noopener noreferrer';
       contact.append(map);
     }
     card.append(contact);
 
     if (r.quoted_price !== null) {
-      const offer = document.createElement("p");
-      const time = r.arrival_time ? String(r.arrival_time).slice(0, 5) : "";
+      const offer = document.createElement('p');
+      const time = r.arrival_time ? String(r.arrival_time).slice(0, 5) : '';
       const day =
         r.arrival_date === baghdadDateOffset(0)
-          ? "اليوم"
+          ? 'اليوم'
           : r.arrival_date === baghdadDateOffset(1)
-            ? "غداً"
-            : "";
+            ? 'غداً'
+            : '';
       offer.textContent =
-        Number(r.quoted_price).toLocaleString("ar-IQ") +
-        " د.ع" +
-        (time ? " — الوصول " + day + " الساعة " + time : "");
+        Number(r.quoted_price).toLocaleString('ar-IQ') +
+        ' د.ع' +
+        (time ? ' — الوصول ' + day + ' الساعة ' + time : '');
       card.append(offer);
     }
 
-    if (r.status === "pending") {
-      const form = document.createElement("form");
-      const price = document.createElement("input");
-      price.type = "number";
-      price.min = "0";
-      price.step = "1";
+    if (r.status === 'pending') {
+      const form = document.createElement('form');
+      const price = document.createElement('input');
+      price.type = 'number';
+      price.min = '0';
+      price.step = '1';
       price.required = true;
-      price.setAttribute("aria-label", "السعر بالدينار");
-      price.placeholder = "السعر بالدينار";
+      price.setAttribute('aria-label', 'السعر بالدينار');
+      price.placeholder = 'السعر بالدينار';
 
-      const day = document.createElement("select");
-      day.setAttribute("aria-label", "يوم الوصول");
+      const day = document.createElement('select');
+      day.setAttribute('aria-label', 'يوم الوصول');
       day.append(
-        new Option("اليوم", baghdadDateOffset(0)),
-        new Option("غداً", baghdadDateOffset(1)),
+        new Option('اليوم', baghdadDateOffset(0)),
+        new Option('غداً', baghdadDateOffset(1)),
       );
-      const time = document.createElement("input");
-      time.type = "time";
+      const time = document.createElement('input');
+      time.type = 'time';
       time.required = true;
-      time.setAttribute("aria-label", "وقت الوصول");
+      time.setAttribute('aria-label', 'وقت الوصول');
 
-      const dayLabel = document.createElement("label");
-      dayLabel.className = "arrival-time-label";
-      dayLabel.textContent = "يوم الوصول";
-      const timeLabel = document.createElement("label");
-      timeLabel.className = "arrival-time-label";
-      timeLabel.textContent = "ساعة الوصول";
+      const dayLabel = document.createElement('label');
+      dayLabel.className = 'arrival-time-label';
+      dayLabel.textContent = 'يوم الوصول';
+      const timeLabel = document.createElement('label');
+      timeLabel.className = 'arrival-time-label';
+      timeLabel.textContent = 'ساعة الوصول';
       form.append(price, dayLabel, day, timeLabel, time);
 
-      const send = document.createElement("button");
-      send.textContent = "إرسال العرض";
+      const send = document.createElement('button');
+      send.textContent = 'إرسال العرض';
       form.append(send);
       form.onsubmit = async (event) => {
         event.preventDefault();
         send.disabled = true;
         try {
-          await action(
-            r.id,
-            "quoted",
-            Number(price.value),
-            time.value,
-            day.value,
-          );
+          await action(r.id, 'quoted', Number(price.value), time.value, day.value);
         } finally {
           send.disabled = false;
         }
@@ -225,13 +238,13 @@ async function documents(
 
     const next = (
       {
-        confirmed: ["en_route", "الانطلاق"],
-        en_route: ["arrived", "تم الوصول"],
-        arrived: ["completed", "إكمال الزيارة"],
+        confirmed: ['en_route', 'الانطلاق'],
+        en_route: ['arrived', 'تم الوصول'],
+        arrived: ['completed', 'إكمال الزيارة'],
       } as Record<string, [string, string]>
     )[r.status];
     if (next) {
-      const button = document.createElement("button");
+      const button = document.createElement('button');
       button.textContent = next[1];
       button.onclick = async () => {
         button.disabled = true;
@@ -244,40 +257,33 @@ async function documents(
       card.append(button);
     }
 
-    await documents(card, r.id, "prescription", false);
-    if (
-      provider.kind === "laboratory" &&
-      ["completed", "results_ready"].includes(r.status)
-    )
-      await documents(
-        card,
-        r.id,
-        "result",
-        r.status === "completed",
-        r.status === "completed",
-      );
+    await documents(card, r.id, 'prescription', false);
+    if (provider.kind === 'laboratory' && ['completed', 'results_ready'].includes(r.status))
+      await documents(card, r.id, 'result', r.status === 'completed', r.status === 'completed');
 
     fragment.append(card);
   }
   try {
     if (nativeHome) await nativeHome.verify();
-    el("requests").replaceChildren(fragment);
+    el('requests').replaceChildren(fragment);
   } catch {
-    el("requests").replaceChildren();
-    say("انتهت جلسة الدخول.");
+    el('requests').replaceChildren();
+    say('انتهت جلسة الدخول.');
   }
 }
 async function boot() {
   if (nativeHome) {
     try {
       const account = await nativeHome.bind();
-      if (!account.provider) throw Error("Provider unavailable");
-      provider = {kind:account.provider.kind === "lab" ? "laboratory" : "nurse"};
-      el("login").hidden = true;
-      el("dashboard").hidden = false;
-      el("name").textContent = account.full_name;
+      if (!account.provider) throw Error('Provider unavailable');
+      provider = { kind: account.provider.kind === 'lab' ? 'laboratory' : 'nurse' };
+      el('login').hidden = true;
+      el('dashboard').hidden = false;
+      el('name').textContent = account.full_name;
       await load();
-    } catch { say("الحساب غير معتمد كمقدم خدمة"); }
+    } catch {
+      say('الحساب غير معتمد كمقدم خدمة');
+    }
     return;
   }
   if (!db) return;
@@ -286,49 +292,51 @@ async function boot() {
   } = await db.auth.getSession();
   if (!session) return;
   const { data, error } = await db
-    .from("home_service_providers")
-    .select("id,kind,display_name,approved,subscription_expires_at")
-    .eq("account_id", session.user.id)
+    .from('home_service_providers')
+    .select('id,kind,display_name,approved,subscription_expires_at')
+    .eq('account_id', session.user.id)
     .maybeSingle();
   if (error || !data?.approved) {
-    say("الحساب غير معتمد كمقدم خدمة");
+    say('الحساب غير معتمد كمقدم خدمة');
     return;
   }
   provider = data;
-  el("login").hidden = true;
-  el("dashboard").hidden = false;
-  el("name").textContent = data.display_name;
-  if (
-    !data.subscription_expires_at ||
-    new Date(data.subscription_expires_at) <= new Date()
-  )
-    say("الاشتراك منتهٍ؛ يمكنك متابعة الطلبات السابقة وفق الصلاحيات");
+  el('login').hidden = true;
+  el('dashboard').hidden = false;
+  el('name').textContent = data.display_name;
+  if (!data.subscription_expires_at || new Date(data.subscription_expires_at) <= new Date())
+    say('الاشتراك منتهٍ؛ يمكنك متابعة الطلبات السابقة وفق الصلاحيات');
   await load();
 }
-el("form").onsubmit = async (e) => {
+el('form').onsubmit = async (e) => {
   e.preventDefault();
   if (nativeHome) {
     try {
       await nativeHome.session();
-      await nativeHome.transport.request("/v2/session","POST",{identifier:el("email").value.trim().toLowerCase(),password:el("password").value});
-      el("password").value = "";
+      await nativeHome.transport.request('/v2/session', 'POST', {
+        identifier: el('email').value.trim().toLowerCase(),
+        password: el('password').value,
+      });
+      el('password').value = '';
       await boot();
-    } catch { say("تعذر تسجيل الدخول"); }
+    } catch {
+      say('تعذر تسجيل الدخول');
+    }
     return;
   }
   if (!db) return;
   const { error } = await db.auth.signInWithPassword({
-    email: el("email").value,
-    password: el("password").value,
+    email: el('email').value,
+    password: el('password').value,
   });
-  if (error) say("تعذر تسجيل الدخول");
+  if (error) say('تعذر تسجيل الدخول');
   else await boot();
 };
-el("refresh").onclick = load;
-el("logout").onclick = async () => {
-  el("requests").replaceChildren();
+el('refresh').onclick = load;
+el('logout').onclick = async () => {
+  el('requests').replaceChildren();
   if (nativeHome) await nativeHome.logout();
   else await db?.auth.signOut();
   location.reload();
 };
-boot().catch(() => say("تعذر تحميل بيانات الحساب. حاول مجدداً."));
+boot().catch(() => say('تعذر تحميل بيانات الحساب. حاول مجدداً.'));

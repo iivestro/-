@@ -53,7 +53,12 @@ export function stageSession(origin: string, roles: readonly Role[]) {
       });
       const confirmed = verifiedAccount(await read(), roles);
       const initial = verifiedAccount(result, roles);
-      if (!initial || !confirmed || confirmed.id !== initial.id || confirmed.role !== initial.role) {
+      if (
+        !initial ||
+        !confirmed ||
+        confirmed.id !== initial.id ||
+        confirmed.role !== initial.role
+      ) {
         throw new Error('Session or role mismatch');
       }
       return confirmed;

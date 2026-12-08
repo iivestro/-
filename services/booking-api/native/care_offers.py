@@ -1,4 +1,5 @@
 """Medical offers and patient notifications."""
+
 from django.db import transaction
 from rest_framework import serializers
 from rest_framework.response import Response
