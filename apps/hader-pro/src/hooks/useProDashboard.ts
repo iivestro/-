@@ -1,11 +1,11 @@
 import {removeStagePush} from '@hader/mobile-shared/notifications';
 import {careApi,type Row} from '@hader/mobile-shared/care';
 import {pickAndUpload} from '@hader/mobile-shared/files';
-import {useRef,useState} from 'react';
+import {useMemo,useRef,useState} from 'react';
 import type {Mode,Props} from '../features/dashboard-config';
 
 export function useProDashboard({origin,account,roles,portal,onLogout,demo}:Props){
- const clinical=origin?careApi(origin,account.id,roles):null;const api=demo??clinical!;const lock=useRef(false);
+ const clinical=useMemo(()=>origin?careApi(origin,account.id,roles):null,[origin,account.id,roles]);const api=demo??clinical!;const lock=useRef(false);
  async function attach(kind:'document'|'image',field:'file'|'image',extra:Record<string,string>,upload:(data:FormData)=>Promise<unknown>){if(demo){await upload(new FormData());return true}return pickAndUpload(kind,field,extra,upload)}
  const [menu,setMenu]=useState(false);
  const [showHours,setShowHours]=useState(false);
