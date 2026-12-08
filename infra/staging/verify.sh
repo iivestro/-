@@ -85,8 +85,12 @@ docker compose ps --status running --services | grep -Fx objects
 curl --cacert "$CERT_DIR/tls.crt" -fsS "$origin/ready"
 docker compose exec -T api python manage.py test native
 curl --cacert "$CERT_DIR/tls.crt" -fsS "$origin/ready"
-docker compose exec -T api python manage.py shell < home_browser_fixture.py
+export HADER_CI_HOME_PATIENT_PASSWORD="$(generate_fixture_credential)"
+export HADER_CI_HOME_LAB_PASSWORD="$(generate_fixture_credential)"
+export HADER_CI_HOME_NURSE_PASSWORD="$(generate_fixture_credential)"
+docker compose exec -T -e HADER_CI_HOME_PATIENT_PASSWORD -e HADER_CI_HOME_LAB_PASSWORD -e HADER_CI_HOME_NURSE_PASSWORD api python manage.py shell < home_browser_fixture.py
 node ../../web/portals/home-browser.test.mts
+unset HADER_CI_HOME_PATIENT_PASSWORD HADER_CI_HOME_LAB_PASSWORD HADER_CI_HOME_NURSE_PASSWORD
 export HADER_CI_OFFERS_ADMIN_PASSWORD="$(generate_fixture_credential)"
 export HADER_CI_OFFERS_PATIENT_PASSWORD="$(generate_fixture_credential)"
 docker compose exec -T -e HADER_CI_OFFERS_ADMIN_PASSWORD -e HADER_CI_OFFERS_PATIENT_PASSWORD api python manage.py shell < offers_browser_fixture.py

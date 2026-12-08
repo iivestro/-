@@ -1,20 +1,21 @@
+import os
 from datetime import datetime, time
 
 from booking.contracts import BAGHDAD
 from native.models import Account, HomeProvider, HomeRequest
 
 for email, role, password, name in (
-    ("+9647700000181", "patient", "Synthetic-Home-Patient-724!", "Synthetic Home Patient"),
+    ("+9647700000181", "patient", os.environ["HADER_CI_HOME_PATIENT_PASSWORD"], "Synthetic Home Patient"),
     (
         "lab-home@staging.invalid",
         "home_service_provider",
-        "Synthetic-Home-Lab-724!",
+        os.environ["HADER_CI_HOME_LAB_PASSWORD"],
         "Synthetic Home Lab",
     ),
     (
         "nurse-home@staging.invalid",
         "home_service_provider",
-        "Synthetic-Home-Nurse-724!",
+        os.environ["HADER_CI_HOME_NURSE_PASSWORD"],
         "Synthetic Home Nurse",
     ),
 ):

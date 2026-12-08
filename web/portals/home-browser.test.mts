@@ -9,7 +9,16 @@ const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGBgYGBgYmBgYGBgAAAGKgCE5tEtPAAAAABJRU5ErkJggg==',
   'base64',
 );
+function fixturePassword(role: 'PATIENT' | 'LAB' | 'NURSE'): string {
+  const value = process.env['HADER_CI_HOME_' + role + '_PASSWORD'];
+  if (!value || value.length < 16) throw new Error('Missing generated home-care credential');
+  return value;
+}
+
 async function main() {
+  const patientPassword = fixturePassword('PATIENT');
+  const labPassword = fixturePassword('LAB');
+  const nursePassword = fixturePassword('NURSE');
   const browser = await chromium.launch();
   try {
     async function open(location = false) {
@@ -39,7 +48,7 @@ async function main() {
     ).json()) as { csrfToken: string };
     const login = await patient.context.request.post(origin + '/v2/session', {
       headers: { Origin: origin, 'X-CSRFToken': csrfToken },
-      data: { identifier: '07700000181', password: 'Synthetic-Home-Patient-724!' },
+      data: { identifier: '07700000181', password: patientPassword },
     });
     assert.equal(login.status(), 200);
     await patient.page.goto(origin + '/home-services.html?kind=laboratory', {
@@ -66,7 +75,7 @@ async function main() {
     const lab = await open();
     await lab.page.goto(origin + '/home-provider.html', { waitUntil: 'domcontentloaded' });
     await lab.page.locator('#email').fill('lab-home@staging.invalid');
-    await lab.page.locator('#password').fill('Synthetic-Home-Lab-724!');
+    await lab.page.locator('#password').fill(labPassword);
     await lab.page.locator('#form button').click();
     const labCard = lab.page
       .locator('#requests article')
@@ -149,7 +158,7 @@ async function main() {
     const nurse = await open();
     await nurse.page.goto(origin + '/home-provider.html', { waitUntil: 'domcontentloaded' });
     await nurse.page.locator('#email').fill('nurse-home@staging.invalid');
-    await nurse.page.locator('#password').fill('Synthetic-Home-Nurse-724!');
+    await nurse.page.locator('#password').fill(nursePassword);
     await nurse.page.locator('#form button').click();
     const nurseCard = nurse.page
       .locator('#requests article')

@@ -7,7 +7,13 @@ count="${2:-120}"
 mixed="${3:-0}"
 test ! -e "$destination"
 remote=$(docker compose exec -T api mktemp -d /tmp/hader-load.XXXXXXXXXX)
-[[ "$remote" =~ ^/tmp/hader-load\.[a-zA-Z0-9]+$ ]]
+case "$remote" in
+  /tmp/hader-load.*) suffix=${remote#/tmp/hader-load.} ;;
+  *) exit 1 ;;
+esac
+case "$suffix" in
+  ''|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789]*) exit 1 ;;
+esac
 cleanup() {
   docker compose exec -T api rm -rf -- "$remote" >/dev/null
 }
