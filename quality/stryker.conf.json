@@ -1,0 +1,40 @@
+{
+  "mutate": [
+    "apps/mobile-shared/src/api/email-validation.ts",
+    "apps/mobile-shared/src/welcome-plan.ts"
+  ],
+  "testRunner": "jest",
+  "plugins": [
+    "@stryker-mutator/jest-runner"
+  ],
+  "jest": {
+    "projectType": "custom",
+    "configFile": "quality/jest.config.json",
+    "enableFindRelatedTests": false
+  },
+  "coverageAnalysis": "off",
+  "reporters": [
+    "clear-text",
+    "json",
+    "html"
+  ],
+  "jsonReporter": {
+    "fileName": "quality/reports/mutation.json"
+  },
+  "htmlReporter": {
+    "fileName": "quality/reports/mutation.html"
+  },
+  "concurrency": 2,
+  "thresholds": {
+    "high": 90,
+    "low": 70,
+    "break": 0
+  },
+  "tempDirName": "quality/.stryker-tmp",
+  "ignorePatterns": [
+    "quality/reports",
+    "apps/.test-build",
+    "apps/**/dist",
+    "**/node_modules"
+  ]
+}
