@@ -56,3 +56,17 @@ Professional care response models and schedule decoding are separate from the re
 - Knip findings involving Expo native peer dependencies or dynamic config are not deletion authorization. Confirm on both native platforms before removing any dependency.
 
 Apply the formatter-generated changes to the four shared security modules and the admin enrollment command. Dependency Cruiser findings now block CI; existing Prettier/Ruff/Knip findings elsewhere are still reported, pending reviewed remediation.
+
+## Mobile workflow coverage expansion
+
+Use the existing synthetic preview adapters and actual production React components/hooks. Mock only native boundaries or the medical viewer in feature tests; assert domain actions, loading locks, privacy failures, state transitions and reloads. Raise the aggregate coverage floor to 32% lines, 29% statements, 32% functions, 25% branches based on verified run 48054063293. No production coverage files are removed. These tests do not replace signed device tests or real backend integration.
+
+## Clinical and session coverage
+
+Add clinic schedule editing, representative registration, session restoration and foreground/background privacy tests plus scoped care endpoint and integrity proof tests. Keep all current source files in coverage and retain the mutation gate. Raise the measured aggregate regression floor to 42% lines, 40% statements, 50% functions and 39% branches. The 90% target remains a measured goal, not a claimed result.
+
+## Authentication and privacy UI
+
+Exercise full preview navigation and production-form HTTP contracts, local device lock enrollment and verified unlock, medical viewer lifecycle, and accessibility-aware welcome privacy shields. Use synthetic credentials and mock native interfaces, not real device biometrics or medical records. Regression floors use measured run 48057495408 (60% lines, 61% statements, 66% functions, 51% branches). No coverage exclusions were added.
+
+Native build configuration tests execute the actual config-plugin callbacks against synthetic manifest, activity, Gradle, Swift and plist fixtures and verify generated network-security XML in an isolated temporary directory. These tests verify transformations, not real OS enforcement or signed device behavior.

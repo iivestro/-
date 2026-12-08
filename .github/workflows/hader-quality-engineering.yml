@@ -43,6 +43,8 @@ jobs:
       - name: Jest component and unit tests with coverage
         if: always()
         run: node --experimental-strip-types quality/run-jest.mts
+      - name: Report coverage independently for each mobile package
+        run: node --experimental-strip-types quality/report-mobile-coverage.mts
       - name: Stryker mutation test baseline
         if: always()
         run: quality/node_modules/.bin/stryker run quality/stryker.conf.json

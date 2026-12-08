@@ -25,7 +25,17 @@
     "^react-native-svg$": "<rootDir>/quality/tests/native-shim.ts",
     "^@hader/mobile-shared/design$": "<rootDir>/apps/mobile-shared/src/design.tsx",
     "^@hader/mobile-shared/patient$": "<rootDir>/apps/mobile-shared/src/api/patient.ts",
-    "^@hader/mobile-shared/care$": "<rootDir>/apps/mobile-shared/src/api/care.ts"
+    "^@hader/mobile-shared/care$": "<rootDir>/apps/mobile-shared/src/api/care.ts",
+    "^@hader/mobile-shared/notifications$": "<rootDir>/apps/mobile-shared/src/notifications.tsx",
+    "^@hader/mobile-shared/files$": "<rootDir>/apps/mobile-shared/src/files.ts",
+    "^@hader/mobile-shared/medical-viewer$": "<rootDir>/apps/mobile-shared/src/medical-viewer.tsx",
+    "^@hader/mobile-shared/session$": "<rootDir>/apps/mobile-shared/src/api/session.ts",
+    "^@hader/mobile-shared/email-validation$": "<rootDir>/apps/mobile-shared/src/api/email-validation.ts",
+    "^@hader/mobile-shared/backend-build$": "<rootDir>/apps/mobile-shared/src/backend-build.ts",
+    "^@hader/mobile-shared/session-guard$": "<rootDir>/apps/mobile-shared/src/session-guard.ts",
+    "^@hader/mobile-shared/device-lock$": "<rootDir>/apps/mobile-shared/src/device-lock.tsx",
+    "^react-native-safe-area-context$": "<rootDir>/quality/tests/native-shim.ts",
+    "\\.(webp|png|jpg)$": "<rootDir>/quality/tests/asset-shim.ts"
   },
   "collectCoverageFrom": [
     "apps/hader-patient/src/**/*.{ts,tsx}",
@@ -43,10 +53,13 @@
   "maxWorkers": 2,
   "coverageThreshold": {
     "global": {
-      "branches": 18,
-      "functions": 17,
-      "lines": 25,
-      "statements": 18
+      "branches": 51,
+      "functions": 66,
+      "lines": 60,
+      "statements": 61
     }
+  },
+  "globals": {
+    "__DEV__": false
   }
 }
