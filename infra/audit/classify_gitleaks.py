@@ -35,41 +35,71 @@ _CURVE_HISTORY = {
 }
 
 
+def _is_public_curve(item, match, source):
+    location = (item.get("Commit"), item.get("File"), item.get("StartLine"))
+    return (
+        item.get("StartLine") == item.get("EndLine")
+        and _CURVE_HISTORY.get(location) == (match, source.strip())
+    )
+
+
+def _matched_value(match, source):
+    prefix, suffix = match.split("REDACTED")
+    if not prefix:
+        return None
+    # Match only the redacted assignment's actual historical source lines.
+    candidates = re.findall(
+        re.escape(prefix)
+        + r'([^\s"\x27]+?)'
+        + re.escape(suffix)
+        + (r"(?=\s|$)" if not suffix else ""),
+        source,
+    )
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _is_public_anon(value):
+    # Only an explicitly anonymous Supabase JWT can be public. Never exempt service role.
+    if not re.fullmatch(r"eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", value):
+        return False
+    try:
+        payload = value.split(".")[1]
+        decoded = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        return (
+            decoded.get("iss") == "supabase"
+            and decoded.get("role") == "anon"
+            and bool(re.fullmatch(r"[a-z0-9]{20}", decoded.get("ref", "")))
+        )
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
+def _is_historical_fixture(item, match, value):
+    return (
+        item.get("File") == "services/booking-api/native/tests.py"
+        and (item.get("Commit"), item.get("StartLine")) in FIXTURES
+        and match == 'self.password = "REDACTED"'
+        and value.startswith("Hader-fixture-")
+        and len(value) == 24
+    )
+
+
 def classification(item, source):
     if item.get("RuleID") != "generic-api-key":
         return "review"
     match = item.get("Match", "")
     if item.get("Secret") != "REDACTED" or match.count("REDACTED") != 1:
         return "review"
-    location = (item.get("Commit"), item.get("File"), item.get("StartLine"))
-    if item.get("StartLine") == item.get("EndLine"):
-        if _CURVE_HISTORY.get(location) == (match, source.strip()):
-            return "public_curve_type"
-    prefix, suffix = match.split("REDACTED")
-    if not prefix:
+    if _is_public_curve(item, match, source):
+        return "public_curve_type"
+    value = _matched_value(match, source)
+    if value is None:
         return "review"
-    # Match only the redacted assignment's actual historical source lines.
-    candidates = re.findall(re.escape(prefix) + r'([^\s"\x27]+?)' + re.escape(suffix)
-                           + (r'(?=\s|$)' if not suffix else ""), source)
-    if len(candidates) != 1:
-        return "review"
-    value = candidates[0]
     if re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]{20,}", value):
         return "public_supabase_publishable"
-    # Only an explicitly anonymous Supabase JWT can be public. Never exempt service role.
-    if re.fullmatch(r"eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", value):
-        try:
-            payload = value.split(".")[1]
-            decoded = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-            if (decoded.get("iss") == "supabase" and decoded.get("role") == "anon"
-                    and re.fullmatch(r"[a-z0-9]{20}", decoded.get("ref", ""))):
-                return "public_supabase_anon"
-        except (ValueError, TypeError, AttributeError):
-            pass
-    if (item.get("File") == "services/booking-api/native/tests.py"
-            and (item.get("Commit"), item.get("StartLine")) in FIXTURES
-            and match == 'self.password = "REDACTED"'
-            and value.startswith("Hader-fixture-") and len(value) == 24):
+    if _is_public_anon(value):
+        return "public_supabase_anon"
+    if _is_historical_fixture(item, match, value):
         return "historical_test_only"
     return "review"
 
