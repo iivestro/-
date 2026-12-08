@@ -44,7 +44,7 @@ function host(r: ReactTestRenderer, type: string) {
   return r.root.findAll(n => n.type === (type as unknown));
 }
 function text(r: ReactTestRenderer, value: string) {
-  return host(r, 'Text').some(n => JSON.stringify(n.props.children).includes(value));
+  return host(r, 'Text').some(n => String(JSON.stringify(n.props.children)).includes(value));
 }
 function nativeButton(r: ReactTestRenderer, label: string) {
   const node = host(r, 'Pressable').find(n =>

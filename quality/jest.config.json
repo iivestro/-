@@ -58,5 +58,8 @@
       "lines": 60,
       "statements": 61
     }
+  },
+  "globals": {
+    "__DEV__": false
   }
 }
