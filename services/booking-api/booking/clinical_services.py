@@ -74,7 +74,7 @@ def validate_representative_result(action, result):
             raise ApiError(503, "upstream_unavailable")
 
 
-def representative_action(token, uid, role, data):
+def representative_action(token, _unused_uid, role, data):
     if set(data) != {"action", "data"}:
         raise ValueError("invalid envelope")
     action, payload = data["action"], data["data"]

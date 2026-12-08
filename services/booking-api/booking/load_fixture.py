@@ -4,8 +4,10 @@ import os
 if os.environ.get("HADER_LOCAL_LOAD_FIXTURE") != "isolated-ci-only":
     raise RuntimeError("Local synthetic load fixture must be explicitly enabled")
 
-from .wsgi import application as application
-from . import upstream
+from . import upstream, wsgi
+
+# Gunicorn imports this WSGI entry point by name for isolated load tests.
+application = wsgi.application
 
 def fake_auth(token):
     return "12345678-1234-1234-1234-123456789abc", "patient"
