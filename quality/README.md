@@ -1,0 +1,29 @@
+# HADER engineering quality
+
+This is a development-only baseline, not a production dependency or deployment.
+The existing security, staging, strict TypeScript and mobile build workflows remain intact.
+The first run resolves a candidate npm lock for review; commit an audited lock before adoption.
+
+| Tool | Evidence |
+| --- | --- |
+| Prettier | format check and reviewable source-only patch |
+| ESLint | JSON findings, complexity and long-function warnings |
+| Ruff | Python lint, complexity, long-line and formatting reports |
+| Knip | unused-code and dependency candidates; review dynamic Expo entry points |
+| dependency-cruiser | circular imports and forbidden architectural layer edges |
+| Coverage.py | real branch and line coverage in isolated native Django tests |
+| Jest | both mobile home components and shared controls, mocked native primitives; LCOV |
+| Stryker | mutation score for two selected pure logic modules, not the entire project |
+
+Run the existing mobile and staging checks before approving any formatting changes.
+Never delete a file based on a Knip result alone, or hide a security finding to meet a metric.
+Historical migrations and generated outputs are not reformatted. Native components
+still require signed builds and tests on actual iOS/Android devices.
+Initial static findings are reported with exit codes rather than hidden by exclusions.
+Architecture contract tests are mandatory. After measuring the baseline, set coverage,
+complexity and mutation thresholds based on actual results, then prevent regressions.
+Use existing SonarCloud duplication metrics and staging per-operation p95/error rates;
+compare resource snapshots before optimizing. Do not infer peak memory or 10,000-user
+capacity from a single CI snapshot. Add targeted benchmarks before changing hot paths.
+Coverage reports are artifacts for now; importing them into SonarCloud requires a
+separately verified scanner configuration. Never add scanner credentials to source.
