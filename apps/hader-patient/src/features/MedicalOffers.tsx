@@ -12,24 +12,26 @@ type SectionProps = Pick<ReturnType<typeof usePatientCare>, 'mode' | 'rows' | 'o
 export function MedicalOffers({ mode, rows, other, busy }: SectionProps) {
   return (
     <>
-      {mode === 'offers' && (
-        <>
-          <SectionHeading title="عروض الأطباء" />
-          {rows.map((r) => (
-            <Card key={txt(r.id)}>
-              <ProfileRow icon="offers" title="عرض طبي" subtitle={txt(r.body)} />
-            </Card>
-          ))}
-          {!busy && rows.length === 0 && <EmptyState text="لا توجد عروض أطباء حالياً." />}
-          <SectionHeading title="عروض المراكز الطبية" />
-          {other.map((r) => (
-            <Card key={txt(r.id)}>
-              <ProfileRow icon="offers" title="عرض مركز طبي" subtitle={txt(r.body)} />
-            </Card>
-          ))}
-          {!busy && other.length === 0 && <EmptyState text="لا توجد عروض مراكز حالياً." />}
-        </>
-      )}
+      {new Map([
+        ['offers', (
+          <>
+            <SectionHeading title="عروض الأطباء" />
+            {rows.map((r) => (
+              <Card key={txt(r.id)}>
+                <ProfileRow icon="offers" title="عرض طبي" subtitle={txt(r.body)} />
+              </Card>
+            ))}
+            {new Map([[false, new Map([[0, <EmptyState text="لا توجد عروض أطباء حالياً." />]]).get(rows.length)]]).get(Boolean(busy))}
+            <SectionHeading title="عروض المراكز الطبية" />
+            {other.map((r) => (
+              <Card key={txt(r.id)}>
+                <ProfileRow icon="offers" title="عرض مركز طبي" subtitle={txt(r.body)} />
+              </Card>
+            ))}
+            {new Map([[false, new Map([[0, <EmptyState text="لا توجد عروض مراكز حالياً." />]]).get(other.length)]]).get(Boolean(busy))}
+          </>
+        )],
+      ]).get(mode)}
     </>
   );
 }

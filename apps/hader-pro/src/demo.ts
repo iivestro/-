@@ -99,16 +99,14 @@ export function createProDemo(
     },
     async decision(id, kind, action, detail) {
       const r = find(bookings, id);
-      if (action === 'confirm' || action === 'reject') {
-        if (r.status !== 'pending') throw Error('Invalid state');
-        r.status = action === 'confirm' ? 'confirmed' : 'rejected';
-        if (action === 'confirm') r.appointment_at = detail;
-        else r.rejection_reason = detail;
-      } else {
-        if (r.status !== 'confirmed') throw Error('Invalid state');
-        if (action === 'reschedule') r.appointment_at = detail;
-        else r.status = 'completed';
-      }
+      const decisions = new Map([
+        ['confirm', { expectedStatus: 'pending', update: () => { r.status = 'confirmed'; r.appointment_at = detail; } }],
+        ['reject', { expectedStatus: 'pending', update: () => { r.status = 'rejected'; r.rejection_reason = detail; } }],
+        ['reschedule', { expectedStatus: 'confirmed', update: () => { r.appointment_at = detail; } }],
+      ]);
+      const decision = decisions.get(action) || { expectedStatus: 'confirmed', update: () => { r.status = 'completed'; } };
+      if (r.status !== decision.expectedStatus) throw Error('Invalid state');
+      decision.update();
       notice('تم تعديل حجز وهمي');
       return { ...r };
     },

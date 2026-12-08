@@ -75,32 +75,41 @@ export function PatientAuthPreview({ initialMode = 'signup' }: { initialMode?: M
         setAccount(null);
         return;
       }
-      if (!password || (mode === 'signup' ? !name.trim() : !phone.trim()))
+      const missingCredentials = {
+        signup: () => !name.trim(),
+        login: () => !phone.trim(),
+      };
+      if (!password || missingCredentials[mode]())
         throw new Error('Missing credentials');
-      if (mode === 'signup') {
-        if (
-          !/^07[0-9]{9}$/.test(phone.trim()) ||
-          !province ||
-          !/^\d{1,3}$/.test(age) ||
-          Number(age) < 1 ||
-          Number(age) > 120 ||
-          password.length < 8
-        )
-          throw new Error('Invalid form');
-        await api.register({
-          full_name: name.trim(),
-          phone: phone.trim(),
-          age: Number(age),
-          governorate: province,
-          password,
-        });
-        setMode('login');
-        setMessage('تم إنشاء حسابك. سجّل الدخول.');
-      } else {
-        const a = await api.login(phone, password);
-        setAccount(a);
-        setMessage('تم تسجيل الدخول.');
-      }
+      const actions = {
+        signup: async () => {
+          const invalidFields = [
+            () => !/^07[0-9]{9}$/.test(phone.trim()),
+            () => !province,
+            () => !/^\d{1,3}$/.test(age),
+            () => Number(age) < 1,
+            () => Number(age) > 120,
+            () => password.length < 8,
+          ];
+          if (invalidFields.some(isInvalid => isInvalid()))
+            throw new Error('Invalid form');
+          await api.register({
+            full_name: name.trim(),
+            phone: phone.trim(),
+            age: Number(age),
+            governorate: province,
+            password,
+          });
+          setMode('login');
+          setMessage('تم إنشاء حسابك. سجّل الدخول.');
+        },
+        login: async () => {
+          const a = await api.login(phone, password);
+          setAccount(a);
+          setMessage('تم تسجيل الدخول.');
+        },
+      };
+      await actions[mode]();
     } catch {
       setMessage('تعذر إكمال الطلب. تحقق من البيانات واتصال الخادم.');
     } finally {

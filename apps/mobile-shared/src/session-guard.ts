@@ -11,9 +11,9 @@ export function useSessionGuard(
   const [verified, setVerified] = useState<string | null>(null);
   const roleKey = roles?.join(',') ?? '';
   const identity =
-    origin && accountId && roleKey ? JSON.stringify([origin, accountId, roleKey]) : null;
+    [origin, accountId, roleKey].every(Boolean) ? JSON.stringify([origin, accountId, roleKey]) : null;
   useEffect(() => {
-    if (!origin || !accountId || !roleKey) {
+    if (!identity) {
       setVerified(null);
       return;
     }
@@ -29,12 +29,13 @@ export function useSessionGuard(
     const recheck = (conceal = true) => {
       clearRetry();
       const current = ++generation;
+      const isCurrent = () => !disposed && current === generation;
       if (conceal) setVerified(null);
       if (AppState.currentState === 'background') return;
       const started = Date.now();
       // Native AppState can initially be null or inactive. Keep all protected data hidden.
       const check = async () => {
-        if (disposed || current !== generation) return;
+        if (!isCurrent()) return;
         if (AppState.currentState === 'background') return;
         const remaining = sessionDeadline - (Date.now() - started);
         if (remaining <= 0) {
@@ -47,18 +48,22 @@ export function useSessionGuard(
         }
         try {
           await withSessionDeadline(
-            () => stageSession(origin, roleKey.split(',') as Role[]).verify(accountId),
+            () => stageSession(origin!, roleKey.split(',') as Role[]).verify(accountId!),
             remaining,
           );
-          if (!disposed && current === generation) {
-            if (AppState.currentState === 'active') {
-              setVerified(identity);
-              // Revalidate an open session without unmounting the current screen on success.
-              retry = setTimeout(() => recheck(false), 60000);
-            } else if (AppState.currentState !== 'background') void check();
+          if (isCurrent()) {
+            const actions = new Map<string, () => void>([
+              ['active', () => {
+                setVerified(identity);
+                // Revalidate an open session without unmounting the current screen on success.
+                retry = setTimeout(() => recheck(false), 60000);
+              }],
+              ['background', () => {}],
+            ]);
+            (actions.get(String(AppState.currentState)) ?? (() => void check()))();
           }
         } catch {
-          if (!disposed && current === generation) {
+          if (isCurrent()) {
             setVerified(null);
             onInvalid();
           }

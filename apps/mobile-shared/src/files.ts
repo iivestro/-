@@ -8,8 +8,12 @@ export async function pickAndUpload(
   extra: Record<string, string>,
   upload: (data: FormData) => Promise<unknown>,
 ) {
+  const options = {
+    document: { types: docs, maxSize: 10 * 1024 * 1024 },
+    image: { types: images, maxSize: 5 * 1024 * 1024 },
+  }[kind];
   const result = await DocumentPicker.getDocumentAsync({
-    type: kind === 'image' ? images : docs,
+    type: options.types,
     multiple: false,
     copyToCacheDirectory: true,
   });
@@ -25,10 +29,10 @@ export async function pickAndUpload(
       info.isDirectory ||
       typeof info.size !== 'number' ||
       info.size <= 0 ||
-      info.size > (kind === 'image' ? 5 : 10) * 1024 * 1024
+      info.size > options.maxSize
     )
       throw new Error('Invalid file size');
-    if (!a.mimeType || !(kind === 'image' ? images : docs).includes(a.mimeType))
+    if (!a.mimeType || !options.types.includes(a.mimeType))
       throw new Error('Invalid file type');
     const form = new FormData();
     // React Native FormData accepts native URI parts, rather than web Blob instances.

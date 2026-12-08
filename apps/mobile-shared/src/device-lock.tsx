@@ -84,25 +84,29 @@ export function DeviceLockGate({ children }: { children: ReactNode }) {
   }
   function toggle() {
     void run(async () => {
-      if (!supported || !(state === 'off' || state === 'unlocked')) return;
-      if (state === 'unlocked') {
-        await verify();
-        await SecureStore.deleteItemAsync(flag);
-        setState('off');
-        await SecureStore.deleteItemAsync(marker, options);
-        return;
-      }
-      const current = generation.current;
-      await SecureStore.setItemAsync(marker, proof, options);
-      await verify();
-      await SecureStore.setItemAsync(flag, '1', {
-        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-      });
-      setState(
-        current === generation.current && AppState.currentState !== 'background'
-          ? 'unlocked'
-          : 'locked',
-      );
+      if (!supported) return;
+      const actions = new Map<string, () => Promise<void>>([
+        ['unlocked', async () => {
+          await verify();
+          await SecureStore.deleteItemAsync(flag);
+          setState('off');
+          await SecureStore.deleteItemAsync(marker, options);
+        }],
+        ['off', async () => {
+          const current = generation.current;
+          await SecureStore.setItemAsync(marker, proof, options);
+          await verify();
+          await SecureStore.setItemAsync(flag, '1', {
+            keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+          });
+          setState(
+            current === generation.current && AppState.currentState !== 'background'
+              ? 'unlocked'
+              : 'locked',
+          );
+        }],
+      ]);
+      return actions.get(state)?.();
     });
   }
   function recover() {

@@ -56,43 +56,41 @@ export function usePatientCare({ api, clinical, demo = false, section }: CarePro
     setFiles(null);
     setTitle('');
     setCancelReasons({});
-    if (next === 'history') {
-      const h = await api.history();
-      if (h) {
-        const x = record(h);
-        setA(txt(x.chronic_conditions));
-        setB(txt(x.current_complaints));
-      }
-      const r = await api.records();
-      setRows(r.items);
-      setMore(r.more);
-    } else if (next === 'nursing' || next === 'lab') {
+    const loadProviders = async (kinds: string[]) => {
       const p = await api.providers(),
         r = await api.requests();
-      setRows(
-        p.items.filter((x) =>
-          next === 'lab' ? x.kind === 'lab' : x.kind === 'nurse_male' || x.kind === 'nurse_female',
-        ),
-      );
-      setOther(
-        r.items.filter((x) =>
-          next === 'lab'
-            ? x.provider_kind === 'lab'
-            : x.provider_kind === 'nurse_male' || x.provider_kind === 'nurse_female',
-        ),
-      );
+      setRows(p.items.filter((x) => kinds.some((kind) => kind === x.kind)));
+      setOther(r.items.filter((x) => kinds.some((kind) => kind === x.provider_kind)));
       setMore(p.more || r.more);
-    } else if (next === 'offers') {
-      const d = await api.offers('doctor'),
-        c = await api.offers('center');
-      setRows(d.items);
-      setOther(c.items);
-      setMore(d.more || c.more);
-    } else {
+    };
+    const loadTickets = async () => {
       const p = await api.tickets();
       setRows(p.items);
       setMore(p.more);
-    }
+    };
+    const handlers: Partial<Record<CareMode, () => Promise<void>>> = {
+      history: async () => {
+        const h = await api.history();
+        if (h) {
+          const x = record(h);
+          setA(txt(x.chronic_conditions));
+          setB(txt(x.current_complaints));
+        }
+        const r = await api.records();
+        setRows(r.items);
+        setMore(r.more);
+      },
+      nursing: () => loadProviders(['nurse_male', 'nurse_female']),
+      lab: () => loadProviders(['lab']),
+      offers: async () => {
+        const d = await api.offers('doctor'),
+          c = await api.offers('center');
+        setRows(d.items);
+        setOther(c.items);
+        setMore(d.more || c.more);
+      },
+    };
+    return (handlers[next] ?? loadTickets)();
   }
   const select = (m: CareMode) => void run(() => load(m));
   useEffect(() => {

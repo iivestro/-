@@ -21,14 +21,15 @@ export const withNativeSecurity: ConfigPlugin<PinConfig | undefined> = (config, 
     app.$['android:usesCleartextTraffic'] = 'false';
     app.$['android:networkSecurityConfig'] = '@xml/hader_network_security';
     app.$['android:taskAffinity'] = '';
+    const launchModes = new Map([
+      ['singleTop', 'singleInstance'],
+      ['singleTask', 'singleInstance'],
+    ]);
     for (const activity of app.activity ?? []) {
       activity.$['android:taskAffinity'] = '';
-      if (
-        activity.$['android:exported'] === 'true' ||
-        activity.$['android:launchMode'] === 'singleTop' ||
-        activity.$['android:launchMode'] === 'singleTask'
-      )
-        activity.$['android:launchMode'] = 'singleInstance';
+      const launchMode = launchModes.get(activity.$['android:launchMode']);
+      if (activity.$['android:exported'] === 'true' || launchMode)
+        activity.$['android:launchMode'] = launchMode ?? 'singleInstance';
     }
     const manifest = config.modResults.manifest;
     manifest['uses-permission'] ??= [];
@@ -69,20 +70,21 @@ export const withNativeSecurity: ConfigPlugin<PinConfig | undefined> = (config, 
     const activity = config.modResults;
     const marker = '// HADER_SECURE_WINDOW';
     if (activity.contents.includes(marker)) return config;
-    const statement =
-      activity.language === 'kt'
-        ? 'window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)'
-        : 'getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);';
+    const language = activity.language === 'kt' ? 'kt' : 'java';
+    const statement = {
+      kt: 'window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)',
+      java: 'getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);',
+    }[language];
     const anchor = /super\.onCreate\([^\n]*?\);?/;
     if (!anchor.test(activity.contents)) throw new Error('Cannot install HADER secure window flag');
-    const advisory =
-      activity.language === 'kt'
-        ? '    // HADER_DEVICE_RISK_HINT: advisory only; never substitute for server attestation.\n    if (!BuildConfig.DEBUG && (android.os.Build.TAGS?.contains("test-keys") == true ||\n        android.os.Debug.isDebuggerConnected() ||\n        listOf("/system/bin/su", "/system/xbin/su", "/sbin/su").any { java.io.File(it).exists() })) {\n      android.app.AlertDialog.Builder(this)\n        .setTitle("تنبيه أمان الجهاز")\n        .setMessage("رُصدت مؤشرات محتملة على تعديل نظام الجهاز. استخدم جهازاً موثوقاً ومحدّثاً لحماية بياناتك الطبية.")\n        .setPositiveButton("متابعة", null)\n        .show()\n    }'
-        : '    // HADER_DEVICE_RISK_HINT: advisory only; never substitute for server attestation.\n    if (!BuildConfig.DEBUG && ((android.os.Build.TAGS != null && android.os.Build.TAGS.contains("test-keys"))\n        || android.os.Debug.isDebuggerConnected() || new java.io.File("/system/bin/su").exists()\n        || new java.io.File("/system/xbin/su").exists() || new java.io.File("/sbin/su").exists())) {\n      new android.app.AlertDialog.Builder(this)\n        .setTitle("تنبيه أمان الجهاز")\n        .setMessage("رُصدت مؤشرات محتملة على تعديل نظام الجهاز. استخدم جهازاً موثوقاً ومحدّثاً لحماية بياناتك الطبية.")\n        .setPositiveButton("متابعة", null).show();\n    }';
-    const overlay =
-      activity.language === 'kt'
-        ? 'window.decorView.filterTouchesWhenObscured = true\n    if (android.os.Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true)'
-        : 'getWindow().getDecorView().setFilterTouchesWhenObscured(true);\n    if (android.os.Build.VERSION.SDK_INT >= 31) getWindow().setHideOverlayWindows(true);';
+    const advisory = {
+      kt: '    // HADER_DEVICE_RISK_HINT: advisory only; never substitute for server attestation.\n    if (!BuildConfig.DEBUG && (android.os.Build.TAGS?.contains("test-keys") == true ||\n        android.os.Debug.isDebuggerConnected() ||\n        listOf("/system/bin/su", "/system/xbin/su", "/sbin/su").any { java.io.File(it).exists() })) {\n      android.app.AlertDialog.Builder(this)\n        .setTitle("تنبيه أمان الجهاز")\n        .setMessage("رُصدت مؤشرات محتملة على تعديل نظام الجهاز. استخدم جهازاً موثوقاً ومحدّثاً لحماية بياناتك الطبية.")\n        .setPositiveButton("متابعة", null)\n        .show()\n    }',
+      java: '    // HADER_DEVICE_RISK_HINT: advisory only; never substitute for server attestation.\n    if (!BuildConfig.DEBUG && ((android.os.Build.TAGS != null && android.os.Build.TAGS.contains("test-keys"))\n        || android.os.Debug.isDebuggerConnected() || new java.io.File("/system/bin/su").exists()\n        || new java.io.File("/system/xbin/su").exists() || new java.io.File("/sbin/su").exists())) {\n      new android.app.AlertDialog.Builder(this)\n        .setTitle("تنبيه أمان الجهاز")\n        .setMessage("رُصدت مؤشرات محتملة على تعديل نظام الجهاز. استخدم جهازاً موثوقاً ومحدّثاً لحماية بياناتك الطبية.")\n        .setPositiveButton("متابعة", null).show();\n    }',
+    }[language];
+    const overlay = {
+      kt: 'window.decorView.filterTouchesWhenObscured = true\n    if (android.os.Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true)',
+      java: 'getWindow().getDecorView().setFilterTouchesWhenObscured(true);\n    if (android.os.Build.VERSION.SDK_INT >= 31) getWindow().setHideOverlayWindows(true);',
+    }[language];
     activity.contents = activity.contents.replace(
       anchor,
       (match) =>

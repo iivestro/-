@@ -210,24 +210,28 @@
         const card = document.createElement('article');
         card.dataset.queue = String(q.id);
         card.append(text('h3', 'رقم الدور: ' + q.number), text('p', states[q.status] || q.status));
-        if (role === 'patient' && q.status === 'waiting')
-          card.append(text('p', 'أمامك: ' + q.ahead));
-        if (role === 'doctor' && q.status === 'waiting')
-          card.append(
-            action('نادِ المراجع', async () => {
-              await api('/v2/queue/' + q.id, 'PATCH', { status: 'called' });
-              await refresh();
-              say('تم نداء المراجع.');
-            }),
-          );
-        if (role === 'doctor' && q.status === 'called')
-          card.append(
-            action('إنهاء الدور', async () => {
-              await api('/v2/queue/' + q.id, 'PATCH', { status: 'completed' });
-              await refresh();
-              say('تم إنهاء الدور.');
-            }),
-          );
+        const actions = new Map<string, Map<string, () => void>>([
+          ['patient', new Map([
+            ['waiting', () => card.append(text('p', 'أمامك: ' + q.ahead))],
+          ])],
+          ['doctor', new Map([
+            ['waiting', () => card.append(
+              action('نادِ المراجع', async () => {
+                await api('/v2/queue/' + q.id, 'PATCH', { status: 'called' });
+                await refresh();
+                say('تم نداء المراجع.');
+              }),
+            )],
+            ['called', () => card.append(
+              action('إنهاء الدور', async () => {
+                await api('/v2/queue/' + q.id, 'PATCH', { status: 'completed' });
+                await refresh();
+                say('تم إنهاء الدور.');
+              }),
+            )],
+          ])],
+        ]);
+        actions.get(role)?.get(q.status)?.();
         return card;
       },
       'لا يوجد دور مسجّل اليوم.',

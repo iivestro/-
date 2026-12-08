@@ -53,19 +53,23 @@ export function ProAuth({ portal }: { portal: string }) {
   const restoring = useRestoreSession(origin, roles, setAccount, invalidate);
   async function submit() {
     Keyboard.dismiss();
-    if (!origin || !roles || busy || restoring) return;
+    if (!origin || !roles || [busy, restoring].some(Boolean)) return;
     setBusy(true);
     setMessage('');
     try {
       const api = stageSession(origin, roles);
-      if (account) {
-        await api.signOut();
-        setAccount(null);
-      } else {
-        const a = await api.login(identifier.trim().toLowerCase(), password);
-        setAccount(a);
-        setMessage('تم تسجيل الدخول.');
-      }
+      const actions = {
+        true: async () => {
+          await api.signOut();
+          setAccount(null);
+        },
+        false: async () => {
+          const a = await api.login(identifier.trim().toLowerCase(), password);
+          setAccount(a);
+          setMessage('تم تسجيل الدخول.');
+        },
+      };
+      await actions[String(Boolean(account)) as 'true' | 'false']();
     } catch {
       setMessage('تعذر تسجيل الدخول أو التحقق من الصلاحية.');
     } finally {
@@ -75,20 +79,18 @@ export function ProAuth({ portal }: { portal: string }) {
   }
   function preview(role: string, kind: 'lab' | 'nurse_male' | 'nurse_female' = 'lab') {
     if (!__DEV__ || origin || !roles?.some((r) => r === role)) return;
-    const name =
-      role === 'doctor'
-        ? 'طبيب تجريبي'
-        : role === 'center_doctor'
-          ? 'طبيب مركز تجريبي'
-          : role === 'medical_center'
-            ? 'مركز طبي تجريبي'
-            : role === 'representative'
-              ? 'مندوب تجريبي'
-              : kind === 'lab'
-                ? 'مختبر تجريبي'
-                : kind === 'nurse_male'
-                  ? 'ممرض تجريبي'
-                  : 'ممرضة تجريبية';
+    const roleNames = new Map([
+      ['doctor', 'طبيب تجريبي'],
+      ['center_doctor', 'طبيب مركز تجريبي'],
+      ['medical_center', 'مركز طبي تجريبي'],
+      ['representative', 'مندوب تجريبي'],
+    ]);
+    const kindNames = new Map([
+      ['lab', 'مختبر تجريبي'],
+      ['nurse_male', 'ممرض تجريبي'],
+      ['nurse_female', 'ممرضة تجريبية'],
+    ]);
+    const name = roleNames.get(role) ?? kindNames.get(kind) ?? 'ممرضة تجريبية';
     setDemo({ api: createProDemo(portal, kind), role, name });
   }
   if (demo && __DEV__ && !origin && roles)

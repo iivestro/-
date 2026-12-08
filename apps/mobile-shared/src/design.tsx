@@ -78,7 +78,21 @@ export function ServiceCard({
   disabled?: boolean;
   urgent?: boolean;
 }) {
-  const tint = urgent ? '#9c3039' : colors.teal;
+  const variants = {
+    normal: {
+      tint: colors.teal,
+      gradient: ['#e8f9f6', '#d3efed'] as [string, string],
+      card: undefined,
+      title: undefined,
+    },
+    urgent: {
+      tint: '#9c3039',
+      gradient: ['#fff3f2', '#f9dedd'] as [string, string],
+      card: s.urgentCard,
+      title: { color: '#9c3039' },
+    },
+  };
+  const variant = variants[urgent ? 'urgent' : 'normal'];
   return (
     <Pressable
       accessibilityRole="button"
@@ -89,23 +103,23 @@ export function ServiceCard({
       onPress={onPress}
       style={({ pressed }) => [
         s.card,
-        urgent && s.urgentCard,
+        variant.card,
         pressed && s.pressed,
         disabled && { opacity: 0.55 },
       ]}
     >
       <LinearGradient
-        colors={urgent ? ['#fff3f2', '#f9dedd'] : ['#e8f9f6', '#d3efed']}
+        colors={variant.gradient}
         style={s.icon}
       >
-        <MedicalIcon name={icon} path={path} color={tint} />
+        <MedicalIcon name={icon} path={path} color={variant.tint} />
       </LinearGradient>
       <View style={s.copy}>
-        <Text style={[s.title, urgent && { color: '#9c3039' }]}>{title}</Text>
+        <Text style={[s.title, variant.title]}>{title}</Text>
         {description ? <Text style={s.description}>{description}</Text> : null}
       </View>
       <View style={s.arrow}>
-        <MedicalIcon name="arrow" size={18} color={tint} />
+        <MedicalIcon name="arrow" size={18} color={variant.tint} />
       </View>
     </Pressable>
   );
@@ -247,22 +261,26 @@ const states: Record<string, string> = {
   results_ready: 'النتائج جاهزة',
 };
 export function PatientStatus({ status }: { status: string }) {
-  const good = [
-      'confirmed',
-      'approved',
-      'accepted',
-      'completed',
-      'results_ready',
-      'called',
-    ].includes(status),
-    bad = ['rejected', 'cancelled'].includes(status);
+  const good = { backgroundColor: '#e1f4e9', color: '#22664b' },
+    bad = { backgroundColor: '#fae8e8', color: '#9c3a3a' },
+    colors = new Map([
+      ['confirmed', good],
+      ['approved', good],
+      ['accepted', good],
+      ['completed', good],
+      ['results_ready', good],
+      ['called', good],
+      ['rejected', bad],
+      ['cancelled', bad],
+    ]),
+    { backgroundColor, color } = colors.get(status) ?? { backgroundColor: '#fff1d8', color: '#805911' };
   return (
-    <View style={[u.status, { backgroundColor: good ? '#e1f4e9' : bad ? '#fae8e8' : '#fff1d8' }]}>
+    <View style={[u.status, { backgroundColor }]}>
       <Text
         style={{
           fontSize: 12,
           fontWeight: '700',
-          color: good ? '#22664b' : bad ? '#9c3a3a' : '#805911',
+          color,
         }}
       >
         {states[status] ?? status}

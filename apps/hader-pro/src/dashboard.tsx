@@ -239,15 +239,12 @@ export function ProDashboard(props: Props) {
           <Nav
             key={t}
             title={
-              t === 'slots'
-                ? 'الاستقبال'
-                : t === 'visits'
-                  ? 'الزيارات'
-                  : t === 'home'
-                    ? 'الطلبات'
-                    : t === 'bookings'
-                      ? 'الحجوزات'
-                      : 'الدور'
+              new Map([
+                ['slots', 'الاستقبال'],
+                ['visits', 'الزيارات'],
+                ['home', 'الطلبات'],
+                ['bookings', 'الحجوزات'],
+              ]).get(t) ?? 'الدور'
             }
             icon={icons[t]}
             active={!showHours && mode === t && !menu}

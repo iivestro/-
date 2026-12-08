@@ -59,6 +59,17 @@ export function ProOnboarding({ origin, disabled }: { origin: string; disabled: 
     setOpen(next);
   }
   function field(key: keyof Fields, label: string, secret = false) {
+    const keyboardTypes: Partial<Record<keyof Fields, 'phone-pad' | 'email-address'>> = {
+      phone: 'phone-pad',
+      email: 'email-address',
+    };
+    const maxLengths: Partial<Record<keyof Fields, number>> = {
+      phone: 11,
+      password: 128,
+      confirmation: 128,
+      employer: 180,
+      governorate: 80,
+    };
     return (
       <TextInput
         key={key}
@@ -80,23 +91,13 @@ export function ProOnboarding({ origin, disabled }: { origin: string; disabled: 
         autoCapitalize="none"
         autoCorrect={false}
         secureTextEntry={secret}
-        keyboardType={key === 'phone' ? 'phone-pad' : key === 'email' ? 'email-address' : 'default'}
+        keyboardType={keyboardTypes[key] ?? 'default'}
         returnKeyType="done"
         onSubmitEditing={Keyboard.dismiss}
         inputAccessoryViewID={
           Platform.OS === 'ios' && key === 'phone' ? 'pro-numeric-done' : undefined
         }
-        maxLength={
-          key === 'phone'
-            ? 11
-            : key === 'password' || key === 'confirmation'
-              ? 128
-              : key === 'employer'
-                ? 180
-                : key === 'governorate'
-                  ? 80
-                  : 150
-        }
+        maxLength={maxLengths[key] ?? 150}
         editable={!locked}
         style={s.input}
       />
@@ -108,24 +109,22 @@ export function ProOnboarding({ origin, disabled }: { origin: string; disabled: 
     const name = fields.name.trim(),
       phone = fields.phone.trim(),
       email = fields.email.trim().toLowerCase();
-    if (name.split(/\s+/).length < 3) {
-      setMessage('أدخل الاسم الثلاثي كاملاً.');
-      return;
-    }
-    if (!/^07[0-9]{9}$/.test(phone)) {
-      setMessage('أدخل رقم هاتف عراقي من 11 رقماً يبدأ بـ07.');
-      return;
-    }
-    if (!fields.governorate.trim() || fields.employer.trim().length < 2) {
-      setMessage('أدخل المحافظة واسم الشركة أو المكتب العلمي.');
-      return;
-    }
-    if (!isOnboardingEmail(email)) {
-      setMessage('أدخل عنوان بريد إلكتروني صالحاً لاستخدامه في تسجيل الدخول.');
-      return;
-    }
-    if (fields.password.length < 8 || fields.password !== fields.confirmation) {
-      setMessage('أدخل كلمة مرور قوية من 8 أحرف على الأقل وتأكد من تطابقها.');
+    const validations = {
+      name: [() => name.split(/\s+/).length < 3, 'أدخل الاسم الثلاثي كاملاً.'],
+      phone: [() => !/^07[0-9]{9}$/.test(phone), 'أدخل رقم هاتف عراقي من 11 رقماً يبدأ بـ07.'],
+      employer: [
+        () => !fields.governorate.trim() || fields.employer.trim().length < 2,
+        'أدخل المحافظة واسم الشركة أو المكتب العلمي.',
+      ],
+      email: [() => !isOnboardingEmail(email), 'أدخل عنوان بريد إلكتروني صالحاً لاستخدامه في تسجيل الدخول.'],
+      password: [
+        () => fields.password.length < 8 || fields.password !== fields.confirmation,
+        'أدخل كلمة مرور قوية من 8 أحرف على الأقل وتأكد من تطابقها.',
+      ],
+    } as const;
+    const error = Object.values(validations).find(([invalid]) => invalid())?.[1];
+    if (error) {
+      setMessage(error);
       return;
     }
     pending.current = true;

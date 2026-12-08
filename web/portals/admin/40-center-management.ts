@@ -263,14 +263,17 @@
       el('mcDoctorPhotoInfo').textContent = 'ستظهر معاينة الصورة المختارة هنا.';
       return;
     }
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    const validationErrors: Record<string, string> = {
+      'false:false': 'الصيغة غير مدعومة. اختر JPG أو PNG أو WebP.',
+      'false:true': 'الصيغة غير مدعومة. اختر JPG أو PNG أو WebP.',
+      'true:true': 'حجم الصورة يجب ألا يتجاوز 5 ميغابايت.',
+    };
+    const validationError = validationErrors[
+      `${['image/jpeg', 'image/png', 'image/webp'].includes(file.type)}:${file.size > 5 * 1024 * 1024}`
+    ];
+    if (validationError) {
       event.target.value = '';
-      el('mcDoctorPhotoInfo').textContent = 'الصيغة غير مدعومة. اختر JPG أو PNG أو WebP.';
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      event.target.value = '';
-      el('mcDoctorPhotoInfo').textContent = 'حجم الصورة يجب ألا يتجاوز 5 ميغابايت.';
+      el('mcDoctorPhotoInfo').textContent = validationError;
       return;
     }
     try {
@@ -1204,14 +1207,18 @@
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      message('mcImageError', 'صيغة الصورة غير مدعومة.');
-      event.target.value = '';
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      message('mcImageError', 'حجم الصورة أكبر من 5 ميغابايت.');
+    const errors: Record<number, string> = {
+      0: '',
+      1: 'صيغة الصورة غير مدعومة.',
+      2: 'حجم الصورة أكبر من 5 ميغابايت.',
+      3: 'صيغة الصورة غير مدعومة.',
+    };
+    const error = errors[
+      Number(!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) +
+      2 * Number(file.size > 5 * 1024 * 1024)
+    ];
+    if (error) {
+      message('mcImageError', error);
       event.target.value = '';
       return;
     }

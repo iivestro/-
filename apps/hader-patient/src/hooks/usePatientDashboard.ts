@@ -52,27 +52,34 @@ export function usePatientDashboard({ origin, account, onLogout, demo }: Dashboa
     scroll.current?.scrollTo({ y: 0, animated: false });
     if (next === 'home' || next === 'more' || isCare(next)) return;
     if (next === 'nearby') return;
-    if (next === 'doctors') {
-      const p = await api.doctors(search, centerId);
-      setData({ kind: next, items: p.items });
-      setMore(p.more);
-    } else if (next === 'centers') {
-      const p = await api.centers(search);
-      setData({ kind: next, items: p.items });
-      setMore(p.more);
-    } else if (next === 'bookings') {
-      const p = await api.bookings();
-      setData({ kind: next, items: p.items });
-      setMore(p.more);
-    } else if (next === 'notices') {
-      const p = await api.notices();
-      setData({ kind: next, items: p.items });
-      setMore(p.more);
-    } else if (next === 'queue') {
-      const p = await api.queue();
-      setData({ kind: next, items: p.items });
-      setMore(p.more);
-    }
+    const handlers: Partial<Record<Tab, () => Promise<void>>> = {
+      doctors: async () => {
+        const p = await api.doctors(search, centerId);
+        setData({ kind: 'doctors', items: p.items });
+        setMore(p.more);
+      },
+      centers: async () => {
+        const p = await api.centers(search);
+        setData({ kind: 'centers', items: p.items });
+        setMore(p.more);
+      },
+      bookings: async () => {
+        const p = await api.bookings();
+        setData({ kind: 'bookings', items: p.items });
+        setMore(p.more);
+      },
+      notices: async () => {
+        const p = await api.notices();
+        setData({ kind: 'notices', items: p.items });
+        setMore(p.more);
+      },
+      queue: async () => {
+        const p = await api.queue();
+        setData({ kind: 'queue', items: p.items });
+        setMore(p.more);
+      },
+    };
+    return await handlers[next]?.();
   }
   function go(next: Tab) {
     Keyboard.dismiss();
