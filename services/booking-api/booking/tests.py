@@ -203,7 +203,9 @@ class UpstreamTransportTests(SimpleTestCase):
         self.assertEqual(request("synthetic", path), {"success": True})
         self.assertEqual(connection.call_args.args, ("example.invalid",))
         self.assertEqual(connection.call_args.kwargs["cert_reqs"], ssl.CERT_REQUIRED)
-        self.assertTrue(connection.call_args.kwargs["ssl_context"].check_hostname)
+        context = connection.call_args.kwargs["ssl_context"]
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
         self.assertEqual(connection.call_args.kwargs["assert_hostname"], "example.invalid")
         self.assertEqual(connection.call_args.kwargs["timeout"], 8)
         connection.return_value.request.assert_called_once()

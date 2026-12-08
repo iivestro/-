@@ -78,9 +78,9 @@ export HADER_LOAD_ENVELOPE_KEY="$(openssl rand -hex 32)"
 bash load-session-file.sh "$scratch/connections" 10000 0
 # Open the certificate on FD 3, and synthetic sessions on FD 4 for HTTP modes.
 node connection-load.mts --mode tls 3< "$CERT_DIR/tls.crt"
-node connection-load.mts --mode cold 3< "$CERT_DIR/tls.crt" 4< <(node load-envelope.mts "$scratch/connections")
+node connection-load.mts --mode cold 3< "$CERT_DIR/tls.crt" 4< <(node load-envelope.mts < "$scratch/connections")
 node connection-load.mts --mode reuse --sockets 256 --rate 167 \
-  3< "$CERT_DIR/tls.crt" 4< <(node load-envelope.mts "$scratch/connections")
+  3< "$CERT_DIR/tls.crt" 4< <(node load-envelope.mts < "$scratch/connections")
 ```
 
 TLS mode makes 10,000 handshakes without sending an HTTP request. Cold mode

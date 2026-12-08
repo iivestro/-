@@ -53,10 +53,13 @@ def request(token, path, method="GET", payload=None, prefer=None, response_limit
     if method not in ("GET", "POST", "PATCH", "PUT", "DELETE"):
         raise ApiError(400, "invalid_upstream_method")
     host = urlsplit(url).hostname
+    context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH)
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.check_hostname = True
     connection = HTTPSConnectionPool(
         host,
         timeout=8,
-        ssl_context=ssl.create_default_context(),
+        ssl_context=context,
         cert_reqs=ssl.CERT_REQUIRED,
         assert_hostname=host,
     )
