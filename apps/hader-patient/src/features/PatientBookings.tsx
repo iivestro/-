@@ -1,6 +1,6 @@
-import {View,Text,Pressable,TextInput,Modal,Keyboard} from 'react-native';
+import {Text,Pressable,TextInput} from 'react-native';
 import {canCancel} from '@hader/mobile-shared/patient';
-import {colors,ServiceCard,SectionHeading,PatientAction,PatientPanel,PatientLine,PatientStatus,ProfileRow} from '@hader/mobile-shared/design';
+import {colors,SectionHeading,PatientPanel,PatientLine,PatientStatus,ProfileRow} from '@hader/mobile-shared/design';
 import type {usePatientDashboard} from '../hooks/usePatientDashboard';
 
 type SectionProps=Pick<ReturnType<typeof usePatientDashboard>, 'data' | 'busy' | 'cancelReasons' | 'setCancelReasons' | 'cancelBooking'>;
