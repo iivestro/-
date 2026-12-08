@@ -12,6 +12,7 @@ from .visit_services import visit_action, home_directory
 from .clinical_services import representative_action, medical_history, medical_records, emergency_doctor
 from .home_services import patient_home, provider_home
 from .admin_services import admin_action
+from .read_services import schedules, appointment_dashboard
 
 ORIGIN = "https://iivestro.github.io"
 
@@ -162,9 +163,6 @@ def patient_home_service(request):
 @require_http_methods(["POST", "OPTIONS"])
 def provider_home_service(request):
     return endpoint(request, provider_home, provider=True)
-
-
-from .read_services import schedules, appointment_dashboard
 
 
 @legacy_method_response

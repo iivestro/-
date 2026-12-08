@@ -1,5 +1,7 @@
 """Independent deployment. Only native.urls is mounted in this process."""
 import os
+from django.conf.global_settings import PASSWORD_HASHERS as DJANGO_HASHERS
+from .storage_owner import bucket_owner_parameters
 from booking.settings import *  # noqa: F403
 
 ROOT_URLCONF = "native.urls"
@@ -49,7 +51,6 @@ AUTH_PASSWORD_VALIDATORS = [{"NAME": "django.contrib.auth.password_validation." 
                  "UserAttributeSimilarityValidator")]
 S3_BUCKET = os.environ["S3_BUCKET"]
 S3_ENDPOINT = os.environ.get("S3_ENDPOINT")
-from .storage_owner import bucket_owner_parameters
 S3_OWNER_PARAMETERS = bucket_owner_parameters(S3_ENDPOINT)
 # API has no published port. The staging proxy overwrites this header.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -70,7 +71,6 @@ VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
 VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:staging@example.invalid")
 EXPO_ACCESS_TOKEN = os.environ.get("EXPO_ACCESS_TOKEN", "")
 AUTHENTICATION_BACKENDS = ["native.authentication.PortalBackend"]
-from django.conf.global_settings import PASSWORD_HASHERS as DJANGO_HASHERS
 PASSWORD_HASHERS = [*DJANGO_HASHERS, "native.authentication.LegacyBCrypt"]
 
 HADER_STAGE_PORTALS = os.environ.get("HADER_STAGE_PORTALS") == "1"

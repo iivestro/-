@@ -165,6 +165,49 @@ def start(request):
     return portal(request)
 
 
+def row_map_url(item, row):
+    map_url = None
+    if item == "doctors":
+        row["specialty_name"] = row["specialty__name_ar"] or row["specialty_name"]
+        candidate = row["practice__maps_url"]
+        if candidate:
+            try:
+                parsed = urlsplit(candidate)
+                if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
+                    map_url = candidate
+            except ValueError:
+                pass
+    return map_url
+
+
+def section_rows(feature, response, item, role):
+    rows = []
+    if feature.view is directory.Phones:
+        data = [response.data]
+    else:
+        data = response.data["results"] if "results" in response.data else [response.data.get("data") or {}]
+    for row in data:
+        link = ""
+        if item == "records" and row.get("file_name"):
+            link = f"/v2/medical/records/{row['id']}"
+        elif item == "centers":
+            link = reverse("portal-section", args=["doctors"]) + f"?center={row['account_id']}"
+        elif item == "home-requests" and row.get("provider_kind") == "lab":
+            link = reverse("portal-home-files", args=[row["id"]])
+        elif item == "bookings" and role in ("doctor", "center_doctor") and row["status"] in (
+                "pending", "confirmed", "completed"):
+            link = reverse("portal-patient-chart", args=[row["patient_id"]])
+        row_actions = [form for idx, action in enumerate(feature.row_actions, len(feature.actions))
+                       if (form := action_for(action, idx, role, row))]
+        portrait = row.get("image_url" if item == "centers" else "photo_url", "")
+        prefix = "/center-portraits/" if item == "centers" else "/doctor-portraits/"
+        photo = portrait if item in ("doctors", "centers") and isinstance(portrait, str) and portrait.startswith(prefix) else ""
+        map_url = row_map_url(item, row)
+        rows.append({"photo": photo, "cells": [(label, row.get(key)) for key, label in feature.columns],
+                     "forms": row_actions, "link": link, "map_url": map_url})
+    return rows
+
+
 @never_cache
 @csrf_protect
 @require_http_methods(["GET", "POST"])
@@ -206,40 +249,7 @@ def portal(request, item=None, alias=None):
     if response.status_code >= 400:
         return screen(request, response.status_code, error="تعذر عرض البيانات.", **{
             key:value for key,value in context.items() if key != "error"})
-    rows = []
-    if feature.view is directory.Phones:
-        data = [response.data]
-    else:
-        data = response.data["results"] if "results" in response.data else [response.data.get("data") or {}]
-    for row in data:
-        link = ""
-        if item == "records" and row.get("file_name"):
-            link = f"/v2/medical/records/{row['id']}"
-        elif item == "centers":
-            link = reverse("portal-section", args=["doctors"]) + f"?center={row['account_id']}"
-        elif item == "home-requests" and row.get("provider_kind") == "lab":
-            link = reverse("portal-home-files", args=[row["id"]])
-        elif item == "bookings" and role in ("doctor", "center_doctor") and row["status"] in (
-                "pending", "confirmed", "completed"):
-            link = reverse("portal-patient-chart", args=[row["patient_id"]])
-        row_actions = [form for idx, action in enumerate(feature.row_actions, len(feature.actions))
-                       if (form := action_for(action, idx, role, row))]
-        portrait = row.get("image_url" if item == "centers" else "photo_url", "")
-        prefix = "/center-portraits/" if item == "centers" else "/doctor-portraits/"
-        photo = portrait if item in ("doctors", "centers") and isinstance(portrait, str) and portrait.startswith(prefix) else ""
-        map_url = None
-        if item == "doctors":
-            row["specialty_name"] = row["specialty__name_ar"] or row["specialty_name"]
-            candidate = row["practice__maps_url"]
-            if candidate:
-                try:
-                    parsed = urlsplit(candidate)
-                    if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
-                        map_url = candidate
-                except ValueError:
-                    pass
-        rows.append({"photo": photo, "cells": [(label, row.get(key)) for key, label in feature.columns],
-                     "forms": row_actions, "link": link, "map_url": map_url})
+    rows = section_rows(feature, response, item, role)
     pages = {}
     for direction in ("next", "previous"):
         if url := response.data.get(direction):
