@@ -1,0 +1,20 @@
+{% load hader_links %}
+  <aside class="dashboard-sidebar">
+    <a class="dashboard-brand" href="{% url 'portal-start' %}">
+      <img width="48" height="48" alt="" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
+      <span><strong>حاضر</strong><small>الإدارة المركزية</small></span>
+    </a>
+    <nav aria-label="أقسام البوابة" class="dashboard-nav">
+      <a class="dashboard-current" href="{% url 'portal-start' %}" aria-current="page">نظرة عامة</a>
+      {% for heading, links in groups %}
+      <span class="dashboard-nav-heading">{{ heading }}</span>
+      {% for link in links %}
+      <a href="/{{ link.url|local_path }}">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ link.icon }}"/></svg>
+        <span>{{ link.label }}</span>
+      </a>
+      {% endfor %}
+      {% endfor %}
+    </nav>
+    <form method="post" class="dashboard-logout">{% csrf_token %}<button name="operation" value="logout">تسجيل الخروج</button></form>
+  </aside>
