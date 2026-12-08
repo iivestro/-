@@ -3,11 +3,11 @@ import {StageNotifications} from '@hader/mobile-shared/notifications';
 import {pushProjectId} from '@hader/mobile-shared/backend-build';
 import {PatientCare} from './care';
 import {colors,MedicalIcon,ServiceCard,SectionHeading,PatientAction,PatientPanel,PatientLine,PatientStatus,ProfileRow,EmptyState} from './design';
-import {LinearGradient} from 'expo-linear-gradient';
 import {View,Text,Pressable,ScrollView,TextInput,Image,Modal,ActivityIndicator,Keyboard,Platform} from 'react-native';
 import {canCancel} from '@hader/mobile-shared/patient';
-import {labels,services,nav,isCare,baghdadDay,type DashboardProps} from './features/dashboard-config';
+import {labels,nav,isCare,baghdadDay,type DashboardProps} from './features/dashboard-config';
 import {usePatientDashboard} from './hooks/usePatientDashboard';
+import {PatientHome} from './components/PatientHome';
 import {dashboardStyles as s} from './styles/dashboard.styles';
 
 export function PatientDashboard(props:DashboardProps){
@@ -17,10 +17,7 @@ export function PatientDashboard(props:DashboardProps){
  <View style={s.top}><View style={s.topBrand}><Image source={require('../assets/hader-logo.webp')} style={s.logo}/><View><Text style={s.brand}>حاضر</Text><Text style={s.topCaption}>الرعاية الصحية الرقمية</Text></View></View><Pressable accessibilityRole="button" accessibilityLabel="الإشعارات" disabled={busy} onPress={()=>go('notices')} style={s.topIcon}><MedicalIcon name="notices" size={23}/></Pressable></View>
  {demo&&<View style={s.demo}><Text style={s.demoText}>نسخة معاينة محلية • بيانات وهمية فقط</Text></View>}
  <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} showsVerticalScrollIndicator={false}>
- {tab==='home'&&<><LinearGradient colors={['#0c7e87','#075160','#073b4c']} start={{x:1,y:0}} end={{x:0,y:1}} style={s.hero}><View style={s.heroRing}/><View style={s.heroIcon}><MedicalIcon name="pulse" size={34} color="#c7f6e8"/></View><Text style={s.heroKicker}>أهلاً بك</Text><Text style={s.heroTitle}>{account.full_name}</Text><Text style={s.heroText}>صحتك أولويتنا، اختر الخدمة التي تحتاجها.</Text></LinearGradient>
- <View style={s.shortcuts}><View style={s.shortcut}><PatientAction label="حجوزاتي" icon="bookings" secondary disabled={busy} onPress={()=>go("bookings")}/></View><View style={s.shortcut}><PatientAction label="الدور الإلكتروني" icon="queue" secondary disabled={busy} onPress={()=>go("queue")}/></View></View>
- <SectionHeading title="الخدمات الطبية" subtitle="احجز موعدك أو اطلب رعاية منزلية"/><ServiceCard title="أقرب طبيب إليّ" description="اعرض الأطباء حسب المسافة من موقعك" icon="pin" disabled={busy} onPress={()=>go("nearby")}/>{services.slice(0,4).map(t=><ServiceCard key={t.id} title={labels[t.id]} description={t.description} icon={t.icon} disabled={busy} onPress={()=>go(t.id)}/>)}
- <SectionHeading title="رعايتك المستمرة"/>{services.slice(4).map(t=><ServiceCard key={t.id} title={labels[t.id]} description={t.description} icon={t.icon} urgent={t.urgent} disabled={busy} onPress={()=>go(t.id)}/>)}</>}
+ {tab==='home'&&<PatientHome account={account} busy={busy} go={go}/>} 
  {tab!=='home'&&<View style={s.sectionTop}><View style={{flex:1}}><SectionHeading title={labels[tab]} subtitle={directory?'اختر من القائمة أو ابحث بالاسم':undefined}/></View><Pressable accessibilityRole="button" accessibilityLabel="العودة إلى الرئيسية" onPress={()=>go('home')} disabled={busy} style={s.topIcon}><MedicalIcon name="arrow" size={22}/></Pressable></View>}
  {tab==='more'&&<><ServiceCard title="السجل الطبي" description="تقاريرك ومعلوماتك الصحية" icon="history" onPress={()=>go('history')}/><ServiceCard title="العروض" description="عروض الأطباء والمراكز" icon="offers" onPress={()=>go('offers')}/><ServiceCard title="الدعم والخصوصية" description="تواصل معنا وراجع طلباتك" icon="support" onPress={()=>go('support')}/>{!demo&&<DeviceLockSetting/>}<PatientAction label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
  {isCare(tab)&&<PatientCare key={tab} section={tab} api={medical} clinical={clinical} demo={!!demo}/>}
