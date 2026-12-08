@@ -2,7 +2,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from classify_gitleaks import historical_source
+from classify_gitleaks import classification, historical_source
 
 
 class HistoricalSourceTests(unittest.TestCase):
@@ -41,6 +41,36 @@ class HistoricalSourceTests(unittest.TestCase):
                 run.return_value = subprocess.CompletedProcess([], 0, stdout=response)
                 with self.assertRaises(ValueError):
                     historical_source(self.item())
+
+
+class HistoricalCurveTests(unittest.TestCase):
+    def test_exact_public_curve_and_review_source_lines(self):
+        curve = "key.curve, " + "ec.SECP256R1"
+        redacted = "key.curve, " + "REDACTED"
+        apple = "459ff13414e082d1e746f9545798545f48e9f631"
+        audit = "2f153cf256261a5d8027b8ce7e0313b4f581b77f"
+        cases = (
+            (apple, "services/booking-api/native/apple_integrity.py", 74, redacted, curve),
+            (audit, "infra/audit/classify_gitleaks.py", 29, redacted + '"',
+             f'and source.strip() == "{curve}"'),
+            (audit, "infra/audit/test_classify_gitleaks.py", 31, redacted + '"',
+             f'self.assertEqual(classification(item, "    {curve}"), "public_curve_type")'),
+            (audit, "infra/audit/test_classify_gitleaks.py", 34, redacted + '"',
+             f'classification({{**item, "Commit": "a" * 40}}, "{curve}"), "review"'),
+        )
+        for commit, path, line, match, source in cases:
+            item = {
+                "RuleID": "generic-api-key", "Secret": "REDACTED", "Match": match,
+                "Commit": commit, "File": path, "StartLine": line, "EndLine": line,
+            }
+            with self.subTest(path=path, line=line):
+                self.assertEqual(classification(item, source), "public_curve_type")
+                self.assertEqual(classification(item, source.replace("SECP256R1", "unknown")), "review")
+                self.assertEqual(classification({**item, "Commit": "a" * 40}, source), "review")
+                self.assertEqual(classification({**item, "File": "other.py"}, source), "review")
+                self.assertEqual(classification({**item, "EndLine": line + 1}, source), "review")
+                self.assertEqual(classification({**item, "RuleID": "other"}, source), "review")
+                self.assertEqual(classification({**item, "Secret": "unknown"}, source), "review")
 
 
 if __name__ == "__main__":

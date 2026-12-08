@@ -3,9 +3,10 @@ import base64
 import json
 import os
 import re
+import ssl
 from uuid import UUID
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHandler
 
 
 class ApiError(Exception):
@@ -44,8 +45,18 @@ def request(token, path, method="GET", payload=None, prefer=None, response_limit
     if prefer:
         headers["Prefer"] = prefer
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    if not re.fullmatch(
+        r"/(?:auth|rest|functions)/v1/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*(?:\?[^#\s]*)?",
+        path,
+    ):
+        raise ApiError(400, "invalid_upstream_path")
+    if method not in ("GET", "POST", "PATCH", "PUT", "DELETE"):
+        raise ApiError(400, "invalid_upstream_method")
+    context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH)
     try:
-        with build_opener(NoRedirect()).open(Request(url + path, data=body, headers=headers, method=method), timeout=8) as result:
+        opener = build_opener(NoRedirect(), HTTPSHandler(context=context))
+        upstream_request = Request(url + path, data=body, headers=headers, method=method)
+        with opener.open(upstream_request, timeout=8) as result:
             raw = result.read(response_limit + 1)
             if len(raw) > response_limit:
                 raise ApiError(503, "upstream_unavailable")
