@@ -32,25 +32,18 @@ def clock(value):
     return time.fromisoformat(value)
 
 
-def representative_action(token, uid, role, data):
-    if set(data) != {"action", "data"}:
-        raise ValueError("invalid envelope")
-    action, payload = data["action"], data["data"]
-    if not isinstance(action, str) or action not in REP_ACTIONS or not isinstance(payload, dict):
-        raise ValueError("invalid action")
-    allowed_role, fields = REP_ACTIONS[action]
-    if role != allowed_role:
-        raise ApiError(403, "forbidden")
-    if set(payload) != fields:
-        raise ValueError("invalid fields")
-    payload = dict(payload)
+def validate_representative_payload(action, payload):
     if action == "book_rep_visit":
         payload["p_slot_id"] = uuid_text(payload["p_slot_id"])
         if payload["p_notes"] is not None:
             payload["p_notes"] = clean_text(payload["p_notes"], 500) or None
     elif action == "doctor_create_rep_visit_slot":
         capacity = payload["p_capacity"]
-        if clock(payload["p_start_time"]) >= clock(payload["p_end_time"]) or type(capacity) is not int or not 1 <= capacity <= 30:
+        if (
+            clock(payload["p_start_time"]) >= clock(payload["p_end_time"])
+            or type(capacity) is not int
+            or not 1 <= capacity <= 30
+        ):
             raise ValueError("invalid slot")
     elif action == "doctor_update_rep_appointment":
         status, visit_at = payload["p_new_status"], payload["p_visit_at"]
@@ -65,8 +58,12 @@ def representative_action(token, uid, role, data):
                 raise ValueError("invalid time")
         elif visit_at is not None:
             raise ValueError("unexpected time")
-    result = upstream.request(token, "/rest/v1/rpc/" + action, "POST", payload)
-    if action == "doctor_rep_appointment_details_v2" and (not isinstance(result, list) or any(not isinstance(r, dict) for r in result)):
+
+
+def validate_representative_result(action, result):
+    if action == "doctor_rep_appointment_details_v2" and (
+        not isinstance(result, list) or any(not isinstance(r, dict) for r in result)
+    ):
         raise ApiError(503, "upstream_unavailable")
     if action == "doctor_update_rep_appointment" and type(result) is not bool:
         raise ApiError(503, "upstream_unavailable")
@@ -75,6 +72,23 @@ def representative_action(token, uid, role, data):
             uuid_text(result)
         except (ValueError, TypeError, AttributeError):
             raise ApiError(503, "upstream_unavailable")
+
+
+def representative_action(token, uid, role, data):
+    if set(data) != {"action", "data"}:
+        raise ValueError("invalid envelope")
+    action, payload = data["action"], data["data"]
+    if not isinstance(action, str) or action not in REP_ACTIONS or not isinstance(payload, dict):
+        raise ValueError("invalid action")
+    allowed_role, fields = REP_ACTIONS[action]
+    if role != allowed_role:
+        raise ApiError(403, "forbidden")
+    if set(payload) != fields:
+        raise ValueError("invalid fields")
+    payload = dict(payload)
+    validate_representative_payload(action, payload)
+    result = upstream.request(token, "/rest/v1/rpc/" + action, "POST", payload)
+    validate_representative_result(action, result)
     return {"success": True, "data": result}
 
 

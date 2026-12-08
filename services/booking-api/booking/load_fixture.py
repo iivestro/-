@@ -1,12 +1,10 @@
 """Local-only load fixture; never deployed. No network upstream or real user data."""
 import os
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 if os.environ.get("HADER_LOCAL_LOAD_FIXTURE") != "isolated-ci-only":
     raise RuntimeError("Local synthetic load fixture must be explicitly enabled")
 
-from .wsgi import application
+from .wsgi import application as application
 from . import upstream
 
 def fake_auth(token):
