@@ -1,5 +1,5 @@
-import {View,Text,Pressable,TextInput,Modal,Keyboard} from 'react-native';
-import {colors,ServiceCard,SectionHeading,PatientAction,PatientPanel,PatientLine,PatientStatus,ProfileRow} from '@hader/mobile-shared/design';
+import {View,Text} from 'react-native';
+import {PatientPanel,PatientLine,PatientStatus,ProfileRow} from '@hader/mobile-shared/design';
 import {dashboardStyles as s} from '../styles/dashboard.styles';
 import type {usePatientDashboard} from '../hooks/usePatientDashboard';
 
