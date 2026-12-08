@@ -2,7 +2,7 @@
 
 This is a development-only baseline, not a production dependency or deployment.
 The existing security, staging, strict TypeScript and mobile build workflows remain intact.
-The first run resolves a candidate npm lock for review; commit an audited lock before adoption.
+The committed npm lock is required by CI; install with npm ci, never resolve a fresh lock silently. The initial lock was adopted byte-for-byte from successful run 48033628686 with zero npm audit findings. Re-audit every dependency update.
 
 | Tool | Evidence |
 | --- | --- |
