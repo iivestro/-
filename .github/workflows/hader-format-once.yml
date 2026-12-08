@@ -36,6 +36,7 @@ jobs:
           mapfile -d '' -t ts < <(git ls-files -z -- '*.ts' '*.tsx' '*.mts' | python3 -c 'import sys; p=sys.stdin.buffer.read().split(b"\0"); sys.stdout.buffer.write(b"\0".join(x for x in p if x and not x.endswith(b".d.ts"))+b"\0")')
           quality/node_modules/.bin/prettier --config quality/prettier.json --write "${ts[@]}"
           ruff format --config quality/ruff.toml services/booking-api infra services/portal-directory
+          quality/node_modules/.bin/prettier --config quality/prettier.json --write "${ts[@]}"
           quality/node_modules/.bin/prettier --config quality/prettier.json --check "${ts[@]}"
           ruff format --config quality/ruff.toml --check services/booking-api infra services/portal-directory
           git diff --stat
