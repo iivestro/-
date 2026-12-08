@@ -5,6 +5,8 @@ import tempfile
 from pathlib import Path
 from datetime import time, timedelta
 
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
 from django.conf import settings
 from django.test import Client
 from django.utils.timezone import localdate
@@ -52,26 +54,35 @@ if not directory.is_dir() or directory.is_symlink() or directory.stat().st_mode 
 output = directory / "sessions"
 
 
-def write_fixture_row(destination, *values):
-    destination.write(" ".join(str(value) for value in values) + "\n")
+def fixture_row(*values):
+    return " ".join(str(value) for value in values) + "\n"
 
 
-with output.open("x", encoding="utf-8") as stream:
-    os.chmod(output, 0o600)
-    for index, account in enumerate(users.iterator()):
-        browser = Client()
-        browser.force_login(account)
-        session = browser.cookies[settings.SESSION_COOKIE_NAME].value
-        if mixed:
-            response = browser.get("/v2/session", secure=True, HTTP_HOST="localhost")
-            if response.status_code != 200 or response.json()["role"] != "patient":
-                raise RuntimeError("Could not initialize a synthetic write session.")
-            write_fixture_row(
-                stream,
+key = bytes.fromhex(os.environ["HADER_LOAD_ENVELOPE_KEY"])
+if len(key) != 32:
+    raise RuntimeError("Invalid benchmark envelope key")
+rows = []
+for index, account in enumerate(users.iterator()):
+    browser = Client()
+    browser.force_login(account)
+    session = browser.cookies[settings.SESSION_COOKIE_NAME].value
+    if mixed:
+        response = browser.get("/v2/session", secure=True, HTTP_HOST="localhost")
+        if response.status_code != 200 or response.json()["role"] != "patient":
+            raise RuntimeError("Could not initialize a synthetic write session.")
+        rows.append(
+            fixture_row(
                 session,
                 browser.cookies["csrftoken"].value,
                 clinics[index % len(clinics)],
                 appointment_day,
             )
-        else:
-            write_fixture_row(stream, session)
+        )
+    else:
+        rows.append(fixture_row(session))
+
+nonce = os.urandom(12)
+sealed = AESGCM(key).encrypt(nonce, "".join(rows).encode("utf-8"), b"hader-load-v1")
+with output.open("xb") as envelope:
+    os.chmod(output, 0o600)
+    envelope.write(nonce + sealed)

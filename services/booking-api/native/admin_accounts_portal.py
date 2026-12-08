@@ -47,41 +47,35 @@ def payload(request, keys):
     return {key: value for key in keys if (value := request.POST.get(key))}
 
 
-@never_cache
-@csrf_protect
-@require_http_methods(["GET", "POST"])
-def accounts(request):
-    if not request.user.is_authenticated or request.user.role != "admin":
-        return HttpResponseForbidden()
-    status = 200
-    direct = settings.HADER_MOBILE_ADMIN_ONLY
-    allowed_roles = INVITABLE
-    error = request.session.pop("portal_access_error", "")
-    if request.method == "POST":
-        data = payload(
-            request, ("email", "role", "full_name", "governorate", "center", "daily_limit")
-        )
-        if direct:
-            data["password"] = request.POST.get("password", "")
-        if data.get("role") not in allowed_roles or (
-            direct and data["password"] != request.POST.get("confirmation")
-        ):
-            status = 400
-        else:
-            status = api_call(
-                request, CreateProfessional if direct else Invite, "POST", data
-            ).status_code
-        if status in (200, 201):
-            request.session["portal_invitation_sent"] = True
-            return redirect("portal-accounts")
-        error = {
-            400: "تحقق من بيانات الحساب وكلمة المرور والمركز المرتبط."
-            if direct
-            else "تحقق من بيانات الدعوة والمركز المرتبط.",
-            404: "المركز المحدد غير موجود.",
-            409: "يوجد حساب فعّال أو حساب بدور مختلف على هذا العنوان.",
-            429: "طلبات كثيرة. حاول مجدداً بعد دقيقة.",
-        }.get(status, "تعذر إنشاء الحساب." if direct else "تعذر إرسال الدعوة.")
+def submit_account(request, direct, allowed_roles):
+    data = payload(
+        request, ("email", "role", "full_name", "governorate", "center", "daily_limit")
+    )
+    if direct:
+        data["password"] = request.POST.get("password", "")
+    if data.get("role") not in allowed_roles or (
+        direct and data["password"] != request.POST.get("confirmation")
+    ):
+        status = 400
+    else:
+        status = api_call(
+            request, CreateProfessional if direct else Invite, "POST", data
+        ).status_code
+    if status in (200, 201):
+        request.session["portal_invitation_sent"] = True
+        return status, "", True
+    error = {
+        400: "تحقق من بيانات الحساب وكلمة المرور والمركز المرتبط."
+        if direct
+        else "تحقق من بيانات الدعوة والمركز المرتبط.",
+        404: "المركز المحدد غير موجود.",
+        409: "يوجد حساب فعّال أو حساب بدور مختلف على هذا العنوان.",
+        429: "طلبات كثيرة. حاول مجدداً بعد دقيقة.",
+    }.get(status, "تعذر إنشاء الحساب." if direct else "تعذر إرسال الدعوة.")
+    return status, error, False
+
+
+def account_listing(request):
     q = request.GET.get("q", "").strip()[:150]
     role = request.GET.get("role", "")
     rows = Account.objects.select_related("membership").order_by("full_name", "pk")
@@ -99,6 +93,24 @@ def accounts(request):
         account.may_edit_profile = account.role in EDITABLE_PROFILES
         account.may_edit_membership = account.role not in ("admin", "patient")
         account.may_toggle_access = account.role in MANAGED_ROLES and account.has_usable_password()
+    return q, role, page
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+def accounts(request):
+    if not request.user.is_authenticated or request.user.role != "admin":
+        return HttpResponseForbidden()
+    status = 200
+    direct = settings.HADER_MOBILE_ADMIN_ONLY
+    allowed_roles = INVITABLE
+    error = request.session.pop("portal_access_error", "")
+    if request.method == "POST":
+        status, error, created = submit_account(request, direct, allowed_roles)
+        if created:
+            return redirect("portal-accounts")
+    q, role, page = account_listing(request)
     return admin_template(
         request,
         "admin_accounts.html",

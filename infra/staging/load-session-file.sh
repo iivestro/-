@@ -5,7 +5,7 @@ umask 077
 destination="${1:?private destination file required}"
 count="${2:-120}"
 mixed="${3:-0}"
-test ! -e "$destination"
+[[ ! -e "$destination" ]]
 remote=$(docker compose exec -T api mktemp -d /tmp/hader-load.XXXXXXXXXX)
 case "$remote" in
   /tmp/hader-load.*) suffix=${remote#/tmp/hader-load.} ;;
@@ -19,7 +19,7 @@ cleanup() {
 }
 trap cleanup EXIT
 docker compose exec -T -e HADER_LOAD_OUTPUT_DIR="$remote" -e HADER_LOAD_SESSIONS="$count" \
-  -e HADER_LOAD_MIXED="$mixed" api python manage.py shell -v 0 < load_sessions.py
+  -e HADER_LOAD_MIXED="$mixed" -e HADER_LOAD_ENVELOPE_KEY api python manage.py shell -v 0 < load_sessions.py
 docker compose cp "api:$remote/sessions" "$destination"
 chmod 600 "$destination"
-test -s "$destination"
+[[ -s "$destination" ]]

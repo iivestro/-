@@ -54,7 +54,11 @@ def request(token, path, method="GET", payload=None, prefer=None, response_limit
         raise ApiError(400, "invalid_upstream_method")
     host = urlsplit(url).hostname
     connection = HTTPSConnectionPool(
-        host, timeout=8, ssl_context=ssl.create_default_context(), cert_reqs="CERT_REQUIRED"
+        host,
+        timeout=8,
+        ssl_context=ssl.create_default_context(),
+        cert_reqs=ssl.CERT_REQUIRED,
+        assert_hostname=host,
     )
     try:
         # The HTTPS authority is fixed by config(); the request target is origin-form only.

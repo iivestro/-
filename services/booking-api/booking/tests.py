@@ -1,4 +1,5 @@
 import json
+import ssl
 from datetime import datetime
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -201,7 +202,9 @@ class UpstreamTransportTests(SimpleTestCase):
         path = "/rest/v1/profiles?id=eq." + UID
         self.assertEqual(request("synthetic", path), {"success": True})
         self.assertEqual(connection.call_args.args, ("example.invalid",))
-        self.assertEqual(connection.call_args.kwargs["cert_reqs"], "CERT_REQUIRED")
+        self.assertEqual(connection.call_args.kwargs["cert_reqs"], ssl.CERT_REQUIRED)
+        self.assertTrue(connection.call_args.kwargs["ssl_context"].check_hostname)
+        self.assertEqual(connection.call_args.kwargs["assert_hostname"], "example.invalid")
         self.assertEqual(connection.call_args.kwargs["timeout"], 8)
         connection.return_value.request.assert_called_once()
         self.assertEqual(connection.return_value.request.call_args.args, ("GET", path))

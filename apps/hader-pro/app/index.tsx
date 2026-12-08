@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { portals } from '../src/portals';
 import { colors, MedicalIcon, ServiceCard, SectionHeading } from '@hader/mobile-shared/design';
 import brandSource from '../assets/hader-logo.webp';
-const s = StyleSheet.create({
+const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { width: '100%', maxWidth: 640, alignSelf: 'center', padding: 18, gap: 13 },
   header: {
@@ -45,27 +45,27 @@ const s = StyleSheet.create({
 
 export default function Home() {
   return (
-    <SafeAreaView style={s.root}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}>
-        <View style={s.header}>
-          <View style={s.brand}>
-            <Image source={brandSource} style={s.logo} />
-            <Text style={s.title}>حاضر برو</Text>
+    <SafeAreaView style={styles.root}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <View style={styles.brand}>
+            <Image source={brandSource} style={styles.logo} />
+            <Text style={styles.title}>حاضر برو</Text>
           </View>
-          <Text style={s.caption}>بوابة مقدمي الرعاية</Text>
+          <Text style={styles.caption}>بوابة مقدمي الرعاية</Text>
         </View>
         <LinearGradient
           colors={['#0b737e', '#075063', '#073b4c']}
           start={{ x: 1, y: 0 }}
           end={{ x: 0, y: 1 }}
-          style={s.hero}
+          style={styles.hero}
         >
-          <View style={s.ring} />
-          <View style={s.mark}>
+          <View style={styles.ring} />
+          <View style={styles.mark}>
             <MedicalIcon name="pulse" size={30} color="#bceee0" />
           </View>
-          <Text style={s.heroTitle}>إدارة طبية متكاملة</Text>
-          <Text style={s.heroText}>نظّم مواعيدك وخدماتك، وتابع عملك اليومي من مكان واحد.</Text>
+          <Text style={styles.heroTitle}>إدارة طبية متكاملة</Text>
+          <Text style={styles.heroText}>نظّم مواعيدك وخدماتك، وتابع عملك اليومي من مكان واحد.</Text>
         </LinearGradient>
         <SectionHeading title="بوابات العمل" subtitle="اختر اختصاصك للدخول" />
         {portals.map((p) => (
@@ -77,7 +77,7 @@ export default function Home() {
             onPress={() => router.push({ pathname: '/portal/[id]', params: { id: p.id } })}
           />
         ))}
-        <Text style={s.footer}>حاضر برو · 2026</Text>
+        <Text style={styles.footer}>حاضر برو · 2026</Text>
       </ScrollView>
     </SafeAreaView>
   );

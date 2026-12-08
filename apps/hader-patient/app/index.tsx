@@ -38,7 +38,7 @@ const actions = [
     path: 'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',
   },
 ] as const;
-const s = StyleSheet.create({
+const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.bg },
   content: {
     flexGrow: 1,
@@ -132,14 +132,14 @@ const AuthCard = ({ action }: { action: (typeof actions)[number] }) => {
       accessibilityLabel={action.title}
       accessibilityHint={action.description}
       onPress={() => openAuth(action.mode)}
-      style={({ pressed }) => [s.action, pressed && s.pressed]}
+      style={({ pressed }) => [styles.action, pressed && styles.pressed]}
     >
-      <View style={s.icon}>
+      <View style={styles.icon}>
         <MedicalIcon path={action.path} color={palette.white} />
       </View>
-      <View style={s.actionCopy}>
-        <Text style={s.actionTitle}>{action.title}</Text>
-        <Text style={s.actionDescription}>{action.description}</Text>
+      <View style={styles.actionCopy}>
+        <Text style={styles.actionTitle}>{action.title}</Text>
+        <Text style={styles.actionDescription}>{action.description}</Text>
       </View>
       <MedicalIcon name="arrow" size={21} color={palette.white} />
     </Pressable>
@@ -151,27 +151,27 @@ export default function Home() {
   const imageWidth = Math.max(1, Math.min(width, 640) - 40);
   const imageHeight = Math.min(230, Math.max(120, Math.round(imageWidth * 0.58)));
   return (
-    <SafeAreaView style={s.root}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}>
-        <View style={s.header}>
-          <View style={s.brand}>
+    <SafeAreaView style={styles.root}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <View style={styles.brand}>
             <Image
               source={brandSource}
-              style={s.logo}
+              style={styles.logo}
               resizeMode="contain"
             />
-            <Text style={s.brandName}>حاضر</Text>
+            <Text style={styles.brandName}>حاضر</Text>
           </View>
-          <Text style={s.caption}>رعاية صحية رقمية</Text>
+          <Text style={styles.caption}>رعاية صحية رقمية</Text>
         </View>
-        <View style={s.hero}>
-          <View style={s.heroCopy}>
-            <View style={s.accent} />
-            <Text style={s.heroTitle}>رعايتك الصحية،</Text>
-            <Text style={s.heroTitle}>أقرب إليك.</Text>
-            <Text style={s.heroText}>احجز موعدك وتابع رعايتك بسهولة.</Text>
+        <View style={styles.hero}>
+          <View style={styles.heroCopy}>
+            <View style={styles.accent} />
+            <Text style={styles.heroTitle}>رعايتك الصحية،</Text>
+            <Text style={styles.heroTitle}>أقرب إليك.</Text>
+            <Text style={styles.heroText}>احجز موعدك وتابع رعايتك بسهولة.</Text>
           </View>
-          <View style={s.heroImageFrame}>
+          <View style={styles.heroImageFrame}>
             <Image
               accessibilityLabel="فريق الرعاية الطبية"
               source={heroArtwork}
@@ -180,25 +180,25 @@ export default function Home() {
             />
           </View>
         </View>
-        <View style={s.intro}>
-          <Text style={s.heading}>أهلاً بك في حاضر</Text>
-          <Text style={s.subheading}>اختر طريقة الوصول إلى حسابك</Text>
+        <View style={styles.intro}>
+          <Text style={styles.heading}>أهلاً بك في حاضر</Text>
+          <Text style={styles.subheading}>اختر طريقة الوصول إلى حسابك</Text>
         </View>
-        <View style={s.actions}>
+        <View style={styles.actions}>
           {actions.map((action) => (
             <AuthCard key={action.mode} action={action} />
           ))}
         </View>
-        <View style={s.info}>
+        <View style={styles.info}>
           <MedicalIcon name="pulse" color={palette.teal} size={26} />
-          <View style={s.actionCopy}>
-            <Text style={s.infoTitle}>صحتك أولويتنا</Text>
-            <Text style={s.infoText}>خدمات الرعاية الصحية في مكان واحد.</Text>
+          <View style={styles.actionCopy}>
+            <Text style={styles.infoTitle}>صحتك أولويتنا</Text>
+            <Text style={styles.infoText}>خدمات الرعاية الصحية في مكان واحد.</Text>
           </View>
         </View>
-        <View style={s.bottom}>
-          <Text style={s.privacy}>خصوصيتك مهمة لنا</Text>
-          <Text style={s.footer}>حاضر · 2026</Text>
+        <View style={styles.bottom}>
+          <Text style={styles.privacy}>خصوصيتك مهمة لنا</Text>
+          <Text style={styles.footer}>حاضر · 2026</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
