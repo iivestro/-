@@ -26,11 +26,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Resolve first candidate tooling lock (review before adoption)
+      - name: Require the reviewed tooling lock
         run: |
-          if [ ! -f quality/package-lock.json ]; then
-            npm install --prefix quality --package-lock-only --ignore-scripts --no-audit --no-fund
-          fi
+          test -f quality/package-lock.json
           mkdir -p quality/reports
           cp quality/package-lock.json quality/reports/tooling-package-lock.json
       - name: Install resolved development-only tools
