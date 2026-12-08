@@ -36,6 +36,19 @@ class AdminAccountsPortalTests(TestCase):
             HTTP_ORIGIN="https://testserver",
         )
 
+    def test_accounts_listing_allows_get_and_restricts_mutations(self):
+        path = "/portal/admin/accounts"
+        self.assertEqual(self.client.get(path, secure=True).status_code, 403)
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get(path, secure=True).status_code, 403)
+        self.client.force_login(self.admin)
+        response = self.client.get(path, secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(self.client.put(path, secure=True).status_code, 405)
+        self.assertEqual(self.client.delete(path, secure=True).status_code, 405)
+        self.assertEqual(self.client.post(path, secure=True).status_code, 403)
+
     def test_admin_invites_center_doctor_and_recipient_activates(self):
         self.client.force_login(self.admin)
         self.assertContains(self.client.get("/admin.html"), "/portal/admin/accounts")
