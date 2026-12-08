@@ -6,7 +6,7 @@ ALLOWED_HOSTS = [v.strip() for v in os.environ.get("HADER_ALLOWED_HOSTS", "local
 ROOT_URLCONF = "booking.urls"
 MIDDLEWARE = ["django.middleware.security.SecurityMiddleware",
               "django.middleware.csrf.CsrfViewMiddleware"]
-INSTALLED_APPS = []
+INSTALLED_APPS: list[str] = []
 DATA_UPLOAD_MAX_MEMORY_SIZE = 200000  # Per-route bounds are enforced in views.
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "no-referrer"
