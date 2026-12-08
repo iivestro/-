@@ -1,0 +1,17 @@
+{% load hader_links %}
+    <section aria-labelledby="sections">
+      <div class="dashboard-section-heading"><h2 id="sections">أقسام الإدارة</h2></div>
+      {% for heading, links in groups %}
+      <section class="dashboard-group" aria-label="{{ heading }}">
+      <h3>{{ heading }}</h3>
+      <div class="dashboard-grid">
+        {% for link in links %}
+        <a class="dashboard-tile" href="/{{ link.url|local_path }}">
+          <span class="dashboard-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ link.icon }}"/></svg></span>
+          <span class="dashboard-tile-title">{{ link.label }}</span>
+          <span class="dashboard-description">{{ link.description }}</span>
+          <span class="dashboard-open">فتح القسم <span aria-hidden="true">←</span></span>
+        </a>
+        {% endfor %}
+      </div>
+      </section>
