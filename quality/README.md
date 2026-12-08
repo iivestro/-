@@ -46,3 +46,11 @@ root and the tracked configuration; an empty test run fails.
 - Initial minimums are conservative regression floors, not completion targets: mobile lines 12%, statements 9%, branches 9%, functions 8%; native coverage 84% (previous rounded measurement 85%); Stryker 90% for the two selected files only. Raise floors after verified measurements. No existing security checks or coverage source files are excluded.
 
 Professional care response models and schedule decoding are separate from the request orchestration. Tests exercise the professional workflow, managed-clinic pagination, and identity boundaries. The raised floors use verified run 48041497276, not projected coverage.
+
+## Fourth regression batch
+
+- Archive and staging bucket provisioning separate streaming, bucket verification and retry responsibilities. Storage tests use mock clients and synthetic objects only; never connect to production.
+- MFA enrollment tests verify active admin checks, key encryption and rotation.
+- Native feature and local preview tests cover booking, queue, notifications and representative workflows.
+- Mobile regression floors use run 48043578930 (25% lines, 18% statements/branches and 17% functions). Stryker expands to backend origin and push project validation with the existing 90% floor. These are regression floors, not final coverage targets.
+- Knip findings involving Expo native peer dependencies or dynamic config are not deletion authorization. Confirm on both native platforms before removing any dependency.
