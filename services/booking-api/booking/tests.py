@@ -191,18 +191,22 @@ class DomainContractTests(SimpleTestCase):
 
 class UpstreamTransportTests(SimpleTestCase):
     @patch("booking.upstream.config", return_value=("https://example.invalid", "public"))
-    @patch("booking.upstream.HTTPSConnection")
+    @patch("booking.upstream.HTTPSConnectionPool")
     def test_transport_pins_authority_and_rejects_redirects(self, connection, _config):
         from .upstream import request
 
-        response = connection.return_value.getresponse.return_value
+        response = connection.return_value.request.return_value
         response.status = 200
         response.read.return_value = b'{"success":true}'
         path = "/rest/v1/profiles?id=eq." + UID
         self.assertEqual(request("synthetic", path), {"success": True})
-        connection.assert_called_once_with("example.invalid", timeout=8)
+        self.assertEqual(connection.call_args.args, ("example.invalid",))
+        self.assertEqual(connection.call_args.kwargs["cert_reqs"], "CERT_REQUIRED")
+        self.assertEqual(connection.call_args.kwargs["timeout"], 8)
         connection.return_value.request.assert_called_once()
         self.assertEqual(connection.return_value.request.call_args.args, ("GET", path))
+        self.assertIs(connection.return_value.request.call_args.kwargs["redirect"], False)
+        self.assertIs(connection.return_value.request.call_args.kwargs["retries"], False)
         connection.return_value.close.assert_called_once()
         response.status = 302
         with self.assertRaises(ApiError) as error:
@@ -210,7 +214,7 @@ class UpstreamTransportTests(SimpleTestCase):
         self.assertEqual(error.exception.status, 503)
 
     @patch("booking.upstream.config", return_value=("https://example.invalid", "public"))
-    @patch("booking.upstream.HTTPSConnection")
+    @patch("booking.upstream.HTTPSConnectionPool")
     def test_invalid_targets_never_connect(self, connection, _config):
         from .upstream import request
 

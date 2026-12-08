@@ -1,7 +1,8 @@
 """Issue local synthetic sessions for the isolated read benchmark."""
 
 import os
-import sys
+import tempfile
+from pathlib import Path
 from datetime import time, timedelta
 
 from django.conf import settings
@@ -42,29 +43,35 @@ if mixed:
         clinics.append(clinic.pk)
     appointment_day = localdate() + timedelta(days=1)
 
-# The benchmark consumes this private pipe, not application or terminal logs.
-if sys.stdout.isatty():
-    raise RuntimeError("Redirect synthetic credentials into a private benchmark file.")
+# The private file is transferred directly to the benchmark, never to stdout.
+directory = Path(os.environ["HADER_LOAD_OUTPUT_DIR"])
+if directory.parent != Path(tempfile.gettempdir()) or not directory.name.startswith("hader-load."):
+    raise RuntimeError("A private benchmark directory is required.")
+if not directory.is_dir() or directory.is_symlink() or directory.stat().st_mode & 0o077:
+    raise RuntimeError("Benchmark directory must be private.")
+output = directory / "sessions"
 
 
-def write_fixture_row(*values):
-    row = " ".join(str(value) for value in values) + "\n"
-    sys.stdout.write(row)
+def write_fixture_row(stream, *values):
+    stream.write(" ".join(str(value) for value in values) + "\n")
 
 
-for index, account in enumerate(users.iterator()):
-    browser = Client()
-    browser.force_login(account)
-    session = browser.cookies[settings.SESSION_COOKIE_NAME].value
-    if mixed:
-        response = browser.get("/v2/session", secure=True, HTTP_HOST="localhost")
-        if response.status_code != 200 or response.json()["role"] != "patient":
-            raise RuntimeError("Could not initialize a synthetic write session.")
-        write_fixture_row(
-            session,
-            browser.cookies["csrftoken"].value,
-            clinics[index % len(clinics)],
-            appointment_day,
-        )
-    else:
-        write_fixture_row(session)
+with output.open("x", encoding="utf-8") as stream:
+    os.chmod(output, 0o600)
+    for index, account in enumerate(users.iterator()):
+        browser = Client()
+        browser.force_login(account)
+        session = browser.cookies[settings.SESSION_COOKIE_NAME].value
+        if mixed:
+            response = browser.get("/v2/session", secure=True, HTTP_HOST="localhost")
+            if response.status_code != 200 or response.json()["role"] != "patient":
+                raise RuntimeError("Could not initialize a synthetic write session.")
+            write_fixture_row(
+                stream,
+                session,
+                browser.cookies["csrftoken"].value,
+                clinics[index % len(clinics)],
+                appointment_day,
+            )
+        else:
+            write_fixture_row(stream, session)

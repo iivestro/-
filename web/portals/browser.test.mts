@@ -58,7 +58,9 @@ async function fixture(
   } = {},
 ) {
   const config = fs.readFileSync(path.join(root, variant, 'assets/js/supabase-config.js'), 'utf8');
-  const database = new URL(config.match(/url:\s*"([^"]+)"/)![1]!);
+  const match = config.match(/url:\s*(['"])([^'"]+)\1/);
+  assert.ok(match, 'Public configuration must declare its database URL');
+  const database = new URL(match[2]!);
 
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },

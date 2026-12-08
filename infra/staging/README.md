@@ -74,8 +74,7 @@ file. Load `capacity.sql` into that database before generating the sessions.
 
 ```sh
 umask 077
-docker compose exec -T -e HADER_LOAD_SESSIONS=10000 api \
-  python manage.py shell -v 0 < load_sessions.py > "$scratch/connections"
+bash load-session-file.sh "$scratch/connections" 10000 0
 # Open the certificate on FD 3, and synthetic sessions on FD 4 for HTTP modes.
 node connection-load.mts --mode tls 3< "$CERT_DIR/tls.crt"
 node connection-load.mts --mode cold 3< "$CERT_DIR/tls.crt" 4< "$scratch/connections"

@@ -5,7 +5,9 @@ import json
 import os
 import re
 from uuid import UUID
-from http.client import HTTPException, HTTPSConnection
+import ssl
+from urllib3 import HTTPSConnectionPool
+from urllib3.exceptions import HTTPError
 from urllib.parse import urlsplit
 
 
@@ -51,12 +53,16 @@ def request(token, path, method="GET", payload=None, prefer=None, response_limit
     if method not in ("GET", "POST", "PATCH", "PUT", "DELETE"):
         raise ApiError(400, "invalid_upstream_method")
     host = urlsplit(url).hostname
-    connection = HTTPSConnection(host, timeout=8)
+    connection = HTTPSConnectionPool(
+        host, timeout=8, ssl_context=ssl.create_default_context(), cert_reqs="CERT_REQUIRED"
+    )
     try:
         # The HTTPS authority is fixed by config(); the request target is origin-form only.
-        # http.client does not follow redirects.
-        connection.request(method, path, body=body, headers=headers)
-        result = connection.getresponse()
+        # Explicitly disable redirect following and automatic retries.
+        result = connection.request(
+            method, path, body=body, headers=headers, redirect=False,
+            retries=False, preload_content=False,
+        )
         if result.status in (401, 403):
             raise ApiError(result.status, "unauthorized" if result.status == 401 else "forbidden")
         if result.status in (400, 409, 422):
@@ -69,7 +75,7 @@ def request(token, path, method="GET", payload=None, prefer=None, response_limit
         if len(raw) > response_limit:
             raise ApiError(503, "upstream_unavailable")
         return json.loads(raw) if raw else None
-    except (HTTPException, TimeoutError, OSError, ValueError):
+    except (HTTPError, TimeoutError, OSError, ValueError):
         raise ApiError(503, "upstream_unavailable")
     finally:
         connection.close()

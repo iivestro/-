@@ -8,14 +8,20 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ACTION = re.compile(r'^\s*"([^"]+)":\s*\["(click|input)"', re.MULTILINE)
+ACTION = re.compile(
+    r"""^\s*(?:["']([\w-]+)["']|([\w-]+)):\s*\[\s*["'](click|input)["']""",
+    re.MULTILINE,
+)
 
 
 def bindings(page):
     source = ROOT / "web" / "portals" / "pages" / f"{page.stem}-actions.ts"
     if not source.exists():
         return {}
-    pairs = ACTION.findall(source.read_text(encoding="utf8"))
+    pairs = [
+        (quoted or bare, event)
+        for quoted, bare, event in ACTION.findall(source.read_text(encoding="utf8"))
+    ]
     actions = dict(pairs)
     if len(actions) != len(pairs):
         raise ValueError(f"Duplicate portal action declaration in {source.name}")

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Copy short-lived synthetic session material without printing it.
+set -euo pipefail
+umask 077
+destination="${1:?private destination file required}"
+count="${2:-120}"
+mixed="${3:-0}"
+test ! -e "$destination"
+remote=$(docker compose exec -T api mktemp -d /tmp/hader-load.XXXXXXXXXX)
+[[ "$remote" =~ ^/tmp/hader-load\.[a-zA-Z0-9]+$ ]]
+cleanup() {
+  docker compose exec -T api rm -rf -- "$remote" >/dev/null
+}
+trap cleanup EXIT
+docker compose exec -T -e HADER_LOAD_OUTPUT_DIR="$remote" -e HADER_LOAD_SESSIONS="$count" \
+  -e HADER_LOAD_MIXED="$mixed" api python manage.py shell -v 0 < load_sessions.py
+docker compose cp "api:$remote/sessions" "$destination"
+chmod 600 "$destination"
+test -s "$destination"
