@@ -1,31 +1,86 @@
-import {createTransport} from './transport';
-export {ApiError} from './transport';
-export type Role='patient'|'doctor'|'center_doctor'|'medical_center'|'representative'|'home_service_provider';
-export type RepresentativeSignup={full_name:string;phone:string;governorate:string;employer_type:'company'|'scientific_office';employer_name:string;email:string;password:string};
-export type SessionAccount={id:string;full_name:string;role:Role};
-type Session={csrfToken:string;role:string|null;account:{id:string;full_name:string}|null};
-function object(v:unknown):Record<string,unknown>{if(typeof v!=='object'||v===null||Array.isArray(v))throw new Error('Invalid response');return v as Record<string,unknown>}
-function decode(v:unknown):Session{const x=object(v);if(typeof x.csrfToken!=='string'||!x.csrfToken||!(x.role===null||typeof x.role==='string'))throw new Error('Invalid session');if(x.role===null){if(x.account!==null)throw new Error('Invalid account');return {csrfToken:x.csrfToken,role:null,account:null}}const a=object(x.account);if(typeof a.id!=='string'||typeof a.full_name!=='string')throw new Error('Invalid identity');return {csrfToken:x.csrfToken,role:x.role,account:{id:a.id,full_name:a.full_name}}}
-export function stageSession(origin:string,roles:readonly Role[]){
- const request=createTransport(origin);
- const read=()=>request('/v2/session',decode);
- async function signOut(){const s=await read();await request('/v2/session',()=>null,{method:'DELETE',csrf:s.csrfToken});if((await read()).account!==null)throw new Error('Logout not verified')}
- async function anonymousWrite(path:string,body:unknown){
-   const s=await read();
-   if(s.account)throw new Error('Sign out first');
-   await request(path,()=>null,{method:'POST',csrf:s.csrfToken,body});
- }
- function verifiedAccount(s:Session):SessionAccount|null {
-   const role=roles.find(allowedRole=>allowedRole===s.role);
-   return s.account&&role ? {...s.account,role} : null;
- }
- function allowed(s:Session){return verifiedAccount(s)!==null}
- return {
-   async registerRepresentative(data:RepresentativeSignup){
-     if(!roles.includes('representative'))throw new Error('Representative only');
-     await anonymousWrite('/v2/representatives/register',data);
-   },
-   async restore(){
-   return verifiedAccount(await read());
- },async verify(accountId:string){const s=await read();if(!allowed(s)||s.account?.id!==accountId)throw new Error('Session changed');return {...s.account,role:s.role!}},async login(identifier:string,password:string){const s=await read();if(s.account)await signOut();const fresh=await read();try{const result=await request('/v2/session',decode,{method:'POST',csrf:fresh.csrfToken,body:{identifier:identifier.trim(),password}});const confirmed=await read();if(!allowed(result)||!allowed(confirmed)||confirmed.account?.id!==result.account?.id||confirmed.role!==result.role)throw new Error('Session or role mismatch');return {...confirmed.account!,role:confirmed.role!}}catch(e){await signOut();throw e}},signOut,async register(data:{full_name:string;phone:string;age:number;governorate:string;password:string}){if(!roles.includes('patient'))throw new Error('Patient only');const s=await read();if(s.account)throw new Error('Sign out first');await request('/v2/patients',()=>null,{method:'POST',csrf:s.csrfToken,body:data})}};
+import { decodeSession, verifiedAccount, type Role } from './session-model';
+import { createTransport } from './transport';
+
+export { ApiError } from './transport';
+export type { Role, SessionAccount } from './session-model';
+
+export type RepresentativeSignup = {
+  full_name: string;
+  phone: string;
+  governorate: string;
+  employer_type: 'company' | 'scientific_office';
+  employer_name: string;
+  email: string;
+  password: string;
+};
+
+type PatientSignup = {
+  full_name: string;
+  phone: string;
+  age: number;
+  governorate: string;
+  password: string;
+};
+
+export function stageSession(origin: string, roles: readonly Role[]) {
+  const request = createTransport(origin);
+  const read = () => request('/v2/session', decodeSession);
+
+  async function signOut() {
+    const session = await read();
+    await request('/v2/session', () => null, {
+      method: 'DELETE',
+      csrf: session.csrfToken,
+    });
+    if ((await read()).account !== null) throw new Error('Logout not verified');
+  }
+
+  async function anonymousWrite(path: string, body: unknown) {
+    const session = await read();
+    if (session.account) throw new Error('Sign out first');
+    await request(path, () => null, { method: 'POST', csrf: session.csrfToken, body });
+  }
+
+  async function login(identifier: string, password: string) {
+    const session = await read();
+    if (session.account) await signOut();
+    const fresh = await read();
+    try {
+      const result = await request('/v2/session', decodeSession, {
+        method: 'POST',
+        csrf: fresh.csrfToken,
+        body: { identifier: identifier.trim(), password },
+      });
+      const confirmed = verifiedAccount(await read(), roles);
+      const initial = verifiedAccount(result, roles);
+      if (!initial || !confirmed || confirmed.id !== initial.id || confirmed.role !== initial.role) {
+        throw new Error('Session or role mismatch');
+      }
+      return confirmed;
+    } catch (error) {
+      await signOut();
+      throw error;
+    }
+  }
+
+  return {
+    async registerRepresentative(data: RepresentativeSignup) {
+      if (!roles.includes('representative')) throw new Error('Representative only');
+      await anonymousWrite('/v2/representatives/register', data);
+    },
+    async restore() {
+      return verifiedAccount(await read(), roles);
+    },
+    async verify(accountId: string) {
+      const account = verifiedAccount(await read(), roles);
+      if (!account || account.id !== accountId) throw new Error('Session changed');
+      return account;
+    },
+    login,
+    signOut,
+    async register(data: PatientSignup) {
+      if (!roles.includes('patient')) throw new Error('Patient only');
+      await anonymousWrite('/v2/patients', data);
+    },
+  };
 }

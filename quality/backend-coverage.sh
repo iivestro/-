@@ -22,7 +22,7 @@ bash infra/audit/start-stage.sh
 coverage=("${compose[@]}" exec -T -e PYTHONPATH=/tmp/hader-coverage-lib -e COVERAGE_FILE=/tmp/hader-native.coverage -e COVERAGE_CORE=pytrace -e HADER_MOBILE_ADMIN_ONLY=0 -e HADER_NATIVE_ONBOARDING_ONLY=0 -e HADER_STAGE_HSTS_SECONDS=0 api python -m coverage)
 "${coverage[@]}" run --branch --source=native manage.py test native
 omit='*/migrations/*,*/test_*.py,*/tests.py'
-"${coverage[@]}" report --omit="$omit" | tee quality/reports/backend/summary.txt
+"${coverage[@]}" report --omit="$omit" --fail-under=84 | tee quality/reports/backend/summary.txt
 "${coverage[@]}" xml --omit="$omit" -o /tmp/hader-coverage.xml
 "${coverage[@]}" json --omit="$omit" -o /tmp/hader-coverage.json
 "${compose[@]}" exec -T api cat /tmp/hader-coverage.xml > quality/reports/backend/coverage.xml

@@ -38,5 +38,13 @@
     "json-summary",
     "cobertura"
   ],
-  "maxWorkers": 2
+  "maxWorkers": 2,
+  "coverageThreshold": {
+    "global": {
+      "branches": 9,
+      "functions": 8,
+      "lines": 12,
+      "statements": 9
+    }
+  }
 }

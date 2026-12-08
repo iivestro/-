@@ -1,18 +1,8 @@
 import {createTransport} from './transport';
 import {readPrivateDocument} from './private-document';
-export type Row=Record<string,unknown>;
-export function record(v:unknown):Row{if(!v||typeof v!=='object'||Array.isArray(v))throw new Error('Invalid data');return v as Row}
-export function txt(v:unknown):string{return typeof v==='string'?v:typeof v==='number'?String(v):''}
-export function num(v:unknown):number{if(typeof v!=='number'||!Number.isSafeInteger(v)||v<1)throw new Error('Invalid id');return v}
-export function uuid(v:unknown):string{const s=txt(v);if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s))throw new Error('Invalid id');return s}
-export type ClinicShift = {
-  weekday: number;
-  starts: string;
-  ends: string;
-  daily_limit: number | null;
-  is_available: boolean;
-};
-export type ClinicSchedule = {daily_limit: number; shifts: ClinicShift[]};
+import { decodeCarePage, decodeClinicSchedule, decodeManagedClinics, managedPath, num, record, txt, uuid, type ClinicSchedule } from './care-model';
+export { num, record, txt, uuid } from './care-model';
+export type { Row, ClinicSchedule, ClinicShift } from './care-model';
 type HomeProgress =
   | {status: 'quoted'; arrival: string; quoted_price: number}
   | {status: 'accepted'|'rejected'|'completed'|'en_route'|'arrived'|'results_ready'; arrival?: string; result?: string};
@@ -22,32 +12,13 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  const base=new URL(origin);
  async function check(){const s=await request('/v2/session',record);if(!roles.includes(txt(s.role))||record(s.account).id!==accountId||typeof s.csrfToken!=='string'||!s.csrfToken)throw new Error('Session changed');return s.csrfToken}
  async function call(path:string,method:Method='GET',body?:unknown){const csrf=await check();const result=await request(path,v=>v,{method,body,csrf});await check();return result}
- async function list(path:string){const p=record(await call(path));if(!Array.isArray(p.results))throw new Error('Invalid page');return {items:p.results.map(record),more:!!p.next}}
+ async function list(path:string){return decodeCarePage(await call(path))}
  const document=(path:string,mime:string)=>readPrivateDocument(new URL(path,base),mime,check);
  const chart=(patient:string)=>'/v2/clinical/patients/'+uuid(patient)+'/records';
- const managedPath='/v2/clinics/managed';
  const clinicPath=(id:string)=>'/v2/clinics/'+uuid(id)+'/schedule';
  return {
- managedClinics:async(cursor?:string)=>{
-  const page=record(await call(managedPath+(cursor?'?cursor='+encodeURIComponent(cursor):'')));
-  if(!Array.isArray(page.results))throw new Error('Invalid clinic list');
-  const next=typeof page.next==='string'?new URL(page.next,base):null;
-  if(next&&(next.origin!==base.origin||next.pathname!==managedPath))throw new Error('Invalid clinic page');
-  return {items:page.results.map(item=>{const clinic=record(item);return {id:uuid(clinic.doctor_id),name:txt(clinic.doctor__full_name)}}),
-    nextCursor:next?.searchParams.get('cursor')??null};
- },
- clinicSchedule:async(id:string):Promise<ClinicSchedule>=>{
-  const schedule=record(await call(clinicPath(id)));
-  const limit=num(schedule.daily_limit);
-  if(limit>1000||!Array.isArray(schedule.shifts)||schedule.shifts.length>70)throw new Error('Invalid schedule');
-  return {daily_limit:limit,shifts:schedule.shifts.map(item=>{
-   const shift=record(item);
-   const {weekday,starts,ends,is_available,daily_limit}=shift;
-   if(typeof weekday!=='number'||!Number.isInteger(weekday)||weekday<0||weekday>6||
-    typeof starts!=='string'||typeof ends!=='string'||typeof is_available!=='boolean')throw new Error('Invalid shift');
-   return {weekday,starts,ends,is_available,daily_limit:daily_limit===null?null:num(daily_limit)};
-  })};
- },
+ managedClinics:async(cursor?:string)=>decodeManagedClinics(await call(managedPath+(cursor?'?cursor='+encodeURIComponent(cursor):'')),base),
+ clinicSchedule:async(id:string):Promise<ClinicSchedule>=>decodeClinicSchedule(await call(clinicPath(id))),
  saveClinicSchedule:(id:string,schedule:ClinicSchedule)=>call(clinicPath(id),'PUT',schedule),
  assertSession:async()=>{await check()},
  recordFile:(id:string,mime:string)=>document('/v2/medical/records/'+uuid(id),mime),
