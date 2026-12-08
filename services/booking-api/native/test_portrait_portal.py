@@ -1,7 +1,4 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-
 from io import BytesIO
 
 from django.core.cache import cache
@@ -10,6 +7,8 @@ from django.test import Client, TestCase
 from PIL import Image
 
 from .models import Account, Clinic, DoctorPortrait
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 
 class PortraitPortalTests(TestCase):

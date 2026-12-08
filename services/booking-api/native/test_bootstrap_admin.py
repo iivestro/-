@@ -1,7 +1,4 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-
 import base64
 from io import StringIO
 from unittest.mock import patch
@@ -13,6 +10,8 @@ from django.test import TestCase, override_settings
 from django_otp.oath import totp
 
 from .models import Account, AdminAuthenticator
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 
 @override_settings(HADER_ADMIN_MFA_REQUIRED=True, HADER_ADMIN_MFA_KEY=Fernet.generate_key().decode())

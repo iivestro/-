@@ -1,10 +1,4 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
-_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
-_FIXTURE_CREDENTIAL_4 = "FixtureA1!" + token_urlsafe(24)
-
 from io import BytesIO
 from unittest.mock import patch
 
@@ -15,6 +9,11 @@ from django.core.cache import cache
 from django.test import Client, TestCase
 
 from .models import Account, CenterPortrait, CenterProfile, Clinic, Membership, Practice, Specialty
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_4 = "FixtureA1!" + token_urlsafe(24)
 
 
 class AdminAccountsPortalTests(TestCase):

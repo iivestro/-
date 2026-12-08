@@ -1,9 +1,5 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-
 from .test_documents_fixture import sample_pdf
-from copy import deepcopy
 from hashlib import sha256
 import json
 from tempfile import NamedTemporaryFile
@@ -11,10 +7,11 @@ from uuid import uuid4
 import bcrypt
 from django.contrib.auth import authenticate
 from django.core.management import call_command
-from django.db import IntegrityError
 from django.test import TestCase
 from .models import Account, Appointment, History
 from .transfer import import_snapshot
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 
 def fixture():

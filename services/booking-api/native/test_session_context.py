@@ -1,11 +1,10 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-
 import uuid
 from django.core.cache import cache
 from django.test import Client, TestCase
 from .models import Account, Clinic, HomeProvider
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 
 class SessionContextTests(TestCase):

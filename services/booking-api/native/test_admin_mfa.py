@@ -1,7 +1,4 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-
 from uuid import uuid4
 
 from cryptography.fernet import Fernet
@@ -11,6 +8,8 @@ from django_otp.oath import totp
 
 from .admin_mfa import admin_cipher
 from .models import Account, AdminAuthenticator
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 
 @override_settings(HADER_ADMIN_MFA_REQUIRED=True, HADER_ADMIN_MFA_KEY=Fernet.generate_key().decode())

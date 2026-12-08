@@ -1,17 +1,16 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
-_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
-
 from .test_documents_fixture import sample_pdf
 import uuid
 from django.conf import settings
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase
+from django.test import Client, TestCase, TransactionTestCase
 from .models import Account
 from .views import storage
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
+_FIXTURE_CREDENTIAL_3 = "FixtureA1!" + token_urlsafe(24)
 
 
 class NativeIntegrationTests(TestCase):
@@ -239,9 +238,6 @@ class CareIntegrationTests(TestCase):
         self.assertEqual(self.call(doctor, "patch", "queue/" + str(issued.json()["id"]),
                                   {"status": "called"}).status_code, 204)
         self.assertEqual(self.call(self.patient, "get", "notifications").json()["results"][0]["body"], "حان دورك")
-
-
-from django.test import TransactionTestCase
 
 
 class ContendedBookingTests(TransactionTestCase):

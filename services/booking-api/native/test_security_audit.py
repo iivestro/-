@@ -1,7 +1,4 @@
 from secrets import token_urlsafe
-
-_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
-
 import json
 from uuid import uuid4
 
@@ -9,6 +6,8 @@ from django.core.cache import cache
 from django.test import TestCase
 
 from .models import Account
+
+_FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 
 
 class SecurityAuditTests(TestCase):
