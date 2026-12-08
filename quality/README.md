@@ -54,3 +54,5 @@ Professional care response models and schedule decoding are separate from the re
 - Native feature and local preview tests cover booking, queue, notifications and representative workflows.
 - Mobile regression floors use run 48043578930 (25% lines, 18% statements/branches and 17% functions). Stryker expands to backend origin and push project validation with the existing 90% floor. These are regression floors, not final coverage targets.
 - Knip findings involving Expo native peer dependencies or dynamic config are not deletion authorization. Confirm on both native platforms before removing any dependency.
+
+Apply the formatter-generated changes to the four shared security modules and the admin enrollment command. Dependency Cruiser findings now block CI; existing Prettier/Ruff/Knip findings elsewhere are still reported, pending reviewed remediation.

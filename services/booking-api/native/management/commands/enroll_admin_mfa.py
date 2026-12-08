@@ -19,7 +19,9 @@ class Command(BaseCommand):
         if not settings.HADER_ADMIN_MFA_KEY:
             raise CommandError("Configure HADER_ADMIN_MFA_KEY before enrollment.")
         try:
-            account = Account.objects.get(username=options["username"], role="admin", is_active=True)
+            account = Account.objects.get(
+                username=options["username"], role="admin", is_active=True
+            )
         except Account.DoesNotExist as exc:
             raise CommandError("Active administrator unavailable.") from exc
         try:
@@ -27,8 +29,14 @@ class Command(BaseCommand):
         except ValueError as exc:
             raise CommandError(str(exc)) from exc
         with transaction.atomic():
-            AdminAuthenticator.objects.update_or_create(account=account, defaults={
-                "encrypted_key":admin_cipher().encrypt(key), "revision":uuid4(), "last_step":-1,
-                "failed_attempts":0, "retry_after":None,
-            })
+            AdminAuthenticator.objects.update_or_create(
+                account=account,
+                defaults={
+                    "encrypted_key": admin_cipher().encrypt(key),
+                    "revision": uuid4(),
+                    "last_step": -1,
+                    "failed_attempts": 0,
+                    "retry_after": None,
+                },
+            )
         self.stdout.write("Authenticator enrolled. Existing admin sessions require a new login.")
