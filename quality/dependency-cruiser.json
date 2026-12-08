@@ -1,0 +1,76 @@
+{
+  "forbidden": [
+    {
+      "name": "no-circular",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "circular": true
+      }
+    },
+    {
+      "name": "shared-does-not-import-apps",
+      "severity": "error",
+      "from": {
+        "path": "^apps/mobile-shared/"
+      },
+      "to": {
+        "path": "^apps/hader-(patient|pro)/"
+      }
+    },
+    {
+      "name": "patient-does-not-import-pro",
+      "severity": "error",
+      "from": {
+        "path": "^apps/hader-patient/"
+      },
+      "to": {
+        "path": "^apps/hader-pro/"
+      }
+    },
+    {
+      "name": "pro-does-not-import-patient",
+      "severity": "error",
+      "from": {
+        "path": "^apps/hader-pro/"
+      },
+      "to": {
+        "path": "^apps/hader-patient/"
+      }
+    },
+    {
+      "name": "hooks-do-not-import-screens",
+      "severity": "error",
+      "from": {
+        "path": "^apps/hader-(patient|pro)/src/hooks/"
+      },
+      "to": {
+        "path": "^apps/hader-(patient|pro)/(app/|src/(dashboard|care|components/))"
+      }
+    }
+  ],
+  "options": {
+    "doNotFollow": {
+      "path": "node_modules"
+    },
+    "tsPreCompilationDeps": true,
+    "enhancedResolveOptions": {
+      "exportsFields": [
+        "exports"
+      ],
+      "conditionNames": [
+        "import",
+        "require",
+        "default",
+        "react-native"
+      ],
+      "extensions": [
+        ".ts",
+        ".tsx",
+        ".mts",
+        ".js",
+        ".json"
+      ]
+    }
+  }
+}
