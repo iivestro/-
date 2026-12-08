@@ -13,3 +13,8 @@ export const LinearGradient = primitive('LinearGradient');
 export const Path = primitive('Path');
 export const StyleSheet = { create: <T>(value: T): T => value };
 export default primitive('Svg');
+
+export const Modal = primitive('Modal');
+export const ScrollView = primitive('ScrollView');
+export const Keyboard = { dismiss: () => undefined };
+export const Alert = { alert: (..._args: unknown[]) => undefined };

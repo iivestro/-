@@ -56,3 +56,7 @@ Professional care response models and schedule decoding are separate from the re
 - Knip findings involving Expo native peer dependencies or dynamic config are not deletion authorization. Confirm on both native platforms before removing any dependency.
 
 Apply the formatter-generated changes to the four shared security modules and the admin enrollment command. Dependency Cruiser findings now block CI; existing Prettier/Ruff/Knip findings elsewhere are still reported, pending reviewed remediation.
+
+## Mobile workflow coverage expansion
+
+Use the existing synthetic preview adapters and actual production React components/hooks. Mock only native boundaries or the medical viewer in feature tests; assert domain actions, loading locks, privacy failures, state transitions and reloads. Raise the aggregate coverage floor to 32% lines, 29% statements, 32% functions, 25% branches based on verified run 48054063293. No production coverage files are removed. These tests do not replace signed device tests or real backend integration.

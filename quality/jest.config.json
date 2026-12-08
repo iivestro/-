@@ -25,7 +25,10 @@
     "^react-native-svg$": "<rootDir>/quality/tests/native-shim.ts",
     "^@hader/mobile-shared/design$": "<rootDir>/apps/mobile-shared/src/design.tsx",
     "^@hader/mobile-shared/patient$": "<rootDir>/apps/mobile-shared/src/api/patient.ts",
-    "^@hader/mobile-shared/care$": "<rootDir>/apps/mobile-shared/src/api/care.ts"
+    "^@hader/mobile-shared/care$": "<rootDir>/apps/mobile-shared/src/api/care.ts",
+    "^@hader/mobile-shared/notifications$": "<rootDir>/apps/mobile-shared/src/notifications.tsx",
+    "^@hader/mobile-shared/files$": "<rootDir>/apps/mobile-shared/src/files.ts",
+    "^@hader/mobile-shared/medical-viewer$": "<rootDir>/apps/mobile-shared/src/medical-viewer.tsx"
   },
   "collectCoverageFrom": [
     "apps/hader-patient/src/**/*.{ts,tsx}",
@@ -43,10 +46,10 @@
   "maxWorkers": 2,
   "coverageThreshold": {
     "global": {
-      "branches": 18,
-      "functions": 17,
-      "lines": 25,
-      "statements": 18
+      "branches": 25,
+      "functions": 32,
+      "lines": 32,
+      "statements": 29
     }
   }
 }
