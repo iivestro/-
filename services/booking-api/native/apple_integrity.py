@@ -70,9 +70,9 @@ def verify_assertion_signature(
     ).digest()
     try:
         key = serialization.load_der_public_key(public_key_der)
-        if not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(
-            key.curve, ec.SECP256R1
-        ):
+        if not isinstance(key, ec.EllipticCurvePublicKey):
+            raise IntegrityDenied("Invalid Apple public key")
+        if not isinstance(key.curve, ec.SECP256R1):
             raise IntegrityDenied("Invalid Apple public key")
         key.verify(signature, nonce, ec.ECDSA(utils.Prehashed(hashes.SHA256())))
     except (InvalidSignature, ValueError, TypeError) as exc:

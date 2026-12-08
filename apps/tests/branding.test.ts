@@ -35,7 +35,7 @@ test('shared Hader emblem and mobile launcher icons use the same brand assets', 
 
 test('both launch animations render the approved emblem instead of a separate traced logo', () => {
   const welcome = read('apps/mobile-shared/src/welcome.tsx').toString('utf8');
-  assert.match(welcome, /<Image source=\{brandSource\} resizeMode="contain"/);
+  assert.match(welcome, /<Image\s+source=\{brandSource\}\s+resizeMode="contain"/);
   assert.match(welcome, /<WelcomeScreen[^>]*brandSource=\{brandSource\}/);
   assert.doesNotMatch(welcome, /function Emblem\(|<Emblem\b|id="emblem"/);
   for (const app of ['hader-patient', 'hader-pro']) {
@@ -48,9 +48,9 @@ test('both launch animations render the approved emblem instead of a separate tr
 
 test('patient welcome artwork uses bounded explicit native dimensions without intrinsic aspect ratio', () => {
   const home = read('apps/hader-patient/app/index.tsx').toString('utf8');
-  assert.match(home, /Math\.min\(230,Math\.max\(120,Math\.round\(imageWidth\*0\.58\)\)\)/);
-  assert.match(home, /style=\{\{width:imageWidth,height:imageHeight\}\} resizeMode="contain"/);
-  assert.doesNotMatch(home, /resolveAssetSource|aspectRatio:heroAspectRatio/);
+  assert.match(home, /Math\.min\(230,\s*Math\.max\(120,\s*Math\.round\(imageWidth\s*\*\s*0\.58\)\)\)/);
+  assert.match(home, /style=\{\{\s*width:\s*imageWidth,\s*height:\s*imageHeight\s*\}\}\s+resizeMode="contain"/);
+  assert.doesNotMatch(home, /resolveAssetSource|aspectRatio:\s*heroAspectRatio/);
 });
 
 import { parsePins } from '../mobile-shared/src/pinning-config';
@@ -77,10 +77,10 @@ test('native TLS pinning accepts only two or more distinct canonical SHA-256 pin
 test('both app roots and authenticated settings include the optional device lock', () => {
   for (const app of ['hader-patient', 'hader-pro']) {
     assert.match(read(`apps/${app}/app/_layout.tsx`).toString(), /<DeviceLockGate>/);
-    assert.match(read(`apps/${app}/src/dashboard.tsx`).toString(), /<DeviceLockSetting\/>/);
+    assert.match(read(`apps/${app}/src/dashboard.tsx`).toString(), /<DeviceLockSetting\s*\/>/);
   }
   const lock = read('apps/mobile-shared/src/device-lock.tsx').toString();
-  assert.match(lock, /requireAuthentication:true/);
+  assert.match(lock, /requireAuthentication:\s*true/);
   assert.match(lock, /WHEN_UNLOCKED_THIS_DEVICE_ONLY/);
-  assert.match(lock, /await stageSession\(backendOrigin,\[\]\)\.signOut\(\)/);
+  assert.match(lock, /await stageSession\(backendOrigin,\s*\[\]\)\.signOut\(\)/);
 });

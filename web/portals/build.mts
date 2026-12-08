@@ -116,9 +116,9 @@ for (const { html, sources, outputs, worker } of jobs) {
     for (const m of code.matchAll(/<([a-z0-9]+)\b[^<>]*?\sid="([a-zA-Z][\w-]*)"/gi))
       ids.push([m[2]!, m[1]!.toLowerCase()]);
     for (const m of code.matchAll(
-      /(?:const|let) (\w+)\s*=\s*document\.createElement\("([a-z0-9]+)"\);\s*\1\.id\s*=\s*"([\w-]+)"/g,
+      /(?:const|let)\s+(\w+)\s*=\s*document\.createElement\(\s*(['"])([a-z0-9]+)\2\s*\);\s*\1\.id\s*=\s*(['"])([\w-]+)\4/g,
     ))
-      ids.push([m[3]!, m[2]!]);
+      ids.push([m[5]!, m[3]!]);
   }
   const virtual = path.join(__dirname, 'page-elements.d.ts');
   const map = Object.entries(Object.fromEntries(ids))

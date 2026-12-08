@@ -20,6 +20,15 @@ def classification(item, source):
     match = item.get("Match", "")
     if item.get("Secret") != "REDACTED" or match.count("REDACTED") != 1:
         return "review"
+    # Verify the exact historical public curve type expression, not a credential.
+    if (
+        item.get("File") == "services/booking-api/native/apple_integrity.py"
+        and item.get("Commit") == "459ff13414e082d1e746f9545798545f48e9f631"
+        and item.get("StartLine") == item.get("EndLine") == 74
+        and match == "key.curve, REDACTED"
+        and source.strip() == "key.curve, ec.SECP256R1"
+    ):
+        return "public_curve_type"
     prefix, suffix = match.split("REDACTED")
     if not prefix:
         return "review"

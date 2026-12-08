@@ -35,15 +35,15 @@ test('mobile screens compose independently typed features and retain shared secu
     const base = `apps/${app}/src/`;
     const dashboard = read(base + 'dashboard.tsx');
     const screens = dashboard + (app === 'hader-patient' ? read(base + 'care.tsx') : '');
-    assert.match(dashboard, /<DeviceLockSetting\/>/);
+    assert.match(dashboard, /<DeviceLockSetting\s*\/>/);
     assert.match(dashboard, /<StageNotifications\b/);
     assert.doesNotMatch(dashboard, /StyleSheet\.create\(|useState\(|useRef\(/);
     for (const name of features[app]) {
       const feature = read(base + `features/${name}.tsx`);
       assert.ok(screens.includes(`./features/${name}`), name);
-      assert.ok(screens.includes(`<${name} `), name);
+      assert.match(screens, new RegExp(`<${name}\\b`), name);
       assert.ok(feature.includes(`export function ${name}(`), name);
-      assert.match(feature, /Pick<ReturnType<typeof use/);
+      assert.match(feature, /Pick\s*<\s*ReturnType\s*<\s*typeof\s+use/);
       assert.doesNotMatch(feature, /@ts-ignore|@ts-nocheck/);
     }
   }

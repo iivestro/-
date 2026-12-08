@@ -2,7 +2,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from classify_gitleaks import historical_source
+from classify_gitleaks import classification, historical_source
 
 
 class HistoricalSourceTests(unittest.TestCase):
@@ -17,6 +17,22 @@ class HistoricalSourceTests(unittest.TestCase):
             self.assertEqual(historical_source(self.item()), "second")
             self.assertEqual(run.call_args.args[0], ["git", "cat-file", "--batch"])
             self.assertEqual(run.call_args.kwargs["input"], b"a" * 40 + b":README.md\n")
+
+    def test_curve_type_is_not_a_secret_only_at_verified_historical_location(self):
+        item = {
+            "RuleID": "generic-api-key",
+            "Secret": "REDACTED",
+            "Match": "key.curve, REDACTED",
+            "File": "services/booking-api/native/apple_integrity.py",
+            "Commit": "459ff13414e082d1e746f9545798545f48e9f631",
+            "StartLine": 74,
+            "EndLine": 74,
+        }
+        self.assertEqual(classification(item, "    key.curve, ec.SECP256R1"), "public_curve_type")
+        self.assertEqual(classification(item, "    key.curve, unknown_value"), "review")
+        self.assertEqual(
+            classification({**item, "Commit": "a" * 40}, "key.curve, ec.SECP256R1"), "review"
+        )
 
     def test_rejects_invalid_paths_before_running_git(self):
         for path in (
