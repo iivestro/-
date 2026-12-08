@@ -60,3 +60,7 @@ Apply the formatter-generated changes to the four shared security modules and th
 ## Mobile workflow coverage expansion
 
 Use the existing synthetic preview adapters and actual production React components/hooks. Mock only native boundaries or the medical viewer in feature tests; assert domain actions, loading locks, privacy failures, state transitions and reloads. Raise the aggregate coverage floor to 32% lines, 29% statements, 32% functions, 25% branches based on verified run 48054063293. No production coverage files are removed. These tests do not replace signed device tests or real backend integration.
+
+## Clinical and session coverage
+
+Add clinic schedule editing, representative registration, session restoration and foreground/background privacy tests plus scoped care endpoint and integrity proof tests. Keep all current source files in coverage and retain the mutation gate. Raise the measured aggregate regression floor to 42% lines, 40% statements, 50% functions and 39% branches. The 90% target remains a measured goal, not a claimed result.

@@ -28,7 +28,9 @@
     "^@hader/mobile-shared/care$": "<rootDir>/apps/mobile-shared/src/api/care.ts",
     "^@hader/mobile-shared/notifications$": "<rootDir>/apps/mobile-shared/src/notifications.tsx",
     "^@hader/mobile-shared/files$": "<rootDir>/apps/mobile-shared/src/files.ts",
-    "^@hader/mobile-shared/medical-viewer$": "<rootDir>/apps/mobile-shared/src/medical-viewer.tsx"
+    "^@hader/mobile-shared/medical-viewer$": "<rootDir>/apps/mobile-shared/src/medical-viewer.tsx",
+    "^@hader/mobile-shared/session$": "<rootDir>/apps/mobile-shared/src/api/session.ts",
+    "^@hader/mobile-shared/email-validation$": "<rootDir>/apps/mobile-shared/src/api/email-validation.ts"
   },
   "collectCoverageFrom": [
     "apps/hader-patient/src/**/*.{ts,tsx}",
@@ -46,10 +48,10 @@
   "maxWorkers": 2,
   "coverageThreshold": {
     "global": {
-      "branches": 25,
-      "functions": 32,
-      "lines": 32,
-      "statements": 29
+      "branches": 39,
+      "functions": 50,
+      "lines": 42,
+      "statements": 40
     }
   }
 }

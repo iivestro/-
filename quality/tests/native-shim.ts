@@ -18,3 +18,11 @@ export const Modal = primitive('Modal');
 export const ScrollView = primitive('ScrollView');
 export const Keyboard = { dismiss: () => undefined };
 export const Alert = { alert: (..._args: unknown[]) => undefined };
+
+export const Switch = primitive('Switch');
+export const InputAccessoryView = primitive('InputAccessoryView');
+export const Platform = { OS: 'ios' };
+export const AppState = {
+  currentState: 'active',
+  addEventListener: (_event: string, _listener: (state: string) => void) => ({ remove: () => undefined }),
+};
