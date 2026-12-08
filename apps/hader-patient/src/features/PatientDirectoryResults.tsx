@@ -1,4 +1,4 @@
-import {colors,ServiceCard,SectionHeading,PatientAction,PatientPanel,PatientLine,PatientStatus,ProfileRow} from '@hader/mobile-shared/design';
+import {PatientAction,PatientPanel,ProfileRow} from '@hader/mobile-shared/design';
 import type {usePatientDashboard} from '../hooks/usePatientDashboard';
 
 type SectionProps=Pick<ReturnType<typeof usePatientDashboard>, 'data' | 'busy' | 'setDoctor' | 'setQuery' | 'run' | 'load'>;
