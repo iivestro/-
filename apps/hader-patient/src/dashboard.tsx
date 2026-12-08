@@ -2,7 +2,7 @@ import {DeviceLockSetting} from '@hader/mobile-shared/device-lock';
 import {StageNotifications} from '@hader/mobile-shared/notifications';
 import {pushProjectId} from '@hader/mobile-shared/backend-build';
 import {PatientCare} from './care';
-import {colors,MedicalIcon,ServiceCard,SectionHeading,PatientAction,PatientPanel,PatientLine,PatientStatus,ProfileRow,EmptyState,type Glyph} from './design';
+import {colors,MedicalIcon,ServiceCard,SectionHeading,PatientAction,PatientPanel,PatientLine,PatientStatus,ProfileRow,EmptyState} from './design';
 import {LinearGradient} from 'expo-linear-gradient';
 import {View,Text,Pressable,ScrollView,TextInput,Image,Modal,ActivityIndicator,Keyboard,Platform} from 'react-native';
 import {canCancel} from '@hader/mobile-shared/patient';
@@ -10,8 +10,9 @@ import {labels,services,nav,isCare,baghdadDay,type DashboardProps} from './featu
 import {usePatientDashboard} from './hooks/usePatientDashboard';
 import {dashboardStyles as s} from './styles/dashboard.styles';
 
-export function PatientDashboard({origin,account,onLogout,demo}:DashboardProps){
- const {api,clinical,medical,cancelReasons,setCancelReasons,scroll,tab,data,query,setQuery,more,busy,message,setMessage,center,doctor,setDoctor,run,load,go,findNearby,cancelBooking,logout,directory}=usePatientDashboard({origin,account,onLogout,demo});
+export function PatientDashboard(props:DashboardProps){
+ const {origin,account,demo}=props;
+ const {api,clinical,medical,cancelReasons,setCancelReasons,scroll,tab,data,query,setQuery,more,busy,message,setMessage,center,doctor,setDoctor,run,load,go,findNearby,cancelBooking,logout,directory}=usePatientDashboard(props);
  return <View style={s.root}>
  <View style={s.top}><View style={s.topBrand}><Image source={require('../assets/hader-logo.webp')} style={s.logo}/><View><Text style={s.brand}>حاضر</Text><Text style={s.topCaption}>الرعاية الصحية الرقمية</Text></View></View><Pressable accessibilityRole="button" accessibilityLabel="الإشعارات" disabled={busy} onPress={()=>go('notices')} style={s.topIcon}><MedicalIcon name="notices" size={23}/></Pressable></View>
  {demo&&<View style={s.demo}><Text style={s.demoText}>نسخة معاينة محلية • بيانات وهمية فقط</Text></View>}
