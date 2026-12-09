@@ -4,8 +4,8 @@ import { PatientAuthPreview } from '../../apps/hader-patient/src/auth-preview';
 import { ProAuth } from '../../apps/hader-pro/src/auth';
 import { PatientDashboard } from '../../apps/hader-patient/src/dashboard';
 import { ProDashboard } from '../../apps/hader-pro/src/dashboard';
-import { PatientAction, ServiceCard, PatientField } from '../../apps/mobile-shared/src/design';
-import { origin, account, anonymous, accountId, scenario } from './api-fixtures';
+import { PatientAction, ServiceCard } from '../../apps/mobile-shared/src/design';
+import { origin, account, anonymous, accountId, otherId, scenario } from './api-fixtures';
 
 jest.mock('@hader/mobile-shared/backend-build', () => ({
   get backendOrigin() { return (globalThis as typeof globalThis & { fixtureOrigin?: string }).fixtureOrigin; },
@@ -69,40 +69,13 @@ async function action(r: ReactTestRenderer, label: string) {
   expect(node.props.disabled).toBeFalsy();
   await act(async () => { node.props.onPress(); });
 }
-async function service(r: ReactTestRenderer, title: string) {
-  const node = r.root.findAllByType(ServiceCard).find(n => n.props.title === title)!;
-  expect(node).toBeDefined();
-  await act(async () => { node.props.onPress(); });
-}
-
-test('patient preview navigates directory, nearby, queue and private care without network', async () => {
+test('patient cannot sign in or enter a demo without a configured backend', async () => {
   const fetch = jest.spyOn(globalThis, 'fetch');
   const r = await render(<PatientAuthPreview />);
-  await tap(r, 'تجربة إنشاء حساب وهمي');
-  expect(text(r, 'تمت محاكاة')).toBe(true);
-  await tap(r, 'دخول تجريبي واستعراض جميع الخدمات');
-  expect(r.root.findByType(PatientDashboard)).toBeDefined();
-  await service(r, 'الأطباء');
-  await input(r, 'البحث', 'not found');
-  await tap(r, 'تنفيذ البحث');
-  expect(text(r, 'لا توجد نتائج')).toBe(true);
-  await action(r, 'تحديث القائمة');
-  await action(r, 'أقرب طبيب إليّ');
-  await action(r, 'عرض أقرب الأطباء (معاينة)');
-  expect(text(r, 'متر تقريباً')).toBe(true);
-  expect(text(r, 'كم تقريباً')).toBe(true);
-  await action(r, 'حجز موعد');
-  await service(r, 'غداً');
-  expect(text(r, 'أُضيف حجز')).toBe(true);
-  await tap(r, 'الدور');
-  expect(text(r, 'رقم دورك')).toBe(true);
-  await tap(r, 'المزيد');
-  await service(r, 'السجل الطبي');
-  expect(text(r, 'المعلومات الصحية')).toBe(true);
-  await action(r, 'تحديث القسم');
-  await tap(r, 'المزيد');
-  await action(r, 'تسجيل الخروج');
+  expect(text(r, 'الخادم غير مهيأ')).toBe(true);
+  expect(nativeButton(r, 'إنشاء الحساب').props.disabled).toBe(true);
   expect(r.root.findAllByType(PatientDashboard)).toHaveLength(0);
+  expect(text(r, 'دخول تجريبي')).toBe(false);
   expect(fetch).not.toHaveBeenCalled();
 });
 
@@ -135,39 +108,16 @@ test('patient registration rejects incomplete data then sends only validated fie
   expect(host(r, 'TextInput').find(n => n.props.accessibilityLabel === 'كلمة المرور')?.props.value).toBe('');
 });
 
-test('professional doctor preview opens bookings, representative workflows and exits', async () => {
+test('professional cannot enter any demo without a configured backend', async () => {
   const fetch = jest.spyOn(globalThis, 'fetch');
-  const r = await render(<ProAuth portal="doctor" />);
-  await action(r, 'دخول تجريبي');
-  expect(r.root.findByType(ProDashboard)).toBeDefined();
-  await service(r, 'الحجوزات');
-  expect(text(r, 'موعد الحجز')).toBe(true);
-  await tap(r, 'المزيد');
-  await service(r, 'أوقات استقبال المندوبين');
-  expect(text(r, 'بداية الاستقبال')).toBe(true);
-  await tap(r, 'المزيد');
-  await service(r, 'زيارات المندوبين');
-  expect(text(r, 'وقت دخول المندوب')).toBe(true);
-  await tap(r, 'التنبيهات');
-  await action(r, 'تحديد كمقروء');
-  await tap(r, 'الرئيسية');
-  await tap(r, 'المزيد');
-  await action(r, 'تسجيل الخروج');
-  expect(r.root.findAllByType(ProDashboard)).toHaveLength(0);
+  for (const portal of ['doctor', 'center', 'representative', 'home-provider']) {
+    const r = await render(<ProAuth portal={portal} />);
+    expect(text(r, 'الخادم غير مهيأ')).toBe(true);
+    expect(r.root.findAllByType(ProDashboard)).toHaveLength(0);
+    expect(r.root.findAllByType(PatientAction).find(n => n.props.label === 'تسجيل الدخول')?.props.disabled).toBe(true);
+    expect(text(r, 'دخول تجريبي')).toBe(false);
+  }
   expect(fetch).not.toHaveBeenCalled();
-});
-
-test('professional preview selects home service roles and is unavailable in release', async () => {
-  const r = await render(<ProAuth portal="home-provider" />);
-  await action(r, 'معاينة الممرضة');
-  expect(r.root.findByType(ProDashboard).props.account.role).toBe('home_service_provider');
-  await tap(r, 'الطلبات');
-  expect(text(r, 'وقت الوصول')).toBe(true);
-  await tap(r, 'المزيد');
-  await action(r, 'تسجيل الخروج');
-  globals.__DEV__ = false;
-  await act(async () => { r.update(<ProAuth portal="home-provider" />); });
-  expect(r.root.findAllByType(PatientAction).map(n => n.props.label)).not.toContain('معاينة المختبر');
 });
 
 test('professional login verifies the selected role and normalized identifier', async () => {
@@ -188,4 +138,80 @@ test('professional login verifies the selected role and normalized identifier', 
     { path: '/v2/session', response: doctor },
   ], async () => { await action(r, 'تسجيل الدخول'); });
   expect(r.root.findByType(ProDashboard).props.account.role).toBe('doctor');
+});
+
+
+// Exercise the real authenticated adapters rather than the retired preview sign-in.
+const sessionStep = (role: string) => ({ path: '/v2/session', response: account(role) });
+function scoped(role: string, path: string, response: unknown, method = 'GET', body?: unknown) {
+  return [sessionStep(role), {path,response,method,...(body === undefined ? {} : {body})}, sessionStep(role)];
+}
+const page = (results: unknown[] = []) => ({results,next:null});
+async function service(r: ReactTestRenderer, title: string) {
+  const node = r.root.findAllByType(ServiceCard).find(n => n.props.title === title);
+  expect(node).toBeDefined();
+  await act(async () => { node!.props.onPress(); });
+}
+
+test('patient restores an authenticated session, uses real directory, care and queue, then logs out', async () => {
+  globals.fixtureOrigin = origin;
+  let r!: ReactTestRenderer;
+  await scenario([sessionStep('patient'),sessionStep('patient')], async () => {
+    r = await render(<PatientAuthPreview initialMode="login" />);
+  });
+  expect(r.root.findByType(PatientDashboard)).toBeDefined();
+  const doctor = {doctor_id:otherId,doctor__full_name:'Synthetic doctor',specialty_name:'Internal',center_id:null};
+  await scenario(scoped('patient','/v2/catalog/doctors?q=',page([doctor])), () => service(r,'الأطباء'));
+  expect(text(r,'Synthetic doctor')).toBe(true);
+  await input(r,'البحث','not found');
+  await scenario(scoped('patient','/v2/catalog/doctors?q=not%20found',page()), () => tap(r,'تنفيذ البحث'));
+  expect(text(r,'لا توجد نتائج')).toBe(true);
+  await scenario(scoped('patient','/v2/catalog/doctors?q=not%20found',page([doctor])), () => action(r,'تحديث القائمة'));
+  await action(r,'أقرب طبيب إليّ');
+  await scenario([],()=>action(r,'استخدم موقعي للبحث'));
+  expect(text(r,'لم يُمنح إذن الموقع')).toBe(true);
+  await scenario(scoped('patient','/v2/catalog/doctors?q=',page([doctor])),()=>action(r,'البحث بالاسم'));
+  await action(r,'حجز موعد');
+  const tomorrow = new Date(Date.now()+3*3600000+86400000).toISOString().slice(0,10);
+  await scenario([
+    ...scoped('patient','/v2/bookings',{id:otherId},'POST',{kind:'doctor',doctor_id:otherId,requested_date:tomorrow}),
+    ...scoped('patient','/v2/bookings',page([{id:otherId,kind:'doctor',requested_date:tomorrow,status:'pending'}])),
+  ],()=>service(r,'غداً'));
+  expect(text(r,'تم إرسال طلب الحجز')).toBe(true);
+  await scenario(scoped('patient','/v2/queue',page([{id:1,number:3,ahead:2,status:'waiting'}])),()=>tap(r,'الدور'));
+  expect(text(r,'رقم دورك')).toBe(true);
+  await tap(r,'المزيد');
+  await scenario([
+    ...scoped('patient','/v2/medical/history',{data:{chronic_conditions:'',current_complaints:''}}),
+    ...scoped('patient','/v2/medical/records',page()),
+  ],()=>service(r,'السجل الطبي'));
+  expect(text(r,'المعلومات الصحية')).toBe(true);
+  await tap(r,'المزيد');
+  await scenario([sessionStep('patient'),{path:'/v2/session',method:'DELETE',response:null,status:204},{path:'/v2/session',response:anonymous}],()=>action(r,'تسجيل الخروج'));
+  expect(r.root.findAllByType(PatientDashboard)).toHaveLength(0);
+});
+
+test('professional real session loads bookings, visits, notices and verifies logout', async () => {
+  globals.fixtureOrigin = origin;
+  let r!: ReactTestRenderer;
+  await scenario([sessionStep('doctor'),sessionStep('doctor')],async()=>{r=await render(<ProAuth portal="doctor"/>);});
+  expect(r.root.findByType(ProDashboard)).toBeDefined();
+  await scenario(scoped('doctor','/v2/bookings',page([{id:otherId,patient_name:'Synthetic',requested_date:'2026-12-10',status:'pending'}])),()=>service(r,'الحجوزات'));
+  expect(text(r,'موعد الحجز')).toBe(true);
+  await tap(r,'المزيد');
+  await scenario(scoped('doctor','/v2/representatives/slots',page([{id:74,starts:'10:00',ends:'13:00'}])),()=>service(r,'أوقات استقبال المندوبين'));
+  expect(text(r,'بداية الاستقبال')).toBe(true);
+  await tap(r,'المزيد');
+  await scenario(scoped('doctor','/v2/representatives/visits',page([{id:75,status:'pending',representative_name:'Synthetic'}])),()=>service(r,'زيارات المندوبين'));
+  expect(text(r,'وقت دخول المندوب')).toBe(true);
+  const notice={id:80,title:'Synthetic',body:'Fixture',is_read:false};
+  await scenario(scoped('doctor','/v2/notifications',page([notice])),()=>tap(r,'التنبيهات'));
+  await scenario([
+    ...scoped('doctor','/v2/notifications/80/read',{} ,'PUT'),
+    ...scoped('doctor','/v2/notifications',page([{...notice,is_read:true}])),
+  ],()=>action(r,'تحديد كمقروء'));
+  await tap(r,'الرئيسية');
+  await tap(r,'المزيد');
+  await scenario([sessionStep('doctor'),{path:'/v2/session',method:'DELETE',response:null,status:204},{path:'/v2/session',response:anonymous}],()=>action(r,'تسجيل الخروج'));
+  expect(r.root.findAllByType(ProDashboard)).toHaveLength(0);
 });

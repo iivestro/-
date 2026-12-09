@@ -1,27 +1,9 @@
 {
   "build": {
-    "qa": {
-      "distribution": "internal",
-      "environment": "preview",
-      "env": {
-        "HADER_QA_BUILD": "1",
-        "HADER_PRODUCTION_BUILD": "0"
-      },
-      "android": {
-        "buildType": "apk"
-      }
-    },
-    "qa-simulator": {
-      "extends": "qa",
-      "ios": {
-        "simulator": true
-      }
-    },
     "production": {
       "distribution": "store",
       "environment": "production",
       "env": {
-        "HADER_QA_BUILD": "0",
         "HADER_PRODUCTION_BUILD": "1"
       },
       "android": {

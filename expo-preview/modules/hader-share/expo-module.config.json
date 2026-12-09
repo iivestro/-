@@ -1,1 +1,0 @@
-{"platforms":["apple","android"],"apple":{"modules":["HaderShareModule"]},"android":{"modules":["iq.hader.share.HaderShareModule"]}}
