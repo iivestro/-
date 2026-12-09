@@ -3,6 +3,7 @@ on:
   pull_request:
     paths: &production-paths
       - 'infra/production/**'
+      - 'apps/**'
       - 'infra/images/**'
       - 'services/booking-api/**'
       - '.github/workflows/hader-production-profile.yml'
@@ -15,7 +16,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - name: Verify encrypted backup integrity and failure handling
@@ -59,3 +60,83 @@ jobs:
           docker compose --env-file "$scratch/env" run --rm --no-deps -T api             python manage.py check --deploy --fail-level WARNING
           docker compose --env-file "$scratch/env" run --rm --no-deps -T api \
             gunicorn --config python:native.gunicorn_config --check-config booking.wsgi:application
+  release-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check published dependency releases against current backports
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm view picomatch versions --json --registry=https://registry.npmjs.org > /tmp/hader-picomatch-versions.json
+          npm view xml2js versions --json --registry=https://registry.npmjs.org > /tmp/hader-xml2js-versions.json
+          python3 - <<'PY'
+          import json, re, urllib.request
+          from pathlib import Path
+
+          def stable(versions):
+              return sorted((tuple(map(int, version.split("."))) for version in versions
+                             if re.fullmatch(r"\d+\.\d+\.\d+", version)))
+
+          def show(name, versions, baseline, major=None):
+              candidates = [v for v in stable(versions) if major is None or v[0] == major]
+              if not candidates:
+                  raise RuntimeError(f"No releases for {name}")
+              latest = candidates[-1]
+              print(f"RELEASE_CHECK {name}: latest={'.'.join(map(str, latest))}, "
+                    f"newer_than_backport={latest > baseline}")
+
+          pico = json.loads(Path("/tmp/hader-picomatch-versions.json").read_text())
+          xml = json.loads(Path("/tmp/hader-xml2js-versions.json").read_text())
+          with urllib.request.urlopen("https://pypi.org/pypi/Pillow/json", timeout=30) as response:
+              pillow = json.load(response)
+          show("picomatch 2.x", pico, (2, 3, 2), 2)
+          show("picomatch 4.x", pico, (4, 0, 7), 4)
+          show("xml2js", xml, (0, 6, 2))
+          show("Pillow", [v for v, files in pillow["releases"].items()
+                          if any(not f.get("yanked", False) for f in files)], (13, 0, 0))
+          PY
+      - name: Export and validate clean production source
+        run: |
+          set -euo pipefail
+          archive=$(python3 infra/production/export-source.py)
+          echo "HADER_RELEASE_ARCHIVE=$archive" >> "$GITHUB_ENV"
+          release=$(mktemp -d)
+          echo "HADER_RELEASE_DIR=$release" >> "$GITHUB_ENV"
+          python3 - "$archive" <<'PY'
+          import sys, tarfile
+          from pathlib import PurePosixPath
+          with tarfile.open(sys.argv[1], "r:gz") as bundle:
+              files = {m.name for m in bundle if m.isfile()}
+              assert all(not n.startswith((".github/", "infra/staging/", "expo-preview/", "supabase/", "quality/", "apps/tests/", "tests/")) for n in files)
+              assert not any(PurePosixPath(n).name in {"demo.ts", "demo.tsx", ".env", "privkey.pem"} for n in files)
+              assert "infra/production/.env.example" in files
+              assert "apps/security/patch-dependencies.mts" in files
+              assert "services/booking-api/security/test-pillow-backport.py" in files
+              assert "services/booking-api/native/settings.py" in files
+              print(f"Verified {len(files)} production source files")
+          PY
+          tar -xzf "$archive" -C "$release"
+      - name: Verify native mobile inputs from clean archive
+        run: |
+          set -euo pipefail
+          cd "$HADER_RELEASE_DIR/apps"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run security:patch
+          npm run typecheck
+          for app in hader-patient hader-pro; do
+            (cd "$app" && ../node_modules/.bin/expo install --check)
+          done
+      - name: Build Django image from clean archive
+        run: |
+          set -euo pipefail
+          docker build -f "$HADER_RELEASE_DIR/services/booking-api/Dockerfile.native" -t hader-release-source:ci "$HADER_RELEASE_DIR"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hader-clean-production-source
+          path: ${{ env.HADER_RELEASE_ARCHIVE }}
+          if-no-files-found: error

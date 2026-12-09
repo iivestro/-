@@ -1,6 +1,6 @@
 import { expect, test, jest, afterEach } from '@jest/globals';
-import { createPatientDemo, demoForm } from '../../apps/hader-patient/src/demo';
-import { createProDemo } from '../../apps/hader-pro/src/demo';
+import { createPatientDemo, demoForm } from '../../apps/tests/fixtures/patient-demo';
+import { createProDemo } from '../../apps/tests/fixtures/pro-demo';
 
 afterEach(() => jest.restoreAllMocks());
 
