@@ -10,3 +10,6 @@
 /visual/portal-offers.js
 /services/booking-api/native/stage_portals/*.js
 /_site/
+
+# Generated hosting handoff archive
+/hader-production-*.tar.gz

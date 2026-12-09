@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createPatientDemo,demoForm} from '../hader-patient/src/demo';
-import {createProDemo} from '../hader-pro/src/demo';
+import {createPatientDemo,demoForm} from './fixtures/patient-demo';
+import {createProDemo} from './fixtures/pro-demo';
 test('patient preview booking, cancellation, queue and rebooking',async()=>{
  const d=createPatientDemo();const initial=(await d.patient.bookings()).items[0]!;
  await d.patient.cancel(initial,'fixture reason');assert.equal((await d.patient.bookings()).items[0]?.cancellationReason,'fixture reason');assert.equal((await d.patient.queue()).items[0]?.status,'cancelled');

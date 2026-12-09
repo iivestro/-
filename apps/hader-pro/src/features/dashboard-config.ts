@@ -1,4 +1,4 @@
-import type {ProApi} from '../demo';
+import type {ProApi} from '../api-contracts';
 import type {Glyph} from '@hader/mobile-shared/design';
 
 export type Mode='bookings'|'queue'|'slots'|'visits'|'home'|'notices'|'support';
