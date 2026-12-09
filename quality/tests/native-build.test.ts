@@ -59,25 +59,16 @@ test('preview configuration keeps backups disabled and validates project identit
   expect(() => build({ name: '' })).toThrow('required');
 });
 
-test('QA and production build configuration never mix endpoints or omit release pins', () => {
+test('production-only build rejects QA and requires HTTPS and backup pins', () => {
   process.env.HADER_QA_BUILD = '1';
-  process.env.HADER_PRODUCTION_BUILD = '1';
-  expect(() => build()).toThrow('Choose one');
-  delete process.env.HADER_PRODUCTION_BUILD;
-  expect(() => build()).toThrow('dedicated HTTPS');
-  process.env.EXPO_PUBLIC_HADER_STAGE_ORIGIN = 'http://stage.invalid';
-  expect(() => build()).toThrow('dedicated HTTPS');
-  process.env.EXPO_PUBLIC_HADER_STAGE_ORIGIN = 'https://stage.invalid';
-  process.env.HADER_PRODUCTION_ORIGIN = 'https://stage.invalid';
-  expect(() => build()).toThrow('separate HTTPS');
-  process.env.HADER_PRODUCTION_ORIGIN = 'https://production.invalid';
-  expect(() => build({ ios: {} })).toThrow('identifiers');
-  const qa = build();
-  expect(qa.ios?.bundleIdentifier).toBe('com.hader.patient.qa');
-  expect(qa.android?.package).toBe('com.hader.patient.qa');
-  expect(qa.extra?.haderQAOrigin).toBe('https://stage.invalid');
+  expect(() => build()).toThrow('retired');
   delete process.env.HADER_QA_BUILD;
+  expect(() => build({ extra: { haderQAOrigin: 'https://stage.invalid' } })).toThrow('Legacy QA');
   process.env.HADER_PRODUCTION_BUILD = '1';
+  expect(() => build()).toThrow('dedicated HTTPS');
+  process.env.HADER_PRODUCTION_ORIGIN = 'http://production.invalid';
+  expect(() => build()).toThrow('dedicated HTTPS');
+  process.env.HADER_PRODUCTION_ORIGIN = 'https://production.invalid';
   expect(() => build()).toThrow('backup TLS');
   process.env.HADER_TLS_SPKI_PINS = pinA + ',' + pinB;
   const production = build({ slug: 'hader-pro' });
