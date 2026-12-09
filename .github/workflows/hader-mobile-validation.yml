@@ -29,6 +29,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run security:patch
       - name: Verify installed Expo CLI (no on-demand downloads)
         run: test -x node_modules/.bin/expo
       - run: npm run typecheck --workspace ${{ matrix.app }}
@@ -171,6 +172,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run security:patch
       - run: npm run test:contracts
       - name: Verify patched plist dependency
         run: |

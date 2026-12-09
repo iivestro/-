@@ -42,5 +42,9 @@
     "ajv@6": {
       "uri-js": "npm:fast-uri@4.2.4"
     }
+  },
+  "scripts": {
+    "security:patch": "node --experimental-strip-types ../apps/security/patch-dependencies.mts quality",
+    "postinstall": "npm run security:patch"
   }
 }

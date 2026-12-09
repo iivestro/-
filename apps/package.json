@@ -8,7 +8,9 @@
   ],
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test:contracts": "tsc -p tests/tsconfig.json && node --test .test-build/tests/*.test.js"
+    "test:contracts": "tsc -p tests/tsconfig.json && node --test .test-build/tests/*.test.js",
+    "security:patch": "node --experimental-strip-types security/patch-dependencies.mts apps",
+    "postinstall": "npm run security:patch"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
