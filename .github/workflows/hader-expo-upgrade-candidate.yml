@@ -1,0 +1,86 @@
+name: HADER Expo compatibility upgrade candidate
+on:
+  pull_request:
+    branches: [security/verified-knip-dec2026]
+    paths:
+      - '.github/workflows/hader-expo-upgrade-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  expo-patches:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve official Expo-compatible patch releases
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          versions = {
+              "expo": "~58.1.2",
+              "expo-router": "~58.0.35",
+              "expo-status-bar": "~58.0.6",
+              "react-native-screens": "~4.31.0",
+              "expo-file-system": "~58.0.17",
+              "expo-secure-store": "~58.0.4",
+          }
+          for name in ("hader-patient", "hader-pro"):
+              path = Path(name, "package.json")
+              manifest = json.loads(path.read_text())
+              assert versions.keys() <= manifest["dependencies"].keys()
+              manifest["dependencies"].update(versions)
+              path.write_text(json.dumps(manifest, indent=2) + "\n")
+          path = Path("mobile-shared/package.json")
+          manifest = json.loads(path.read_text())
+          for name, version in versions.items():
+              if name in manifest["peerDependencies"]:
+                  manifest["peerDependencies"][name] = version
+          path.write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
+          mv package-lock.json "$RUNNER_TEMP/expo-original-lock.json"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff --stat -- package-lock.json hader-patient/package.json hader-pro/package.json mobile-shared/package.json
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls expo expo-router expo-status-bar react-native-screens expo-file-system expo-secure-store --all
+          npm run typecheck
+          npm run test:contracts
+      - name: Verify Expo compatibility and platform builds
+        run: |
+          for app in hader-patient hader-pro; do
+            (cd "$app" && ../node_modules/.bin/expo install --check && ../node_modules/.bin/expo config --type public --json >/dev/null && ../node_modules/.bin/expo export --platform ios --output-dir dist/ios && ../node_modules/.bin/expo export --platform android --output-dir dist/android && ../node_modules/.bin/expo prebuild --no-install --platform all)
+          done
+      - name: Verify security audit
+        run: npm audit --audit-level=low --json > expo-candidate-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: expo-compatible-lock-candidate
+          path: |
+            apps/hader-patient/package.json
+            apps/hader-pro/package.json
+            apps/mobile-shared/package.json
+            apps/package-lock.json
+            apps/expo-candidate-audit.json
+          if-no-files-found: error
+  remaining-advisories:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Record published package versions and dependencies
+        run: |
+          for name in picomatch uri-js fast-uri xml2js minimatch; do
+            npm view "$name" version dist.integrity dependencies engines --json
+          done
+          python -m pip index versions Pillow
