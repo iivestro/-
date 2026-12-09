@@ -46,8 +46,11 @@ jobs:
                   manifest["peerDependencies"][name] = version
           path.write_text(json.dumps(manifest, indent=2) + "\n")
           PY
+          mv package-lock.json "$RUNNER_TEMP/expo-original-lock.json"
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff --stat -- package-lock.json hader-patient/package.json hader-pro/package.json mobile-shared/package.json
           npm ci --ignore-scripts --no-audit --no-fund
+          npm ls expo expo-router expo-status-bar react-native-screens expo-file-system expo-secure-store --all
           npm run typecheck
           npm run test:contracts
       - name: Verify Expo compatibility and platform builds
