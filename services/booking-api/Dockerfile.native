@@ -19,7 +19,7 @@ RUN mkdir -p assets/js/admin assets/js/patient assets/js/doctor assets/js/medica
 
 FROM python:3.12-alpine3.24 AS python-runtime
 # Use the tested Alpine runtime, apply distribution security fixes and update the installer.
-RUN apk upgrade --no-cache && apk add --no-cache libstdc++ libjpeg-turbo zlib libwebp tiff openjpeg freetype lcms2 libavif \
+RUN apk upgrade --no-cache && apk add --no-cache libstdc++ libjpeg-turbo zlib libwebp libwebpdemux libwebpmux tiff openjpeg freetype lcms2 libavif \
     && python -m pip install --no-cache-dir --only-binary :all: --upgrade pip==26.2.2
 # Build only the hash-verified source and apply the reviewed upstream fix.
 FROM python-runtime AS pillow-build
@@ -27,10 +27,10 @@ RUN apk add --no-cache build-base linux-headers patch jpeg-dev zlib-dev libwebp-
 WORKDIR /build
 COPY services/booking-api/security/pillow-source-lock.txt services/booking-api/security/pillow.patch services/booking-api/security/fetch-pillow-source.py services/booking-api/security/test-pillow-backport.py ./
 RUN python -m pip --isolated download --index-url https://pypi.org/simple --require-hashes --no-deps --no-binary=Pillow --dest . -r pillow-source-lock.txt \
-    && python fetch-pillow-source.py \
-    && cd pillow-13.0.0 \
-    && patch --batch --forward --fuzz=0 -p1 < ../pillow.patch \
-    && python -m pip wheel --no-cache-dir --no-deps --wheel-dir /wheels . \
+    && python fetch-pillow-source.py
+WORKDIR /build/pillow-13.0.0
+RUN patch --batch --forward --fuzz=0 -p1 < ../pillow.patch \
+    && python -m pip wheel --no-cache-dir --no-deps -C webp=enable --wheel-dir /wheels . \
     && cp ../test-pillow-backport.py /wheels/
 
 FROM python-runtime

@@ -73,5 +73,35 @@ class HistoricalCurveTests(unittest.TestCase):
                 self.assertEqual(classification({**item, "Secret": "unknown"}, source), "review")
 
 
+class HistoricalGoChecksumTests(unittest.TestCase):
+    def test_only_verified_historical_public_checksum_is_classified(self):
+        item = {
+            "RuleID": "generic-api-key",
+            "Secret": "REDACTED",
+            "Match": "oauth2 v0.37.0 " + "h1:" + "REDACTED",
+            "Commit": "5b909cc03c3fcd98240c5e6e39d94263c44a877f",
+            "File": "infra/images/seaweedfs-dependencies.patch",
+            "StartLine": 50,
+            "EndLine": 50,
+        }
+        source = (
+            " golang.org/x/oauth2 v0.37.0 " + "h1:"
+            + "JUlcxA8oAtauLfiH8FX2/" + "FkAWHAdi0QtGCGc+hofE98="
+        )
+        self.assertEqual(classification(item, source), "public_go_checksum")
+        self.assertEqual(classification(item, source + "x"), "review")
+        for field, value in (
+            ("Commit", "a" * 40),
+            ("File", "other.patch"),
+            ("StartLine", 49),
+            ("EndLine", 51),
+            ("RuleID", "other"),
+            ("Secret", "unknown"),
+            ("Match", "other:REDACTED"),
+        ):
+            with self.subTest(field=field):
+                self.assertEqual(classification({**item, field: value}, source), "review")
+
+
 if __name__ == "__main__":
     unittest.main()
