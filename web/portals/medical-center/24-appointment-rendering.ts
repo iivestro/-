@@ -2,64 +2,18 @@
 function renderAppointment(appointment: CenterAppointment) {
   const pending = appointment.status === "pending";
 
-  return `
-    <div class="appointment">
-
-      <div class="appointment-top">
-        <strong>
-          المراجع: ${escapeHTML(appointment.patient_name || "غير معروف")}
-        </strong>
-
-        <span class="badge ${statusClass(appointment.status)}">
-          ${escapeHTML(statusText(appointment.status))}
-        </span>
-      </div>
-
-      <div class="appointment-info">
-
-        <div>
-          <strong>الطبيب:</strong>
-          ${escapeHTML(appointment.doctor_name || "—")}
-        </div>
-
-        <div>
-          <strong>موعد الحجز:</strong>
-          ${escapeHTML(formatDate(appointment.appointment_at))}
-        </div>
-
-        <div>
-          <strong>تاريخ الطلب:</strong>
-          ${escapeHTML(formatDate(appointment.created_at))}
-        </div>
-
-      </div>
-
-      ${
-        pending
-          ? `
-            <div class="appointment-actions">
-
-              <button
-                class="btn btn-success"
-                onclick="updateAppointment('${escapeHTML(appointment.id)}','approved',this)"
-              >
-                قبول الحجز
-              </button>
-
-              <button
-                class="btn btn-danger"
-                onclick="updateAppointment('${escapeHTML(appointment.id)}','rejected',this)"
-              >
-                رفض الحجز
-              </button>
-
-            </div>
-          `
-          : ""
-      }
-
-    </div>
-  `;
+  return haderNode("div", { class: "appointment" },
+    haderNode("div", { class: "appointment-top" },
+      haderNode("strong", {}, "المراجع: " + (appointment.patient_name || "غير معروف")),
+      haderNode("span", { class: "badge " + statusClass(appointment.status) }, statusText(appointment.status))),
+    haderNode("div", { class: "appointment-info" },
+      haderNode("div", {}, haderNode("strong", {}, "الطبيب: "), appointment.doctor_name || "—"),
+      haderNode("div", {}, haderNode("strong", {}, "موعد الحجز: "), formatDate(appointment.appointment_at)),
+      haderNode("div", {}, haderNode("strong", {}, "تاريخ الطلب: "), formatDate(appointment.created_at))),
+    pending ? haderNode("div", { class: "appointment-actions" },
+      haderButton("قبول الحجز", "btn btn-success", button => updateAppointment(appointment.id, "approved", button)),
+      haderButton("رفض الحجز", "btn btn-danger", button => updateAppointment(appointment.id, "rejected", button))) : null,
+  );
 }
 
 /* قبول أو رفض الحجز */

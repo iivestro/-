@@ -172,16 +172,20 @@ async function loadAccount() {
   patientState.currentPatientName = profile.full_name || "المراجع";
 
   if (profile.approval_status === "rejected") {
-    el("statusText").innerHTML =
-      '<div class="status-box status-rejected">تم رفض طلب الحساب. يرجى التواصل مع الإدارة.</div>';
+    const statusBox = document.createElement("div");
+    statusBox.className = "status-box status-rejected";
+    statusBox.textContent = "تم رفض طلب الحساب. يرجى التواصل مع الإدارة.";
+    el("statusText").replaceChildren(statusBox);
     return;
   }
 
   if (profile.approval_status !== "approved") {
-    el("statusText").innerHTML =
-      '<div class="status-box status-pending">مرحباً ' +
-      escapeHTML(profile.full_name || "بك") +
-      ". حسابك قيد مراجعة الإدارة، وستظهر البوابات بعد الموافقة.</div>";
+    const statusBox = document.createElement("div");
+    statusBox.className = "status-box status-pending";
+    statusBox.textContent =
+      "مرحباً " + (profile.full_name || "بك") +
+      ". حسابك قيد مراجعة الإدارة، وستظهر البوابات بعد الموافقة.";
+    el("statusText").replaceChildren(statusBox);
     return;
   }
 

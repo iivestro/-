@@ -96,7 +96,7 @@ async function loadDoctors(centerId: string | null = null) {
         " طبيباً حسب الأقرب. الأطباء دون إحداثيات دقيقة يظهرون في نهاية القائمة."
       : "لم تُسجل إحداثيات مواقع العيادات بعد؛ أضفها من لوحة الإدارة لتفعيل الترتيب حسب القرب.";
   }
-  list.innerHTML = "";
+  list.replaceChildren();
   visible.forEach((d) => {
     const profile = d.profiles;
     if (!profile) return;

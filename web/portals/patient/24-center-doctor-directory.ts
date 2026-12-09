@@ -28,7 +28,7 @@ async function loadCenterDoctors(centerId: string) {
     list.textContent = "لا يوجد أطباء معتمدون للعرض حالياً.";
     return;
   }
-  list.innerHTML = "";
+  list.replaceChildren();
   for (const d of visible) {
     const item = document.createElement("article");
     item.className = "doctor";

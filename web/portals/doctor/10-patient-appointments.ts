@@ -30,7 +30,7 @@ async function loadAppointments() {
   doctorState.appointmentsLoading = true;
   const list = document.getElementById("appointmentsList");
   try {
-    list.innerHTML = "";
+    list.replaceChildren();
     showMessage("appointmentsStatus", "جارٍ تحديث الحجوزات...");
     const { data, error } = await haderLoadAppointmentDashboard(db, "doctor");
     if (error) throw error;
@@ -139,7 +139,7 @@ async function loadCenterDoctorAppointments() {
       (x) => x.center_doctor_id === doctorState.currentCenterDoctorId,
     );
     updateStatistics([]);
-    list.innerHTML = "";
+    list.replaceChildren();
     if (!mine.length) {
       showMessage("appointmentsStatus", "لا توجد طلبات حجز لهذا الطبيب.");
       return;
@@ -229,12 +229,20 @@ function openAppointmentDateTimePicker(
     overlay.className = "appointment-picker-overlay";
     const today = baghdadDateOffset(0),
       tomorrow = baghdadDateOffset(1);
-    overlay.innerHTML =
-      '<form class="appointment-picker" role="dialog" aria-modal="true" aria-labelledby="appointmentPickerTitle"><div class="appointment-picker-head"><div class="appointment-picker-icon">◷</div><div><h3 id="appointmentPickerTitle">تحديد موعد المراجع</h3><p>اختر اليوم أو غداً ثم حدد ساعة الحضور</p></div></div><label for="appointmentPickerDay">يوم المراجعة</label><select id="appointmentPickerDay"><option value="' +
-      today +
-      '">اليوم</option><option value="' +
-      tomorrow +
-      '">غداً</option></select><label for="appointmentPickerTime">ساعة الحضور</label><input id="appointmentPickerTime" type="time" required><p class="appointment-picker-error" aria-live="polite"></p><div class="appointment-picker-actions"><button type="submit">تأكيد الموعد</button><button type="button" class="picker-cancel">إلغاء</button></div></form>';
+    overlay.replaceChildren(haderNode("form", { class: "appointment-picker", role: "dialog", "aria-modal": "true", "aria-labelledby": "appointmentPickerTitle" },
+      haderNode("div", { class: "appointment-picker-head" },
+        haderNode("div", { class: "appointment-picker-icon" }, "◷"),
+        haderNode("div", {}, haderNode("h3", {"id":"appointmentPickerTitle"}, "تحديد موعد المراجع"),
+          haderNode("p", {}, "اختر اليوم أو غداً ثم حدد ساعة الحضور"))),
+      haderNode("label", { for: "appointmentPickerDay" }, "يوم المراجعة"),
+      haderNode("select", {"id":"appointmentPickerDay"}, new Option("اليوم", today), new Option("غداً", tomorrow)),
+      haderNode("label", { for: "appointmentPickerTime" }, "ساعة الحضور"),
+      haderNode("input", {"id":"appointmentPickerTime", type: "time", required: ""}),
+      haderNode("p", { class: "appointment-picker-error", "aria-live": "polite" }),
+      haderNode("div", { class: "appointment-picker-actions" },
+        haderNode("button", { type: "submit" }, "تأكيد الموعد"),
+        haderNode("button", { type: "button", class: "picker-cancel" }, "إلغاء")),
+    ));
     const form = overlay.querySelector("form"),
       dayInput = overlay.querySelector<HTMLSelectElement>(
         "#appointmentPickerDay",

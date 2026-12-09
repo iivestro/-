@@ -113,10 +113,27 @@ for (const { html, sources, outputs, worker } of jobs) {
   );
   for (const source of sources) {
     const code = fs.readFileSync(source, "utf8");
+    const syntax = ts.createSourceFile(source, code, ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node): void => {
+      const member = ts.isPropertyAccessExpression(node) ? node.name.text :
+        ts.isElementAccessExpression(node) && ts.isStringLiteral(node.argumentExpression)
+          ? node.argumentExpression.text : undefined;
+      if (member === "innerHTML") {
+        const line = syntax.getLineAndCharacterOfPosition(node.getStart(syntax)).line + 1;
+        throw new Error(`Unsafe HTML rendering API: ${path.relative(root, source)}:${line}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(syntax);
     for (const m of code.matchAll(
       /<([a-z0-9]+)\b[^<>]*?\sid="([a-zA-Z][\w-]*)"/gi,
     ))
       ids.push([m[2]!, m[1]!.toLowerCase()]);
+    for (const m of code.matchAll(
+      /haderNode\("([a-z0-9]+)",\s*\{[^{}\n]*?"id":\s*"([\w-]+)"/g,
+    )) {
+      ids.push([m[2]!, m[1]!]);
+    }
     for (const m of code.matchAll(
       /(?:const|let) (\w+)\s*=\s*document\.createElement\("([a-z0-9]+)"\);\s*\1\.id\s*=\s*"([\w-]+)"/g,
     ))
@@ -198,7 +215,7 @@ for (const { html, sources, outputs, worker } of jobs) {
       if (
         index === 0 &&
             sources.some((file) =>
-              fs.readFileSync(file, "utf8").includes("portalErrorMessage("),
+              /\b(?:portalErrorMessage|haderNode|haderButton|haderPhoto|haderStat|haderDetail)\s*\(/.test(fs.readFileSync(file, "utf8")),
             )
       )
         code = helpers + code.replace(/^"use strict";\n/, "");

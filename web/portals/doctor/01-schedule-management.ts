@@ -1,6 +1,6 @@
 function renderSchedule(records: ScheduleRow[]) {
   const container = document.getElementById("scheduleList");
-  container.innerHTML = "";
+  container.replaceChildren();
   days.forEach((day) => {
     const record = records.find(
       (item) => Number(item.day_of_week) === day.number,

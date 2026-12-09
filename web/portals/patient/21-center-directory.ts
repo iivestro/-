@@ -24,7 +24,7 @@ function renderMedicalCenters(centers: DirectoryCenter[]) {
   const list = el("centerList"),
     empty = el("centerSearchEmpty"),
     info = el("centerSearchInfo");
-  list.innerHTML = "";
+  list.replaceChildren();
   if (info)
     info.textContent = patientState.medicalCentersCache.length
       ? "عدد المراكز المطابقة: " +

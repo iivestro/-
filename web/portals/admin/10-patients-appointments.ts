@@ -2,7 +2,11 @@
 async function loadBalsams() {
   const tbody = document.getElementById("patientsTable");
   setText("errorBalsams", "");
-  tbody.innerHTML = "<tr><td colspan='6'>جارٍ التحميل...</td></tr>";
+  tbody.replaceChildren(haderNode("tr", {},
+    haderNode("td", {"colspan":"6"},
+      "جارٍ التحميل..."
+    )
+  ));
 
   const { data, error } = await db
     .from("profiles")
@@ -11,7 +15,7 @@ async function loadBalsams() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    tbody.innerHTML = "";
+    tbody.replaceChildren();
     setText("errorBalsams", "تعذر تحميل المراجعين: " + error.message);
     return;
   }
@@ -69,8 +73,11 @@ async function loadAppointments() {
   if (!tbody) return;
   setText("appointmentsError", "");
   if (!adminState.appointmentList.length)
-    tbody.innerHTML =
-      "<tr><td colspan='6' class='empty-state'>جارٍ تحميل الحجوزات...</td></tr>";
+    tbody.replaceChildren(haderNode("tr", {},
+    haderNode("td", {"colspan":"6","class":"empty-state"},
+      "جارٍ تحميل الحجوزات..."
+    )
+  ));
   const [independent, center] = await Promise.all([
     db
       .from("appointments")
@@ -191,11 +198,14 @@ function renderAppointments() {
   });
   setText("bookingCount", filtered.length + " حجز");
   if (!filtered.length) {
-    tbody.innerHTML =
-      "<tr><td colspan='6' class='empty-state'>لا توجد حجوزات مطابقة للبحث.</td></tr>";
+    tbody.replaceChildren(haderNode("tr", {},
+    haderNode("td", {"colspan":"6","class":"empty-state"},
+      "لا توجد حجوزات مطابقة للبحث."
+    )
+  ));
     return;
   }
-  tbody.innerHTML = filtered
+  tbody.replaceChildren(...filtered
     .map((a) => {
       const patient = a.patient || {},
         doctor = a.doctor?.profile || {};
@@ -213,16 +223,18 @@ function renderAppointments() {
       ].includes(status)
         ? status
         : "";
-      return `<tr>
-   <td>${escapeHTML(patient.full_name || "غير محدد")}</td>
-   <td>${escapeHTML(patient.phone || "غير مسجل")}</td>
-   <td>${escapeHTML(doctor.full_name || "غير محدد")}</td>
-   <td>${escapeHTML(specialty)}</td>
-   <td>${escapeHTML(a.requested_date ? (a.appointment_at ? appointmentDateLabel(a.appointment_at) : a.requested_date + " — بانتظار تحديد الساعة") : appointmentDateLabel(a.appointment_at))}</td>
-   <td><span class="booking-status ${statusClass}">${escapeHTML(appointmentStatusLabel(status))}</span></td>
-  </tr>`;
+      return haderNode("tr", {},
+        haderNode("td", {}, patient.full_name || "غير محدد"),
+        haderNode("td", {}, patient.phone || "غير مسجل"),
+        haderNode("td", {}, doctor.full_name || "غير محدد"),
+        haderNode("td", {}, specialty),
+        haderNode("td", {}, a.requested_date
+          ? (a.appointment_at ? appointmentDateLabel(a.appointment_at) : a.requested_date + " — بانتظار تحديد الساعة")
+          : appointmentDateLabel(a.appointment_at)),
+        haderNode("td", {}, haderNode("span", { class: "booking-status " + statusClass }, appointmentStatusLabel(status))),
+      );
     })
-    .join("");
+  );
 }
 
 function getStatusLabel(status: string) {
@@ -245,34 +257,58 @@ function renderBalsams() {
       (p.governorate || "").toLowerCase().includes(term),
   );
   if (!filtered.length) {
-    tbody.innerHTML = "<tr><td colspan='6'>لا توجد نتائج.</td></tr>";
+    tbody.replaceChildren(haderNode("tr", {},
+    haderNode("td", {"colspan":"6"},
+      "لا توجد نتائج."
+    )
+  ));
     return;
   }
-  tbody.innerHTML = filtered
-    .map((p) => {
-      const status = p.approval_status,
-        approved = status === "approved",
-        rejected = status === "rejected";
-      const date = p.created_at
-        ? new Date(p.created_at).toLocaleDateString("ar-IQ")
-        : "—";
-      let actions = "";
-      if (status === "pending") {
-        actions = `<div class="patient-actions">
-    <button class="approve-btn" onclick="updateBalsamStatus('${p.id}','approved',this)">قبول</button>
-    <button class="reject-btn" onclick="updateBalsamStatus('${p.id}','rejected',this)">رفض</button>
-   </div>`;
-      }
-      return `<tr>
-   <td>${escapeHTML(p.full_name || "غير محدد")}</td>
-   <td>${escapeHTML(p.phone || "غير مسجل")}</td>
-   <td>${escapeHTML(p.governorate || "غير محددة")}</td>
-   <td><span class="status ${approved ? "approved" : rejected ? "rejected" : ""}">${escapeHTML(getStatusLabel(status))}</span>${actions}</td>
-   <td>${date}</td>
-   <td><button class="btn-light" onclick="editBalsam('${p.id}')">تعديل البيانات</button></td>
-  </tr>`;
-    })
-    .join("");
+  const rows = filtered.map((p) => {
+    const row = document.createElement("tr");
+    const status = p.approval_status;
+    const date = p.created_at
+      ? new Date(p.created_at).toLocaleDateString("ar-IQ")
+      : "—";
+    for (const value of [
+      p.full_name || "غير محدد",
+      p.phone || "غير مسجل",
+      p.governorate || "غير محددة",
+    ]) {
+      row.insertCell().textContent = value;
+    }
+    const statusCell = row.insertCell();
+    const badge = document.createElement("span");
+    badge.className =
+      "status " + (status === "approved" ? "approved" : status === "rejected" ? "rejected" : "");
+    badge.textContent = getStatusLabel(status);
+    statusCell.append(badge);
+    if (status === "pending") {
+      const actions = document.createElement("div");
+      actions.className = "patient-actions";
+      const approve = document.createElement("button");
+      approve.className = "approve-btn";
+      approve.type = "button";
+      approve.textContent = "قبول";
+      approve.addEventListener("click", () => void updateBalsamStatus(p.id, "approved", approve));
+      const reject = document.createElement("button");
+      reject.className = "reject-btn";
+      reject.type = "button";
+      reject.textContent = "رفض";
+      reject.addEventListener("click", () => void updateBalsamStatus(p.id, "rejected", reject));
+      actions.append(approve, reject);
+      statusCell.append(actions);
+    }
+    row.insertCell().textContent = date;
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "btn-light";
+    edit.textContent = "تعديل البيانات";
+    edit.addEventListener("click", () => void editBalsam(p.id));
+    row.insertCell().append(edit);
+    return row;
+  });
+  tbody.replaceChildren(...rows);
 }
 
 async function editBalsam(id: string) {

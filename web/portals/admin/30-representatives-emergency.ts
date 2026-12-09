@@ -20,7 +20,9 @@ async function loadRepresentatives() {
   if (!tbody) return;
   setText("representativesError", "");
   setText("representativesMessage", "");
-  tbody.innerHTML = '<div class="admin-empty">جارٍ تحميل المندوبين...</div>';
+  tbody.replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "جارٍ تحميل المندوبين..."
+  ));
   const { data, error } = await db
     .from("rep_accounts")
     .select(
@@ -35,7 +37,9 @@ async function loadRepresentatives() {
     >();
   if (error) {
     adminState.managedRepresentatives = [];
-    tbody.innerHTML = '<div class="admin-empty">تعذر تحميل المندوبين.</div>';
+    tbody.replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "تعذر تحميل المندوبين."
+  ));
     setText("representativesError", "تعذر تحميل المندوبين: " + error.message);
     return;
   }
@@ -88,30 +92,40 @@ function representativeCard(row: AdminRepresentative) {
   );
   const started = representativeDate(row.subscription_started_at);
   const expires = representativeDate(row.subscription_expires_at);
-  let actions = "";
-  if (status === "pending")
-    actions = `<button class="approve-btn" onclick="changeRepresentativeStatus('${row.profile_id}','approved')">موافقة وتفعيل الحساب</button><button class="reject-btn" onclick="changeRepresentativeStatus('${row.profile_id}','rejected')">رفض الطلب</button>`;
-  else if (status === "approved")
-    actions = `<button class="reject-btn" onclick="changeRepresentativeStatus('${row.profile_id}','suspended')">إيقاف الحساب</button><button type="button" onclick="rpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63('${row.profile_id}')">تجديد الاشتراك</button>`;
-  else if (status === "suspended")
-    actions = `<button class="approve-btn" onclick="changeRepresentativeStatus('${row.profile_id}','approved')">إعادة التفعيل</button><button class="reject-btn" onclick="changeRepresentativeStatus('${row.profile_id}','rejected')">رفض الحساب</button>`;
-  else if (status === "rejected")
-    actions = `<button class="approve-btn" onclick="changeRepresentativeStatus('${row.profile_id}','approved')">قبول الحساب</button>`;
-  return `<article class="admin-record-card representative-record">
-  <div class="admin-record-head"><div class="admin-avatar"><span>${escapeHTML(name.trim().slice(0, 1) || "م")}</span></div><div class="admin-record-title"><strong>${escapeHTML(name)}</strong><span>${escapeHTML(representativeEmployerLabel(row.employer_type))}</span></div><span class="rep-status ${escapeHTML(status)}">${escapeHTML(representativeStatusLabel(status))}</span></div>
-  <div class="representative-info-block"><h4>المعلومات الشخصية</h4><div class="admin-record-details">
-   <div class="admin-detail"><small>رقم الهاتف</small><strong dir="ltr">${escapeHTML(row.phone || "غير مسجل")}</strong></div>
-   <div class="admin-detail"><small>المحافظة</small><strong>${escapeHTML(row.profile?.governorate || "غير محددة")}</strong></div>
-   <div class="admin-detail"><small>نوع جهة العمل</small><strong>${escapeHTML(representativeEmployerLabel(row.employer_type))}</strong></div>
-   <div class="admin-detail"><small>اسم المكتب / الشركة</small><strong>${escapeHTML(row.employer_name || "غير محدد")}</strong></div>
-   <div class="admin-detail"><small>تاريخ تقديم الطلب</small><strong>${escapeHTML(registered)}</strong></div>
-  </div></div>
-  <div class="representative-info-block"><h4>الاشتراك</h4><div class="admin-record-details">
-   <div class="admin-detail"><small>تاريخ الاشتراك</small><strong>${escapeHTML(started)}</strong></div>
-   <div class="admin-detail"><small>تاريخ انتهاء الاشتراك</small><strong>${escapeHTML(expires)}</strong></div>
-  </div></div>
-  <div class="admin-record-foot"><div class="admin-card-actions">${actions || "—"}</div></div>
- </article>`;
+  const actions: Node[] = [];
+  const statusButton = (label: string, className: string, nextStatus: string) =>
+    haderButton(label, className, () => changeRepresentativeStatus(row.profile_id, nextStatus));
+  if (status === "pending") {
+    actions.push(statusButton("موافقة وتفعيل الحساب", "approve-btn", "approved"),
+      statusButton("رفض الطلب", "reject-btn", "rejected"));
+  } else if (status === "approved") {
+    actions.push(statusButton("إيقاف الحساب", "reject-btn", "suspended"),
+      haderButton("تجديد الاشتراك", "", () => window.rpZEAWYtiB6bJ16NuLbGCc6CZ6jJdKfb63(row.profile_id)));
+  } else if (status === "suspended") {
+    actions.push(statusButton("إعادة التفعيل", "approve-btn", "approved"),
+      statusButton("رفض الحساب", "reject-btn", "rejected"));
+  } else if (status === "rejected") {
+    actions.push(statusButton("قبول الحساب", "approve-btn", "approved"));
+  }
+  return haderNode("article", { class: "admin-record-card representative-record" },
+    haderNode("div", { class: "admin-record-head" },
+      haderNode("div", { class: "admin-avatar" }, haderNode("span", {}, name.trim().slice(0, 1) || "م")),
+      haderNode("div", { class: "admin-record-title" }, haderNode("strong", {}, name),
+        haderNode("span", {}, representativeEmployerLabel(row.employer_type))),
+      haderNode("span", { class: "rep-status " + status }, representativeStatusLabel(status))),
+    haderNode("div", { class: "representative-info-block" }, haderNode("h4", {}, "المعلومات الشخصية"),
+      haderNode("div", { class: "admin-record-details" },
+        haderDetail("رقم الهاتف", row.phone || "غير مسجل", "ltr"),
+        haderDetail("المحافظة", row.profile?.governorate || "غير محددة"),
+        haderDetail("نوع جهة العمل", representativeEmployerLabel(row.employer_type)),
+        haderDetail("اسم المكتب / الشركة", row.employer_name || "غير محدد"),
+        haderDetail("تاريخ تقديم الطلب", registered))),
+    haderNode("div", { class: "representative-info-block" }, haderNode("h4", {}, "الاشتراك"),
+      haderNode("div", { class: "admin-record-details" },
+        haderDetail("تاريخ الاشتراك", started), haderDetail("تاريخ انتهاء الاشتراك", expires))),
+    haderNode("div", { class: "admin-record-foot" },
+      haderNode("div", { class: "admin-card-actions" }, ...(actions.length ? actions : ["—"]))),
+  );
 }
 function renderRepresentatives() {
   const pendingBox = document.getElementById("representativePendingTable");
@@ -152,17 +166,20 @@ function renderRepresentatives() {
       adminState.managedRepresentatives.filter(
         (row) => (row.status || "pending") === value,
       ).length;
-    stats.innerHTML = `<div class="admin-mini-stat"><span>إجمالي الحسابات</span><strong>${adminState.managedRepresentatives.length}</strong></div><div class="admin-mini-stat"><span>طلبات تنتظر موافقتك</span><strong>${count("pending")}</strong></div><div class="admin-mini-stat"><span>حسابات مفعّلة</span><strong>${count("approved")}</strong></div><div class="admin-mini-stat"><span>موقوفة أو مرفوضة</span><strong>${count("suspended") + count("rejected")}</strong></div>`;
+    stats.replaceChildren(
+      haderStat("إجمالي الحسابات", adminState.managedRepresentatives.length),
+      haderStat("طلبات تنتظر موافقتك", count("pending")),
+      haderStat("حسابات مفعّلة", count("approved")),
+      haderStat("موقوفة أو مرفوضة", count("suspended") + count("rejected")),
+    );
   }
   const pendingCount = document.getElementById("representativePendingCount");
   if (pendingCount)
     pendingCount.textContent = pending.length.toLocaleString("ar-IQ") + " طلب";
-  pendingBox.innerHTML = pending.length
-    ? pending.map(representativeCard).join("")
-    : '<div class="admin-empty">لا توجد طلبات جديدة بانتظار الموافقة حالياً.</div>';
-  otherBox.innerHTML = others.length
-    ? others.map(representativeCard).join("")
-    : '<div class="admin-empty">لا توجد حسابات أخرى مطابقة للبحث.</div>';
+  pendingBox.replaceChildren(...(pending.length ? pending.map(representativeCard) :
+    [haderNode("div", { class: "admin-empty" }, "لا توجد طلبات جديدة بانتظار الموافقة حالياً.")]));
+  otherBox.replaceChildren(...(others.length ? others.map(representativeCard) :
+    [haderNode("div", { class: "admin-empty" }, "لا توجد حسابات أخرى مطابقة للبحث.")]));
 }
 async function changeRepresentativeStatus(profileId: string, status: string) {
   const labels: Record<string, string> = {
@@ -231,8 +248,36 @@ db.auth.getSession().then(async ({ data }) => {
 
   const heading = section.querySelector("thead tr");
   if (heading)
-    heading.innerHTML =
-      "<th>اسم المندوب</th><th>الهاتف</th><th>المحافظة</th><th>نوع جهة العمل</th><th>اسم الجهة</th><th>تاريخ التسجيل</th><th>الحالة الإدارية</th><th>تاريخ الاشتراك</th><th>تاريخ انتهاء الاشتراك</th><th>الإجراءات</th>";
+    heading.replaceChildren(haderNode("th", {},
+    "اسم المندوب"
+  ),
+  haderNode("th", {},
+    "الهاتف"
+  ),
+  haderNode("th", {},
+    "المحافظة"
+  ),
+  haderNode("th", {},
+    "نوع جهة العمل"
+  ),
+  haderNode("th", {},
+    "اسم الجهة"
+  ),
+  haderNode("th", {},
+    "تاريخ التسجيل"
+  ),
+  haderNode("th", {},
+    "الحالة الإدارية"
+  ),
+  haderNode("th", {},
+    "تاريخ الاشتراك"
+  ),
+  haderNode("th", {},
+    "تاريخ انتهاء الاشتراك"
+  ),
+  haderNode("th", {},
+    "الإجراءات"
+  ));
 
   const description = section.querySelector(".section-title p");
   if (description)

@@ -68,8 +68,9 @@ async function loadRepManagement() {
 async function loadRepVisitSlots() {
   if (!doctorState.currentDoctorId) return;
   const container = document.getElementById("repSlotsList");
-  container.innerHTML =
-    '<div class="rep-empty">جارٍ تحميل مواعيد اليوم...</div>';
+  container.replaceChildren(haderNode("div", {"class":"rep-empty"},
+    "جارٍ تحميل مواعيد اليوم..."
+  ));
   const { data: slots, error } = await db
     .from("rep_visit_slots")
     .select(
@@ -87,8 +88,9 @@ async function loadRepVisitSlots() {
     return;
   }
   if (!slots || !slots.length) {
-    container.innerHTML =
-      '<div class="rep-empty">لا توجد فترات استقبال لليوم. أضف وقت البداية والنهاية.</div>';
+    container.replaceChildren(haderNode("div", {"class":"rep-empty"},
+    "لا توجد فترات استقبال لليوم. أضف وقت البداية والنهاية."
+  ));
     return;
   }
   const ids = slots.map((s) => s.id);
@@ -173,7 +175,7 @@ async function loadRepBookings() {
   if (!doctorState.currentDoctorId) return;
 
   const container = document.getElementById("repBookingsList");
-  container.innerHTML = "";
+  container.replaceChildren();
   showMessage("repBookingsStatus", "جارٍ تحميل طلبات المندوبين...");
 
   const { data: appointments, error } = await haderServiceRpc(
@@ -194,8 +196,9 @@ async function loadRepBookings() {
       "repBookingsStatus",
       "لا توجد طلبات زيارات من المندوبين حالياً.",
     );
-    container.innerHTML =
-      '<div class="rep-empty">ستظهر طلبات المندوبين هنا عند حجزهم موعداً.</div>';
+    container.replaceChildren(haderNode("div", {"class":"rep-empty"},
+    "ستظهر طلبات المندوبين هنا عند حجزهم موعداً."
+  ));
     return;
   }
 
@@ -300,8 +303,34 @@ function openRepVisitTimePicker(
   return new Promise<string | null>((resolve) => {
     const overlay = document.createElement("div");
     overlay.className = "appointment-picker-overlay";
-    overlay.innerHTML =
-      '<form class="appointment-picker" role="dialog" aria-modal="true"><div class="appointment-picker-head"><div class="appointment-picker-icon">◷</div><div><h3>تحديد وقت دخول المندوب</h3><p>اختر ساعة ضمن فترة استقبال اليوم</p></div></div><label for="repVisitPickerTime">ساعة الدخول</label><input id="repVisitPickerTime" type="time" required><p class="appointment-picker-error" aria-live="polite"></p><div class="appointment-picker-actions"><button type="submit">قبول الزيارة</button><button type="button" class="picker-cancel">إلغاء</button></div></form>';
+    overlay.replaceChildren(haderNode("form", {"class":"appointment-picker","role":"dialog","aria-modal":"true"},
+    haderNode("div", {"class":"appointment-picker-head"},
+      haderNode("div", {"class":"appointment-picker-icon"},
+        "◷"
+      ),
+      haderNode("div", {},
+        haderNode("h3", {},
+          "تحديد وقت دخول المندوب"
+        ),
+        haderNode("p", {},
+          "اختر ساعة ضمن فترة استقبال اليوم"
+        )
+      )
+    ),
+    haderNode("label", {"for":"repVisitPickerTime"},
+      "ساعة الدخول"
+    ),
+    haderNode("input", {"id":"repVisitPickerTime","type":"time","required":""}),
+    haderNode("p", {"class":"appointment-picker-error","aria-live":"polite"}),
+    haderNode("div", {"class":"appointment-picker-actions"},
+      haderNode("button", {"type":"submit"},
+        "قبول الزيارة"
+      ),
+      haderNode("button", {"type":"button","class":"picker-cancel"},
+        "إلغاء"
+      )
+    )
+  ));
     const form = overlay.querySelector("form"),
       timeInput = overlay.querySelector<HTMLInputElement>(
         "#repVisitPickerTime",

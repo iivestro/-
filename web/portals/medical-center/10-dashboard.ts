@@ -2,8 +2,9 @@
 async function loadDashboard() {
   clearMessage("dashboardMessage");
 
-  $("doctorsContainer").innerHTML =
-    '<div class="loading">جاري تحميل بيانات المركز والأطباء والحجوزات...</div>';
+  $("doctorsContainer").replaceChildren(haderNode("div", {"class":"loading"},
+    "جاري تحميل بيانات المركز والأطباء والحجوزات..."
+  ));
 
   try {
     const valid = await verifyCenterAccount();
@@ -53,7 +54,7 @@ async function loadDashboard() {
     renderCenter(center);
     renderCenterManagement(doctors || [], appointments, appointments);
   } catch (error) {
-    $("doctorsContainer").innerHTML = "";
+    $("doctorsContainer").replaceChildren();
 
     showMessage(
       "dashboardMessage",

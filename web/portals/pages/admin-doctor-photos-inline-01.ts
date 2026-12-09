@@ -80,7 +80,7 @@ async function showPanel() {
 
 async function loadDoctors() {
   const sel = $("doctorSelect");
-  sel.innerHTML = '<option value="">اختر الطبيب</option>';
+  sel.replaceChildren(new Option("اختر الطبيب", ""));
 
   const { data: ds, error } = await db
     .from("doctors")
