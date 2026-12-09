@@ -1,0 +1,19 @@
+name: HADER runtime database startup smoke test
+on:
+  pull_request:
+    paths:
+      - 'infra/images/**'
+      - '.github/workflows/hader-runtime-candidate-diagnostics.yml'
+permissions:
+  contents: read
+jobs:
+  postgres-start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and exercise actual database image
+        shell: bash
+        run: bash infra/images/test-postgres-runtime.sh
