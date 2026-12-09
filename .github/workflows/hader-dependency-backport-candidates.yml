@@ -1,0 +1,71 @@
+name: HADER upstream dependency backport candidates
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hader-dependency-backport-candidates.yml'
+      - 'quality/security-candidates/**'
+permissions:
+  contents: read
+jobs:
+  npm-candidates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check official release availability
+        run: |
+          npm view picomatch version --json
+          npm view xml2js version --json
+      - name: Install exact existing dependency locks
+        run: |
+          npm ci --prefix apps --ignore-scripts --no-audit --no-fund
+          npm ci --prefix quality --ignore-scripts --no-audit --no-fund
+      - name: Apply exact source fixes only in the candidate environment
+        run: python quality/security-candidates/apply-npm-backports.py
+      - name: Run upstream behavioral regression and existing application tests
+        run: |
+          node --experimental-strip-types quality/security-candidates/test-npm-backports.mts
+          npm run test:contracts --prefix apps
+          python -m pip install --require-hashes --only-binary=:all: --no-deps -r quality/ruff-ci.txt
+          bash quality/static-baseline.sh
+          node --experimental-strip-types quality/run-jest.mts
+      - name: Verify app production exports with the patched development tooling
+        env:
+          CI: '1'
+          HADER_PRODUCTION_BUILD: '1'
+          HADER_PRODUCTION_ORIGIN: https://hader.example.invalid
+        run: |
+          export HADER_TLS_SPKI_PINS="$(node -e 'console.log([Buffer.alloc(32,1),Buffer.alloc(32,2)].map(x=>x.toString("base64")).join(","))')"
+          for app in hader-patient hader-pro; do
+            (cd "apps/$app" && ../node_modules/.bin/expo export --platform ios --output-dir "$RUNNER_TEMP/$app-ios" && ../node_modules/.bin/expo export --platform android --output-dir "$RUNNER_TEMP/$app-android")
+          done
+  pillow-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check release availability and build an isolated backport
+        run: |
+          python -m pip index versions Pillow
+          python -m venv "$RUNNER_TEMP/pillow-venv"
+          "$RUNNER_TEMP/pillow-venv/bin/python" -m pip install --upgrade pip
+          python quality/security-candidates/fetch-pillow-source.py "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/pillow-13.0.0"
+          patch --batch --forward --fuzz=0 -p1 < "$GITHUB_WORKSPACE/quality/security-candidates/pillow.patch"
+          "$RUNNER_TEMP/pillow-venv/bin/python" -m pip install --no-deps .
+      - name: Run upstream arithmetic regression on locally patched Pillow
+        run: |
+          "$RUNNER_TEMP/pillow-venv/bin/python" quality/security-candidates/test-pillow-backport.py
