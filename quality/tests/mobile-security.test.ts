@@ -8,14 +8,12 @@ import { accountId, origin, otherId } from './api-fixtures';
 
 afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
 
-test('release channels reject ambiguous, malformed and non-HTTPS origins', () => {
-  expect(resolveBackendOrigin(true, origin, undefined, undefined)).toBe(origin);
-  expect(resolveBackendOrigin(false, origin, undefined, undefined)).toBeUndefined();
-  expect(resolveBackendOrigin(false, undefined, origin + '/', undefined)).toBe(origin);
-  expect(resolveBackendOrigin(false, undefined, undefined, origin)).toBe(origin);
-  expect(resolveBackendOrigin(false, undefined, origin, origin)).toBeUndefined();
+test('production rejects retired QA, malformed and non-HTTPS origins', () => {
+  expect(resolveBackendOrigin(undefined)).toBeUndefined();
+  expect(resolveBackendOrigin(origin + '/')).toBe(origin);
+  expect(resolveBackendOrigin(origin, origin)).toBeUndefined();
   for (const value of [null, 1, 'not a URL', 'http://stage.invalid', origin + '/path', origin + '?x=1']) {
-    expect(resolveBackendOrigin(false, undefined, undefined, value)).toBeUndefined();
+    expect(resolveBackendOrigin(value)).toBeUndefined();
   }
 });
 

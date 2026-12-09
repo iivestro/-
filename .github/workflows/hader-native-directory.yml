@@ -1,8 +1,7 @@
-name: HADER mobile and directory
+name: HADER directory service
 on:
   pull_request:
     paths:
-      - 'expo-preview/**'
       - 'services/portal-directory/**'
       - '.github/workflows/hader-native-directory.yml'
   workflow_dispatch:
@@ -17,32 +16,3 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 build.py && python3 -m unittest -v
-  android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - run: bash expo-preview/prepare.sh hader-mobile
-      - run: cd hader-mobile && ./node_modules/.bin/expo prebuild --platform android
-      - run: cd hader-mobile/android && ./gradlew assembleDebug
-  ios:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: bash expo-preview/prepare.sh hader-mobile
-      - run: cd hader-mobile && ./node_modules/.bin/expo prebuild --platform ios
-      - name: Build for simulator
-        working-directory: hader-mobile/ios
-        run: |
-          workspace=$(find . -maxdepth 1 -name '*.xcworkspace' -print -quit)
-          scheme=$(basename "$workspace" .xcworkspace)
-          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

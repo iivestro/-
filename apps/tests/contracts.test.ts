@@ -203,19 +203,14 @@ test('HADER Pro reads and updates quota without dropping weekday overrides', asy
     });
 });
 
-test("packaged builds select only an explicitly configured HTTPS channel", () => {
-  const stage = "https://stage.hader.invalid";
+test("packaged builds accept only the signed production HTTPS origin", () => {
   const production = "https://hader.invalid";
-  assert.equal(resolveBackendOrigin(false, stage, undefined, undefined), undefined);
-  assert.equal(resolveBackendOrigin(false, undefined, stage, undefined), stage);
-  assert.equal(resolveBackendOrigin(true, stage, undefined, undefined), stage);
-  assert.equal(resolveBackendOrigin(false, stage, undefined, production + "/"), production);
-  assert.equal(resolveBackendOrigin(true, stage, undefined, production), production);
-  assert.equal(resolveBackendOrigin(false, undefined, stage, production), undefined);
-  for (const invalid of ["http://stage.hader.invalid", stage + "/api", stage + "?secret=1",
-    "https://user@stage.hader.invalid", {origin: stage}, null, ""]) {
-    assert.equal(resolveBackendOrigin(false, undefined, invalid, undefined), undefined);
-    assert.equal(resolveBackendOrigin(true, stage, undefined, invalid), undefined);
+  assert.equal(resolveBackendOrigin(undefined), undefined);
+  assert.equal(resolveBackendOrigin(production + "/"), production);
+  assert.equal(resolveBackendOrigin(production, "https://stage.invalid"), undefined);
+  for (const invalid of ["http://hader.invalid", production + "/api", production + "?secret=1",
+    "https://user@hader.invalid", {origin: production}, null, ""]) {
+    assert.equal(resolveBackendOrigin(invalid), undefined);
   }
 });
 
