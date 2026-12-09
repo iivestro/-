@@ -1,12 +1,10 @@
-// Explicit local-only preview. No fetch, persistence, native permissions, or real account credentials.
-import type {patientApi,Doctor,Center,Booking,Notice,Queue} from '../../mobile-shared/src/api/patient';
-import type {careApi,Row} from '../../mobile-shared/src/api/care';
-export type PatientCareApi=Pick<ReturnType<typeof careApi>,'history'|'saveHistory'|'records'|'uploadRecord'|'homeFiles'|'uploadHome'|'providers'|'requests'|'requestHome'|'homeDecision'|'offers'|'tickets'|'ticket'>;
-export type PatientDemo={patient:ReturnType<typeof patientApi>;care:PatientCareApi};
+// Test fixture only. Not imported by either application runtime.
+import type {Doctor,Center,Booking,Notice,Queue} from '../../mobile-shared/src/api/patient';
+import type {Row} from '../../mobile-shared/src/api/care';
+import type {PatientDemo} from '../../hader-patient/src/features/dashboard-config';
 export const demoAccount={id:'00000000-0000-4000-8000-000000000001',full_name:'مراجع تجريبي'};
-const metadata=new WeakMap<FormData,Record<string,string>>();
-export function demoForm(extra:Record<string,string>){const form=new FormData();metadata.set(form,{...extra});return form}
-const field=(form:FormData,name:string)=>metadata.get(form)?.[name];
+export function demoForm(extra:Record<string,string>){const form=new FormData();for(const [key,value] of Object.entries(extra))form.append(key,value);return form}
+const field=(form:FormData,name:string)=>form.get(name);
 const day=(offset=0)=>new Date(Date.now()+3*3600000+offset*86400000).toISOString().slice(0,10);
 const page=<T>(items:T[])=>({items:items.map(x=>({...x})),more:false});
 const id=(n:number)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');

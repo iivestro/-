@@ -1,10 +1,12 @@
+import { createPatientDemo, demoAccount } from '../../apps/tests/fixtures/patient-demo';
+import { createProDemo } from '../../apps/tests/fixtures/pro-demo';
 import { afterEach, expect, jest, test } from '@jest/globals';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { PatientAuth } from '../../apps/hader-patient/src/auth';
 import { ProAuth } from '../../apps/hader-pro/src/auth';
 import { PatientDashboard } from '../../apps/hader-patient/src/dashboard';
 import { ProDashboard } from '../../apps/hader-pro/src/dashboard';
-import { PatientAction } from '../../apps/mobile-shared/src/design';
+import { PatientAction, ServiceCard } from '../../apps/mobile-shared/src/design';
 import { origin, account, anonymous, accountId, scenario } from './api-fixtures';
 
 jest.mock('@hader/mobile-shared/backend-build', () => ({
@@ -139,3 +141,71 @@ test('professional login verifies the selected role and normalized identifier', 
   ], async () => { await action(r, 'تسجيل الدخول'); });
   expect(r.root.findByType(ProDashboard).props.account.role).toBe('doctor');
 });
+
+async function service(r: ReactTestRenderer, title: string) {
+  const node = r.root.findAllByType(ServiceCard).find(n => n.props.title === title)!;
+  expect(node).toBeDefined();
+  await act(async () => { node.props.onPress(); });
+}
+
+test('isolated patient dashboard fixture navigates directory, nearby, queue and private care without network', async () => {
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  const exit = jest.fn(async () => undefined);
+  const r = await render(<PatientDashboard demo={createPatientDemo()} account={demoAccount} onLogout={exit} />);
+  expect(r.root.findByType(PatientDashboard)).toBeDefined();
+  await service(r, 'الأطباء');
+  await input(r, 'البحث', 'not found');
+  await tap(r, 'تنفيذ البحث');
+  expect(text(r, 'لا توجد نتائج')).toBe(true);
+  await action(r, 'تحديث القائمة');
+  await action(r, 'أقرب طبيب إليّ');
+  await action(r, 'عرض أقرب الأطباء (معاينة)');
+  expect(text(r, 'متر تقريباً')).toBe(true);
+  expect(text(r, 'كم تقريباً')).toBe(true);
+  await action(r, 'حجز موعد');
+  await service(r, 'غداً');
+  expect(text(r, 'أُضيف حجز')).toBe(true);
+  await tap(r, 'الدور');
+  expect(text(r, 'رقم دورك')).toBe(true);
+  await tap(r, 'المزيد');
+  await service(r, 'السجل الطبي');
+  expect(text(r, 'المعلومات الصحية')).toBe(true);
+  await action(r, 'تحديث القسم');
+  await tap(r, 'المزيد');
+  await action(r, 'تسجيل الخروج');
+  expect(exit).toHaveBeenCalledTimes(1);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('isolated doctor dashboard fixture opens bookings, representative workflows and exits', async () => {
+  const fetch = jest.spyOn(globalThis, 'fetch');
+  const exit = jest.fn(async () => undefined);
+  const r = await render(<ProDashboard demo={createProDemo('doctor')} roles={['doctor']} account={{id: accountId, role: 'doctor', full_name: 'Fixture'}} portal="doctor" onLogout={exit} />);
+  expect(r.root.findByType(ProDashboard)).toBeDefined();
+  await service(r, 'الحجوزات');
+  expect(text(r, 'موعد الحجز')).toBe(true);
+  await tap(r, 'المزيد');
+  await service(r, 'أوقات استقبال المندوبين');
+  expect(text(r, 'بداية الاستقبال')).toBe(true);
+  await tap(r, 'المزيد');
+  await service(r, 'زيارات المندوبين');
+  expect(text(r, 'وقت دخول المندوب')).toBe(true);
+  await tap(r, 'التنبيهات');
+  await action(r, 'تحديد كمقروء');
+  await tap(r, 'الرئيسية');
+  await tap(r, 'المزيد');
+  await action(r, 'تسجيل الخروج');
+  expect(exit).toHaveBeenCalledTimes(1);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('isolated home-service dashboard fixture renders nursing requests', async () => {
+  const exit = jest.fn(async () => undefined);
+  const r = await render(<ProDashboard demo={createProDemo('home-provider','nurse_female')} roles={['home_service_provider']} account={{id: accountId, full_name: 'Fixture', role: 'home_service_provider'}} portal="home-provider" onLogout={exit} />);
+  await tap(r, 'الطلبات');
+  expect(text(r, 'وقت الوصول')).toBe(true);
+  await tap(r, 'المزيد');
+  await action(r, 'تسجيل الخروج');
+  expect(exit).toHaveBeenCalledTimes(1);
+});
+
