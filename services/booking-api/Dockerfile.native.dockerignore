@@ -1,6 +1,7 @@
 **
 !services/booking-api/manage.py
 !services/booking-api/requirements*.txt
+!services/booking-api/security/**
 !services/booking-api/booking/**
 !services/booking-api/native/**
 !index.html

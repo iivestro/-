@@ -1,0 +1,67 @@
+name: HADER verified source backports
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'quality/**'
+      - 'services/booking-api/**'
+      - '.github/workflows/hader-backport-runtime.yml'
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the actual native backend image
+        run: docker build --pull -f services/booking-api/Dockerfile.native -t hader-backport:local .
+      - name: Verify patched image from its non-root final runtime
+        run: |
+          docker run --rm --network none -v "$PWD/services/booking-api/security/test-pillow-backport.py:/tmp/test-pillow-backport.py:ro" --entrypoint python hader-backport:local /tmp/test-pillow-backport.py
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: hader-backport:local
+          scanners: vuln
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          format: json
+          output: image-report.json
+          exit-code: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hader-patched-backend-audit
+          path: image-report.json
+          if-no-files-found: error
+  npm-lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact locks and explicitly run verified patch hooks
+        run: |
+          npm ci --prefix apps --ignore-scripts --no-audit --no-fund
+          npm ci --prefix quality --ignore-scripts --no-audit --no-fund
+          npm run postinstall --prefix apps
+          npm run postinstall --prefix quality
+          npm run security:patch --prefix apps
+          npm run security:patch --prefix quality
+          git diff --exit-code -- apps/package-lock.json quality/package-lock.json
+      - name: Verify both application production exports
+        env:
+          CI: '1'
+          HADER_PRODUCTION_BUILD: '1'
+          HADER_PRODUCTION_ORIGIN: https://hader.example.invalid
+        run: |
+          export HADER_TLS_SPKI_PINS="$(node -e 'console.log([Buffer.alloc(32,1),Buffer.alloc(32,2)].map(x=>x.toString("base64")).join(","))')"
+          for app in hader-patient hader-pro; do
+            (cd "apps/$app" && ../node_modules/.bin/expo export --platform ios --output-dir "$RUNNER_TEMP/$app-ios" && ../node_modules/.bin/expo export --platform android --output-dir "$RUNNER_TEMP/$app-android")
+          done
