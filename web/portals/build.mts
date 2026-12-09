@@ -113,6 +113,18 @@ for (const { html, sources, outputs, worker } of jobs) {
   );
   for (const source of sources) {
     const code = fs.readFileSync(source, "utf8");
+    const syntax = ts.createSourceFile(source, code, ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node): void => {
+      const member = ts.isPropertyAccessExpression(node) ? node.name.text :
+        ts.isElementAccessExpression(node) && ts.isStringLiteral(node.argumentExpression)
+          ? node.argumentExpression.text : undefined;
+      if (member === "innerHTML") {
+        const line = syntax.getLineAndCharacterOfPosition(node.getStart(syntax)).line + 1;
+        throw new Error(`Unsafe HTML rendering API: ${path.relative(root, source)}:${line}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(syntax);
     for (const m of code.matchAll(
       /<([a-z0-9]+)\b[^<>]*?\sid="([a-zA-Z][\w-]*)"/gi,
     ))
