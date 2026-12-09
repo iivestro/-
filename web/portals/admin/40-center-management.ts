@@ -536,17 +536,10 @@
       const select = el(id);
       const previous = select.value;
 
-      select.innerHTML =
-        '<option value="">اختر المركز</option>' +
-        centers
-          .map(
-            (center) => `
-          <option value="${center.id}">
-            ${escapeHTML(center.name)}
-          </option>
-        `,
-          )
-          .join("");
+      select.replaceChildren(
+        new Option("اختر المركز", ""),
+        ...centers.map((center) => new Option(center.name, center.id)),
+      );
 
       if (centers.some((c) => c.id === previous)) {
         select.value = previous;

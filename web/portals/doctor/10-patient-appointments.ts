@@ -30,7 +30,7 @@ async function loadAppointments() {
   doctorState.appointmentsLoading = true;
   const list = document.getElementById("appointmentsList");
   try {
-    list.innerHTML = "";
+    list.replaceChildren();
     showMessage("appointmentsStatus", "جارٍ تحديث الحجوزات...");
     const { data, error } = await haderLoadAppointmentDashboard(db, "doctor");
     if (error) throw error;
@@ -139,7 +139,7 @@ async function loadCenterDoctorAppointments() {
       (x) => x.center_doctor_id === doctorState.currentCenterDoctorId,
     );
     updateStatistics([]);
-    list.innerHTML = "";
+    list.replaceChildren();
     if (!mine.length) {
       showMessage("appointmentsStatus", "لا توجد طلبات حجز لهذا الطبيب.");
       return;

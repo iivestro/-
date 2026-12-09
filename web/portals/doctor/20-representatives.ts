@@ -173,7 +173,7 @@ async function loadRepBookings() {
   if (!doctorState.currentDoctorId) return;
 
   const container = document.getElementById("repBookingsList");
-  container.innerHTML = "";
+  container.replaceChildren();
   showMessage("repBookingsStatus", "جارٍ تحميل طلبات المندوبين...");
 
   const { data: appointments, error } = await haderServiceRpc(

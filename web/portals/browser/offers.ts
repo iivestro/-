@@ -29,8 +29,9 @@ export function createOffersDialog(
   const dialog = document.createElement("dialog");
   dialog.className = "hader-role-menu";
   dialog.setAttribute("aria-labelledby", "offersHeading");
-  dialog.innerHTML = '<h2 id="offersHeading">العروض</h2>';
-  const heading = dialog.querySelector("h2")!;
+  const heading = document.createElement("h2");
+  heading.textContent = "العروض";
+  dialog.append(heading);
   heading.id = "offersHeading-" + (audience || "all");
   dialog.setAttribute("aria-labelledby", heading.id);
   if (audience)
@@ -46,28 +47,43 @@ export function createOffersDialog(
 
   if (canPublish) {
     const form = document.createElement("form");
-    form.innerHTML =
-      '<label for="offerAudience">قائمة العروض</label><select id="offerAudience" required><option value="">اختر القائمة</option><option value="doctor">عروض الأطباء</option><option value="medical_center">عروض المراكز الطبية</option></select><label for="offerBody">نص العرض</label><textarea id="offerBody" required maxlength="4000" rows="4"></textarea><button type="submit">نشر العرض</button>';
-    const picker = form.querySelector("select")!;
+    const audienceLabel = document.createElement("label");
+    audienceLabel.htmlFor = "offerAudience";
+    audienceLabel.textContent = "قائمة العروض";
+    const picker = document.createElement("select");
+    picker.id = "offerAudience";
+    picker.required = true;
+    picker.append(
+      new Option("اختر القائمة", ""),
+      new Option("عروض الأطباء", "doctor"),
+      new Option("عروض المراكز الطبية", "medical_center"),
+    );
+    const bodyLabel = document.createElement("label");
+    bodyLabel.htmlFor = "offerBody";
+    bodyLabel.textContent = "نص العرض";
+    const input = document.createElement("textarea");
+    input.id = "offerBody";
+    input.required = true;
+    input.maxLength = 4000;
+    input.rows = 4;
+    const button = document.createElement("button");
+    button.type = "submit";
+    button.textContent = "نشر العرض";
+    form.append(audienceLabel, picker, bodyLabel, input, button);
     if (fixedAudience) {
       picker.value = fixedAudience;
       picker.disabled = true;
-      form.querySelector<HTMLLabelElement>(
-        'label[for="offerAudience"]',
-      )!.hidden = true;
+      audienceLabel.hidden = true;
       picker.hidden = true;
     }
     picker.id += "-" + (audience || "all");
-    form.querySelector("label")!.htmlFor = picker.id;
+    audienceLabel.htmlFor = picker.id;
     picker.onchange = () => {
       audience = picker.value;
       void load();
     };
-    const input = form.querySelector("textarea")!;
     input.id += "-" + (audience || "all");
-    form.querySelector<HTMLLabelElement>('label[for="offerBody"]')!.htmlFor =
-      input.id;
-    const button = form.querySelector("button")!;
+    bodyLabel.htmlFor = input.id;
     form.onsubmit = async (event) => {
       event.preventDefault();
       const body = input.value.trim();

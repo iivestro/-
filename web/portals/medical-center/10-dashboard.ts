@@ -53,7 +53,7 @@ async function loadDashboard() {
     renderCenter(center);
     renderCenterManagement(doctors || [], appointments, appointments);
   } catch (error) {
-    $("doctorsContainer").innerHTML = "";
+    $("doctorsContainer").replaceChildren();
 
     showMessage(
       "dashboardMessage",

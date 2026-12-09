@@ -309,6 +309,27 @@ test("public portal navigation opens each role entry point", async (t) => {
   }
 });
 
+test("pending patient name is displayed as text, not parsed markup", async (t) => {
+  const fullName = '<span data-fixture-injection="true">مراجع</span>';
+  const { page, open } = await fixture(t, {
+    role: "patient",
+    respond: (req) => {
+      if (req.path === "/rest/v1/profiles")
+        return [{
+          id: "00000000-0000-4000-8000-000000000001",
+          full_name: fullName,
+          role: "patient",
+          approval_status: "pending",
+        }];
+    },
+  });
+  await open("patients.html");
+  const status = page.locator("#statusText .status-pending");
+  await status.waitFor();
+  assert.ok((await status.textContent())?.includes(fullName));
+  assert.equal(await status.locator("[data-fixture-injection]").count(), 0);
+});
+
 test("patient opens offers and submits one independent booking through the existing RPC", async (t) => {
   const { page, requests, open } = await fixture(t, {
     role: "patient",

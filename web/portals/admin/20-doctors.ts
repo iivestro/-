@@ -52,7 +52,7 @@ async function loadDoctors() {
     tbody.innerHTML =
       '<div class="admin-empty">لا توجد سجلات أطباء حتى الآن.</div>';
     const stats = document.getElementById("doctorsStats");
-    if (stats) stats.innerHTML = "";
+    if (stats) stats.replaceChildren();
     return;
   }
   const activeCount = adminState.managedDoctors.filter(
@@ -353,7 +353,7 @@ async function renewDoctorSubscription(id: string) {
 
 async function loadDoctorOptions() {
   const specialtySelect = document.getElementById("specialty");
-  specialtySelect.innerHTML = '<option value="">اختر التخصص</option>';
+  specialtySelect.replaceChildren(new Option("اختر التخصص", ""));
   const { data, error } = await db
     .from("specialties")
     .select("id,name_ar")

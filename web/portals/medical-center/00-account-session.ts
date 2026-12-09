@@ -44,7 +44,7 @@ function showMessage(
 
 function clearMessage(elementId: keyof PageElements) {
   const element = $(elementId);
-  if (element) element.innerHTML = "";
+  if (element) element.replaceChildren();
 }
 
 function formatDate(value: string | null) {

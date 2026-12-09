@@ -14,7 +14,7 @@ async function loadCenterDoctorScheduleEditor(
     status.textContent = "تعذر تحميل الدوام: " + error.message;
     return;
   }
-  box.innerHTML = "";
+  box.replaceChildren();
   const names = [
     "الأحد",
     "الاثنين",

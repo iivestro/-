@@ -462,7 +462,7 @@ async function loadDoctorsAndSlots() {
     (grouped[slot.doctor_id] ||= []).push(slot);
   });
 
-  list.innerHTML = "";
+  list.replaceChildren();
   Object.entries(grouped).forEach(([doctorId, doctorSlots]) => {
     const doctor = doctorMap[doctorId];
     if (!doctor) return;
@@ -544,7 +544,7 @@ async function loadBookings() {
 
     const bookings = data || [];
     const list = el("bookingsList");
-    list.innerHTML = "";
+    list.replaceChildren();
 
     el("bookingCount").textContent = bookings.length.toLocaleString("en-US");
     el("completedCount").textContent = bookings

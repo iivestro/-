@@ -12,7 +12,7 @@ function renderCenterManagement(
   $("appointmentsCount").textContent = String(appointments.length);
   $("pendingCount").textContent = String(pending);
   $("approvedCount").textContent = String(confirmed);
-  container.innerHTML = "";
+  container.replaceChildren();
   if (!doctors.length) {
     container.textContent = "لا يوجد أطباء مسجلون في هذا المركز حالياً.";
     return;
