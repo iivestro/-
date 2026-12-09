@@ -13,12 +13,20 @@ async function openAppointmentDateTimePicker(
   return new Promise<AppointmentTime | null>((resolve) => {
     const overlay = document.createElement("div");
     overlay.className = "appointment-picker-overlay";
-    overlay.innerHTML =
-      '<form class="appointment-picker" role="dialog" aria-modal="true" aria-labelledby="appointmentPickerTitle"><div class="appointment-picker-head"><div class="appointment-picker-icon">▦</div><div><h3 id="appointmentPickerTitle">تحديد موعد المراجع</h3><p>اختر اليوم أو غداً ثم حدد ساعة الحضور</p></div></div><label for="appointmentPickerDate">يوم المراجعة</label><select id="appointmentPickerDate" required><option value="' +
-      baghdadDateOffset(0) +
-      '">اليوم</option><option value="' +
-      baghdadDateOffset(1) +
-      '">غداً</option></select><label for="appointmentPickerTime">ساعة الحضور</label><input id="appointmentPickerTime" type="time" required><p class="appointment-picker-error" aria-live="polite"></p><div class="appointment-picker-actions"><button type="submit">تأكيد الموعد</button><button type="button" class="picker-cancel">إلغاء</button></div></form>';
+    overlay.replaceChildren(haderNode("form", { class: "appointment-picker", role: "dialog", "aria-modal": "true", "aria-labelledby": "appointmentPickerTitle" },
+      haderNode("div", { class: "appointment-picker-head" },
+        haderNode("div", { class: "appointment-picker-icon" }, "▦"),
+        haderNode("div", {}, haderNode("h3", {"id":"appointmentPickerTitle"}, "تحديد موعد المراجع"),
+          haderNode("p", {}, "اختر اليوم أو غداً ثم حدد ساعة الحضور"))),
+      haderNode("label", { for: "appointmentPickerDate" }, "يوم المراجعة"),
+      haderNode("select", {"id":"appointmentPickerDate", required: ""}, new Option("اليوم", baghdadDateOffset(0)), new Option("غداً", baghdadDateOffset(1))),
+      haderNode("label", { for: "appointmentPickerTime" }, "ساعة الحضور"),
+      haderNode("input", {"id":"appointmentPickerTime", type: "time", required: ""}),
+      haderNode("p", { class: "appointment-picker-error", "aria-live": "polite" }),
+      haderNode("div", { class: "appointment-picker-actions" },
+        haderNode("button", { type: "submit" }, "تأكيد الموعد"),
+        haderNode("button", { type: "button", class: "picker-cancel" }, "إلغاء")),
+    ));
     const form = overlay.querySelector("form"),
       dateInput = overlay.querySelector<HTMLSelectElement>(
         "#appointmentPickerDate",

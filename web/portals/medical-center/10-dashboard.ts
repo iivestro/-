@@ -2,8 +2,9 @@
 async function loadDashboard() {
   clearMessage("dashboardMessage");
 
-  $("doctorsContainer").innerHTML =
-    '<div class="loading">جاري تحميل بيانات المركز والأطباء والحجوزات...</div>';
+  $("doctorsContainer").replaceChildren(haderNode("div", {"class":"loading"},
+    "جاري تحميل بيانات المركز والأطباء والحجوزات..."
+  ));
 
   try {
     const valid = await verifyCenterAccount();

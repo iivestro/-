@@ -7,25 +7,149 @@ type NavTab = [string, string, () => void];
 (() => {
   "use strict";
   const page = location.pathname.split("/").pop() || "index.html";
-  const icons: Record<string, string> = {
-    calendar:
-      '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 6 3 3 5-6"/>',
-    check:
-      '<rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 4V2h8v2m-8 9 3 3 5-6"/>',
-    people:
-      '<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3m0-17a3 3 0 0 1 0 6m2 3c3 1 4 3 4 7"/>',
-    more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
-    home: '<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/>',
-    message:
-      '<path d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>',
-    doctor:
-      '<circle cx="12" cy="6" r="3"/><path d="M5 21v-4a7 7 0 0 1 14 0v4M9 13v4a3 3 0 0 0 6 0v-4"/>',
-    list: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8m-8 4h8m-8 4h8"/>',
+  const icons: Record<string, readonly [string, Record<string, string>][]> = {
+  "calendar": [
+    [
+      "rect",
+      {
+        "x": "3",
+        "y": "5",
+        "width": "18",
+        "height": "16",
+        "rx": "3"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M7 3v4m10-4v4M3 10h18m-13 6 3 3 5-6"
+      }
+    ]
+  ],
+  "check": [
+    [
+      "rect",
+      {
+        "x": "4",
+        "y": "4",
+        "width": "16",
+        "height": "17",
+        "rx": "3"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M8 4V2h8v2m-8 9 3 3 5-6"
+      }
+    ]
+  ],
+  "people": [
+    [
+      "circle",
+      {
+        "cx": "9",
+        "cy": "7",
+        "r": "3"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M2 21v-3a7 7 0 0 1 14 0v3m0-17a3 3 0 0 1 0 6m2 3c3 1 4 3 4 7"
+      }
+    ]
+  ],
+  "more": [
+    [
+      "circle",
+      {
+        "cx": "5",
+        "cy": "12",
+        "r": "1.5"
+      }
+    ],
+    [
+      "circle",
+      {
+        "cx": "12",
+        "cy": "12",
+        "r": "1.5"
+      }
+    ],
+    [
+      "circle",
+      {
+        "cx": "19",
+        "cy": "12",
+        "r": "1.5"
+      }
+    ]
+  ],
+  "home": [
+    [
+      "path",
+      {
+        "d": "m3 10 9-7 9 7v11h-6v-7H9v7H3z"
+      }
+    ]
+  ],
+  "message": [
+    [
+      "path",
+      {
+        "d": "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
+      }
+    ]
+  ],
+  "doctor": [
+    [
+      "circle",
+      {
+        "cx": "12",
+        "cy": "6",
+        "r": "3"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M5 21v-4a7 7 0 0 1 14 0v4M9 13v4a3 3 0 0 0 6 0v-4"
+      }
+    ]
+  ],
+  "list": [
+    [
+      "rect",
+      {
+        "x": "4",
+        "y": "3",
+        "width": "16",
+        "height": "18",
+        "rx": "3"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M8 8h8m-8 4h8m-8 4h8"
+      }
+    ]
+  ]
+};
+  const svg = (k: string) => {
+    const ns = "http://www.w3.org/2000/svg";
+    const element = document.createElementNS(ns, "svg");
+    const attributes = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+      "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" };
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    for (const [tag, values] of icons[k] ?? icons.list ?? []) {
+      const part = document.createElementNS(ns, tag);
+      for (const [name, value] of Object.entries(values)) part.setAttribute(name, value);
+      element.append(part);
+    }
+    return element;
   };
-  const svg = (k: string) =>
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    (icons[k] || icons.list) +
-    "</svg>";
   const $ = (id: string) => document.getElementById(id),
     scroll = (id: string) =>
       $(id)?.scrollIntoView({ behavior: "smooth", block: "start" }),
@@ -221,7 +345,7 @@ type NavTab = [string, string, () => void];
       b.type = "button";
       const i = document.createElement("span");
       i.className = "hader-nav-icon";
-      i.innerHTML = svg(k);
+      i.replaceChildren(svg(k));
       const label = document.createElement("span");
       label.textContent = t;
       b.append(i, label);
@@ -243,17 +367,19 @@ type NavTab = [string, string, () => void];
   } else {
     nav
       .querySelectorAll<HTMLElement>("[data-icon]")
-      .forEach((n) => (n.innerHTML = svg(n.dataset.icon ?? "list")));
+      .forEach((n) => n.replaceChildren(svg(n.dataset.icon ?? "list")));
   }
   if (page === "doctor.html" || page === "admin.html") {
     const button = document.createElement("button");
     button.type = "button";
     if (page === "doctor.html") {
       button.onclick = openDoctorOffers;
-      button.innerHTML =
-        '<span class="hader-nav-icon">' +
-        svg("list") +
-        "</span><span>عروض الأطباء</span>";
+      const icon = document.createElement("span");
+      icon.className = "hader-nav-icon";
+      icon.append(svg("list"));
+      const label = document.createElement("span");
+      label.textContent = "عروض الأطباء";
+      button.append(icon, label);
       nav.insertBefore(button, nav.lastElementChild);
     } else {
       button.className = "side-link";

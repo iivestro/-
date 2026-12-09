@@ -49,74 +49,33 @@ function renderDoctors(
   $("approvedCount").textContent = String(approved.length);
 
   if (!doctors.length) {
-    container.innerHTML = `
-      <div class="card empty">
-        لا يوجد أطباء مرتبطون بهذا المركز حالياً.
-        <br>
-        يرجى مراجعة إدارة المنصة لإضافة الأطباء وربطهم بالمركز.
-      </div>
-    `;
+    container.replaceChildren(haderNode("div", {"class":"card empty"},
+    "لا يوجد أطباء مرتبطون بهذا المركز حالياً.",
+    haderNode("br", {}),
+    "يرجى مراجعة إدارة المنصة لإضافة الأطباء وربطهم بالمركز."
+  ));
     return;
   }
 
-  container.innerHTML = doctors
+  container.replaceChildren(...doctors
     .map((doctor) => {
       const doctorAppointments = appointments.filter(
         (appointment) => appointment.doctor_id === doctor.doctor_id,
       );
 
-      return `
-      <section class="doctor-card">
-
-        <div class="doctor-head">
-          <h3>د. ${escapeHTML(doctor.full_name || "طبيب")}</h3>
-
-          <div class="doctor-details">
-            <span>
-              الاختصاص:
-              ${escapeHTML(doctor.specialty || "غير محدد")}
-            </span>
-
-            <span>
-              المؤهل:
-              ${escapeHTML(doctor.qualification || "غير محدد")}
-            </span>
-
-            <span>
-              سنوات الخبرة:
-              ${escapeHTML(doctor.experience_years ?? "غير محدد")}
-            </span>
-
-            <span>
-              أجرة الاستشارة:
-              ${escapeHTML(doctor.consultation_fee ?? "غير محددة")}
-            </span>
-          </div>
-        </div>
-
-        <div class="appointments">
-
-          <h3>
-            حجوزات الطبيب (${doctorAppointments.length})
-          </h3>
-
-          ${
-            doctorAppointments.length
-              ? doctorAppointments
-                  .map((appointment) => renderAppointment(appointment))
-                  .join("")
-              : `
-                <div class="empty">
-                  لا توجد حجوزات مسجلة لهذا الطبيب حالياً.
-                </div>
-              `
-          }
-
-        </div>
-
-      </section>
-    `;
+      return haderNode("section", { class: "doctor-card" },
+        haderNode("div", { class: "doctor-head" },
+          haderNode("h3", {}, "د. " + (doctor.full_name || "طبيب")),
+          haderNode("div", { class: "doctor-details" },
+            haderNode("span", {}, "الاختصاص: " + (doctor.specialty || "غير محدد")),
+            haderNode("span", {}, "المؤهل: " + (doctor.qualification || "غير محدد")),
+            haderNode("span", {}, "سنوات الخبرة: " + (doctor.experience_years ?? "غير محدد")),
+            haderNode("span", {}, "أجرة الاستشارة: " + (doctor.consultation_fee ?? "غير محددة")))),
+        haderNode("div", { class: "appointments" },
+          haderNode("h3", {}, "حجوزات الطبيب (" + doctorAppointments.length + ")"),
+          ...(doctorAppointments.length ? doctorAppointments.map(renderAppointment) :
+            [haderNode("div", { class: "empty" }, "لا توجد حجوزات مسجلة لهذا الطبيب حالياً.")]))));
     })
-    .join("");
+  );
 }
 
