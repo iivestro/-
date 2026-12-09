@@ -1,0 +1,49 @@
+name: HADER verified Expo artifact transfer
+on:
+  pull_request:
+    branches: [security/verified-knip-dec2026]
+    paths:
+      - '.github/workflows/hader-expo-artifact-transfer.yml'
+permissions:
+  contents: read
+jobs:
+  transfer:
+    if: github.event.pull_request.number == 208 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'security/expo-compatibility-candidate-dec2026'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2a8cdec82ba11f4aea8a288ba86d383457280dcc
+      - uses: actions/download-artifact@v4
+        with:
+          name: expo-compatible-lock-candidate
+          run-id: 48193035485
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/verified-expo
+      - name: Verify and transfer only the previously tested dependency files
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/verified-expo"
+          sha256sum --check <<'CHECKSUMS'
+          9a2916c6a90ef41cb87138eeb5e329681ff51137f2bec48c9a40761633eec34e  hader-patient/package.json
+          8e5a4b0cc9293ff970059bde61fef3bd0bb357bde0159eeddb11d69653a0b0a1  hader-pro/package.json
+          b62414097324ddc1d5796c746b0b500364ba07f3d69e9a3f10a0237a9e868921  mobile-shared/package.json
+          59386f9210989629f4e4855b0feb0871692c59352f01e8015f275dfab6a22a94  package-lock.json
+          CHECKSUMS
+          cd "$GITHUB_WORKSPACE"
+          for file in hader-patient/package.json hader-pro/package.json mobile-shared/package.json package-lock.json; do
+            test -f "$RUNNER_TEMP/verified-expo/$file"
+            test ! -L "$RUNNER_TEMP/verified-expo/$file"
+            cp "$RUNNER_TEMP/verified-expo/$file" "apps/$file"
+            git add -- "apps/$file"
+          done
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -c core.hooksPath=/dev/null commit -m "Transfer exact tested Expo SDK lockfile and manifests"
+          git push origin HEAD:refs/heads/security/expo-validated-lock-dec2026
