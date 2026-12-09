@@ -1,7 +1,7 @@
 name: HADER Expo compatibility upgrade candidate
 on:
   pull_request:
-    branches: [main]
+    branches: [security/verified-knip-dec2026]
     paths:
       - '.github/workflows/hader-expo-upgrade-candidate.yml'
 permissions:
