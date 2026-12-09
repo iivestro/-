@@ -25,205 +25,307 @@
   section.id = "medicalCentersAdminSection";
   section.className = "card hidden";
 
-  section.innerHTML = `
-    <div class="section-title">
-      <div>
-        <h2>إدارة المراكز الطبية</h2>
-        <p class="muted">إدارة المراكز والأطباء والاشتراكات الشهرية.</p>
-      </div>
-      <button class="btn-light" id="mcRefresh">تحديث البيانات</button>
-    </div>
-
-    <div class="grid" style="margin:16px 0">
-      <div class="stat">
-        <span>إجمالي المراكز</span>
-        <strong id="mcTotal">0</strong>
-      </div>
-      <div class="stat">
-        <span>المراكز الفعالة</span>
-        <strong id="mcActive">0</strong>
-      </div>
-      <div class="stat">
-        <span>المراكز المتأخرة</span>
-        <strong id="mcOverdue">0</strong>
-      </div>
-      <div class="stat">
-        <span>إجمالي أطباء المراكز</span>
-        <strong id="mcDoctorsTotal">0</strong>
-      </div>
-    </div>
-
-    <hr>
-
-    <h3>إضافة مركز طبي جديد</h3>
-
-    <form id="mcCreateForm">
-      <div class="form-grid">
-        <div>
-          <label>اسم المركز *</label>
-          <input id="mcName" required maxlength="180">
-        </div>
-        <div>
-          <label>رقم الهاتف</label>
-          <input id="mcPhone" maxlength="30" inputmode="tel">
-        </div>
-        <div>
-          <label>المحافظة *</label>
-          <input id="mcCity" required value="النجف" maxlength="100">
-        </div>
-        <div>
-          <label>العنوان</label>
-          <input id="mcAddress" maxlength="500">
-        </div>
-        <div>
-          <label>رابط الموقع على الخريطة</label>
-          <input id="mcMaps" type="url" maxlength="1000" placeholder="https://...">
-        </div>
-        <div>
-          <label>البريد الإلكتروني للحساب *</label>
-          <input id="mcEmail" type="email" required>
-        </div>
-        <div>
-          <label>كلمة المرور الأولية *</label>
-          <input id="mcPassword" type="password" required minlength="10" autocomplete="new-password">
-        </div>
-      </div>
-      <button id="mcCreateButton" type="submit">إنشاء حساب المركز</button>
-    </form>
-
-    <p id="mcCreateMessage"></p>
-    <p id="mcCreateError" style="color:#c62828"></p>
-
-    <hr>
-
-    <div class="section-title">
-      <div>
-        <h3>اشتراكات المراكز الطبية</h3>
-        <p class="muted">
-          مدة الاشتراك 30 يوماً. يتم احتساب التأخر من تاريخ آخر دفعة،
-          أو من تاريخ إنشاء المركز إذا لم تسجل دفعة سابقة.
-        </p>
-      </div>
-      <button id="mcStopOverdue" class="reject-btn" type="button">
-        إيقاف جميع المراكز المتأخرة
-      </button>
-    </div>
-
-    <p id="mcPaymentMessage"></p>
-    <p id="mcPaymentError" style="color:#c62828"></p>
-
-    <div class="mc-center-toolbar">
-      <div class="mc-center-search"><span aria-hidden="true">⌕</span><input id="mcCenterSearch" type="search" placeholder="ابحث باسم المركز أو المحافظة أو الهاتف..."></div>
-      <select id="mcCenterFilter" aria-label="تصفية المراكز">
-        <option value="all">كل المراكز</option><option value="active">المراكز الفعالة</option>
-        <option value="inactive">المراكز الموقوفة</option><option value="overdue">اشتراك منتهي</option>
-      </select>
-      <span id="mcCenterResults" class="mc-center-results">قائمة المراكز</span>
-    </div>
-    <div id="mcCentersTable" class="mc-center-grid"><div class="admin-empty">جارٍ تحميل المراكز...</div></div>
-
-    <hr>
-
-    <h3>إدارة صورة المركز</h3>
-    <p class="muted">يمكنك رفع صورة خاصة بالمركز لتظهر في صفحة المراكز.</p>
-
-    <div class="form-grid">
-      <div>
-        <label>اختر المركز</label>
-        <select id="mcImageCenter">
-          <option value="">اختر المركز</option>
-        </select>
-      </div>
-      <div>
-        <label>صورة المركز</label>
-        <input id="mcImageFile" type="file" accept="image/jpeg,image/png,image/webp">
-      </div>
-    </div>
-    <div class="photo-preview">
-      <img id="mcImagePreview" alt="صورة المركز" src="data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' fill='%23eaf8ff'/%3E%3C/svg%3E">
-      <span id="mcImageInfo">اختر مركزاً وصورة للرفع.</span>
-    </div>
-    <button id="mcUploadImage" type="button">رفع صورة المركز</button>
-    <p id="mcImageMessage"></p>
-    <p id="mcImageError" style="color:#c62828"></p>
-
-    <hr>
-
-    <h3>إضافة طبيب إلى مركز طبي</h3>
-    <p class="muted">
-      يتم إنشاء سجل مستقل لكل طبيب داخل المركز، ولا يحتاج الطبيب إلى أن يكون
-      مسجلاً كطبيب مستقل في المنصة.
-    </p>
-
-    <form id="mcDoctorForm">
-      <div class="form-grid">
-        <div>
-          <label>اختر المركز *</label>
-          <select id="mcDoctorCenter" required>
-            <option value="">اختر المركز</option>
-          </select>
-        </div>
-        <div>
-          <label>اسم الطبيب الكامل *</label>
-          <input id="mcDoctorName" required maxlength="180">
-        </div>
-        <div>
-          <label>رقم الهاتف</label>
-          <input id="mcDoctorPhone" maxlength="30" inputmode="tel">
-        </div>
-
-        <div>
-          <label>البريد الإلكتروني للطبيب *</label>
-          <input id="mcDoctorEmail" type="email" required>
-        </div>
-
-        <div>
-          <label>كلمة المرور الأولية *</label>
-          <input id="mcDoctorPassword" type="password" required minlength="10">
-        </div>
-
-         <div>
-          <label>التخصص *</label>
-          <input id="mcDoctorSpecialty" required maxlength="150" placeholder="مثلاً: طب الأسنان">
-        </div>
-        <div>
-          <label>المؤهل العلمي</label>
-          <input id="mcDoctorQualification" maxlength="180">
-        </div>
-        <div>
-          <label>سنوات الخبرة</label>
-          <input id="mcDoctorExperience" type="number" min="0" max="70" value="0">
-        </div>
-        <div>
-          <label>أجرة الكشف بالدينار</label>
-          <input id="mcDoctorFee" type="number" min="0" value="0">
-        </div>
-      </div>
-      <label>نبذة عن الطبيب</label>
-      <textarea id="mcDoctorBio" maxlength="2000"></textarea>
-      <div class="admin-photo-upload"><label for="mcDoctorPhoto">صورة الطبيب (اختياري)</label><input id="mcDoctorPhoto" type="file" accept="image/jpeg,image/png,image/webp"><p class="photo-help">JPG أو PNG أو WebP — الحد الأقصى 5 ميغابايت.</p><div class="admin-photo-preview"><img id="mcDoctorPhotoPreview" alt="معاينة صورة الطبيب" src="data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' rx='18' fill='%23e7f5f3'/%3E%3Ccircle cx='60' cy='43' r='20' fill='%2394cce5'/%3E%3Cpath d='M22 108c3-24 17-36 38-36s35 12 38 36' fill='%2394cce5'/%3E%3C/svg%3E"><span id="mcDoctorPhotoInfo">ستظهر معاينة الصورة المختارة هنا.</span></div></div>
-      <button id="mcDoctorCreateButton" type="submit">إضافة الطبيب إلى المركز</button>
-    </form>
-
-    <p id="mcDoctorMessage"></p>
-    <p id="mcDoctorError" style="color:#c62828"></p>
-
-    <hr>
-
-    <div class="section-title">
-      <div>
-        <h3>الأطباء المسجلون داخل المراكز</h3>
-        <p class="muted">اختر مركزاً لعرض أطبائه وإدارة حالتهم.</p>
-      </div>
-      <button class="btn-light" id="mcDoctorsRefresh" type="button">تحديث الأطباء</button>
-    </div>
-
-    <select id="mcDoctorsCenter">
-      <option value="">اختر المركز</option>
-    </select>
-
-    <div class="admin-card-grid" id="mcDoctorsTable"><div class="admin-empty">اختر مركزاً لعرض الأطباء.</div></div>
-  `;
+  section.replaceChildren(haderNode("div", {"class":"section-title"},
+    haderNode("div", {},
+      haderNode("h2", {},
+        "إدارة المراكز الطبية"
+      ),
+      haderNode("p", {"class":"muted"},
+        "إدارة المراكز والأطباء والاشتراكات الشهرية."
+      )
+    ),
+    haderNode("button", {"class":"btn-light","id":"mcRefresh"},
+      "تحديث البيانات"
+    )
+  ),
+  haderNode("div", {"class":"grid","style":"margin:16px 0"},
+    haderNode("div", {"class":"stat"},
+      haderNode("span", {},
+        "إجمالي المراكز"
+      ),
+      haderNode("strong", {"id":"mcTotal"},
+        "0"
+      )
+    ),
+    haderNode("div", {"class":"stat"},
+      haderNode("span", {},
+        "المراكز الفعالة"
+      ),
+      haderNode("strong", {"id":"mcActive"},
+        "0"
+      )
+    ),
+    haderNode("div", {"class":"stat"},
+      haderNode("span", {},
+        "المراكز المتأخرة"
+      ),
+      haderNode("strong", {"id":"mcOverdue"},
+        "0"
+      )
+    ),
+    haderNode("div", {"class":"stat"},
+      haderNode("span", {},
+        "إجمالي أطباء المراكز"
+      ),
+      haderNode("strong", {"id":"mcDoctorsTotal"},
+        "0"
+      )
+    )
+  ),
+  haderNode("hr", {}),
+  haderNode("h3", {},
+    "إضافة مركز طبي جديد"
+  ),
+  haderNode("form", {"id":"mcCreateForm"},
+    haderNode("div", {"class":"form-grid"},
+      haderNode("div", {},
+        haderNode("label", {},
+          "اسم المركز *"
+        ),
+        haderNode("input", {"id":"mcName","required":"","maxlength":"180"})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "رقم الهاتف"
+        ),
+        haderNode("input", {"id":"mcPhone","maxlength":"30","inputmode":"tel"})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "المحافظة *"
+        ),
+        haderNode("input", {"id":"mcCity","required":"","value":"النجف","maxlength":"100"})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "العنوان"
+        ),
+        haderNode("input", {"id":"mcAddress","maxlength":"500"})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "رابط الموقع على الخريطة"
+        ),
+        haderNode("input", {"id":"mcMaps","type":"url","maxlength":"1000","placeholder":"https://..."})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "البريد الإلكتروني للحساب *"
+        ),
+        haderNode("input", {"id":"mcEmail","type":"email","required":""})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "كلمة المرور الأولية *"
+        ),
+        haderNode("input", {"id":"mcPassword","type":"password","required":"","minlength":"10","autocomplete":"new-password"})
+      )
+    ),
+    haderNode("button", {"id":"mcCreateButton","type":"submit"},
+      "إنشاء حساب المركز"
+    )
+  ),
+  haderNode("p", {"id":"mcCreateMessage"}),
+  haderNode("p", {"id":"mcCreateError","style":"color:#c62828"}),
+  haderNode("hr", {}),
+  haderNode("div", {"class":"section-title"},
+    haderNode("div", {},
+      haderNode("h3", {},
+        "اشتراكات المراكز الطبية"
+      ),
+      haderNode("p", {"class":"muted"},
+        "مدة الاشتراك 30 يوماً. يتم احتساب التأخر من تاريخ آخر دفعة، أو من تاريخ إنشاء المركز إذا لم تسجل دفعة سابقة."
+      )
+    ),
+    haderNode("button", {"id":"mcStopOverdue","class":"reject-btn","type":"button"},
+      "إيقاف جميع المراكز المتأخرة"
+    )
+  ),
+  haderNode("p", {"id":"mcPaymentMessage"}),
+  haderNode("p", {"id":"mcPaymentError","style":"color:#c62828"}),
+  haderNode("div", {"class":"mc-center-toolbar"},
+    haderNode("div", {"class":"mc-center-search"},
+      haderNode("span", {"aria-hidden":"true"},
+        "⌕"
+      ),
+      haderNode("input", {"id":"mcCenterSearch","type":"search","placeholder":"ابحث باسم المركز أو المحافظة أو الهاتف..."})
+    ),
+    haderNode("select", {"id":"mcCenterFilter","aria-label":"تصفية المراكز"},
+      haderNode("option", {"value":"all"},
+        "كل المراكز"
+      ),
+      haderNode("option", {"value":"active"},
+        "المراكز الفعالة"
+      ),
+      haderNode("option", {"value":"inactive"},
+        "المراكز الموقوفة"
+      ),
+      haderNode("option", {"value":"overdue"},
+        "اشتراك منتهي"
+      )
+    ),
+    haderNode("span", {"id":"mcCenterResults","class":"mc-center-results"},
+      "قائمة المراكز"
+    )
+  ),
+  haderNode("div", {"id":"mcCentersTable","class":"mc-center-grid"},
+    haderNode("div", {"class":"admin-empty"},
+      "جارٍ تحميل المراكز..."
+    )
+  ),
+  haderNode("hr", {}),
+  haderNode("h3", {},
+    "إدارة صورة المركز"
+  ),
+  haderNode("p", {"class":"muted"},
+    "يمكنك رفع صورة خاصة بالمركز لتظهر في صفحة المراكز."
+  ),
+  haderNode("div", {"class":"form-grid"},
+    haderNode("div", {},
+      haderNode("label", {},
+        "اختر المركز"
+      ),
+      haderNode("select", {"id":"mcImageCenter"},
+        haderNode("option", {"value":""},
+          "اختر المركز"
+        )
+      )
+    ),
+    haderNode("div", {},
+      haderNode("label", {},
+        "صورة المركز"
+      ),
+      haderNode("input", {"id":"mcImageFile","type":"file","accept":"image/jpeg,image/png,image/webp"})
+    )
+  ),
+  haderNode("div", {"class":"photo-preview"},
+    haderNode("img", {"id":"mcImagePreview","alt":"صورة المركز","src":"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' fill='%23eaf8ff'/%3E%3C/svg%3E"}),
+    haderNode("span", {"id":"mcImageInfo"},
+      "اختر مركزاً وصورة للرفع."
+    )
+  ),
+  haderNode("button", {"id":"mcUploadImage","type":"button"},
+    "رفع صورة المركز"
+  ),
+  haderNode("p", {"id":"mcImageMessage"}),
+  haderNode("p", {"id":"mcImageError","style":"color:#c62828"}),
+  haderNode("hr", {}),
+  haderNode("h3", {},
+    "إضافة طبيب إلى مركز طبي"
+  ),
+  haderNode("p", {"class":"muted"},
+    "يتم إنشاء سجل مستقل لكل طبيب داخل المركز، ولا يحتاج الطبيب إلى أن يكون مسجلاً كطبيب مستقل في المنصة."
+  ),
+  haderNode("form", {"id":"mcDoctorForm"},
+    haderNode("div", {"class":"form-grid"},
+      haderNode("div", {},
+        haderNode("label", {},
+          "اختر المركز *"
+        ),
+        haderNode("select", {"id":"mcDoctorCenter","required":""},
+          haderNode("option", {"value":""},
+            "اختر المركز"
+          )
+        )
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "اسم الطبيب الكامل *"
+        ),
+        haderNode("input", {"id":"mcDoctorName","required":"","maxlength":"180"})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "رقم الهاتف"
+        ),
+        haderNode("input", {"id":"mcDoctorPhone","maxlength":"30","inputmode":"tel"})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "البريد الإلكتروني للطبيب *"
+        ),
+        haderNode("input", {"id":"mcDoctorEmail","type":"email","required":""})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "كلمة المرور الأولية *"
+        ),
+        haderNode("input", {"id":"mcDoctorPassword","type":"password","required":"","minlength":"10"})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "التخصص *"
+        ),
+        haderNode("input", {"id":"mcDoctorSpecialty","required":"","maxlength":"150","placeholder":"مثلاً: طب الأسنان"})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "المؤهل العلمي"
+        ),
+        haderNode("input", {"id":"mcDoctorQualification","maxlength":"180"})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "سنوات الخبرة"
+        ),
+        haderNode("input", {"id":"mcDoctorExperience","type":"number","min":"0","max":"70","value":"0"})
+      ),
+      haderNode("div", {},
+        haderNode("label", {},
+          "أجرة الكشف بالدينار"
+        ),
+        haderNode("input", {"id":"mcDoctorFee","type":"number","min":"0","value":"0"})
+      )
+    ),
+    haderNode("label", {},
+      "نبذة عن الطبيب"
+    ),
+    haderNode("textarea", {"id":"mcDoctorBio","maxlength":"2000"}),
+    haderNode("div", {"class":"admin-photo-upload"},
+      haderNode("label", {"for":"mcDoctorPhoto"},
+        "صورة الطبيب (اختياري)"
+      ),
+      haderNode("input", {"id":"mcDoctorPhoto","type":"file","accept":"image/jpeg,image/png,image/webp"}),
+      haderNode("p", {"class":"photo-help"},
+        "JPG أو PNG أو WebP — الحد الأقصى 5 ميغابايت."
+      ),
+      haderNode("div", {"class":"admin-photo-preview"},
+        haderNode("img", {"id":"mcDoctorPhotoPreview","alt":"معاينة صورة الطبيب","src":"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' rx='18' fill='%23e7f5f3'/%3E%3Ccircle cx='60' cy='43' r='20' fill='%2394cce5'/%3E%3Cpath d='M22 108c3-24 17-36 38-36s35 12 38 36' fill='%2394cce5'/%3E%3C/svg%3E"}),
+        haderNode("span", {"id":"mcDoctorPhotoInfo"},
+          "ستظهر معاينة الصورة المختارة هنا."
+        )
+      )
+    ),
+    haderNode("button", {"id":"mcDoctorCreateButton","type":"submit"},
+      "إضافة الطبيب إلى المركز"
+    )
+  ),
+  haderNode("p", {"id":"mcDoctorMessage"}),
+  haderNode("p", {"id":"mcDoctorError","style":"color:#c62828"}),
+  haderNode("hr", {}),
+  haderNode("div", {"class":"section-title"},
+    haderNode("div", {},
+      haderNode("h3", {},
+        "الأطباء المسجلون داخل المراكز"
+      ),
+      haderNode("p", {"class":"muted"},
+        "اختر مركزاً لعرض أطبائه وإدارة حالتهم."
+      )
+    ),
+    haderNode("button", {"class":"btn-light","id":"mcDoctorsRefresh","type":"button"},
+      "تحديث الأطباء"
+    )
+  ),
+  haderNode("select", {"id":"mcDoctorsCenter"},
+    haderNode("option", {"value":""},
+      "اختر المركز"
+    )
+  ),
+  haderNode("div", {"class":"admin-card-grid","id":"mcDoctorsTable"},
+    haderNode("div", {"class":"admin-empty"},
+      "اختر مركزاً لعرض الأطباء."
+    )
+  ));
 
   workspace.appendChild(section);
 
@@ -384,8 +486,9 @@
     message("mcCreateError", "");
     message("mcPaymentError", "");
 
-    el("mcCentersTable").innerHTML =
-      '<div class="admin-empty">جارٍ تحميل المراكز...</div>';
+    el("mcCentersTable").replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "جارٍ تحميل المراكز..."
+  ));
 
     try {
       await getAdminSession();
@@ -420,12 +523,16 @@
         await loadCenterDoctors();
       } else {
         selectedCenterId = "";
-        el("mcDoctorsTable").innerHTML =
-          '<tr><td colspan="6">اختر مركزاً لعرض الأطباء.</td></tr>';
+        el("mcDoctorsTable").replaceChildren(haderNode("tr", {},
+    haderNode("td", {"colspan":"6"},
+      "اختر مركزاً لعرض الأطباء."
+    )
+  ));
       }
     } catch (error) {
-      el("mcCentersTable").innerHTML =
-        '<div class="admin-empty">تعذر تحميل المراكز.</div>';
+      el("mcCentersTable").replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "تعذر تحميل المراكز."
+  ));
 
       message(
         "mcCreateError",
@@ -475,8 +582,9 @@
     el("mcCenterResults").textContent =
       filtered.length + " من " + centers.length + " مركز";
     if (!filtered.length) {
-      container.innerHTML =
-        '<div class="admin-empty mc-center-empty">لا توجد مراكز مطابقة للبحث أو التصفية.</div>';
+      container.replaceChildren(haderNode("div", {"class":"admin-empty mc-center-empty"},
+    "لا توجد مراكز مطابقة للبحث أو التصفية."
+  ));
       return;
     }
     container.innerHTML = filtered
@@ -949,13 +1057,15 @@
     selectedCenterId = centerId || "";
 
     if (!centerId) {
-      tbody.innerHTML =
-        '<div class="admin-empty">اختر مركزاً لعرض الأطباء.</div>';
+      tbody.replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "اختر مركزاً لعرض الأطباء."
+  ));
       return;
     }
 
-    tbody.innerHTML =
-      '<div class="admin-empty">جارٍ تحميل أطباء المركز...</div>';
+    tbody.replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "جارٍ تحميل أطباء المركز..."
+  ));
 
     try {
       await getAdminSession();
@@ -976,8 +1086,9 @@
         .concat(rows);
 
       if (!rows.length) {
-        tbody.innerHTML =
-          '<div class="admin-empty">لا يوجد أطباء مسجلون في هذا المركز حتى الآن.</div>';
+        tbody.replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "لا يوجد أطباء مسجلون في هذا المركز حتى الآن."
+  ));
         renderCenterStats();
         renderCentersTable();
         return;

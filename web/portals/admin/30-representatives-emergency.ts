@@ -20,7 +20,9 @@ async function loadRepresentatives() {
   if (!tbody) return;
   setText("representativesError", "");
   setText("representativesMessage", "");
-  tbody.innerHTML = '<div class="admin-empty">جارٍ تحميل المندوبين...</div>';
+  tbody.replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "جارٍ تحميل المندوبين..."
+  ));
   const { data, error } = await db
     .from("rep_accounts")
     .select(
@@ -35,7 +37,9 @@ async function loadRepresentatives() {
     >();
   if (error) {
     adminState.managedRepresentatives = [];
-    tbody.innerHTML = '<div class="admin-empty">تعذر تحميل المندوبين.</div>';
+    tbody.replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "تعذر تحميل المندوبين."
+  ));
     setText("representativesError", "تعذر تحميل المندوبين: " + error.message);
     return;
   }
@@ -231,8 +235,36 @@ db.auth.getSession().then(async ({ data }) => {
 
   const heading = section.querySelector("thead tr");
   if (heading)
-    heading.innerHTML =
-      "<th>اسم المندوب</th><th>الهاتف</th><th>المحافظة</th><th>نوع جهة العمل</th><th>اسم الجهة</th><th>تاريخ التسجيل</th><th>الحالة الإدارية</th><th>تاريخ الاشتراك</th><th>تاريخ انتهاء الاشتراك</th><th>الإجراءات</th>";
+    heading.replaceChildren(haderNode("th", {},
+    "اسم المندوب"
+  ),
+  haderNode("th", {},
+    "الهاتف"
+  ),
+  haderNode("th", {},
+    "المحافظة"
+  ),
+  haderNode("th", {},
+    "نوع جهة العمل"
+  ),
+  haderNode("th", {},
+    "اسم الجهة"
+  ),
+  haderNode("th", {},
+    "تاريخ التسجيل"
+  ),
+  haderNode("th", {},
+    "الحالة الإدارية"
+  ),
+  haderNode("th", {},
+    "تاريخ الاشتراك"
+  ),
+  haderNode("th", {},
+    "تاريخ انتهاء الاشتراك"
+  ),
+  haderNode("th", {},
+    "الإجراءات"
+  ));
 
   const description = section.querySelector(".section-title p");
   if (description)

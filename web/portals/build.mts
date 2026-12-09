@@ -118,6 +118,11 @@ for (const { html, sources, outputs, worker } of jobs) {
     ))
       ids.push([m[2]!, m[1]!.toLowerCase()]);
     for (const m of code.matchAll(
+      /haderNode\("([a-z0-9]+)",\s*\{[^{}\n]*?"id":\s*"([\w-]+)"/g,
+    )) {
+      ids.push([m[2]!, m[1]!]);
+    }
+    for (const m of code.matchAll(
       /(?:const|let) (\w+)\s*=\s*document\.createElement\("([a-z0-9]+)"\);\s*\1\.id\s*=\s*"([\w-]+)"/g,
     ))
       ids.push([m[3]!, m[2]!]);
@@ -198,7 +203,7 @@ for (const { html, sources, outputs, worker } of jobs) {
       if (
         index === 0 &&
             sources.some((file) =>
-              fs.readFileSync(file, "utf8").includes("portalErrorMessage("),
+              /\b(?:portalErrorMessage|haderNode|haderButton|haderPhoto|haderStat|haderDetail)\s*\(/.test(fs.readFileSync(file, "utf8")),
             )
       )
         code = helpers + code.replace(/^"use strict";\n/, "");

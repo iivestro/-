@@ -2,7 +2,11 @@
 async function loadBalsams() {
   const tbody = document.getElementById("patientsTable");
   setText("errorBalsams", "");
-  tbody.innerHTML = "<tr><td colspan='6'>جارٍ التحميل...</td></tr>";
+  tbody.replaceChildren(haderNode("tr", {},
+    haderNode("td", {"colspan":"6"},
+      "جارٍ التحميل..."
+    )
+  ));
 
   const { data, error } = await db
     .from("profiles")
@@ -69,8 +73,11 @@ async function loadAppointments() {
   if (!tbody) return;
   setText("appointmentsError", "");
   if (!adminState.appointmentList.length)
-    tbody.innerHTML =
-      "<tr><td colspan='6' class='empty-state'>جارٍ تحميل الحجوزات...</td></tr>";
+    tbody.replaceChildren(haderNode("tr", {},
+    haderNode("td", {"colspan":"6","class":"empty-state"},
+      "جارٍ تحميل الحجوزات..."
+    )
+  ));
   const [independent, center] = await Promise.all([
     db
       .from("appointments")
@@ -191,8 +198,11 @@ function renderAppointments() {
   });
   setText("bookingCount", filtered.length + " حجز");
   if (!filtered.length) {
-    tbody.innerHTML =
-      "<tr><td colspan='6' class='empty-state'>لا توجد حجوزات مطابقة للبحث.</td></tr>";
+    tbody.replaceChildren(haderNode("tr", {},
+    haderNode("td", {"colspan":"6","class":"empty-state"},
+      "لا توجد حجوزات مطابقة للبحث."
+    )
+  ));
     return;
   }
   tbody.innerHTML = filtered
@@ -245,7 +255,11 @@ function renderBalsams() {
       (p.governorate || "").toLowerCase().includes(term),
   );
   if (!filtered.length) {
-    tbody.innerHTML = "<tr><td colspan='6'>لا توجد نتائج.</td></tr>";
+    tbody.replaceChildren(haderNode("tr", {},
+    haderNode("td", {"colspan":"6"},
+      "لا توجد نتائج."
+    )
+  ));
     return;
   }
   const rows = filtered.map((p) => {

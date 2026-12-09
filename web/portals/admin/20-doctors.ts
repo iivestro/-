@@ -3,7 +3,9 @@ async function loadDoctors() {
   const tbody = document.getElementById("doctorsTable");
   if (!tbody) return;
   setText("manageDoctorsError", "");
-  tbody.innerHTML = '<div class="admin-empty">جارٍ تحميل الأطباء...</div>';
+  tbody.replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "جارٍ تحميل الأطباء..."
+  ));
   const { data, error } = await db
     .from("doctors")
     .select(
@@ -13,7 +15,9 @@ async function loadDoctors() {
     .overrideTypes<AdminDoctor[], { merge: false }>();
   if (error) {
     setText("manageDoctorsError", "تعذر تحميل الأطباء: " + error.message);
-    tbody.innerHTML = '<div class="admin-empty">تعذر تحميل الأطباء.</div>';
+    tbody.replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "تعذر تحميل الأطباء."
+  ));
     return;
   }
   adminState.managedDoctors = data || [];
@@ -49,8 +53,9 @@ async function loadDoctors() {
     profile: profiles.find((p) => p.id === d.profile_id) || {},
   }));
   if (!adminState.managedDoctors.length) {
-    tbody.innerHTML =
-      '<div class="admin-empty">لا توجد سجلات أطباء حتى الآن.</div>';
+    tbody.replaceChildren(haderNode("div", {"class":"admin-empty"},
+    "لا توجد سجلات أطباء حتى الآن."
+  ));
     const stats = document.getElementById("doctorsStats");
     if (stats) stats.replaceChildren();
     return;
