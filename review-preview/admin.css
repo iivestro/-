@@ -1,0 +1,54 @@
+/* Administration home only; the existing forms and other portals are unchanged. */
+[data-hader-dashboard] body{background:#f3f7f8;color:#163e4c}
+[data-hader-dashboard] main{width:100%;margin:0;max-width:none}
+.dashboard-shell{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+.dashboard-sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;padding:24px 16px;background:#0b3d4b;color:#e8f5f5}
+.dashboard-brand{display:flex;align-items:center;gap:12px;padding:4px 10px 26px;color:inherit;text-decoration:none}
+.dashboard-brand img{background:#fff;border-radius:13px;padding:5px;object-fit:contain;flex-shrink:0}
+.dashboard-brand strong{display:block;font-size:24px;line-height:1.25}
+.dashboard-brand small{display:block;color:#b5d8dc;font-size:12px}
+.dashboard-nav{display:flex;flex-direction:column;gap:5px}
+.dashboard-nav a{display:flex;align-items:center;gap:10px;padding:12px 11px;color:#d8ecee;text-decoration:none;border-radius:10px;font-size:13px;font-weight:bold}
+.dashboard-nav svg{flex-shrink:0}
+.dashboard-nav a:hover,.dashboard-nav a.dashboard-current{color:#fff;background:#215967}
+.dashboard-logout{margin-top:auto;padding-top:20px}
+.dashboard-logout button{background:#e0f2f1;color:#0b3d4b}
+.dashboard-content{width:100%;max-width:1600px;padding:32px clamp(18px,3vw,48px);margin-inline:auto;min-width:0}
+.dashboard-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+.dashboard-header h1{font-size:clamp(24px,3vw,32px);margin:0;line-height:1.35}
+.dashboard-kicker{font-size:12px;font-weight:bold;color:#35717a;margin-bottom:5px}
+.dashboard-role{font-size:12px;font-weight:bold;color:#155e63;background:#e0f0ef;border:1px solid #cfe5e3;padding:8px 12px;border-radius:24px}
+.dashboard-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px;background:#0d4b59;color:#fff;border-radius:20px;margin-bottom:30px}
+.dashboard-intro h2{margin:0 0 5px;font-size:25px}
+.dashboard-intro p{margin:0;color:#d8ecee;font-size:14px}
+.dashboard-intro a{flex-shrink:0;background:#fff;color:#0d4b59;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:bold;text-decoration:none}
+.dashboard-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 15px}
+.dashboard-section-heading h2{font-size:19px;margin:0}
+.dashboard-section-heading a{font-size:13px;font-weight:bold;color:#176e73}
+.dashboard-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 30px}
+.dashboard-metrics div{background:#fff;border:1px solid #dbe7e9;border-radius:15px;padding:18px;border-top:3px solid #268a88;min-width:0}
+.dashboard-metrics dt{font-size:13px;font-weight:bold;color:#46646d}
+.dashboard-metrics dd{margin:10px 0 0;font-size:clamp(24px,3vw,36px);font-weight:bold;line-height:1.2;overflow-wrap:anywhere}
+.dashboard-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.dashboard-tile{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;min-height:180px;padding:19px;background:#fff;border:1px solid #dce8e9;border-radius:16px;box-shadow:0 4px 14px #17343b08;color:#163e4c;text-decoration:none}
+.dashboard-tile:hover{border-color:#398b8d;background:#fbfefe}
+.dashboard-icon{display:grid;place-items:center;width:45px;height:45px;background:#e3f2f1;border-radius:12px;color:#176e73}
+.dashboard-tile-title{font-size:16px;font-weight:bold}
+.dashboard-description{font-size:13px;color:#526b75}
+.dashboard-open{margin-top:auto;padding-top:9px;color:#176e73;font-size:12px;font-weight:bold;display:flex;gap:8px;align-items:center}
+.dashboard-shell a:focus-visible,.dashboard-shell button:focus-visible{outline:3px solid #dd952d;outline-offset:3px}
+.dashboard-unavailable{padding:16px;background:#fff;border:1px solid #dce8e9;border-radius:12px;margin-bottom:30px;color:#365661}
+.dashboard-footer{margin-top:30px;padding-top:16px;border-top:1px solid #dce8e9;color:#526b75;font-size:12px}
+@media(max-width:1100px){.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.dashboard-shell{grid-template-columns:minmax(0,1fr)}.dashboard-sidebar{position:static;height:auto;padding:16px}.dashboard-brand{padding-bottom:12px}.dashboard-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.dashboard-nav a{font-size:12px;padding:10px 7px}.dashboard-logout{padding-top:10px}.dashboard-content{padding:20px 14px}.dashboard-intro{flex-direction:column;align-items:flex-start;padding:20px}.dashboard-grid,.dashboard-metrics{gap:10px}.dashboard-tile{padding:14px;min-height:160px}.dashboard-section-heading{flex-wrap:wrap}}
+@media(max-width:380px){.dashboard-grid{grid-template-columns:minmax(0,1fr)}.dashboard-header{flex-wrap:wrap}}
+
+/* Organized administration groups, preserving the existing secured destinations. */
+.dashboard-nav-heading{color:#a7c9cd;font-size:11px;font-weight:bold;padding:14px 11px 3px}
+.dashboard-group{margin:0 0 26px}
+.dashboard-group h3{font-size:15px;margin:0 0 12px;color:#365661}
+.dashboard-tile{min-height:148px}
+.dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1100px){.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.dashboard-nav-heading{grid-column:1/-1;padding:8px 7px 0}.dashboard-group{margin-bottom:20px}}
+@media(max-width:380px){.dashboard-grid{grid-template-columns:minmax(0,1fr)}}
