@@ -35,6 +35,9 @@
     },
     "test-exclude": {
       "minimatch": "11.0.10"
+    },
+    "dependency-cruiser": {
+      "picomatch": "4.0.7"
     }
   }
 }
