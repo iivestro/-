@@ -7,7 +7,7 @@ export POSTGRES_PASSWORD
 echo "::add-mask::$POSTGRES_PASSWORD"
 trap 'docker rm -fv hader-postgres-candidate >/dev/null 2>&1 || true' EXIT
 docker run -d --name hader-postgres-candidate --network none -e POSTGRES_PASSWORD -e POSTGRES_DB=hader_candidate hader-postgres-candidate:local
-for attempt in $(seq 1 45); do
+for ((attempt = 1; attempt <= 45; attempt++)); do
   if docker exec hader-postgres-candidate pg_isready -h 127.0.0.1 -U postgres -d hader_candidate >/dev/null 2>&1; then
     docker exec hader-postgres-candidate psql -U postgres -d hader_candidate -v ON_ERROR_STOP=1 -c 'CREATE TABLE smoke_test (id integer PRIMARY KEY); INSERT INTO smoke_test VALUES (1); SELECT * FROM smoke_test;'
     exit 0
