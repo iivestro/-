@@ -1,0 +1,47 @@
+name: HADER verified ESLint artifact transfer
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/hader-eslint-artifact-transfer.yml'
+permissions:
+  contents: read
+jobs:
+  transfer:
+    if: github.event.pull_request.number == 209 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'security/eslint10-dependency-candidate-dec2026'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 560156ed24a5fefc2979fa8f366128d35730c803
+      - uses: actions/download-artifact@v4
+        with:
+          name: eslint-security-candidate-eslint10-fast-uri
+          run-id: 48266126979
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/verified-eslint
+      - name: Transfer only the exact verified manifests and lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/verified-eslint"
+          sha256sum --check <<'CHECKSUMS'
+          e871b4958ed4a6cab2fe0bbdf795f65d5488a822bfa10c250b582cdcef90dfcf  package.json
+          535633a6a3c19b368cfb926d2842d1a496979328b4585930d7f5ebf4581be933  package-lock.json
+          CHECKSUMS
+          cd "$GITHUB_WORKSPACE"
+          for file in package.json package-lock.json; do
+            test -f "$RUNNER_TEMP/verified-eslint/$file"
+            test ! -L "$RUNNER_TEMP/verified-eslint/$file"
+            cp "$RUNNER_TEMP/verified-eslint/$file" "quality/$file"
+            git add -- "quality/$file"
+          done
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Upgrade ESLint and use the tested alternative AJV URI resolver"
+          git push origin HEAD:refs/heads/security/verified-eslint10-dec2026
