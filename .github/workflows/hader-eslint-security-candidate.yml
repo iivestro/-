@@ -1,0 +1,108 @@
+name: HADER ESLint dependency security candidate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hader-eslint-security-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  eslint:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [eslint10, eslint10-fast-uri]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Resolve latest supported ESLint 10 without bypassing peer checks
+        run: |
+          cd quality
+          npm view eslint@10 version engines dependencies --json
+          npm pkg set 'devDependencies.eslint=10.16.0'
+          if [ "${{ matrix.variant }}" = "eslint10-fast-uri" ]; then
+            npm pkg set 'overrides.ajv@6.uri-js=npm:fast-uri@4.2.4'
+          fi
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls eslint @typescript-eslint/parser @typescript-eslint/eslint-plugin ajv minimatch --all
+          npm explain uri-js || true
+          node --input-type=module - <<'JS'
+          import fs from 'node:fs';
+          const packages = JSON.parse(fs.readFileSync('package-lock.json', 'utf8')).packages;
+          const names = /(^|\/)(uri-js|minimatch|fast-uri|ajv)$/;
+          const remaining = Object.entries(packages).filter(([path]) => names.test(path));
+          console.log(JSON.stringify(remaining.map(([path, info]) => ({path, version: info.version})), null, 2));
+          if ('${{ matrix.variant }}' === 'eslint10-fast-uri') {
+            if (remaining.some(([path, info]) => /(^|\/)uri-js$/.test(path) && (info.name !== 'fast-uri' || !info.resolved?.includes('/fast-uri/')))) throw Error('Original uri-js still present');
+            if (!remaining.some(([path, info]) => /(^|\/)uri-js$/.test(path) && info.name === 'fast-uri')) throw Error('Expected alternative resolver not installed');
+          }
+          if (remaining.some(([path, info]) => /(^|\/)minimatch$/.test(path) && info.version === '3.1.5')) throw Error('legacy minimatch remains');
+          JS
+      - name: Exercise actual ESLint AJV schema validation
+        run: |
+          cd quality
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import { createRequire } from 'node:module';
+          const req = createRequire(import.meta.url);
+          const fromLint = createRequire(req.resolve('eslint'));
+          const Ajv = fromLint('ajv');
+          const ajv = new Ajv({allErrors: true});
+          ajv.addSchema({$id: 'https://example.invalid/schemas/value.json', type: 'string', minLength: 2});
+          const validate = ajv.compile({$id: 'https://example.invalid/schemas/root.json', type:'object', properties:{value:{$ref:'value.json'}}, required:['value'], additionalProperties:false});
+          assert.equal(validate({value:'ok'}), true);
+          assert.equal(validate({value:'x'}), false);
+          assert.equal(validate({value:'ok', extra:true}), false);
+          const local = ajv.compile({definitions:{limit:{type:'integer',minimum:1}}, $ref:'#/definitions/limit'});
+          assert.equal(local(2), true);
+          assert.equal(local(0), false);
+          const { ESLint } = req('eslint');
+          const lint = new ESLint({overrideConfigFile:true,overrideConfig:[{rules:{'no-debugger':'error','max-lines-per-function':['warn',{max:100,skipBlankLines:true}]}}]});
+          const [report] = await lint.lintText('debugger;');
+          assert.equal(report.errorCount,1);
+          await assert.rejects(async()=>new ESLint({overrideConfigFile:true,overrideConfig:[{rules:{'max-lines-per-function':['error',{invalidOption:true}]}}]}).lintText('const n = 1;'));
+          JS
+      - name: Run existing quality and architecture checks
+        run: |
+          npm ci --prefix apps --ignore-scripts --no-audit --no-fund
+          python -m pip install --require-hashes --only-binary=:all: --no-deps -r quality/ruff-ci.txt
+          npm run test:contracts --prefix apps
+          bash quality/static-baseline.sh
+          node --experimental-strip-types quality/run-jest.mts
+          node --experimental-strip-types quality/report-mobile-coverage.mts
+          quality/node_modules/.bin/stryker run quality/stryker.conf.json
+          npm audit --prefix quality --audit-level=low --json > quality/reports/tooling-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eslint-security-candidate-${{ matrix.variant }}
+          path: |
+            quality/package.json
+            quality/package-lock.json
+            quality/reports/
+          if-no-files-found: error
+  registry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check security release availability
+        run: |
+          npm view picomatch version --json
+          npm view xml2js version --json
+          npm view uri-js version --json
+          python -m pip index versions Pillow
