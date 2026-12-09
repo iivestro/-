@@ -29,9 +29,13 @@ RUN test -x /usr/local/bin/docker-entrypoint.sh \
 RUN mkdir -p "$PGDATA" /var/run/postgresql /docker-entrypoint-initdb.d /tmp /var/tmp /var/log \
     && chown postgres:postgres /var/lib/postgresql "$PGDATA" /var/run/postgresql \
     && chmod 0700 "$PGDATA" && chmod 0775 /var/run/postgresql \
-    && chmod 1777 /tmp /var/tmp \
+    && chown postgres:postgres /tmp /var/tmp \
+    && chmod 0700 /tmp /var/tmp \
     && test ! -e /etc/shadow && test ! -e /etc/ssl/private
+ENV HOME=/var/lib/postgresql
 USER postgres
+RUN initdb -D /tmp/hader-build-check --auth-local=peer --auth-host=reject \
+    && rm -rf /tmp/hader-build-check
 VOLUME ["/var/lib/postgresql/data"]
 ENTRYPOINT ["docker-entrypoint.sh"]
 STOPSIGNAL SIGINT

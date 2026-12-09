@@ -1,5 +1,5 @@
 # Rebuild the exact upstream release with the fixed crypto dependency.
-FROM golang:1.27.4-alpine AS patched-builder
+FROM golang:1.27.5-alpine AS patched-builder
 RUN apk add --no-cache git g++ fuse
 WORKDIR /source
 RUN git clone --branch 4.56 --depth 1 https://github.com/seaweedfs/seaweedfs.git . \
@@ -10,10 +10,14 @@ ENV GOTOOLCHAIN=local GOSUMDB=sum.golang.org
 COPY seaweedfs-dependencies.patch /tmp/seaweedfs-dependencies.patch
 RUN git apply --check /tmp/seaweedfs-dependencies.patch \
     && git apply /tmp/seaweedfs-dependencies.patch \
+    && go get golang.org/x/net@v0.64.0 \
+    && go mod verify \
     && sha256sum go.mod go.sum > /tmp/seaweedfs-lock.sha256 \
     && CGO_ENABLED=0 go build -mod=readonly -ldflags "-extldflags -static -X github.com/seaweedfs/seaweedfs/weed/util/version.COMMIT=$(git rev-parse --short HEAD)" -o /out/weed ./weed \
     && go mod verify \
     && sha256sum -c /tmp/seaweedfs-lock.sha256 \
+    && go version -m /out/weed | grep -F 'go1.27.5' \
+    && go version -m /out/weed | grep -F 'golang.org/x/net' | grep -F 'v0.64.0' \
     && go version -m /out/weed | grep -F 'golang.org/x/crypto' | grep -F 'v0.59.0' \
     && go version -m /out/weed | grep -F 'golang.org/x/text' | grep -F 'v0.44.0'
 FROM chrislusf/seaweedfs:4.56 AS patched-runtime
@@ -39,8 +43,10 @@ LABEL org.opencontainers.image.source="https://github.com/seaweedfs/seaweedfs" \
 RUN test -x /entrypoint.sh && weed version
 RUN mkdir -p /data /tmp /var/tmp /var/run /var/log \
     && chown seaweed:seaweed /data /etc/seaweedfs \
-    && chmod 1777 /tmp /var/tmp \
+    && chown seaweed:seaweed /tmp /var/tmp \
+    && chmod 0700 /tmp /var/tmp \
     && test ! -e /etc/shadow && test ! -e /etc/ssl/private
+ENV HOME=/data
 USER seaweed
 VOLUME ["/data"]
 WORKDIR /data
