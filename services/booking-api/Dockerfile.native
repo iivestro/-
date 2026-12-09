@@ -17,14 +17,33 @@ COPY services/booking-api/native/stage_portals/*.html ./services/booking-api/nat
 RUN mkdir -p assets/js/admin assets/js/patient assets/js/doctor assets/js/medical-center assets/js/pages assets/js/api visual \
     && npm run build --prefix web/portals
 
-FROM python:3.12-alpine3.24
+FROM python:3.12-alpine3.24 AS python-runtime
 # Use the tested Alpine runtime, apply distribution security fixes and update the installer.
-RUN apk upgrade --no-cache && apk add --no-cache libstdc++ \
+RUN apk upgrade --no-cache && apk add --no-cache libstdc++ libjpeg-turbo zlib libwebp libwebpdemux libwebpmux tiff openjpeg freetype lcms2 libavif \
     && python -m pip install --no-cache-dir --only-binary :all: --upgrade pip==26.2.2
+# Build only the hash-verified source and apply the reviewed upstream fix.
+FROM python-runtime AS pillow-build
+RUN apk add --no-cache build-base linux-headers patch jpeg-dev zlib-dev libwebp-dev tiff-dev openjpeg-dev freetype-dev lcms2-dev libavif-dev
+WORKDIR /build
+COPY services/booking-api/security/pillow-source-lock.txt services/booking-api/security/pillow.patch services/booking-api/security/fetch-pillow-source.py services/booking-api/security/test-pillow-backport.py ./
+RUN python -m pip --isolated download --index-url https://pypi.org/simple --require-hashes --no-deps --no-binary=Pillow --dest . -r pillow-source-lock.txt \
+    && python fetch-pillow-source.py
+WORKDIR /build/pillow-13.0.0
+RUN patch --batch --forward --fuzz=0 -p1 < ../pillow.patch \
+    && python -m pip wheel --no-cache-dir --no-deps -C webp=enable --wheel-dir /wheels . \
+    && cp ../test-pillow-backport.py /wheels/
+
+FROM python-runtime
 WORKDIR /app
 COPY services/booking-api/requirements*.txt ./
 # http-ece 1.2.1 is source-only; retain a narrow exception for Web Push.
-RUN pip install --no-cache-dir --require-hashes --only-binary=:all: --no-binary=http-ece --no-deps -r requirements-native.txt && pip check && adduser -D -u 10001 -h /home/hader hader
+# Replace the official wheel in the same layer; no unpatched Pillow remains in the final runtime.
+RUN --mount=type=bind,from=pillow-build,source=/wheels,target=/wheels,ro \
+    pip install --no-cache-dir --require-hashes --only-binary=:all: --no-binary=http-ece --no-deps -r requirements-native.txt \
+    && pip install --no-cache-dir --no-index --only-binary=:all: --no-deps --force-reinstall /wheels/pillow-13.0.0-*.whl \
+    && python /wheels/test-pillow-backport.py \
+    && pip check \
+    && adduser -D -u 10001 -h /home/hader hader
 # Installation utilities are not required by the deployed service. Check dependency
 # integrity again before removing the installer and its vendored libraries.
 RUN python -m pip uninstall -y setuptools msgpack \

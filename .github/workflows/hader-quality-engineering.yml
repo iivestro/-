@@ -35,6 +35,8 @@ jobs:
         run: |
           npm ci --prefix quality --ignore-scripts --no-audit --no-fund
           npm ci --prefix apps --ignore-scripts --no-audit --no-fund
+          npm run security:patch --prefix quality
+          npm run security:patch --prefix apps
           python -m pip install --require-hashes --only-binary=:all: --no-deps -r quality/ruff-ci.txt
       - name: TypeScript contracts including architecture rules
         run: npm run test:contracts --prefix apps

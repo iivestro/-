@@ -36,3 +36,7 @@ iOS real-device ad hoc distribution requires appropriate Apple signing and regis
 Follow docs/mobile-device-acceptance.md. No claim of real-device or production readiness until the test evidence is recorded. Do not retire the legacy website or Supabase until verified cutover. No hosting, signing or build service purchase is authorized by these profiles.
 
 Production builds require HADER_TLS_SPKI_PINS: two or more distinct current and backup leaf SHA-256 SPKI hashes in canonical base64, separated by commas. Use the actual deployment's public keys, never CI fixture pins. QA pins are optional. See docs/mobile-device-acceptance.md for native-security verification and remaining platform attestation gates.
+
+## Required security backports
+
+After a script-disabled install, run `npm run security:patch` before Expo or tests. Normal npm installs run this as a postinstall hook. The script checks the official lock integrity, exact source replacements, installed package identities and behavioral regressions. It rejects unknown versions or unexpected source. The picomatch globstar fix is upstream commit `838c9d791cbd0e7c92e858f71ae38f6597416c09`; the xml2js CDATA fix is proposed upstream PR 724 (not merged). Do not change package names or versions to make a scanner report zero; remove the backports only after reviewed official releases and complete regression tests. Node 22 is required. Signed EAS device builds still need independent verification.

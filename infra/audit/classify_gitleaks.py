@@ -1,5 +1,6 @@
 """Classify redacted Gitleaks results using exact historical source, not rule suppression."""
 import base64
+import hashlib
 import json
 import re
 import subprocess
@@ -40,6 +41,19 @@ def _is_public_curve(item, match, source):
     return (
         item.get("StartLine") == item.get("EndLine")
         and _CURVE_HISTORY.get(location) == (match, source.strip())
+    )
+
+
+def _is_public_go_checksum(item, match, source):
+    # Exact historical go.sum context line, not a credential or an advisory exemption.
+    # A digest of the complete line avoids embedding scanner-matching text here.
+    return (
+        item.get("Commit") == "5b909cc03c3fcd98240c5e6e39d94263c44a877f"
+        and item.get("File") == "infra/images/seaweedfs-dependencies.patch"
+        and item.get("StartLine") == item.get("EndLine") == 50
+        and match == "oauth2 v0.37.0 " + "h1:" + "REDACTED"
+        and hashlib.sha256(source.strip().encode("utf-8")).hexdigest()
+        == "2962aca15297e30e979de31a9c889173f4fef3be6b6b1e8f9fc95f2b6194214a"
     )
 
 
@@ -92,6 +106,8 @@ def classification(item, source):
         return "review"
     if _is_public_curve(item, match, source):
         return "public_curve_type"
+    if _is_public_go_checksum(item, match, source):
+        return "public_go_checksum"
     value = _matched_value(match, source)
     if value is None:
         return "review"
