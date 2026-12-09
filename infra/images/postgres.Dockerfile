@@ -8,18 +8,29 @@ RUN apk upgrade --no-cache && apk add --no-cache su-exec \
     && test ! -L /usr/local/bin/gosu \
     && cmp /sbin/su-exec /usr/local/bin/gosu \
     && gosu postgres id -u | grep -qx "$(id -u postgres)"
-# Repack the patched root filesystem so no superseded executable remains
-# in the distributable image's lower layers. Retain the official entrypoint,
-# data volume, user-switching behavior and PostgreSQL shutdown semantics.
+COPY prepare-runtime-config.sh /tmp/prepare-runtime-config.sh
+RUN sh /tmp/prepare-runtime-config.sh postgres
+# Repack only the runtime program directories and reviewed configuration.
+# Exclude the build-stage home directories, temporary files and data volumes.
+# Keep the patched privilege helper without distributing the obsolete binary.
 FROM scratch
-COPY --from=patched-runtime / /
+COPY --from=patched-runtime /bin/ /bin/
+COPY --from=patched-runtime /sbin/ /sbin/
+COPY --from=patched-runtime /lib/ /lib/
+COPY --from=patched-runtime /usr/ /usr/
+COPY --from=patched-runtime /runtime-config/ /etc/
+COPY --from=patched-runtime /runtime-state/ /var/lib/
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     LANG=en_US.utf8 PG_MAJOR=16 PG_VERSION=16.16 PGDATA=/var/lib/postgresql/data
 RUN test -x /usr/local/bin/docker-entrypoint.sh \
     && postgres --version | grep -F '16.16' \
     && cmp /sbin/su-exec /usr/local/bin/gosu \
     && gosu postgres id -u | grep -qx "$(id -u postgres)"
-RUN mkdir -p "$PGDATA" /var/run/postgresql && chown postgres:postgres "$PGDATA" /var/run/postgresql && chmod 0700 "$PGDATA" && chmod 0775 /var/run/postgresql
+RUN mkdir -p "$PGDATA" /var/run/postgresql /docker-entrypoint-initdb.d /tmp /var/tmp /var/log \
+    && chown postgres:postgres /var/lib/postgresql "$PGDATA" /var/run/postgresql \
+    && chmod 0700 "$PGDATA" && chmod 0775 /var/run/postgresql \
+    && chmod 1777 /tmp /var/tmp \
+    && test ! -e /etc/shadow && test ! -e /etc/ssl/private
 USER postgres
 VOLUME ["/var/lib/postgresql/data"]
 ENTRYPOINT ["docker-entrypoint.sh"]

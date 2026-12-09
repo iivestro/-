@@ -20,16 +20,27 @@ FROM chrislusf/seaweedfs:4.56 AS patched-runtime
 RUN apk upgrade --no-cache
 COPY --from=patched-builder /out/weed /usr/bin/weed
 RUN weed version
-# Distribute only the patched filesystem, not the superseded Go executable
-# in the original image layers. Keep the upstream non-root switching entrypoint.
+COPY prepare-runtime-config.sh /tmp/prepare-runtime-config.sh
+RUN sh /tmp/prepare-runtime-config.sh seaweedfs
+# Distribute the selected runtime directories and patched executable only.
+# Do not include the builder's home, source checkout, caches or data volumes.
 FROM scratch
-COPY --from=patched-runtime / /
+COPY --from=patched-runtime /bin/ /bin/
+COPY --from=patched-runtime /sbin/ /sbin/
+COPY --from=patched-runtime /lib/ /lib/
+COPY --from=patched-runtime /usr/ /usr/
+COPY --from=patched-runtime /runtime-config/ /etc/
+COPY --from=patched-runtime /runtime-state/ /var/lib/
+COPY --from=patched-runtime /entrypoint.sh /entrypoint.sh
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 LABEL org.opencontainers.image.source="https://github.com/seaweedfs/seaweedfs" \
       org.opencontainers.image.version="4.56-hader-patched" \
       org.opencontainers.image.revision="604d3910123912cf3e0e4208b0bd38f117373fa7"
 RUN test -x /entrypoint.sh && weed version
-RUN chown seaweed:seaweed /data /etc/seaweedfs
+RUN mkdir -p /data /tmp /var/tmp /var/run /var/log \
+    && chown seaweed:seaweed /data /etc/seaweedfs \
+    && chmod 1777 /tmp /var/tmp \
+    && test ! -e /etc/shadow && test ! -e /etc/ssl/private
 USER seaweed
 VOLUME ["/data"]
 WORKDIR /data
