@@ -1,7 +1,7 @@
 // Test fixture only. Not imported by either application runtime.
 import type {Doctor,Center,Booking,Notice,Queue} from '../../mobile-shared/src/api/patient';
 import type {Row} from '../../mobile-shared/src/api/care';
-import type {PatientDemo} from '../../hader-patient/src/features/dashboard-config';
+import type {PatientDemo} from '../../hader-patient/src/api-contracts';
 export const demoAccount={id:'00000000-0000-4000-8000-000000000001',full_name:'مراجع تجريبي'};
 export function demoForm(extra:Record<string,string>){const form=new FormData();for(const [key,value] of Object.entries(extra))form.append(key,value);return form}
 const field=(form:FormData,name:string)=>form.get(name);

@@ -1,10 +1,10 @@
 # HADER — Device and release acceptance
 
-Use synthetic accounts and files in a separate Django HTTPS staging environment. Record app identifier, commit SHA, OS/device, build channel, test time, and pass/fail for each row. Never record credentials, health data or notification tokens. Test all rows on both iOS and Android where relevant.
+Use synthetic accounts and files on an isolated temporary Django HTTPS deployment before public launch, using signed production-profile builds and separate test credentials. Never share an endpoint or sensitive data with the real service. Record app identifier, commit SHA, OS/device, build channel, test time, and pass/fail for each row. Never record credentials, health data or notification tokens. Test all rows on both iOS and Android where relevant.
 
 | Area | Acceptance evidence |
 |---|---|
-| Installation | Install HADER QA and HADER Pro QA separately; icons, Arabic title, startup animation, RTL and navigation work on device. Production identifiers remain distinct. |
+| Installation | Install the two signed production-profile applications separately on authorized devices; icons, Arabic title, startup animation, RTL and navigation work on device. Production identifiers remain distinct. |
 | Authentication | Registration, login, invalid credentials, restore after force close, logout, session expiry, foreground role check, no role leakage. |
 | Patient care | Doctor/center catalog, location denial and nearby search, booking/cancel, queue, offers, medical history, PDF/image access, home care. Emergency chat is retired. |
 | Professional roles | Doctor and center doctor, center, representative, lab/nurse. Direct professional accounts and representative approval without email verification, schedules, bookings, care requests, messages, reports. |
@@ -14,11 +14,11 @@ Use synthetic accounts and files in a separate Django HTTPS staging environment.
 | Production prerequisites | DNS/TLS, independent PostgreSQL, Redis, S3, SMTP, ClamAV, private files, backup restore, monitoring and sustained mixed workload on the actual VPS. |
 | Store prerequisites | Review privacy policy and public account-deletion mechanism (support ticket alone does not delete an account), data safety disclosures, permissions, medical disclaimers, review credentials, signing and store ownership. |
 
-Run Expo Go only as a local UI preview. Run signed or internal native builds for device and push validation. A successful bundle export or contract test cannot replace the evidence above. Do not use production data in QA. Enable HADER_NATIVE_ONBOARDING_ONLY=1 on the final server only after native onboarding succeeds on signed device builds.
+Expo Go and the separate QA distribution profile are retired. Use signed production-profile builds in closed store testing for device and push validation. A successful bundle export or contract test cannot replace the evidence above. Do not use real patient data for acceptance. Enable HADER_NATIVE_ONBOARDING_ONLY=1 on the final server only after native onboarding succeeds on signed device builds.
 
 ## Mobile security release gate
 
-The shared privacy/session controls apply to both HADER and HADER Pro. Native security is applied by the Expo prebuild config plugin. Expo Go is a UI preview, not a native-security test.
+The shared privacy/session controls apply to both HADER and HADER Pro. Native security is applied by the Expo prebuild config plugin. Expo Go cannot connect to the backend.
 
 | Check | Required evidence before store release |
 |---|---|
@@ -32,7 +32,7 @@ The shared privacy/session controls apply to both HADER and HADER Pro. Native se
 
 ### TLS public-key pins
 
-Set HADER_TLS_SPKI_PINS for production or HADER_QA_TLS_SPKI_PINS for QA to a comma-separated list of at least two distinct canonical base64 SHA-256 SPKI digests (current and backup leaf public keys). The host is derived from the signed channel's HTTPS origin. Both Android's network security configuration and iOS ATS are generated from this validated configuration. Production builds now require both pins; QA may omit pins and use normal platform TLS verification. Do not use the synthetic fixture pins from CI for a real deployment. Keep backup private keys offline and plan certificate rotation before distribution. Test actual TLS connections on devices; native project generation alone is not proof.
+Set HADER_TLS_SPKI_PINS to a comma-separated list of at least two distinct canonical base64 SHA-256 SPKI digests (current and backup leaf public keys). The host is derived from the signed channel's HTTPS origin. Both Android's network security configuration and iOS ATS are generated from this validated configuration. Production builds require both pins. Do not use the synthetic fixture pins from CI for a real deployment. Keep backup private keys offline and plan certificate rotation before distribution. Test actual TLS connections on devices; native project generation alone is not proof.
 
 ### Attestation integration prerequisites (not yet enforced)
 

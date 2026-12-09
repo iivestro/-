@@ -1,7 +1,5 @@
 import {modeLabels,type CareMode} from './care-config';
-import type {PatientCareApi} from './care-config';
-import type {patientApi} from '@hader/mobile-shared/patient';
-export type PatientDemo={patient:ReturnType<typeof patientApi>;care:PatientCareApi};
+import type {PatientDemo} from '../api-contracts';
 import type {NearbyDoctor,Doctor,Center,Booking,Notice,Queue} from '@hader/mobile-shared/patient';
 import type {Glyph} from '@hader/mobile-shared/design';
 

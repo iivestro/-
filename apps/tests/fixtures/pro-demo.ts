@@ -1,6 +1,6 @@
 import type {Row} from '../../mobile-shared/src/api/care';
 // Local synthetic data only. No network, device files, tokens or clinical advice.
-import type {ProApi} from '../../hader-pro/src/features/dashboard-config';
+import type {ProApi} from '../../hader-pro/src/api-contracts';
 export function createProDemo(portal:string,providerKind:'lab'|'nurse_male'|'nurse_female'='lab'):ProApi{
  const day=new Date(Date.now()+3*3600000).toISOString().slice(0,10);let seq=100;const next=()=>++seq;
  const bookings:Row[]=[{id:'00000000-0000-4000-8000-000000000071',patient_name:'مراجع تجريبي ١',requested_date:day,status:'pending'},{id:'00000000-0000-4000-8000-000000000072',patient_name:'مراجع تجريبي ٢',requested_date:day,status:'confirmed',appointment_at:day+'T16:00:00+03:00'}];

@@ -1,5 +1,4 @@
-import type {careApi} from '@hader/mobile-shared/care';
-export type ProApi=Pick<ReturnType<typeof careApi>,'bookings'|'decision'|'queue'|'checkin'|'queueStatus'|'slots'|'createSlot'|'visits'|'visit'|'visitDecision'|'requests'|'progress'|'uploadHome'|'notices'|'markRead'|'tickets'|'ticket'>;
+import type {ProApi} from '../api-contracts';
 import type {Glyph} from '@hader/mobile-shared/design';
 
 export type Mode='bookings'|'queue'|'slots'|'visits'|'home'|'notices'|'support';
