@@ -587,7 +587,7 @@
   ));
       return;
     }
-    container.innerHTML = filtered
+    container.replaceChildren(...filtered
       .map((center) => {
         const subscription = getSubscriptionInfo(center),
           active = center.is_active === true;
@@ -603,34 +603,26 @@
         const initials = String(center.name || "م")
           .trim()
           .slice(0, 1);
-        const image = center.image_url
-          ? '<img src="' +
-            escapeHTML(center.image_url) +
-            '" alt="صورة ' +
-            escapeHTML(center.name || "المركز") +
-            '" loading="lazy">'
-          : "<span>" + escapeHTML(initials) + "</span>";
-        return `
-        <article class="mc-center-card">
-          <div class="mc-center-card-top"><div class="mc-center-identity">
-            <div class="mc-center-avatar">${image}</div>
-            <div class="mc-center-name"><h4>${escapeHTML(center.name || "مركز طبي")}</h4><p><span>⌖</span> ${escapeHTML(center.city || "المحافظة غير محددة")}</p></div>
-          </div><span class="mc-state-pill ${active ? "is-active" : "is-paused"}">${active ? "فعال" : "موقوف"}</span></div>
-          <div class="mc-center-facts">
-            <div><small>رقم الهاتف</small><strong dir="ltr">${escapeHTML(center.phone || "غير مسجل")}</strong></div>
-            <div><small>عدد الأطباء</small><strong>${doctorCount} طبيب</strong></div>
-            <div><small>بداية الاشتراك</small><strong>${escapeHTML(startLabel)}</strong></div>
-            <div><small>نهاية الاشتراك</small><strong>${escapeHTML(expiryLabel)}</strong></div>
-          </div>
-          ${center.address ? '<p class="mc-center-address">' + escapeHTML(center.address) + "</p>" : ""}
-          <div class="mc-center-actions">
-            <button type="button" class="mc-primary-action" onclick="mcChooseCenter('${center.id}')">إدارة الأطباء</button>
-            <button type="button" onclick="mcRenewCenter('${center.id}')">تجديد الاشتراك</button>
-            <button type="button" class="${active ? "mc-danger-action" : "mc-enable-action"}" onclick="mcToggleCenter('${center.id}')">${active ? "إيقاف المركز" : "إعادة التفعيل"}</button>
-          </div>
-        </article>`;
+        return haderNode("article", { class: "mc-center-card" },
+          haderNode("div", { class: "mc-center-card-top" },
+            haderNode("div", { class: "mc-center-identity" },
+              haderNode("div", { class: "mc-center-avatar" }, haderPhoto(center.image_url, initials, "صورة " + (center.name || "المركز"))),
+              haderNode("div", { class: "mc-center-name" }, haderNode("h4", {}, center.name || "مركز طبي"),
+                haderNode("p", {}, haderNode("span", {}, "⌖"), " " + (center.city || "المحافظة غير محددة")))),
+            haderNode("span", { class: "mc-state-pill " + (active ? "is-active" : "is-paused") }, active ? "فعال" : "موقوف")),
+          haderNode("div", { class: "mc-center-facts" },
+            haderNode("div", {}, haderNode("small", {}, "رقم الهاتف"), haderNode("strong", { dir: "ltr" }, center.phone || "غير مسجل")),
+            haderNode("div", {}, haderNode("small", {}, "عدد الأطباء"), haderNode("strong", {}, doctorCount + " طبيب")),
+            haderNode("div", {}, haderNode("small", {}, "بداية الاشتراك"), haderNode("strong", {}, startLabel)),
+            haderNode("div", {}, haderNode("small", {}, "نهاية الاشتراك"), haderNode("strong", {}, expiryLabel))),
+          center.address ? haderNode("p", { class: "mc-center-address" }, center.address) : null,
+          haderNode("div", { class: "mc-center-actions" },
+            haderButton("إدارة الأطباء", "mc-primary-action", () => chooseCenter(center.id)),
+            haderButton("تجديد الاشتراك", "", () => renewCenter(center.id)),
+            haderButton(active ? "إيقاف المركز" : "إعادة التفعيل", active ? "mc-danger-action" : "mc-enable-action", () => toggleCenter(center.id))),
+        );
       })
-      .join("");
+    );
   }
 
   function fillCenterSelects() {
@@ -1094,21 +1086,35 @@
         return;
       }
 
-      tbody.innerHTML = rows
+      tbody.replaceChildren(...rows
         .map((doctor) => {
           const active = doctor.is_active === true,
             doctorName = doctor.full_name || "طبيب";
-          return `<article class="admin-record-card"><div class="admin-record-head"><div class="admin-avatar">${doctor.photo_url ? `<img src="${escapeHTML(doctor.photo_url)}" alt="">` : `<span>${escapeHTML(doctorName.trim().slice(0, 1) || "ط")}</span>`}</div><div class="admin-record-title"><strong>${escapeHTML(doctorName)}</strong><span>${escapeHTML(doctor.specialty || "تخصص غير محدد")}</span></div></div><div class="admin-record-details"><div class="admin-detail"><small>رقم الهاتف</small><strong>${escapeHTML(doctor.phone || "غير مسجل")}</strong></div><div class="admin-detail"><small>المؤهل العلمي</small><strong>${escapeHTML(doctor.qualification || "غير محدد")}</strong></div><div class="admin-detail"><small>سنوات الخبرة</small><strong>${escapeHTML(doctor.experience_years ?? "—")}</strong></div><div class="admin-detail"><small>أجرة الكشف</small><strong>${Number(doctor.consultation_fee || 0).toLocaleString("en-US")} د.ع</strong></div></div><div class="admin-record-foot"><span class="status ${active ? "approved" : "rejected"}">${active ? "فعال" : "موقوف"}</span><div class="admin-card-actions"><button type="button" class="btn-light" onclick="mcEditCenterDoctor('${doctor.id}')">تعديل البيانات</button><button type="button" class="${active ? "reject-btn" : "approve-btn"}" onclick="mcToggleCenterDoctor('${doctor.id}')">${active ? "إيقاف الطبيب" : "تفعيل الطبيب"}</button><button type="button" class="reject-btn" onclick="mcDeleteCenterDoctor('${doctor.id}')">حذف السجل</button></div></div></article>`;
+          return haderNode("article", { class: "admin-record-card" },
+            haderNode("div", { class: "admin-record-head" },
+              haderNode("div", { class: "admin-avatar" }, haderPhoto(doctor.photo_url, doctorName.trim().slice(0, 1) || "ط")),
+              haderNode("div", { class: "admin-record-title" }, haderNode("strong", {}, doctorName),
+                haderNode("span", {}, doctor.specialty || "تخصص غير محدد"))),
+            haderNode("div", { class: "admin-record-details" },
+              haderDetail("رقم الهاتف", doctor.phone || "غير مسجل"),
+              haderDetail("المؤهل العلمي", doctor.qualification || "غير محدد"),
+              haderDetail("سنوات الخبرة", doctor.experience_years ?? "—"),
+              haderDetail("أجرة الكشف", Number(doctor.consultation_fee || 0).toLocaleString("en-US") + " د.ع")),
+            haderNode("div", { class: "admin-record-foot" },
+              haderNode("span", { class: "status " + (active ? "approved" : "rejected") }, active ? "فعال" : "موقوف"),
+              haderNode("div", { class: "admin-card-actions" },
+                haderButton("تعديل البيانات", "btn-light", () => editCenterDoctor(doctor.id)),
+                haderButton(active ? "إيقاف الطبيب" : "تفعيل الطبيب", active ? "reject-btn" : "approve-btn", () => toggleCenterDoctor(doctor.id)),
+                haderButton("حذف السجل", "reject-btn", () => deleteCenterDoctor(doctor.id)))),
+          );
         })
-        .join("");
+      );
 
       renderCenterStats();
       renderCentersTable();
     } catch (error) {
-      tbody.innerHTML =
-        '<div class="admin-empty">تعذر تحميل الأطباء: ' +
-        escapeHTML(portalErrorMessage(error)) +
-        "</div>";
+      tbody.replaceChildren(haderNode("div", { class: "admin-empty" },
+        "تعذر تحميل الأطباء: " + portalErrorMessage(error)));
     }
   }
 

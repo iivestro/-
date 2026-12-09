@@ -68,8 +68,12 @@ async function loadDoctors() {
   ).length;
   const stats = document.getElementById("doctorsStats");
   if (stats)
-    stats.innerHTML = `<div class="admin-mini-stat"><span>إجمالي الأطباء</span><strong>${adminState.managedDoctors.length}</strong></div><div class="admin-mini-stat"><span>اشتراكات فعالة</span><strong>${activeCount}</strong></div><div class="admin-mini-stat"><span>موقوفون / منتهية</span><strong>${adminState.managedDoctors.length - activeCount}</strong></div>`;
-  tbody.innerHTML = adminState.managedDoctors
+    stats.replaceChildren(
+      haderStat("إجمالي الأطباء", adminState.managedDoctors.length),
+      haderStat("اشتراكات فعالة", activeCount),
+      haderStat("موقوفون / منتهية", adminState.managedDoctors.length - activeCount),
+    );
+  tbody.replaceChildren(...adminState.managedDoctors
     .map((d) => {
       const adminActive = d.admin_is_active !== false,
         subscriptionDate = d.subscription_expires_at
@@ -104,9 +108,28 @@ async function loadDoctors() {
           ? subscriptionDate.toLocaleDateString("ar-IQ", dateOptions)
           : "غير محدد",
         name = d.profile?.full_name || "طبيب";
-      return `<article class="admin-record-card"><div class="admin-record-head"><div class="admin-avatar">${d.photo_url ? `<img src="${escapeHTML(d.photo_url)}" alt="">` : `<span>${escapeHTML(name.trim().slice(0, 1) || "ط")}</span>`}</div><div class="admin-record-title"><strong>${escapeHTML(name)}</strong><span>${escapeHTML(d.specialties?.name_ar || "تخصص غير محدد")}</span></div></div><div class="admin-record-details"><div class="admin-detail"><small>العيادة</small><strong>${escapeHTML(d.clinics?.name || "غير محددة")}</strong></div><div class="admin-detail"><small>حالة الحساب</small><strong><span class="status ${statusClass}">${statusLabel}</span></strong></div><div class="admin-detail"><small>تاريخ الاشتراك</small><strong>${escapeHTML(startLabel)}</strong></div><div class="admin-detail"><small>تاريخ انتهاء الاشتراك</small><strong>${escapeHTML(expiryLabel)}</strong></div></div><div class="admin-record-foot"><span class="small">${expired ? "يحتاج إلى تجديد" : "الاشتراك فعال"}</span><div class="admin-card-actions"><button class="btn-light" onclick="editDoctor('${d.id}')">تعديل البيانات</button><button class="btn-light" onclick="updateClinicCoordinates('${d.id}')">تحديث موقع العيادة</button><button class="${adminActive ? "reject-btn" : "approve-btn"}" onclick="toggleDoctorActive('${d.id}',${adminActive})">${adminActive ? "إيقاف إدارياً" : "رفع الإيقاف"}</button><button onclick="renewDoctorSubscription('${d.id}')">تجديد الاشتراك</button></div></div></article>`;
+      return haderNode("article", { class: "admin-record-card" },
+        haderNode("div", { class: "admin-record-head" },
+          haderNode("div", { class: "admin-avatar" }, haderPhoto(d.photo_url, name.trim().slice(0, 1) || "ط")),
+          haderNode("div", { class: "admin-record-title" },
+            haderNode("strong", {}, name), haderNode("span", {}, d.specialties?.name_ar || "تخصص غير محدد"))),
+        haderNode("div", { class: "admin-record-details" },
+          haderDetail("العيادة", d.clinics?.name || "غير محددة"),
+          haderDetail("حالة الحساب", haderNode("span", { class: "status " + statusClass }, statusLabel)),
+          haderDetail("تاريخ الاشتراك", startLabel),
+          haderDetail("تاريخ انتهاء الاشتراك", expiryLabel)),
+        haderNode("div", { class: "admin-record-foot" },
+          haderNode("span", { class: "small" }, expired ? "يحتاج إلى تجديد" : "الاشتراك فعال"),
+          haderNode("div", { class: "admin-card-actions" },
+            haderButton("تعديل البيانات", "btn-light", () => editDoctor(d.id)),
+            haderButton("تحديث موقع العيادة", "btn-light", () => updateClinicCoordinates(d.id)),
+            haderButton(adminActive ? "إيقاف إدارياً" : "رفع الإيقاف", adminActive ? "reject-btn" : "approve-btn",
+              () => toggleDoctorActive(d.id, adminActive)),
+            haderButton("تجديد الاشتراك", "", () => renewDoctorSubscription(d.id)),
+          )),
+      );
     })
-    .join("");
+  );
 }
 
 async function updateClinicCoordinates(doctorId: string) {

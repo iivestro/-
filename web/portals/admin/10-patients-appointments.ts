@@ -205,7 +205,7 @@ function renderAppointments() {
   ));
     return;
   }
-  tbody.innerHTML = filtered
+  tbody.replaceChildren(...filtered
     .map((a) => {
       const patient = a.patient || {},
         doctor = a.doctor?.profile || {};
@@ -223,16 +223,18 @@ function renderAppointments() {
       ].includes(status)
         ? status
         : "";
-      return `<tr>
-   <td>${escapeHTML(patient.full_name || "غير محدد")}</td>
-   <td>${escapeHTML(patient.phone || "غير مسجل")}</td>
-   <td>${escapeHTML(doctor.full_name || "غير محدد")}</td>
-   <td>${escapeHTML(specialty)}</td>
-   <td>${escapeHTML(a.requested_date ? (a.appointment_at ? appointmentDateLabel(a.appointment_at) : a.requested_date + " — بانتظار تحديد الساعة") : appointmentDateLabel(a.appointment_at))}</td>
-   <td><span class="booking-status ${statusClass}">${escapeHTML(appointmentStatusLabel(status))}</span></td>
-  </tr>`;
+      return haderNode("tr", {},
+        haderNode("td", {}, patient.full_name || "غير محدد"),
+        haderNode("td", {}, patient.phone || "غير مسجل"),
+        haderNode("td", {}, doctor.full_name || "غير محدد"),
+        haderNode("td", {}, specialty),
+        haderNode("td", {}, a.requested_date
+          ? (a.appointment_at ? appointmentDateLabel(a.appointment_at) : a.requested_date + " — بانتظار تحديد الساعة")
+          : appointmentDateLabel(a.appointment_at)),
+        haderNode("td", {}, haderNode("span", { class: "booking-status " + statusClass }, appointmentStatusLabel(status))),
+      );
     })
-    .join("");
+  );
 }
 
 function getStatusLabel(status: string) {
