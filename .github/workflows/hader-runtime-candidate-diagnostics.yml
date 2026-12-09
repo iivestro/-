@@ -1,47 +1,12 @@
-name: HADER runtime candidate diagnostics
+name: HADER runtime database startup smoke test
 on:
   pull_request:
     paths:
+      - 'infra/images/**'
       - '.github/workflows/hader-runtime-candidate-diagnostics.yml'
 permissions:
   contents: read
 jobs:
-  seaweed-lock:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.27.5'
-          cache: false
-      - name: Generate exact checksum-verified upstream dependency patch
-        shell: bash
-        env:
-          GOTOOLCHAIN: local
-          GOSUMDB: sum.golang.org
-        run: |
-          set -euo pipefail
-          source_dir="$RUNNER_TEMP/seaweed-source"
-          git clone --branch 4.56 --depth 1 https://github.com/seaweedfs/seaweedfs.git "$source_dir"
-          cd "$source_dir"
-          test "$(git rev-parse HEAD)" = "604d3910123912cf3e0e4208b0bd38f117373fa7"
-          git apply --check "$GITHUB_WORKSPACE/infra/images/seaweedfs-dependencies.patch"
-          git apply "$GITHUB_WORKSPACE/infra/images/seaweedfs-dependencies.patch"
-          go get golang.org/x/net@v0.64.0 golang.org/x/crypto@v0.60.0
-          go mod download golang.org/x/net golang.org/x/crypto golang.org/x/text
-          git diff -- go.mod go.sum > "$RUNNER_TEMP/seaweedfs-fixed-lock.patch"
-          test -s "$RUNNER_TEMP/seaweedfs-fixed-lock.patch"
-          git diff --check -- go.mod go.sum
-          go list -mod=readonly -m golang.org/x/crypto golang.org/x/net golang.org/x/text
-          cat "$RUNNER_TEMP/seaweedfs-fixed-lock.patch"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: seaweedfs-fixed-lock
-          path: ${{ runner.temp }}/seaweedfs-fixed-lock.patch
-          if-no-files-found: error
   postgres-start:
     runs-on: ubuntu-24.04
     timeout-minutes: 12

@@ -26,9 +26,9 @@ RUN test -x /usr/local/bin/docker-entrypoint.sh \
     && postgres --version | grep -F '16.16' \
     && cmp /sbin/su-exec /usr/local/bin/gosu \
     && gosu postgres id -u | grep -qx "$(id -u postgres)"
-RUN mkdir -p "$PGDATA" /var/run/postgresql /docker-entrypoint-initdb.d /tmp /var/tmp /var/log \
-    && chown postgres:postgres /var/lib/postgresql "$PGDATA" /var/run/postgresql \
-    && chmod 0700 "$PGDATA" && chmod 0775 /var/run/postgresql \
+RUN mkdir -p "$PGDATA" /run/postgresql /var/run/postgresql /docker-entrypoint-initdb.d /tmp /var/tmp /var/log \
+    && chown postgres:postgres /var/lib/postgresql "$PGDATA" /run/postgresql /var/run/postgresql \
+    && chmod 0700 "$PGDATA" && chmod 0775 /run/postgresql /var/run/postgresql \
     && chown postgres:postgres /tmp /var/tmp \
     && chmod 0700 /tmp /var/tmp \
     && test ! -e /etc/shadow && test ! -e /etc/ssl/private

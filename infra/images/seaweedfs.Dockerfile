@@ -6,11 +6,11 @@ RUN git clone --branch 4.56 --depth 1 https://github.com/seaweedfs/seaweedfs.git
     && test "$(git rev-parse HEAD)" = "604d3910123912cf3e0e4208b0bd38f117373fa7"
 ENV GOTOOLCHAIN=local GOSUMDB=sum.golang.org
 # Apply an exact reviewed lock-file patch to the pinned upstream commit.
-# The checksum entries come from upstream SeaweedFS commit b9ece78775b929b0a47b82325c01d8204cdcc44c.
+# The exact module versions and checksums were resolved with the Go checksum database
+# in the reviewed dependency-lock generation job.
 COPY seaweedfs-dependencies.patch /tmp/seaweedfs-dependencies.patch
 RUN git apply --check /tmp/seaweedfs-dependencies.patch \
     && git apply /tmp/seaweedfs-dependencies.patch \
-    && go get golang.org/x/net@v0.64.0 \
     && go mod verify \
     && sha256sum go.mod go.sum > /tmp/seaweedfs-lock.sha256 \
     && CGO_ENABLED=0 go build -mod=readonly -ldflags "-extldflags -static -X github.com/seaweedfs/seaweedfs/weed/util/version.COMMIT=$(git rev-parse --short HEAD)" -o /out/weed ./weed \
@@ -18,7 +18,7 @@ RUN git apply --check /tmp/seaweedfs-dependencies.patch \
     && sha256sum -c /tmp/seaweedfs-lock.sha256 \
     && go version -m /out/weed | grep -F 'go1.27.5' \
     && go version -m /out/weed | grep -F 'golang.org/x/net' | grep -F 'v0.64.0' \
-    && go version -m /out/weed | grep -F 'golang.org/x/crypto' | grep -F 'v0.59.0' \
+    && go version -m /out/weed | grep -F 'golang.org/x/crypto' | grep -F 'v0.60.0' \
     && go version -m /out/weed | grep -F 'golang.org/x/text' | grep -F 'v0.44.0'
 FROM chrislusf/seaweedfs:4.56 AS patched-runtime
 RUN apk upgrade --no-cache
