@@ -2,11 +2,11 @@
   "name": "worker",
   "compatibility_date": "2026-12-06",
   "assets": {
-    "directory": "./_site",
+    "directory": "./review-preview",
     "html_handling": "auto-trailing-slash"
   },
   "build": {
-    "command": "npm ci --ignore-scripts --prefix web/portals && npm run build --prefix web/portals && python3 tests/build_public_site.py --cloudflare"
+    "command": "cp apps/hader-patient/assets/hader-logo.webp apps/hader-patient/assets/hader-care.webp review-preview/"
   },
   "previews": {}
 }
