@@ -40,7 +40,7 @@ COPY services/booking-api/requirements*.txt ./
 # Replace the official wheel in the same layer; no unpatched Pillow remains in the final runtime.
 RUN --mount=type=bind,from=pillow-build,source=/wheels,target=/wheels,ro \
     pip install --no-cache-dir --require-hashes --only-binary=:all: --no-binary=http-ece --no-deps -r requirements-native.txt \
-    && pip install --no-cache-dir --no-index --no-deps --force-reinstall /wheels/pillow-13.0.0-*.whl \
+    && pip install --no-cache-dir --no-index --only-binary=:all: --no-deps --force-reinstall /wheels/pillow-13.0.0-*.whl \
     && python /wheels/test-pillow-backport.py \
     && pip check \
     && adduser -D -u 10001 -h /home/hader hader
