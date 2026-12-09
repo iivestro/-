@@ -3,6 +3,10 @@ from PIL import Image, ImageMath
 
 minimum = Image.new("I", (1, 1), -(2**31))
 negative_one = Image.new("I", (1, 1), -1)
-assert ImageMath.lambda_eval(lambda args: args["M"] / args["N"], M=minimum, N=negative_one).getpixel((0, 0)) == -(2**31)
-assert ImageMath.lambda_eval(lambda args: args["M"] % args["N"], M=minimum, N=negative_one).getpixel((0, 0)) == 0
+division = ImageMath.lambda_eval(lambda args: args["M"] / args["N"], M=minimum, N=negative_one)
+modulo = ImageMath.lambda_eval(lambda args: args["M"] % args["N"], M=minimum, N=negative_one)
+if division.getpixel((0, 0)) != -(2**31):
+    raise RuntimeError("Integer division regression failed")
+if modulo.getpixel((0, 0)) != 0:
+    raise RuntimeError("Integer modulo regression failed")
 print("Pillow arithmetic regression passed")

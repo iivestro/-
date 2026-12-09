@@ -18,10 +18,11 @@ for workspace in ("apps", "quality"):
         if details["version"] not in expected[package]:
             raise RuntimeError(f"Unexpected candidate version: {package} {details['version']}")
         subprocess.run(
-            ["patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i",
+            ["/usr/bin/patch", "--batch", "--forward", "--fuzz=0", "-p1", "-i",
              str(candidate / f"{package}.patch")],
             cwd=target, check=True,
         )
         counts[package] += 1
         print(f"Patched {workspace}/{name} ({details['version']})")
-assert all(counts.values()), counts
+if not all(counts.values()):
+    raise RuntimeError(f"Missing backport targets: {counts}")
