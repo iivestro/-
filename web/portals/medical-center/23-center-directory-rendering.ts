@@ -74,7 +74,7 @@ function renderDoctors(
         haderNode("div", { class: "appointments" },
           haderNode("h3", {}, "حجوزات الطبيب (" + doctorAppointments.length + ")"),
           ...(doctorAppointments.length ? doctorAppointments.map(renderAppointment) :
-            [haderNode("div", { class: "empty" }, "لا توجد حجوزات مسجلة لهذا الطبيب حالياً.")]))));
+            [haderNode("div", { class: "empty" }, "لا توجد حجوزات مسجلة لهذا الطبيب حالياً.")])));
     })
   );
 }
