@@ -7,8 +7,8 @@ import { PatientDirectoryResults } from '../../apps/hader-patient/src/features/P
 import { ProfessionalQueue } from '../../apps/hader-pro/src/features/ProfessionalQueue';
 import { ProfessionalNotices } from '../../apps/hader-pro/src/features/ProfessionalNotices';
 import { PatientAction, PatientStatus } from '../../apps/mobile-shared/src/design';
-import { createPatientDemo } from '../../apps/hader-patient/src/demo';
-import { createProDemo } from '../../apps/hader-pro/src/demo';
+import { createPatientDemo } from '../../apps/tests/fixtures/patient-demo';
+import { createProDemo } from '../../apps/tests/fixtures/pro-demo';
 import { accountId } from './api-fixtures';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

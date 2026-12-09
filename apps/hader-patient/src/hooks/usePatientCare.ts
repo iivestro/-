@@ -1,12 +1,11 @@
 import {pickAndUpload} from '@hader/mobile-shared/files';
 import {useEffect,useRef,useState} from 'react';
 import {record,txt,type Row} from '@hader/mobile-shared/care';
-import {demoForm} from '../demo';
 import type {CareMode,CareProps} from '../features/care-config';
 
 export function usePatientCare({api,clinical,demo=false,section}:CareProps){
  const lock=useRef(false);
- async function attach(kind:'document'|'image',field:'file'|'image',extra:Record<string,string>,upload:(data:FormData)=>Promise<unknown>){if(!demo)return pickAndUpload(kind,field,extra,upload);await upload(demoForm(extra));return true}
+ async function attach(kind:'document'|'image',field:'file'|'image',extra:Record<string,string>,upload:(data:FormData)=>Promise<unknown>){if(!demo)return pickAndUpload(kind,field,extra,upload);const data=new FormData();for(const [key,value] of Object.entries(extra))data.append(key,value);await upload(data);return true}
  const [mode,setMode]=useState<CareMode>(section),[rows,setRows]=useState<Row[]>([]),[other,setOther]=useState<Row[]>([]),[more,setMore]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[a,setA]=useState(''),[b,setB]=useState(''),[provider,setProvider]=useState(''),[title,setTitle]=useState(''),[cancelReasons,setCancelReasons]=useState<Record<string,string>>({}),[files,setFiles]=useState<{visit:number;rows:Row[]}|null>(null);
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await fn()}catch{setRows([]);setOther([]);setFiles(null);setMessage('تعذر إكمال الطلب أو التحقق من الجلسة. حدّث القائمة قبل تكرار الطلب.')}finally{lock.current=false;setBusy(false)}}
  async function load(next:CareMode){setMode(next);setRows([]);setOther([]);setMore(false);setA('');setB('');setProvider('');setFiles(null);setTitle('');setCancelReasons({});

@@ -18,33 +18,19 @@ export default function configure({ config }: ConfigContext): ExpoConfig {
     ...(projectId ? {extra: {...config.extra, eas: {...config.extra?.eas, projectId}}} : {}),
     android: {...config.android, allowBackup:false, ...(googleServicesFile ? {googleServicesFile} : {})},
   };
-  const qa = process.env.HADER_QA_BUILD === "1";
-  const production = process.env.HADER_PRODUCTION_BUILD === "1";
-  if (qa && production) throw new Error("Choose one application build channel");
-  if (!qa && !production) return withNativeSecurity(app,undefined);
-
-  const productionOrigin = process.env.HADER_PRODUCTION_ORIGIN;
-  const stagingOrigin = process.env.EXPO_PUBLIC_HADER_STAGE_ORIGIN;
-  const source = production ? productionOrigin : stagingOrigin;
+  if (process.env.HADER_QA_BUILD === "1")
+    throw new Error("QA build channel has been retired");
+  if (app.extra?.haderQAOrigin !== undefined || app.extra?.haderProductionOrigin !== undefined)
+    throw new Error("Backend origins must come from the production build environment");
+  if (process.env.HADER_PRODUCTION_BUILD !== "1") return withNativeSecurity(app,undefined);
+  const source = process.env.HADER_PRODUCTION_ORIGIN;
   const origin = new URL(source ?? "https://invalid.invalid");
   if (!source || origin.protocol !== "https:" || (source !== origin.origin && source !== origin.origin + "/"))
-    throw new Error("A dedicated HTTPS origin is required for the selected build channel");
-  const otherOrigin = production ? stagingOrigin : productionOrigin;
-  if (otherOrigin && origin.origin === new URL(otherOrigin).origin)
-    throw new Error("QA and production require separate HTTPS origins");
-  const pins=parsePins(production?process.env.HADER_TLS_SPKI_PINS:process.env.HADER_QA_TLS_SPKI_PINS,origin);
-  if (production && !pins) throw new Error("Production requires current and backup TLS public-key pins");
-  if (production)
-    return withNativeSecurity({...app, extra: {...app.extra, haderProductionOrigin: origin.origin}},pins);
-  if (!config.ios?.bundleIdentifier || !config.android?.package)
-    throw new Error("Application identifiers are required for QA builds");
-
-  return withNativeSecurity({
-    ...app,
-    name: name + " — اختبار",
-    scheme: slug + "-qa",
-    ios: { ...app.ios, bundleIdentifier: config.ios.bundleIdentifier + ".qa" },
-    android: { ...app.android, package: config.android.package + ".qa" },
-    extra: { ...app.extra, haderQAOrigin: origin.origin },
-  },pins);
+    throw new Error("A dedicated HTTPS origin is required for production");
+  const retiredOrigin = process.env.EXPO_PUBLIC_HADER_STAGE_ORIGIN;
+  if (retiredOrigin && origin.origin === new URL(retiredOrigin).origin)
+    throw new Error("Production must not use the retired staging origin");
+  const pins = parsePins(process.env.HADER_TLS_SPKI_PINS, origin);
+  if (!pins) throw new Error("Production requires current and backup TLS public-key pins");
+  return withNativeSecurity({...app, extra: {...app.extra, haderProductionOrigin: origin.origin}},pins);
 }

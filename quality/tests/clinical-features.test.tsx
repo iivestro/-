@@ -11,8 +11,8 @@ import { RepresentativeSlots } from '../../apps/hader-pro/src/features/Represent
 import { RepresentativeVisits } from '../../apps/hader-pro/src/features/RepresentativeVisits';
 import { ProfessionalSupport } from '../../apps/hader-pro/src/features/ProfessionalSupport';
 import { PatientAction, ServiceCard, EmptyState, PatientStatus } from '../../apps/mobile-shared/src/design';
-import { createPatientDemo, demoForm } from '../../apps/hader-patient/src/demo';
-import { createProDemo } from '../../apps/hader-pro/src/demo';
+import { createPatientDemo, demoForm } from '../../apps/tests/fixtures/patient-demo';
+import { createProDemo } from '../../apps/tests/fixtures/pro-demo';
 import { accountId } from './api-fixtures';
 
 jest.mock('@hader/mobile-shared/medical-viewer', () => ({

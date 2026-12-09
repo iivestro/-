@@ -3,6 +3,8 @@ on:
   pull_request:
     paths: &production-paths
       - 'infra/production/**'
+      - 'apps/**'
+      - 'web/portals/**'
       - 'infra/images/**'
       - 'services/booking-api/**'
       - '.github/workflows/hader-production-profile.yml'
@@ -18,6 +20,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
+      - name: Verify clean production source archive
+        run: |
+          python3 infra/production/export-source.py
+          archive=$(find . -maxdepth 1 -name 'hader-production-*.tar.gz' -print -quit)
+          tar -tzf "$archive" > /tmp/hader-production-files.txt
+          grep -Fx 'infra/production/compose.yaml' /tmp/hader-production-files.txt
+          grep -Fx 'apps/hader-patient/eas.json' /tmp/hader-production-files.txt
+          grep -Fx 'apps/hader-pro/eas.json' /tmp/hader-production-files.txt
+          if grep -E '^([.]github/|infra/staging/|expo-preview/|apps/tests/|supabase/|quality/|tests/)' /tmp/hader-production-files.txt; then
+            exit 1
+          fi
+          rm "$archive"
       - name: Verify encrypted backup integrity and failure handling
         working-directory: infra/production
         run: bash check-backup-encryption.sh

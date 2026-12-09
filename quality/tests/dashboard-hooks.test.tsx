@@ -3,8 +3,8 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { usePatientDashboard } from '../../apps/hader-patient/src/hooks/usePatientDashboard';
 import { usePatientCare } from '../../apps/hader-patient/src/hooks/usePatientCare';
 import { useProDashboard } from '../../apps/hader-pro/src/hooks/useProDashboard';
-import { createPatientDemo, demoAccount } from '../../apps/hader-patient/src/demo';
-import { createProDemo } from '../../apps/hader-pro/src/demo';
+import { createPatientDemo, demoAccount } from '../../apps/tests/fixtures/patient-demo';
+import { createProDemo } from '../../apps/tests/fixtures/pro-demo';
 import { Alert } from 'react-native';
 import { accountId } from './api-fixtures';
 

@@ -1,24 +1,11 @@
-/** Signed build configuration determines the backend for each release channel. */
-export function resolveBackendOrigin(
-  development: boolean,
-  developerOrigin: string | undefined,
-  qaOrigin: unknown,
-  productionOrigin: unknown,
-): string | undefined {
-  if (productionOrigin !== undefined && qaOrigin !== undefined) return undefined;
-  const value: unknown =
-    productionOrigin === undefined
-      ? development
-        ? (developerOrigin ?? qaOrigin)
-        : qaOrigin
-      : productionOrigin;
-  if (typeof value !== 'string') return undefined;
+/** Accept only the signed production HTTPS origin; never fall back to a developer or QA address. */
+export function resolveBackendOrigin(productionOrigin: unknown, retiredQAOrigin?: unknown): string | undefined {
+  if (retiredQAOrigin !== undefined || typeof productionOrigin !== 'string') return undefined;
   try {
-    const candidate = new URL(value);
+    const candidate = new URL(productionOrigin);
     return candidate.protocol === 'https:' &&
-      (value === candidate.origin || value === candidate.origin + '/')
-      ? candidate.origin
-      : undefined;
+      (productionOrigin === candidate.origin || productionOrigin === candidate.origin + '/')
+      ? candidate.origin : undefined;
   } catch {
     return undefined;
   }
