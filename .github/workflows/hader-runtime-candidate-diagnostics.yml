@@ -1,0 +1,74 @@
+name: HADER runtime candidate diagnostics
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hader-runtime-candidate-diagnostics.yml'
+permissions:
+  contents: read
+jobs:
+  seaweed-lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Generate exact checksum-verified upstream dependency patch
+        shell: bash
+        env:
+          GOTOOLCHAIN: local
+          GOSUMDB: sum.golang.org
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/seaweed-source"
+          git clone --branch 4.56 --depth 1 https://github.com/seaweedfs/seaweedfs.git "$source_dir"
+          cd "$source_dir"
+          test "$(git rev-parse HEAD)" = "604d3910123912cf3e0e4208b0bd38f117373fa7"
+          git apply --check "$GITHUB_WORKSPACE/infra/images/seaweedfs-dependencies.patch"
+          git apply "$GITHUB_WORKSPACE/infra/images/seaweedfs-dependencies.patch"
+          go get golang.org/x/net@v0.64.0 golang.org/x/crypto@v0.60.0
+          go mod download golang.org/x/net golang.org/x/crypto golang.org/x/text
+          git diff -- go.mod go.sum > "$RUNNER_TEMP/seaweedfs-fixed-lock.patch"
+          test -s "$RUNNER_TEMP/seaweedfs-fixed-lock.patch"
+          git diff --check -- go.mod go.sum
+          go list -mod=readonly -m golang.org/x/crypto golang.org/x/net golang.org/x/text
+          cat "$RUNNER_TEMP/seaweedfs-fixed-lock.patch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seaweedfs-fixed-lock
+          path: ${{ runner.temp }}/seaweedfs-fixed-lock.patch
+          if-no-files-found: error
+  postgres-start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and exercise actual database image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --pull -f infra/images/postgres.Dockerfile -t hader-postgres-candidate:local infra/images
+          POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          export POSTGRES_PASSWORD
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          trap 'docker rm -fv hader-postgres-candidate >/dev/null 2>&1 || true' EXIT
+          docker run -d --name hader-postgres-candidate --network none -e POSTGRES_PASSWORD -e POSTGRES_DB=hader_candidate hader-postgres-candidate:local
+          for attempt in $(seq 1 45); do
+            if docker exec hader-postgres-candidate pg_isready -h 127.0.0.1 -U postgres -d hader_candidate >/dev/null 2>&1; then
+              docker exec hader-postgres-candidate psql -U postgres -d hader_candidate -v ON_ERROR_STOP=1 -c 'CREATE TABLE smoke_test (id integer PRIMARY KEY); INSERT INTO smoke_test VALUES (1); SELECT * FROM smoke_test;'
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' hader-postgres-candidate)" != true ]; then
+              docker logs hader-postgres-candidate
+              exit 1
+            fi
+            sleep 2
+          done
+          docker logs hader-postgres-candidate
+          exit 1
