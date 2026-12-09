@@ -12,7 +12,7 @@ for ((attempt = 1; attempt <= 45; attempt++)); do
     docker exec hader-postgres-candidate psql -U postgres -d hader_candidate -v ON_ERROR_STOP=1 -c 'CREATE TABLE smoke_test (id integer PRIMARY KEY); INSERT INTO smoke_test VALUES (1); SELECT * FROM smoke_test;'
     exit 0
   fi
-  if [ "$(docker inspect -f '{{.State.Running}}' hader-postgres-candidate)" != true ]; then
+  if [[ "$(docker inspect -f '{{.State.Running}}' hader-postgres-candidate)" != true ]]; then
     docker logs hader-postgres-candidate
     exit 1
   fi
