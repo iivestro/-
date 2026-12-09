@@ -1,0 +1,72 @@
+name: HADER ESLint dependency security candidate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hader-eslint-security-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  eslint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Resolve latest supported ESLint 10 without bypassing peer checks
+        run: |
+          cd quality
+          npm view eslint@10 version engines dependencies --json
+          npm install --save-dev --save-exact eslint@10 --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls eslint @typescript-eslint/parser @typescript-eslint/eslint-plugin ajv minimatch --all
+          node --input-type=module - <<'JS'
+          import fs from 'node:fs';
+          const packages = JSON.parse(fs.readFileSync('package-lock.json', 'utf8')).packages;
+          const names = /(^|\/)(uri-js|minimatch|fast-uri|ajv)$/;
+          const remaining = Object.entries(packages).filter(([path]) => names.test(path));
+          console.log(JSON.stringify(remaining.map(([path, info]) => ({path, version: info.version})), null, 2));
+          if (remaining.some(([path]) => /(^|\/)uri-js$/.test(path))) throw Error('uri-js still present; upgrade does not remove vulnerable dependency');
+          if (remaining.some(([path, info]) => /(^|\/)minimatch$/.test(path) && info.version === '3.1.5')) throw Error('legacy minimatch remains');
+          JS
+      - name: Run existing quality and architecture checks
+        run: |
+          npm ci --prefix apps --ignore-scripts --no-audit --no-fund
+          python -m pip install --require-hashes --only-binary=:all: --no-deps -r quality/ruff-ci.txt
+          npm run test:contracts --prefix apps
+          bash quality/static-baseline.sh
+          node --experimental-strip-types quality/run-jest.mts
+          node --experimental-strip-types quality/report-mobile-coverage.mts
+          quality/node_modules/.bin/stryker run quality/stryker.conf.json
+          npm audit --prefix quality --audit-level=low --json > quality/reports/tooling-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eslint-security-candidate
+          path: |
+            quality/package.json
+            quality/package-lock.json
+            quality/reports/
+          if-no-files-found: error
+  registry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check security release availability
+        run: |
+          npm view picomatch version --json
+          npm view xml2js version --json
+          npm view uri-js version --json
+          python -m pip index versions Pillow
