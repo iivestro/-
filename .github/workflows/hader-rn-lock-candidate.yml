@@ -18,7 +18,41 @@ jobs:
         run: |
           npm pkg set dependencies.react-native=0.88.2 --workspace hader-patient --workspace hader-pro
           npm pkg set peerDependencies.react-native=0.88.2 --workspace @hader/mobile-shared
+          cp package-lock.json /tmp/hader-lock-original.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          for (const [key, value] of Object.entries(lock.packages)) {
+            if (key === 'node_modules/react-native' ||
+                key.startsWith('node_modules/react-native/node_modules/') ||
+                key === 'node_modules/@react-native/virtualized-lists' ||
+                key.startsWith('node_modules/@react-native/virtualized-lists/node_modules/')) {
+              delete lock.packages[key];
+            }
+          }
+          for (const key of ['hader-patient', 'hader-pro', 'mobile-shared']) {
+            const manifest = JSON.parse(fs.readFileSync(key + '/package.json', 'utf8'));
+            const field = key === 'mobile-shared' ? 'peerDependencies' : 'dependencies';
+            lock.packages[key][field] = manifest[field];
+          }
+          fs.writeFileSync('package-lock.json', JSON.stringify(lock, null, 2) + '\n');
+          NODE
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const oldLock = JSON.parse(fs.readFileSync('/tmp/hader-lock-original.json', 'utf8'));
+          const newLock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          for (const key of new Set([...Object.keys(oldLock.packages), ...Object.keys(newLock.packages)])) {
+            if (JSON.stringify(oldLock.packages[key]) !== JSON.stringify(newLock.packages[key])) {
+              console.log('LOCK_DELTA ' + JSON.stringify([key, newLock.packages[key] ?? null]));
+            }
+          }
+          for (const key of Object.keys(newLock)) {
+            if (key !== 'packages' && JSON.stringify(oldLock[key]) !== JSON.stringify(newLock[key]))
+              throw new Error('Unexpected root lock metadata change: ' + key);
+          }
+          console.log('LOCK_DELTA_COMPLETE ' + Object.keys(newLock.packages).length);
+          NODE
           npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
           npm run security:patch
           npm run typecheck
