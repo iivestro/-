@@ -1,0 +1,34 @@
+name: HADER dependency lock candidate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hader-rn-lock-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve Expo-compatible React Native lock from official npm registry
+        working-directory: apps
+        run: |
+          npm pkg set dependencies.react-native=0.88.2 --workspace hader-patient --workspace hader-pro
+          npm pkg set peerDependencies.react-native=0.88.2 --workspace @hader/mobile-shared
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
+          npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
+          npm run security:patch
+          npm run typecheck
+          npm run test:contracts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hader-rn-lock-candidate
+          path: |
+            apps/package-lock.json
+            apps/hader-patient/package.json
+            apps/hader-pro/package.json
+            apps/mobile-shared/package.json
+          if-no-files-found: error
