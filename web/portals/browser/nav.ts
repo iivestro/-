@@ -143,7 +143,7 @@ type NavTab = [string, string, () => void];
     const attributes = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
       "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" };
     for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-    for (const [tag, values] of icons[k] ?? icons.list ?? []) {
+    for (const [tag, values] of (Object.hasOwn(icons, k) ? icons[k] : icons.list) ?? []) {
       const part = document.createElementNS(ns, tag);
       for (const [name, value] of Object.entries(values)) part.setAttribute(name, value);
       element.append(part);

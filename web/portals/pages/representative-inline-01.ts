@@ -220,7 +220,13 @@ async function nativeRepRefresh() {
     for (const slot of slots) {
       const card = document.createElement("article");
       card.className = "doctor-card";
-      card.innerHTML = `<h3>${escapeHTML(slot.doctor_name)}</h3><p>${escapeHTML(slot.specialty || "اختصاص غير محدد")}</p><p>${escapeHTML(slot.qualification || "")}</p><div class="badge">مواعيد استقبال المندوبين</div><div class="slot"><div class="slot-top"><strong>استقبال اليوم</strong><span class="badge">متاح</span></div><p>من ${escapeHTML(formatTime(slot.starts))} إلى ${escapeHTML(formatTime(slot.ends))}</p><label>ملاحظة للطبيب (اختياري)</label><textarea maxlength="500" placeholder="اكتب سبب الزيارة أو الملاحظة..."></textarea><button type="button" class="book-button">حجز موعد الزيارة</button></div>`;
+      card.replaceChildren(
+        haderNode("h3", {}, slot.doctor_name),
+        haderNode("p", {}, slot.specialty || "اختصاص غير محدد"),
+        haderNode("p", {}, slot.qualification || ""),
+        haderNode("div", { class: "badge" }, "مواعيد استقبال المندوبين"),
+        haderNode("div", { class: "slot" }, representativeSlotContent(formatTime(slot.starts), formatTime(slot.ends))),
+      );
       const button = card.querySelector("button")!;
       button.onclick = async () => {
         if (button.disabled || !confirm("هل تريد إرسال طلب حجز هذا الموعد؟")) return;
@@ -247,7 +253,11 @@ async function nativeRepRefresh() {
     for (const visit of visits) {
       const row = document.createElement("div");
       row.className = "slot";
-      row.innerHTML = `<div class="slot-top"><strong>${escapeHTML(visit.doctor_name)}</strong><span class="badge ${statusClass(visit.status)}">${escapeHTML(statusText(visit.status))}</span></div><p>التاريخ: ${escapeHTML(formatDate(visit.day))}</p><p>وقت الدخول: ${escapeHTML(visit.entry_time ? formatTime(visit.entry_time) : "بانتظار تحديد الطبيب (" + formatTime(visit.starts) + " - " + formatTime(visit.ends) + ")")}</p><p>ملاحظتك: ${escapeHTML(visit.notes || "لا توجد ملاحظات")}</p>`;
+      row.replaceChildren(...representativeVisitContent(
+        visit.doctor_name, visit.status, formatDate(visit.day),
+        visit.entry_time ? formatTime(visit.entry_time) : "بانتظار تحديد الطبيب (" + formatTime(visit.starts) + " - " + formatTime(visit.ends) + ")",
+        visit.notes || "لا توجد ملاحظات",
+      ));
       bookings.append(row);
     }
     if (!visits.length) bookings.textContent = "لا توجد حجوزات حتى الآن.";
@@ -371,7 +381,7 @@ async function initialize() {
 async function loadDoctorsAndSlots() {
   if (!db) return;
   const list = el("doctorsList");
-  list.innerHTML = '<div class="empty">جارٍ تحميل المواعيد...</div>';
+  list.replaceChildren(haderNode("div", { class: "empty" }, "جارٍ تحميل المواعيد..."));
 
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Baghdad",
@@ -391,8 +401,7 @@ async function loadDoctorsAndSlots() {
   if (slotError) throw slotError;
 
   if (!slots || slots.length === 0) {
-    list.innerHTML =
-      '<div class="empty">لا توجد مواعيد استقبال مفتوحة حالياً. يرجى العودة لاحقاً.</div>';
+    list.replaceChildren(haderNode("div", { class: "empty" }, "لا توجد مواعيد استقبال مفتوحة حالياً. يرجى العودة لاحقاً."));
     el("availableCount").textContent = "0";
     return;
   }
@@ -453,7 +462,7 @@ async function loadDoctorsAndSlots() {
   el("availableCount").textContent = validSlots.length.toLocaleString("en-US");
 
   if (validSlots.length === 0) {
-    list.innerHTML = '<div class="empty">لا توجد مواعيد متاحة حالياً.</div>';
+    list.replaceChildren(haderNode("div", { class: "empty" }, "لا توجد مواعيد متاحة حالياً."));
     return;
   }
 
@@ -468,28 +477,19 @@ async function loadDoctorsAndSlots() {
     if (!doctor) return;
     const card = document.createElement("article");
     card.className = "doctor-card";
-    card.innerHTML = `
-   <h3>${escapeHTML(doctor.name)}</h3>
-   <p>${escapeHTML(doctor.specialty)}</p>
-   <p>${escapeHTML(doctor.qualification || "")}</p>
-   <div class="badge">مواعيد استقبال المندوبين</div>
-   <div class="slots"></div>
-  `;
+    card.replaceChildren(
+      haderNode("h3", {}, doctor.name),
+      haderNode("p", {}, doctor.specialty),
+      haderNode("p", {}, doctor.qualification || ""),
+      haderNode("div", { class: "badge" }, "مواعيد استقبال المندوبين"),
+      haderNode("div", { class: "slots" }),
+    );
 
     const slotsBox = card.querySelector(".slots");
     doctorSlots.forEach((slot) => {
       const slotBox = document.createElement("div");
       slotBox.className = "slot";
-      slotBox.innerHTML = `
-    <div class="slot-top">
-     <strong>استقبال اليوم</strong>
-     <span class="badge">متاح</span>
-    </div>
-    <p>من ${escapeHTML(formatTime(slot.start_time))} إلى ${escapeHTML(formatTime(slot.end_time))}</p>
-    <label>ملاحظة للطبيب (اختياري)</label>
-    <textarea maxlength="500" placeholder="اكتب سبب الزيارة أو الملاحظة..." id="note-${slot.id}"></textarea>
-    <button type="button" class="book-button">حجز موعد الزيارة</button>
-   `;
+      slotBox.replaceChildren(representativeSlotContent(formatTime(slot.start_time), formatTime(slot.end_time), "note-" + slot.id));
       slotBox.querySelector("button")?.addEventListener("click", () => {
         void bookSlot(slot.id, slotBox.querySelector("textarea")?.value ?? "");
       });
@@ -552,8 +552,7 @@ async function loadBookings() {
       .length.toLocaleString("en-US");
 
     if (bookings.length === 0) {
-      list.innerHTML =
-        '<div class="empty">لا توجد حجوزات حتى الآن. يمكنك اختيار موعد من قسم الأطباء.</div>';
+      list.replaceChildren(haderNode("div", { class: "empty" }, "لا توجد حجوزات حتى الآن. يمكنك اختيار موعد من قسم الأطباء."));
       return;
     }
 
@@ -564,15 +563,16 @@ async function loadBookings() {
         : item.rep_visit_slots;
       const card = document.createElement("div");
       card.className = "slot";
-      card.innerHTML = `
-    <div class="slot-top">
-     <strong>${escapeHTML(doctor?.name || "زيارة طبيب")}</strong>
-     <span class="badge ${statusClass(item.status)}">${escapeHTML(statusText(item.status))}</span>
-    </div>
-    <p>التاريخ: ${escapeHTML(slot?.visit_date ? formatDate(slot.visit_date) : "غير متوفر")}</p>
-    <p>وقت الدخول: ${escapeHTML(item.visit_at ? new Date(item.visit_at).toLocaleTimeString("ar-IQ", { timeZone: "Asia/Baghdad", hour: "2-digit", minute: "2-digit" }) : slot?.start_time ? "بانتظار تحديد الطبيب (" + formatTime(slot.start_time) + " - " + formatTime(slot.end_time) + ")" : "بانتظار تحديد الطبيب")}</p>
-    <p>ملاحظتك: ${escapeHTML(item.notes || "لا توجد ملاحظات")}</p>
-   `;
+      const entryTime = item.visit_at
+        ? new Date(item.visit_at).toLocaleTimeString("ar-IQ", { timeZone: "Asia/Baghdad", hour: "2-digit", minute: "2-digit" })
+        : slot?.start_time
+          ? "بانتظار تحديد الطبيب (" + formatTime(slot.start_time) + " - " + formatTime(slot.end_time) + ")"
+          : "بانتظار تحديد الطبيب";
+      card.replaceChildren(...representativeVisitContent(
+        doctor?.name || "زيارة طبيب", item.status,
+        slot?.visit_date ? formatDate(slot.visit_date) : "غير متوفر",
+        entryTime, item.notes || "لا توجد ملاحظات",
+      ));
       list.appendChild(card);
     });
   } finally {
@@ -615,3 +615,27 @@ async function logout() {
 }
 
 initialize().catch(() => showBlocked("تعذر التحقق من جلسة الدخول."));
+
+function representativeSlotContent(start: string, end: string, noteId?: string) {
+  const fragment = document.createDocumentFragment();
+  fragment.append(
+    haderNode("div", { class: "slot-top" },
+      haderNode("strong", {}, "استقبال اليوم"), haderNode("span", { class: "badge" }, "متاح")),
+    haderNode("p", {}, "من " + start + " إلى " + end),
+    haderNode("label", noteId ? { for: noteId } : {}, "ملاحظة للطبيب (اختياري)"),
+    haderNode("textarea", { maxlength: "500", placeholder: "اكتب سبب الزيارة أو الملاحظة...", ...(noteId ? { id: noteId } : {}) }),
+    haderNode("button", { type: "button", class: "book-button" }, "حجز موعد الزيارة"),
+  );
+  return fragment;
+}
+
+function representativeVisitContent(name: string, status: string, date: string, time: string, notes: string) {
+  return [
+    haderNode("div", { class: "slot-top" },
+      haderNode("strong", {}, name),
+      haderNode("span", { class: "badge " + statusClass(status) }, statusText(status))),
+    haderNode("p", {}, "التاريخ: " + date),
+    haderNode("p", {}, "وقت الدخول: " + time),
+    haderNode("p", {}, "ملاحظتك: " + notes),
+  ];
+}
