@@ -1,0 +1,9 @@
+# Legacy Supabase authorization review — 2026-12-09
+
+This is a review of the transitional Supabase deployment, not the independent Django API or its production database. Do not infer that deploying Django requires these legacy migrations.
+
+- Production: RLS enabled on all 27 public and 10 storage tables; 71 public policies and 15 storage policies. Staging: 28 public and 10 storage tables protected.
+- 53 public SECURITY DEFINER functions, 39 executable by authenticated and none by anon. Static inspection of the 39 definitions identified caller identity/ownership or administrative helper checks; static review is not equivalent to a complete authorization test for every operation.
+- Medical record, home service and emergency attachments remain private; public photos are directory assets. The legacy provider approval model and access to historic or pending appointments remain transitional and require explicit authorization scenario tests. Do not revoke all RPC access or modify these business rules based on advisory counts alone.
+- Removed unnecessary TRUNCATE, REFERENCES and TRIGGER privileges for anon and authenticated on public relations. Before applying, rollback-only checks on both deployments compared SELECT, INSERT, UPDATE and DELETE privileges before/after and asserted that no targeted elevated relation privilege remained. Applied staging migration 20261209150244 and production migration 20261209150333. Post-application catalog checks returned zero permitted tables for each of the three targeted privileges in both roles on both deployments. No record mutations or credential changes were made.
+- Full cross-account authorization regression, live session checks, review of every SECURITY DEFINER action, and final production cutover remain separate release gates. No claims of completed penetration testing or deployment readiness are made.
