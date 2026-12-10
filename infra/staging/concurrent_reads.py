@@ -1,5 +1,6 @@
 """Measure authenticated reads and opt-in clinical writes on disposable loopback staging."""
 import argparse
+import asyncio
 from base64 import b64decode
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -96,6 +97,36 @@ def mixed_client(context, port, fixture, cycles, offset):
         return samples
 
 
+async def scheduled_reads(context, port, sessions, cycles, seconds, connection_limit):
+    """Use one coroutine per synthetic session and retain the normal rate limits."""
+    import aiohttp
+
+    connector = aiohttp.TCPConnector(limit=connection_limit, ssl=context)
+    async with aiohttp.ClientSession(connector=connector, cookie_jar=aiohttp.DummyCookieJar(),
+                                     timeout=aiohttp.ClientTimeout(total=25)) as client:
+        async def read(index, cookie, cycle):
+            await asyncio.sleep(seconds * index / len(sessions))
+            route = ROUTES[(index + cycle) % len(ROUTES)]
+            start = perf_counter()
+            try:
+                async with client.get(f"https://localhost:{port}/v2/{route}", allow_redirects=False,
+                                      headers={"Cookie": f"hader_native_session={cookie}"}) as response:
+                    raw = await response.read()
+                    status = f"http:{response.status}"
+                    if response.status == 200 and not isinstance(json.loads(raw), dict):
+                        status = "payload:shape"
+            except (aiohttp.ClientError, TimeoutError, OSError) as error:
+                status = f"transport:{type(error).__name__}"
+            except (ValueError, UnicodeError):
+                status = "payload:json"
+            return route, status, (perf_counter() - start) * 1000, status == "http:200"
+
+        samples = []
+        for cycle in range(cycles):
+            samples.extend(await asyncio.gather(*(read(i, session, cycle) for i, session in enumerate(sessions))))
+        return samples
+
+
 def percentiles(timings):
     return {f"p{pct}_ms": round(timings[math.ceil(pct / 100 * len(timings)) - 1], 1) if timings else None
             for pct in (50, 95, 99)}
@@ -139,13 +170,22 @@ def main():
     parser.add_argument("--mixed", action="store_true", help="Use synthetic write sessions and upload a generated image.")
     parser.add_argument("--operation-p95-ms", type=int, default=1000,
                         help="Exclusive p95 limit applied independently to every operation (default: 1000).")
+    parser.add_argument("--schedule-seconds", type=int,
+                        help="Space one read per session over this many seconds per cycle. Zero starts them together.")
+    parser.add_argument("--connection-limit", type=int, default=400,
+                        help="Max open client connections in scheduled mode (default: 400).")
     args = parser.parse_args()
     if args.operation_p95_ms < 1:
         parser.error("The operation p95 limit must be positive.")
-    if args.clients != sorted(set(args.clients)) or not 1 <= min(args.clients) <= max(args.clients) <= 2048:
-        parser.error("Client counts must be unique, increasing, and between 1 and 2048.")
-    if sum(args.clients) > 4096:
-        parser.error("At most 4096 distinct synthetic sessions per run are supported.")
+    scheduled = args.schedule_seconds is not None
+    max_clients, max_total = (10000, 10000) if scheduled else (2048, 4096)
+    if scheduled and (args.mixed or not 0 <= args.schedule_seconds <= 900
+                      or not 1 <= args.connection_limit <= 10000):
+        parser.error("Scheduled mode accepts reads, 0 to 900 seconds and 1 to 10000 open connections.")
+    if args.clients != sorted(set(args.clients)) or not 1 <= min(args.clients) <= max(args.clients) <= max_clients:
+        parser.error(f"Client counts must be unique, increasing, and between 1 and {max_clients}.")
+    if sum(args.clients) > max_total:
+        parser.error(f"At most {max_total} distinct synthetic sessions per run are supported.")
     with args.sessions as file:
         sessions = file.read().splitlines()
     if args.mixed:
@@ -171,10 +211,15 @@ def main():
     passed = True
     for workers in args.clients:
         start = perf_counter()
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            batch = [pool.submit(run_client, context, args.port, session, args.cycles, idx % len(ROUTES))
-                     for idx, session in enumerate(sessions[offset:offset + workers])]
-            samples = [sample for job in batch for sample in job.result()]
+        selected = sessions[offset:offset + workers]
+        if scheduled:
+            samples = asyncio.run(scheduled_reads(context, args.port, selected, args.cycles,
+                                                  args.schedule_seconds, args.connection_limit))
+        else:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                batch = [pool.submit(run_client, context, args.port, session, args.cycles, idx % len(ROUTES))
+                         for idx, session in enumerate(selected)]
+                samples = [sample for job in batch for sample in job.result()]
         result = summary(samples, perf_counter() - start, workers)
         print(json.dumps(result), flush=True)
         slow_operations = [route for route, operation in result["operations"].items()
