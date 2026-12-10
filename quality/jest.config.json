@@ -35,7 +35,9 @@
     "^@hader/mobile-shared/session-guard$": "<rootDir>/apps/mobile-shared/src/session-guard.ts",
     "^@hader/mobile-shared/device-lock$": "<rootDir>/apps/mobile-shared/src/device-lock.tsx",
     "^react-native-safe-area-context$": "<rootDir>/quality/tests/native-shim.ts",
-    "\\.(webp|png|jpg)$": "<rootDir>/quality/tests/asset-shim.ts"
+    "\\.(webp|png|jpg)$": "<rootDir>/quality/tests/asset-shim.ts",
+    "^@hader/mobile-shared/privacy-controls$": "<rootDir>/apps/mobile-shared/src/privacy-controls.tsx",
+    "^@hader/mobile-shared/legal-links$": "<rootDir>/apps/mobile-shared/src/legal-links.tsx"
   },
   "collectCoverageFrom": [
     "apps/hader-patient/src/**/*.{ts,tsx}",

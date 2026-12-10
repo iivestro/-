@@ -3,7 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { ClinicHours } from '../../apps/hader-pro/src/clinic-hours';
 import { ProOnboarding } from '../../apps/hader-pro/src/onboarding';
 import { PatientAction, PatientField, ServiceCard, PatientLine } from '../../apps/mobile-shared/src/design';
-import { accountId, otherId, origin, anonymous, scenario } from './api-fixtures';
+import { accountId, otherId, origin, anonymous, scenario, policyStep, policyFixture } from './api-fixtures';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const mounted: ReactTestRenderer[] = [];
@@ -96,7 +96,7 @@ test('clinic load error is shown and a subsequent refresh can recover', async ()
 
 test('representative signup validates fields and sends normalized data only after confirmation', async () => {
   const r = await render(<ProOnboarding origin={origin} disabled={false} />);
-  await press(r, 'إنشاء حساب مندوب');
+  await scenario([policyStep], async () => { await press(r, 'إنشاء حساب مندوب'); });
   await press(r, 'إرسال طلب التسجيل');
   expect(message(r, 'الاسم الثلاثي')).toBe(true);
   await input(r, 'الاسم الثلاثي', 'Synthetic Test Person');
@@ -116,11 +116,15 @@ test('representative signup validates fields and sends normalized data only afte
   const password = 'Synthetic-' + accountId;
   await input(r, 'كلمة المرور', password);
   await input(r, 'تأكيد كلمة المرور', password);
+  await press(r, 'إرسال طلب التسجيل');
+  expect(message(r, 'وافق عليها')).toBe(true);
+  const consent = r.root.findAll(n => n.type === ('Pressable' as unknown) && n.props.accessibilityRole === 'checkbox')[0]!;
+  await act(async () => { consent.props.onPress(); });
   await scenario([
     { path: '/v2/session', response: anonymous },
     { path: '/v2/representatives/register', method: 'POST', status: 204, response: null, body: {
       full_name: 'Synthetic Test Person', phone: '07812345678', governorate: 'fixture',
-      employer_type: 'scientific_office', employer_name: 'fixture', email: 'test@example.invalid', password,
+      employer_type: 'scientific_office', employer_name: 'fixture', email: 'test@example.invalid', password, accept_policies: true, policy_version: policyFixture.version,
     } },
   ], async () => { await press(r, 'إرسال طلب التسجيل'); });
   expect(message(r, 'تم إرسال الطلب')).toBe(true);

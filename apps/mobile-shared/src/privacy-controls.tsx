@@ -29,7 +29,7 @@ export function RegistrationConsent({origin,onAccept,disabled=false}:{origin:str
   return <View style={{gap:8}}>
     <PatientAction label={expanded?'إخفاء الوثائق':'قراءة سياسة الخصوصية وشروط الاستخدام'} secondary disabled={disabled} onPress={()=>setExpanded(v=>!v)}/>
     {expanded&&<><PatientLine>سياسة الخصوصية</PatientLine><PatientLine>{policies.privacy}</PatientLine><PatientLine>شروط الاستخدام</PatientLine><PatientLine>{policies.terms}</PatientLine></>}
-    <Pressable accessibilityRole="checkbox" accessibilityState={{checked:accepted,disabled}} disabled={disabled} onPress={()=>{setAccepted(!accepted);onAccept(accepted?null:policies.version)}} style={{minHeight:48,justifyContent:'center'}}>
+    <Pressable accessibilityRole="checkbox" accessibilityLabel="الموافقة على سياسة الخصوصية وشروط الاستخدام" accessibilityState={{checked:accepted,disabled}} disabled={disabled} onPress={()=>{if(disabled)return;setAccepted(!accepted);onAccept(accepted?null:policies.version)}} style={{minHeight:48,justifyContent:'center'}}>
       <Text style={{color:colors.ink,textAlign:'right'}}>{accepted?'☑':'☐'} قرأت سياسة الخصوصية وشروط الاستخدام وأوافق عليهما</Text>
     </Pressable>
   </View>;

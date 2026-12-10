@@ -17,7 +17,7 @@ export function ProOnboarding({origin,disabled}:{origin:string;disabled:boolean}
  const pending=useRef(false),locked=disabled||busy;
  function select(next:boolean){
   Keyboard.dismiss();if(locked||pending.current)return;
-  setFields(empty());setKind('company');setMessage('');setOpen(next);
+  setFields(empty());setKind('company');setPolicyVersion(null);setMessage('');setOpen(next);
  }
  function field(key:keyof Fields,label:string,secret=false){
   return <TextInput key={key} accessibilityLabel={label} placeholder={label} placeholderTextColor="#718b93" value={fields[key]}
@@ -30,12 +30,12 @@ export function ProOnboarding({origin,disabled}:{origin:string;disabled:boolean}
  async function submit(){
   Keyboard.dismiss();if(!open||locked||pending.current)return;
   const name=fields.name.trim(),phone=fields.phone.trim(),email=fields.email.trim().toLowerCase();
-  if(!policyVersion){setMessage('اقرأ الوثائق القانونية ووافق عليها أولاً.');return}
   if(name.split(/\s+/).length<3){setMessage('أدخل الاسم الثلاثي كاملاً.');return}
   if(!/^07[0-9]{9}$/.test(phone)){setMessage('أدخل رقم هاتف عراقي من 11 رقماً يبدأ بـ07.');return}
   if(!fields.governorate.trim()||fields.employer.trim().length<2){setMessage('أدخل المحافظة واسم الشركة أو المكتب العلمي.');return}
   if(!isOnboardingEmail(email)){setMessage('أدخل عنوان بريد إلكتروني صالحاً لاستخدامه في تسجيل الدخول.');return}
   if(fields.password.length<8||fields.password!==fields.confirmation){setMessage('أدخل كلمة مرور قوية من 8 أحرف على الأقل وتأكد من تطابقها.');return}
+  if(!policyVersion){setMessage('اقرأ الوثائق القانونية ووافق عليها أولاً.');return}
   pending.current=true;setBusy(true);setMessage('');
   try{
    await stageSession(origin,['representative']).registerRepresentative({full_name:name,phone,governorate:fields.governorate.trim(),employer_type:kind,employer_name:fields.employer.trim(),email,password:fields.password,accept_policies:true,policy_version:policyVersion});

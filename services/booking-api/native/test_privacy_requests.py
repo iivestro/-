@@ -33,7 +33,7 @@ class PrivacyRequestsTests(TestCase):
         account = Account.objects.create_user("synthetic-delete", password=self.password, role="patient")
         self.client.force_authenticate(user=account)
         route = "/v2/account/deletion-request"
-        self.assertEqual(self.client.post(route, {"password": "wrong", "confirm": True}, format="json").status_code, 403)
+        self.assertEqual(self.client.post(route, {"password": token_urlsafe(24), "confirm": True}, format="json").status_code, 403)
         self.assertEqual(self.client.post(route, {"password": self.password}, format="json").status_code, 400)
         data = {"password": self.password, "confirm": True}
         for _ in range(2):

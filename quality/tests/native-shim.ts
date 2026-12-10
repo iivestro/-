@@ -44,3 +44,5 @@ class AnimationValue {
 const animation = () => ({ start: (_done?: (value: { finished: boolean }) => void) => undefined, stop: () => undefined });
 export const Animated = { Value: AnimationValue, View: primitive('AnimatedView'), timing: animation, parallel: animation, sequence: animation, delay: animation };
 export const Easing = { inOut: (value: unknown) => value, quad: (value: number) => value };
+
+export const Linking = { openURL: async (_url: string) => undefined };
