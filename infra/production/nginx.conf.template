@@ -1,4 +1,6 @@
 server_tokens off;
+# Access logs retain status and timings without recording raw request URLs.
+error_log /dev/stderr crit;
 log_format hader_http escape=json '{"event":"http","method":"$request_method",'
     '"status":$status,"duration":$request_time,"upstream_connect":"$upstream_connect_time",'
     '"upstream_headers":"$upstream_header_time","connection_requests":$connection_requests,'

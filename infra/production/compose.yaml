@@ -172,7 +172,8 @@ services:
     volumes:
       - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ${TLS_CERT_DIRECTORY:?}:/certs:ro
-    depends_on: [api]
+    depends_on:
+      api: {condition: service_healthy}
     networks: [exchange]
 networks:
   data:
