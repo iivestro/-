@@ -28,17 +28,23 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql",
     "NAME": os.environ["PGDATABASE"], "USER": os.environ["PGUSER"],
     "PASSWORD": os.environ["PGPASSWORD"], "HOST": os.environ["PGHOST"],
-    "PORT": os.getenv("PGPORT", "5432"), "CONN_MAX_AGE": 30, "CONN_HEALTH_CHECKS": True}}
+    "PORT": os.getenv("PGPORT", "5432"), "CONN_MAX_AGE": int(os.getenv("HADER_DB_CONN_MAX_AGE", "30")), "CONN_HEALTH_CHECKS": True}}
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache",
-                     "LOCATION": os.environ["REDIS_URL"]}}
+                     "LOCATION": os.environ["REDIS_URL"],
+                     "OPTIONS": {"socket_connect_timeout": 1, "socket_timeout": 1}}}
+HADER_LIMIT_REDIS_URL = os.getenv("HADER_LIMIT_REDIS_URL", "")
+HADER_PUSH_CIRCUIT_REDIS_URL = os.getenv("HADER_PUSH_CIRCUIT_REDIS_URL", "")
+HADER_OTEL_ENDPOINT = os.getenv("HADER_OTEL_ENDPOINT", "")
+if HADER_OTEL_ENDPOINT:
+    MIDDLEWARE.insert(0, "native.telemetry.RequestTelemetry")
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["native.permissions.CurrentMembership"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["native.http.ObjectParser"],
     "DEFAULT_THROTTLE_RATES": {"anon": "12/min", "user": "240/min"},
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle",
-                                 "rest_framework.throttling.UserRateThrottle"],
+    "DEFAULT_THROTTLE_CLASSES": ["native.limits.SharedAnonRateThrottle",
+                                 "native.limits.SharedUserRateThrottle"],
     "NUM_PROXIES": 1,
 }
 SESSION_COOKIE_NAME = "hader_native_session"

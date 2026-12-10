@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from booking.contracts import BAGHDAD, BookingDecision, BookingRequest
 from datetime import datetime, timedelta
 from .push import enqueue
+from .idempotency import replayable_creation
 from .models import Appointment, Clinic, Notice, QueueEntry
 from .views import PatientOnly
 from .directory import available
@@ -105,6 +106,10 @@ class Bookings(APIView):
     def post(self, request):
         if not PatientOnly().has_permission(request, self):
             raise PermissionDenied()
+        return self.create(request)
+
+    @replayable_creation("booking")
+    def create(self, request):
         item = parse(BookingRequest, request.data)
         clinic = Clinic.objects.select_for_update(of=("self",)).filter(available("doctor__"), pk=item.doctor_id,
             center_id=item.center_id, doctor__is_active=True,

@@ -96,7 +96,10 @@ class Appointment(models.Model):
                                 name="native_admin_booking_order_idx"),
                    models.Index(fields=["clinic", "appointment_at"],
                                 condition=models.Q(status="confirmed"),
-                                name="native_booking_time_queue_idx")]
+                                name="native_booking_time_queue_idx"),
+                   models.Index(fields=["appointment_at", "id"], condition=models.Q(status="confirmed"),
+                                name="native_confirmed_due_idx"),
+                   models.Index(fields=["patient", "-id"], name="native_patient_booking_idx")]
         constraints = [models.UniqueConstraint(fields=["patient", "clinic", "requested_date"],
             condition=models.Q(status__in=["pending", "confirmed"]), name="native_one_active_booking")]
 
@@ -246,6 +249,24 @@ class Delivery(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["device", "notice"], name="device_notice_once")]
         indexes = [models.Index(fields=["next_try", "id"])]
+
+
+class BroadcastFanout(models.Model):
+    notice = models.OneToOneField(Notice, primary_key=True, on_delete=models.CASCADE)
+    last_device_id = models.PositiveBigIntegerField(default=0)
+
+
+class RequestReplay(models.Model):
+    account = models.ForeignKey(Account, on_delete=models.CASCADE)
+    operation = models.CharField(max_length=16)
+    key_digest = models.CharField(max_length=64)
+    request_digest = models.CharField(max_length=64)
+    encrypted_response = models.BinaryField()
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["account", "operation", "key_digest"],
+                                               name="native_request_replay_once")]
 
 
 class NoticeRead(models.Model):

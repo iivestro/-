@@ -1,9 +1,12 @@
 from datetime import timedelta
+from urllib.parse import urlsplit
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import F, Q, Value
 from django.db.models.functions import ACos, Cos, Greatest, Least, Radians, Sin
 from django.utils import timezone
+from redis import RedisError
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -95,6 +98,35 @@ class Phones(APIView):
         return Response(status=204)
 
 
+SPECIALTIES_FIRST_PAGE = "hader:catalog:specialties:first:v1"
+
+
+def invalidate_specialties():
+    try:
+        cache.delete(SPECIALTIES_FIRST_PAGE)
+    except RedisError:
+        # The existing entry expires quickly even when invalidation is unavailable.
+        pass
+
+
+def first_specialty_page(request, pages, rows):
+    try:
+        cached = cache.get(SPECIALTIES_FIRST_PAGE)
+    except RedisError:
+        cached = None
+    if cached is None:
+        results = pages.paginate_queryset(rows, request)
+        link = pages.get_next_link()
+        cached = (urlsplit(link).query if link else "", results)
+        try:
+            cache.set(SPECIALTIES_FIRST_PAGE, cached, timeout=15)
+        except RedisError:
+            pass
+    query, results = cached
+    link = request.build_absolute_uri(request.path + "?" + query) if query else None
+    return Response({"next": link, "previous": None, "results": results})
+
+
 class Catalog(APIView):
     """Paginated approved providers and centers using public professional fields."""
     def get(self, request, kind):
@@ -109,6 +141,8 @@ class Catalog(APIView):
             rows = Specialty.objects.filter(is_active=True, name_ar__icontains=query)
             fields = ("id","name_ar","name_en")
             pages.ordering = "id"
+            if not request.query_params:
+                return first_specialty_page(request, pages, rows.values(*fields))
         elif kind == "centers":
             rows = CenterProfile.objects.filter(available("account__"), name__icontains=query)
             fields = ("account_id","name","city","address","maps_url","image_url")

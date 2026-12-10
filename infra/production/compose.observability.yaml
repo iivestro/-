@@ -1,0 +1,51 @@
+services:
+  api:
+    environment:
+      HADER_OTEL_ENDPOINT: http://otel:4318
+  otel:
+    image: otel/opentelemetry-collector-contrib:0.153.0@sha256:93aad750175cbf1a973ae1c5886c3371f4d800f61be25cdd26870b8441ffe9fa
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./observability/otel.yaml:/etc/otelcol/config.yaml:ro
+    networks: [data, monitoring]
+  prometheus:
+    image: prom/prometheus:v3.11.2@sha256:5550dc63da361dc30f6fe02ac0e4dfc736ededfef3c8d12a634db04a67824d78
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=7d", "--storage.tsdb.retention.size=2GB"]
+    volumes:
+      - ./observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+    networks: [monitoring]
+  tempo:
+    image: grafana/tempo:2.10.3@sha256:cac9de2ac9f6da8efca5b64b690a7cb8c786a0c49cac7b4517dd1b0089a6c703
+    restart: unless-stopped
+    command: ["-config.file=/etc/tempo.yaml", "-target=all"]
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo:/var/tempo
+    networks: [monitoring]
+  grafana:
+    image: grafana/grafana:13.0.3@sha256:1a345428a36270f5fb9add69fea71450a5843c15266c99359d6d380470ab19c9
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${HADER_GRAFANA_ADMIN_PASSWORD:?}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    ports: ["127.0.0.1:13000:3000"]
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./observability/datasources.yaml:/etc/grafana/provisioning/datasources/hader.yaml:ro
+      - ./observability/dashboards.yaml:/etc/grafana/provisioning/dashboards/hader.yaml:ro
+      - ./observability/http-dashboard.json:/var/lib/hader-dashboards/http.json:ro
+    networks: [monitoring]
+networks:
+  monitoring:
+    internal: true
+volumes:
+  prometheus:
+  tempo:
+  grafana:

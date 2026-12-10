@@ -17,7 +17,8 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Delivery, Device
+from .models import BroadcastFanout, Delivery, Device
+from .push_circuit import PushCircuit
 
 
 def decode(value):
@@ -98,6 +99,33 @@ def enqueue(notice):
         """, [notice.pk, notice.recipient_id, notice.recipient_id, notice.recipient_id, notice.audience])
 
 
+def enqueue_broadcast(notice):
+    BroadcastFanout.objects.get_or_create(notice=notice)
+
+
+@transaction.atomic
+def fanout_one_batch():
+    job = BroadcastFanout.objects.select_for_update(skip_locked=True, of=("self",)).select_related(
+        "notice").order_by("notice_id").first()
+    if job is None:
+        return False
+    device_ids = list(Device.objects.select_for_update(of=("self",)).filter(
+        id__gt=job.last_device_id, registered__lte=job.notice.created_at,
+        account__is_active=True, account__role=job.notice.audience,
+        session__expire_date__gt=timezone.now(),
+    ).order_by("id").values_list("id", flat=True)[:1000])
+    Delivery.objects.bulk_create([
+        Delivery(device_id=device_id, notice_id=job.notice_id, next_try=timezone.now())
+        for device_id in device_ids
+    ], ignore_conflicts=True)
+    if len(device_ids) < 1000:
+        job.delete()
+    else:
+        job.last_device_id = device_ids[-1]
+        job.save(update_fields=["last_device_id"])
+    return True
+
+
 class NoRedirect(requests.Session):
     def request(self, method, url, **kwargs):
         kwargs["allow_redirects"] = False
@@ -118,6 +146,8 @@ def dispatch(job):
             except WebPushException as exc:
                 if exc.response is not None and exc.response.status_code in (404, 410):
                     return "expired", ""
+                if exc.response is None or exc.response.status_code == 429 or exc.response.status_code >= 500:
+                    return "unavailable", ""
                 return "retry", ""
             return ("done", "") if response.ok else ("retry", "")
         base = "https://exp.host/--/api/v2/push/"
@@ -149,10 +179,23 @@ def process_one():
     if job.device.session.expire_date <= timezone.now() or not job.device.account.is_active:
         job.device.delete()
         return True
+    sub = job.device.subscription
+    provider = "expo" if "expo" in sub else urlsplit(sub["endpoint"]).hostname
+    circuit = PushCircuit(provider)
+    if not circuit.allow():
+        job.next_try = timezone.now() + timedelta(seconds=35)
+        job.save(update_fields=["next_try"])
+        return True
     try:
         outcome, ticket = dispatch(job)
+    except (requests.ConnectionError, requests.Timeout):
+        outcome, ticket = "unavailable", ""
+    except requests.HTTPError as exc:
+        code = exc.response.status_code if exc.response is not None else 503
+        outcome, ticket = ("unavailable" if code == 429 or code >= 500 else "retry"), ""
     except (requests.RequestException, ValueError, TypeError, KeyError, AttributeError):
         outcome, ticket = "retry", ""
+    circuit.record(outcome == "unavailable")
     if outcome == "expired":
         job.device.delete()
     elif outcome == "done" or job.attempts >= 9:

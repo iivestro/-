@@ -6,7 +6,7 @@ from django.conf import settings
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
-from rest_framework.throttling import UserRateThrottle
+from .limits import SharedUserRateThrottle
 from rest_framework.views import APIView
 
 from .device_integrity import (
@@ -22,7 +22,7 @@ PRO_ROLES = frozenset({"doctor", "center_doctor", "medical_center", "representat
 OPERATION = digest("hader:mobile:session-integrity:v1")
 
 
-class IntegrityThrottle(UserRateThrottle):
+class IntegrityThrottle(SharedUserRateThrottle):
     scope = "mobile_integrity"
     rate = "6/min"
 
@@ -67,7 +67,7 @@ def scope(request, app_id):
 
 
 class PlayChallenge(APIView):
-    throttle_classes = [UserRateThrottle, IntegrityThrottle]
+    throttle_classes = [SharedUserRateThrottle, IntegrityThrottle]
 
     def post(self, request):
         try:
@@ -82,7 +82,7 @@ class PlayChallenge(APIView):
 
 
 class PlayProof(APIView):
-    throttle_classes = [UserRateThrottle, IntegrityThrottle]
+    throttle_classes = [SharedUserRateThrottle, IntegrityThrottle]
 
     def post(self, request):
         try:

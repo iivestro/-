@@ -39,7 +39,7 @@ jobs:
           SMTP_USERNAME=synthetic-validation
           SMTP_FROM=synthetic@example.invalid
           ENV
-          for key in HADER_DB_PASSWORD POSTGRES_BOOTSTRAP_PASSWORD AWS_SECRET_ACCESS_KEY SMTP_PASSWORD; do
+          for key in HADER_DB_PASSWORD POSTGRES_BOOTSTRAP_PASSWORD AWS_SECRET_ACCESS_KEY SMTP_PASSWORD HADER_GRAFANA_ADMIN_PASSWORD; do
             printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >> "$scratch/env"
           done
           echo "DJANGO_SECRET_KEY=$(openssl rand -hex 32)" >> "$scratch/env"
@@ -60,6 +60,12 @@ jobs:
           docker compose --env-file "$scratch/env" run --rm --no-deps -T api             python manage.py check --deploy --fail-level WARNING
           docker compose --env-file "$scratch/env" run --rm --no-deps -T api \
             gunicorn --config python:native.gunicorn_config --check-config booking.wsgi:application
+          config=(docker compose --env-file "$scratch/env" -f compose.yaml -f compose.observability.yaml)
+          "${config[@]}" config --quiet
+          "${config[@]}" run --rm --no-deps -T otel validate --config=/etc/otelcol/config.yaml
+          "${config[@]}" run --rm --no-deps -T --entrypoint /bin/promtool prometheus \
+            check config /etc/prometheus/prometheus.yml
+          "${config[@]}" run --rm --no-deps -T tempo -config.file=/etc/tempo.yaml -config.verify=true
   release-source:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

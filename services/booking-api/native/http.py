@@ -48,6 +48,10 @@ class PrivateAPIResponses:
             response["Pragma"] = "no-cache"
             response["X-Content-Type-Options"] = "nosniff"
         if settings.HADER_MOBILE_ADMIN_ONLY:
+            match = getattr(request, "resolver_match", None)
+            if (not match or match.url_name != "portrait-asset"
+                    or not response.get("Cache-Control", "").startswith("public,")):
+                response["Cache-Control"] = "private, no-store"
             # Preserve the view-specific CSP; use a restrictive fallback for API/errors/assets.
             response.setdefault("Content-Security-Policy",
                                 "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")

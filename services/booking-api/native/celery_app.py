@@ -8,6 +8,11 @@ app.conf.update(
     task_serializer="json",
     accept_content=["json"],
     task_ignore_result=True,
+    worker_prefetch_multiplier=1,
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    broker_transport_options={"visibility_timeout": 300},
+    broker_connection_timeout=5,
     broker_connection_retry_on_startup=True,
     task_soft_time_limit=60,
     task_time_limit=90,
@@ -17,6 +22,11 @@ app.conf.update(
             "task": "native.tasks.remind_appointments",
             "schedule": 60.0,
             "options": {"expires": 55},
+        },
+        "clear-expired-replays": {
+            "task": "native.tasks.clear_expired_replays",
+            "schedule": 900.0,
+            "options": {"expires": 850},
         },
         "clear-expired-sessions": {
             "task": "native.tasks.clear_expired_sessions",

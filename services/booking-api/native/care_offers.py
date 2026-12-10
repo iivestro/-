@@ -4,8 +4,9 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from .care_common import TextForm, listing, read, require
+from .idempotency import replayable_creation
 from .models import Notice, Offer
-from .push import enqueue
+from .push import enqueue_broadcast
 
 
 class OfferForm(TextForm):
@@ -26,6 +27,10 @@ class Offers(APIView):
     @transaction.atomic
     def post(self, request):
         require(request, "admin")
+        return self.create(request)
+
+    @replayable_creation("offer")
+    def create(self, request):
         row = Offer.objects.create(**read(OfferForm, request))
-        enqueue(Notice.objects.create(audience="patient", body=row.body))
+        enqueue_broadcast(Notice.objects.create(audience="patient", body=row.body))
         return Response({"id": row.pk}, 201)

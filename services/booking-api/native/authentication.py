@@ -4,6 +4,14 @@ from .models import Account
 
 
 class PortalBackend(ModelBackend):
+    def get_user(self, user_id):
+        # Fetch the current membership on the primary alongside the account.
+        try:
+            account = Account.objects.select_related("membership").get(pk=user_id)
+        except Account.DoesNotExist:
+            return None
+        return account if self.user_can_authenticate(account) else None
+
     def authenticate(self, request, username=None, password=None, **kwargs):
         account = super().authenticate(request, username=username, password=password, **kwargs)
         if account or not username or not password or len(username) > 150:

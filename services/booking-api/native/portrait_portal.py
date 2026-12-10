@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.cache import patch_vary_headers
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods, require_safe
@@ -18,18 +19,20 @@ from rest_framework.throttling import SimpleRateThrottle
 from .admin_mfa import complete_login
 from .chat_images import Upload
 from .directory import available
+from .limits import SharedWindow
 from .models import CenterPortrait, Clinic, DoctorPortrait
 
 
 CLINICS = Clinic.objects.filter(center__isnull=True, doctor__role="doctor")
+ASSET_DIRECTORY = Path(__file__).with_name("portal_assets")
 ASSETS = {
-    "admin-doctor-photos-1.css": "text/css",
-    "admin-dashboard.css": "text/css",
-    "hader-logo.webp": "image/webp",
+    "admin-doctor-photos-1.css": (ASSET_DIRECTORY / "admin-doctor-photos-1.css", "text/css"),
+    "admin-dashboard.css": (ASSET_DIRECTORY / "admin-dashboard.css", "text/css"),
+    "hader-logo.webp": (ASSET_DIRECTORY / "hader-logo.webp", "image/webp"),
 }
 
 
-class AdminLoginThrottle(SimpleRateThrottle):
+class AdminLoginThrottle(SharedWindow, SimpleRateThrottle):
     rate = "12/min"
     scope = "admin-portrait-login"
 
@@ -48,10 +51,17 @@ class DoctorSelection(forms.Form):
 
 @require_safe
 def asset(request, name):
-    if name not in ASSETS:
+    asset_file = ASSETS.get(name)
+    if asset_file is None:
         raise Http404
-    path = Path(__file__).with_name("portal_assets") / name
-    return FileResponse(path.open("rb"), content_type=ASSETS[name])
+    path, content_type = asset_file
+    response = FileResponse(path.open("rb"), content_type=content_type)
+    patch_vary_headers(response, ("Cookie", "Authorization"))
+    if request.COOKIES or request.headers.get("Authorization"):
+        response["Cache-Control"] = "private, no-store"
+    else:
+        response["Cache-Control"] = "public, max-age=300, s-maxage=3600"
+    return response
 
 
 @never_cache

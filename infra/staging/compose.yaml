@@ -19,6 +19,8 @@ x-api: &api
     PGUSER: hader
     PGPASSWORD: ${PGPASSWORD:?}
     REDIS_URL: redis://cache:6379/0
+    HADER_LIMIT_REDIS_URL: redis://cache:6379/0
+    HADER_PUSH_CIRCUIT_REDIS_URL: redis://cache:6379/0
     CELERY_BROKER_URL: redis://task-broker:6379/0
     S3_ENDPOINT: http://objects:8333
     S3_BUCKET: hader-stage-medical
