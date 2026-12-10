@@ -17,7 +17,8 @@
     "./welcome": "./src/welcome.tsx",
     "./device-lock": "./src/device-lock.tsx",
     "./email-validation": "./src/api/email-validation.ts",
-    "./legal-links": "./src/legal-links.tsx"
+    "./legal-links": "./src/legal-links.tsx",
+    "./privacy-controls": "./src/privacy-controls.tsx"
   },
   "peerDependencies": {
     "expo": "~58.1.2",

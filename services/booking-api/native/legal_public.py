@@ -15,8 +15,7 @@ DOCUMENTS = {
 MAX_DOCUMENT_BYTES = 128 * 1024
 
 
-@require_safe
-def legal_document(request, kind):
+def read_document(kind):
     directory = settings.HADER_LEGAL_DOCUMENT_DIR
     if not directory or kind not in DOCUMENTS:
         raise Http404
@@ -31,6 +30,12 @@ def legal_document(request, kind):
         raise Http404 from exc
     if not body:
         raise Http404
+    return title, body
+
+
+@require_safe
+def legal_document(request, kind):
+    title, body = read_document(kind)
     response = render(request, "legal_public.html", {"title": title, "body": body})
     response["Cache-Control"] = "no-store"
     response["Content-Security-Policy"] = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
