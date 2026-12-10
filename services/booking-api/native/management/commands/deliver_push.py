@@ -1,6 +1,7 @@
 import time
 from django.core.management.base import BaseCommand
-from native.push import process_one
+from django.db import close_old_connections
+from native.push import fanout_one_batch, process_one
 
 
 class Command(BaseCommand):
@@ -11,7 +12,9 @@ class Command(BaseCommand):
 
     def handle(self, *, watch, **options):
         while True:
-            if process_one():
+            close_old_connections()
+            expanded = fanout_one_batch()
+            if process_one() or expanded:
                 continue
             if not watch:
                 return

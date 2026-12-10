@@ -8,6 +8,20 @@ def clear_expired_sessions():
     call_command("clearsessions")
 
 
+@shared_task(name="native.tasks.clear_expired_replays", ignore_result=True)
+def clear_expired_replays():
+    from django.utils import timezone
+    from .models import RequestReplay
+
+    # Bound each sweep and leave enough time for the broker task deadline.
+    expired = RequestReplay.objects.filter(expires_at__lte=timezone.now())
+    for _ in range(10):
+        ids = list(expired.order_by("expires_at", "pk").values_list("pk", flat=True)[:1000])
+        if not ids:
+            break
+        expired.filter(pk__in=ids).delete()
+
+
 @shared_task(name="native.tasks.remind_appointments", ignore_result=True)
 def remind_appointments():
     from datetime import timedelta

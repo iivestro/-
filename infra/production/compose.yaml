@@ -24,6 +24,9 @@ x-backend: &backend
     PGUSER: hader_app
     PGPASSWORD: ${HADER_DB_PASSWORD:?}
     REDIS_URL: redis://cache:6379/0
+    HADER_LIMIT_REDIS_URL: redis://cache:6379/0
+    HADER_PUSH_CIRCUIT_REDIS_URL: redis://cache:6379/0
+    HADER_DB_CONN_MAX_AGE: ${HADER_DB_CONN_MAX_AGE:-30}
     CELERY_BROKER_URL: redis://task-broker:6379/0
     S3_ENDPOINT: ${S3_ENDPOINT:?}
     S3_BUCKET: ${S3_BUCKET:?}
@@ -55,6 +58,7 @@ services:
       context: ../images
       dockerfile: postgres.Dockerfile
     restart: unless-stopped
+    command: ["postgres", "-c", "wal_level=replica", "-c", "max_wal_senders=5", "-c", "max_slot_wal_keep_size=2GB"]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_DB: hader
@@ -75,7 +79,7 @@ services:
       context: ../images
       dockerfile: redis.Dockerfile
     restart: unless-stopped
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "${HADER_REDIS_MAXMEMORY:-128mb}", "--maxmemory-policy", "noeviction"]
     networks: [data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -88,7 +92,7 @@ services:
       context: ../images
       dockerfile: redis.Dockerfile
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
     volumes: [task-queue:/data]
     networks: [data]
     healthcheck:
@@ -163,6 +167,8 @@ services:
       HADER_PUBLIC_HOST: ${HADER_PUBLIC_HOST:?}
       NGINX_ENVSUBST_FILTER: '^HADER_PUBLIC_HOST$'
     ports: ["80:80", "443:443"]
+    ulimits:
+      nofile: {soft: 65536, hard: 65536}
     volumes:
       - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ${TLS_CERT_DIRECTORY:?}:/certs:ro

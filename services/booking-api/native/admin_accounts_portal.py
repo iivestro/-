@@ -17,7 +17,7 @@ from .account_access import AccountAccess, MANAGED_ROLES
 from .admin_account_forms import (
     AccountProfileForm, CenterProfileForm, ClinicProfileForm, PracticeForm, SpecialtyForm,
 )
-from .directory import Phones
+from .directory import Phones, invalidate_specialties
 from .models import Account, CenterPortrait, CenterProfile, Clinic, Practice, Specialty
 from .operations import Activate, CreateProfessional, Invite, Subscriptions
 from .portal_features import ROLE_LABELS
@@ -259,6 +259,7 @@ def specialties(request, specialty_id=None):
     form = SpecialtyForm(data, instance=specialty)
     if data is not None and form.is_valid():
         specialty = form.save()
+        transaction.on_commit(invalidate_specialties)
         request.session["portal_specialty_updated"] = str(specialty.pk)
         return redirect("portal-specialty", specialty_id=specialty.pk)
     rows = Specialty.objects.order_by("name_ar", "pk")
