@@ -1,0 +1,12 @@
+diff --git a/lib/builder.js b/lib/builder.js
+--- a/lib/builder.js
++++ b/lib/builder.js
+@@ -17,7 +17,7 @@
+   };
+ 
+   escapeCDATA = function(entry) {
+-    return entry.replace(']]>', ']]]]><![CDATA[>');
++    return entry.replace(/]]>/g, ']]]]><![CDATA[>');
+   };
+ 
+   exports.Builder = (function() {

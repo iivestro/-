@@ -1,0 +1,3 @@
+# Official Pillow 13.0.0 source archive; candidate testing only.
+# SHA256 previously verified by run 48290964606 against PyPI metadata and bytes.
+Pillow==13.0.0 --hash=sha256:cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510
