@@ -1,3 +1,4 @@
+import {LegalLinks} from '@hader/mobile-shared/legal-links';
 import {ProfessionalAttachments} from './features/ProfessionalAttachments';
 import {ProfessionalSupport} from './features/ProfessionalSupport';
 import {ProfessionalNotices} from './features/ProfessionalNotices';
@@ -25,7 +26,7 @@ export function ProDashboard(props:Props){
  {!showHours&&!mode&&!menu&&<ProfessionalHome account={account} busy={busy} go={go} tabs={tabs}/>} 
  {!showHours&&menu&&<><SectionHeading title="المزيد"/>
  {clinical&&(portal==='doctor'||portal==='center')&&<ServiceCard title="الدوام وسعة الحجوزات" description="تعديل الفترات الأسبوعية" icon="clock"
-   disabled={busy} onPress={()=>{setAttachments(null);setMenu(false);setShowHours(true)}}/>}{tabs.map(t=><ServiceCard key={t} title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)}/>)}{!demo&&<DeviceLockSetting/>}<Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
+   disabled={busy} onPress={()=>{setAttachments(null);setMenu(false);setShowHours(true)}}/>}{tabs.map(t=><ServiceCard key={t} title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)}/>)}{!demo&&origin&&<LegalLinks origin={origin}/>}{!demo&&<DeviceLockSetting/>}<Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
  {!showHours&&mode&&!menu&&<><SectionHeading title={names[mode]} subtitle={descriptions[mode]}/><Action label="تحديث القائمة" secondary icon="refresh" disabled={busy} onPress={()=>go(mode)}/>{!busy&&rows.length===0&&mode!=='support'&&<EmptyState text="لا توجد عناصر في القائمة الحالية."/>}
 
  <ProfessionalBookings mode={mode} a={a} setA={setA} b={b} setB={setB} rows={rows} busy={busy} clinical={clinical} run={run} setAttachments={setAttachments} action={action} api={api} kind={kind} account={account}/>
