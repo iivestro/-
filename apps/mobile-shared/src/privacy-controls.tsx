@@ -35,13 +35,16 @@ export function RegistrationConsent({origin,onAccept,disabled=false}:{origin:str
   </View>;
 }
 
-export function AccountDeletion({origin,accountId,roles,disabled=false}:{origin:string;accountId:string;roles:readonly Role[];disabled?:boolean}) {
+export function AccountDeletion({origin,accountId,roles,disabled=false}:{origin:string;accountId:string;roles:readonly string[];disabled?:boolean}) {
   const [open,setOpen]=useState(false),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
   async function submit(){
     if(disabled||busy||!password)return;
     setBusy(true);setMessage('');
     try{
-      await stageSession(origin,roles).requestDeletion(accountId,password);
+      const knownRoles:readonly Role[]=['patient','doctor','center_doctor','medical_center','representative','home_service_provider'];
+      const permitted=knownRoles.filter(role=>roles.includes(role));
+      if(!permitted.length)throw new Error('Invalid role');
+      await stageSession(origin,permitted).requestDeletion(accountId,password);
       setOpen(false);setMessage('تم تسجيل طلب الحذف الموثّق. لم يُحذف الحساب بعد. راجع الدعم لمعرفة نتيجة التنفيذ.');
     }catch{setMessage('تعذر تسجيل الطلب. تحقق من كلمة المرور والاتصال.')}
     finally{setPassword('');setBusy(false)}
