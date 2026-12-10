@@ -146,7 +146,8 @@ class AdminAccountsPortalTests(TestCase):
         self.assertEqual(catalog[0]["specialty__name_ar"], "طب الأسرة")
         self.assertEqual(len(self.client.get("/v2/catalog/specialties").json()["results"]), 1)
         self.client.force_login(admin)
-        self.assertEqual(self.post_form(added.url, name_ar=specialty.name_ar).status_code, 302)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.post_form(added.url, name_ar=specialty.name_ar).status_code, 302)
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get("/v2/catalog/specialties").json()["results"], [])
         self.assertContains(self.client.get("/portal/doctors?q=Listed"), "طب الأسرة")
