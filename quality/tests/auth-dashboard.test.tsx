@@ -82,7 +82,7 @@ test('patient cannot sign in or enter a demo without a configured backend', asyn
 test('patient registration rejects incomplete data then sends only validated fields', async () => {
   globals.fixtureOrigin = origin;
   let r!: ReactTestRenderer;
-  await scenario([policyStep, { path: '/v2/session', response: anonymous }], async () => {
+  await scenario([{ path: '/v2/session', response: anonymous }, policyStep], async () => {
     r = await render(<PatientAuthPreview />);
   });
   await tap(r, 'إنشاء الحساب');

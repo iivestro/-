@@ -1,6 +1,5 @@
 import {afterEach,expect,jest,test} from '@jest/globals';
 import {act,create,type ReactTestRenderer} from 'react-test-renderer';
-import {Linking} from 'react-native';
 import {AccountDeletion,RegistrationConsent} from '../../apps/mobile-shared/src/privacy-controls';
 import {LegalLinks} from '../../apps/mobile-shared/src/legal-links';
 import {PatientAction,PatientLine} from '../../apps/mobile-shared/src/design';
@@ -108,15 +107,19 @@ test('deletion rejects unknown roles, other identities, bad password and invalid
   expect(button(r,'تأكيد إرسال طلب الحذف').props.disabled).toBe(true);
 });
 
-test('legal links use only the configured HTTPS origin and report opening failures',async()=>{
-  const open=jest.spyOn(Linking,'openURL').mockResolvedValue(undefined);
+test('legal documents load within the app from the configured HTTPS origin',async()=>{
   const r=await render(<LegalLinks origin={origin}/>);
   for(const [label,path] of [['سياسة الخصوصية','privacy'],['شروط الاستخدام','terms'],['معلومات التواصل والدعم','support']]){
-    await press(r,label!);
-    expect(open).toHaveBeenLastCalledWith(origin+'/legal/'+path);
+    await scenario([{path:'/v2/legal/document/'+path,response:{body:'Synthetic '+path}}],()=>press(r,label!));
+    expect(message(r,'Synthetic '+path)).toBe(true);
+    await press(r,'إغلاق الوثيقة');
+    expect(message(r,'Synthetic '+path)).toBe(false);
   }
-  open.mockRejectedValueOnce(new Error('fixture'));
-  await press(r,'سياسة الخصوصية');
+  for(const invalid of [null,{}, {body:5},{body:' '}]){
+    await scenario([{path:'/v2/legal/document/privacy',response:invalid}],()=>press(r,'سياسة الخصوصية'));
+    expect(message(r,'تعذر فتح الوثيقة')).toBe(true);
+  }
+  await scenario([{path:'/v2/legal/document/privacy',status:503,response:{}}],()=>press(r,'سياسة الخصوصية'));
   expect(message(r,'تعذر فتح الوثيقة')).toBe(true);
   await act(async()=>{r.update(<LegalLinks origin="http://insecure.invalid"/>)});
   expect(r.root.findAllByType(PatientAction)).toHaveLength(0);

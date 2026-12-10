@@ -36,3 +36,6 @@ docker compose -f compose.yaml -f compose.legal.yaml up -d api
 - https://developer.apple.com/support/third-party-SDK-requirements/
 - https://developer.apple.com/app-store/submitting/
 - https://developer.apple.com/programs/enroll/
+
+## معالجة فحوص الإصدار
+تُعرض الوثائق من مسارات JSON عامة على الخادم المعتمد داخل التطبيق، دون فتح روابط ديناميكية في متصفح خارجي. تبقى صفحات HTML العامة متاحة لمتطلبات App Store Connect.

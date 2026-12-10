@@ -50,6 +50,14 @@ class RegistrationPolicies(APIView):
         return Response(registration_documents())
 
 
+class PublicLegalDocument(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, kind):
+        title, body = read_document(kind)
+        return Response({"title": title, "body": body})
+
+
 class DeletionRequest(APIView):
     permission_classes = [IsAuthenticated]
     subject = "طلب حذف الحساب — موثّق"
