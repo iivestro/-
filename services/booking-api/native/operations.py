@@ -18,6 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD
 from .care import listing, one, read, require
+from .provider_credentials import can_activate
 from .models import Account, Appointment, Clinic, HomeProvider, Membership, Notice, NoticeRead, QueueEntry
 
 
@@ -85,7 +86,7 @@ class CreateProfessional(APIView):
         created = account is None
         if created:
             account = Account(username=email, email=email, role=role, full_name=data["full_name"],
-                              governorate=data["governorate"], is_active=True)
+                              governorate=data["governorate"], is_active=not settings.HADER_REQUIRE_PROVIDER_CREDENTIALS)
         elif account.role != role or account.is_active or account.has_usable_password():
             return Response(status=409)
         elif role in ("doctor", "center_doctor") and not Clinic.objects.filter(
@@ -104,7 +105,7 @@ class CreateProfessional(APIView):
                         Clinic.objects.create(doctor=account, center=center, daily_limit=data.get("daily_limit", 30))
                 else:
                     account.save(update_fields=["password"])
-                    account.set_portal_access(True)
+                    account.set_portal_access(can_activate(account))
         except IntegrityError:
             return Response(status=409)
         return Response({"id": account.pk}, status=201 if created else 200)
@@ -132,7 +133,7 @@ class Activate(APIView):
         except DjangoValidationError as exc:
             raise ValidationError({"password": exc.messages})
         account.set_password(data["password"])
-        account.is_active = True
+        account.is_active = can_activate(account)
         account.save(update_fields=["is_active", "password"])
         return Response(status=204)
 

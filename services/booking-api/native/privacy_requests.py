@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 
 from .limits import SharedUserRateThrottle
 from .legal_public import read_document
-from .models import Account, RegistrationConsent
+from .models import Account, RegistrationConsent, RegistrationPolicySnapshot
 from .erasure_status import ELIGIBLE, register_locked
 
 
@@ -44,12 +44,19 @@ def registration_version(data, *, patient_age=None):
     version = documents["version"]
     if data.get("accept_policies") is not True or data.get("policy_version") != version:
         raise ValidationError("Read and accept the current registration policies.")
-    return version
+    return documents
 
 
-def record_registration(account, version):
-    if version:
-        RegistrationConsent.objects.create(account=account, document_version=version)
+def record_registration(account, documents):
+    if documents is None:
+        return
+    version = documents["version"]
+    snapshot, _ = RegistrationPolicySnapshot.objects.get_or_create(
+        version=version, defaults={"documents": documents},
+    )
+    if snapshot.documents != documents:
+        raise LegalUnavailable()
+    RegistrationConsent.objects.create(account=account, document_version=version)
 
 
 class RegistrationPolicies(APIView):

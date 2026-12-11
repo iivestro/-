@@ -11,6 +11,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from .care import one, read, require
+from .provider_credentials import can_activate, reviewed_accounts
 from .models import Account, Appointment, Contact, Membership, ProviderLocation, RepresentativeProfile
 from .views import identifier
 
@@ -22,8 +23,12 @@ class Point(serializers.Serializer):
 
 def available(prefix):
     today = timezone.localdate()
-    return Q(**{prefix+"is_active": True}) & (Q(**{prefix+"membership__isnull": True}) |
+    eligible = Q(**{prefix+"is_active": True}) & (Q(**{prefix+"membership__isnull": True}) |
         Q(**{prefix+"membership__starts__lte": today, prefix+"membership__ends__gte": today}))
+    if settings.HADER_REQUIRE_PROVIDER_CREDENTIALS:
+        current = reviewed_accounts().filter(credential_verified=True, credential_expires__gte=today)
+        eligible &= Q(**{prefix+"pk__in": current.values("pk")})
+    return eligible
 
 
 class Locations(APIView):
@@ -177,7 +182,10 @@ class RepresentativeStatus(APIView):
             return Response({"detail": "Email verification required."}, status=409)
         if settings.HADER_MOBILE_ADMIN_ONLY and status == "approved" and not profile.account.has_usable_password():
             return Response(status=409)
-        profile.account.set_portal_access(status == "approved" and profile.account.has_usable_password())
+        account = Account.objects.select_for_update().get(pk=pk)
+        if status == "approved" and not can_activate(account):
+            return Response(status=409)
+        account.set_portal_access(status == "approved" and account.has_usable_password())
         profile.status = status
         profile.save(update_fields=["status"])
         return Response(status=204)

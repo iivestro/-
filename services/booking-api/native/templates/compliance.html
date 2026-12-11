@@ -6,7 +6,7 @@
 {% if provider %}
 <h1>التحقق من ترخيص {{ provider.full_name|default:provider.username }}</h1>
 <form class="card" method="post">{% csrf_token %}
-<p>طابق الهوية والاختصاص ومكان العمل مع جهة الإصدار. لا تغيّر هذه المراجعة صلاحيات الحساب. أوقف الحساب عند عدم استيفاء شروط العمل.</p>
+<p>طابق الهوية والاختصاص ومكان العمل مع جهة الإصدار. حفظ مراجعة صالحة لا يفعّل الحساب تلقائياً. عند فرض التحقق، توقف المراجعة غير المستوفية صلاحية الحساب.</p>
 {{ credential.as_p }}<button>حفظ نتيجة التحقق</button></form>
 <h2>سجل المراجعات</h2>
 {% for item in provider.credentials.all %}
@@ -16,7 +16,12 @@
 {% empty %}<p>لا توجد نتيجة تحقق مسجلة.</p>{% endfor %}
 {% else %}
 <h1>الخصوصية والحوادث</h1>
+<p><a href="{% url 'portal-governance-cases' %}">سجل المعاملات القانونية</a></p>
 <p><a href="{% url 'portal-accounts' %}">اختر حساب مقدم خدمة لتوثيق ترخيصه</a> · <a href="/ready">فحص جاهزية الخدمات</a></p>
+<h2>تراخيص تنتهي خلال 30 يوماً</h2>
+<ul>{% for account in expiring %}
+<li><a href="{% url 'portal-compliance' %}?provider={{ account.pk }}">{{ account.full_name|default:account.username }}</a> · {{ account.expires|date:"Y-m-d" }}</li>
+{% empty %}<li>لا توجد تراخيص فعّالة تقترب من الانتهاء.</li>{% endfor %}</ul>
 <h2>طلبات الحذف المفتوحة · {{ cases.paginator.count }}</h2>
 <p>الإحالة لا تمنح موافقة قانونية. لا ينفّذ المشغّل الحذف دون قرار مستقل. احتفظ بوسيلة إخطار آمنة خارج التذكرة قبل المحو.</p>
 {% for case in cases %}
