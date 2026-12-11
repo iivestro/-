@@ -1,9 +1,13 @@
 from django.contrib.auth.backends import ModelBackend
 from django.contrib.auth.hashers import BCryptPasswordHasher
 from .models import Account
+from .provider_credentials import can_activate
 
 
 class PortalBackend(ModelBackend):
+    def user_can_authenticate(self, user):
+        return super().user_can_authenticate(user) and can_activate(user)
+
     def get_user(self, user_id):
         # Fetch the current membership on the primary alongside the account.
         try:

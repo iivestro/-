@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .models import Account, RegistrationConsent, Ticket
+from .models import Account, RegistrationConsent, RegistrationPolicySnapshot, Ticket
 
 
 class PrivacyRequestsTests(TestCase):
@@ -35,6 +35,11 @@ class PrivacyRequestsTests(TestCase):
             self.assertEqual(self.client.post("/v2/patients", {**data, "accept_policies": True,
                 "policy_version": version}, format="json").status_code, 201)
             self.assertEqual(RegistrationConsent.objects.get().document_version, version)
+            Path(directory, "terms.txt").write_text("revised terms fixture", encoding="utf-8")
+            self.assertNotEqual(self.client.get("/v2/legal/registration").json()["version"], version)
+            snapshot = RegistrationPolicySnapshot.objects.get(pk=version)
+            self.assertEqual(snapshot.documents["terms"], "terms fixture")
+            self.assertEqual(snapshot.documents["privacy"], "privacy fixture")
 
     def test_deletion_requires_reauthentication_and_is_not_completion(self):
         account = Account.objects.create_user("synthetic-delete", password=self.password, role="patient")

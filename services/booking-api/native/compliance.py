@@ -1,7 +1,10 @@
 """Administrative review, without authority to release retention holds."""
+from datetime import timedelta
+
 from django import forms
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import F
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
@@ -14,7 +17,7 @@ from .models import (
     Account, CredentialReview, ErasureReceipt, Incident, PrivacyFollowup, VerifiedErasure,
 )
 
-PROVIDERS = ("doctor", "center_doctor", "medical_center", "home_service_provider", "representative")
+from .provider_credentials import PROVIDERS, can_activate, reviewed_accounts
 
 
 class CredentialForm(forms.ModelForm):
@@ -65,9 +68,13 @@ def submit(request, provider, credential, incident):
     if provider:
         if not credential.is_valid():
             return False
-        credential.instance.provider = provider
-        credential.instance.reviewer = request.user
-        credential.save()
+        with transaction.atomic():
+            account = Account.objects.select_for_update().get(pk=provider.pk)
+            credential.instance.provider = account
+            credential.instance.reviewer = request.user
+            credential.save()
+            if not can_activate(account):
+                account.set_portal_access(False)
         return True
     if request.POST.get("action") == "incident":
         if not incident.is_valid():
@@ -107,8 +114,13 @@ def console(request):
     receipts = ErasureReceipt.objects.in_bulk([case.pk for case in page])
     for case in page:
         case.result = receipts.get(case.pk)
+    today = timezone.localdate()
+    expiring = reviewed_accounts().filter(
+        is_active=True, credential_verified=True,
+        credential_expires__range=(today, today + timedelta(days=30)),
+    ).annotate(expires=F("credential_expires")).order_by("expires", "pk")
     return admin_template(
         request, "compliance.html", status=status, provider=provider, credential=credential,
         incident=incident, cases=page, incidents=Incident.objects.filter(closed_at=None).order_by("pk")[:50],
-        failed=status == 400, today=timezone.localdate(),
+        failed=status == 400, today=today, expiring=expiring[:50],
     )

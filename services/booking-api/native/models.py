@@ -386,6 +386,12 @@ class AdminAuthenticator(models.Model):
     retry_after = models.DateTimeField(null=True)
 
 
+class RegistrationPolicySnapshot(models.Model):
+    version = models.CharField(max_length=64, primary_key=True)
+    documents = models.JSONField()
+    captured_at = models.DateTimeField(auto_now_add=True)
+
+
 class RegistrationConsent(models.Model):
     account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
     document_version = models.CharField(max_length=64)
@@ -435,3 +441,33 @@ class Incident(models.Model):
     opened_at = models.DateTimeField(auto_now_add=True)
     closed_by = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+", null=True)
     closed_at = models.DateTimeField(null=True)
+
+
+class GovernanceCase(models.Model):
+    class Kind(models.TextChoices):
+        COMPLAINT = "complaint", "شكوى"
+        ACCESS = "access", "طلب وصول إلى البيانات"
+        CORRECTION = "correction", "طلب تصحيح البيانات"
+        DELETION = "deletion", "مراجعة طلب المحو"
+        DISCLOSURE = "disclosure", "طلب إفصاح قانوني"
+        INCIDENT = "incident", "متابعة حادث أمني"
+
+    class State(models.TextChoices):
+        OPEN = "open", "مفتوح"
+        REVIEW = "review", "قيد المراجعة"
+        CLOSED = "closed", "مغلق"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    state = models.CharField(max_length=8, choices=State.choices, default=State.OPEN)
+    opened_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        permissions = [("review_governancecase", "Can review and close legal cases")]
+
+
+class GovernanceEvent(models.Model):
+    case = models.ForeignKey(GovernanceCase, on_delete=models.PROTECT)
+    actor = models.UUIDField()
+    state = models.CharField(max_length=8, choices=GovernanceCase.State.choices)
+    occurred_at = models.DateTimeField(auto_now_add=True)

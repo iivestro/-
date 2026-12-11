@@ -41,7 +41,7 @@ class RepresentativeRegistration(APIView):
     def post(self, request):
         form = RepresentativeForm(data=request.data)
         form.is_valid(raise_exception=True)
-        version = registration_version(request.data)
+        documents = registration_version(request.data)
         data = form.validated_data
         email = data["email"].lower()
         direct = settings.HADER_MOBILE_ADMIN_ONLY
@@ -55,7 +55,7 @@ class RepresentativeRegistration(APIView):
         try:
             with transaction.atomic():
                 account.save(force_insert=True)
-                record_registration(account, version)
+                record_registration(account, documents)
                 RepresentativeProfile.objects.create(account=account, status="pending" if direct else "pending_email",
                     employer_type=data["employer_type"], employer_name=data["employer_name"])
                 Contact.objects.create(account=account, phone=identifier(data["phone"]))

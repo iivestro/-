@@ -1,0 +1,32 @@
+{% extends "admin_base.html" %}
+{% block title %}المعاملات القانونية{% endblock %}
+{% block content %}
+<nav><a href="{% url 'portal-compliance' %}">العودة إلى الامتثال</a></nav>
+<h1>المعاملات القانونية</h1>
+{% if response_failed %}<p role="alert">تعذر حفظ التغيير. تحقق من حالة المعاملة والبيانات المدخلة.</p>{% endif %}
+<p>استخدم الرقم المرجعي لربط الأدلة في السجل القانوني المقيد. هذه الصفحة تتابع الحالة الإدارية فقط.</p>
+<form method="post" class="card">{% csrf_token %}
+{{ intake.as_p }}
+<button name="action" value="open">فتح معاملة</button>
+</form>
+{% for case in page %}
+<article class="card">
+<strong>{{ case.get_kind_display }} · {{ case.get_state_display }}</strong>
+<p>{{ case.pk }} · {{ case.opened_at|date:"Y-m-d H:i" }}</p>
+{% if reviewer and case.state != "closed" %}
+<form method="post">{% csrf_token %}
+<input type="hidden" name="case" value="{{ case.pk }}">
+{% if case.state == "open" %}
+<input type="hidden" name="state" value="review">
+<button name="action" value="transition">بدء المراجعة</button>
+{% else %}
+<input type="hidden" name="state" value="closed">
+<button name="action" value="transition">إغلاق المعاملة بعد توثيق القرار</button>
+{% endif %}
+</form>
+{% endif %}
+</article>
+{% empty %}<p>لا توجد معاملات مسجلة.</p>{% endfor %}
+{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">السابق</a>{% endif %}
+{% if page.has_next %}<a href="?page={{ page.next_page_number }}">التالي</a>{% endif %}
+{% endblock %}

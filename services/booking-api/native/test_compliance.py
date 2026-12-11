@@ -9,6 +9,10 @@ from unittest.mock import patch
 from django.core.management import call_command, CommandError
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
+from rest_framework.test import APIClient
+
+from .authentication import PortalBackend
+from .directory import available
 
 from .models import Account, CredentialReview, Incident, PrivacyFollowup, VerifiedErasure
 
@@ -48,6 +52,35 @@ class ComplianceTests(TestCase):
         self.assertEqual(CredentialReview.objects.get().reviewer, self.admin)
         doctor.refresh_from_db()
         self.assertFalse(doctor.is_active)
+
+    @override_settings(HADER_REQUIRE_PROVIDER_CREDENTIALS=True)
+    def test_access_and_directory_follow_latest_provider_review(self):
+        doctor = Account.objects.create_user(
+            "provider-eligibility@example.invalid", password=self.password, role="doctor", is_active=False,
+        )
+        path = f"/v2/admin/accounts/{doctor.pk}/access"
+        api = APIClient(REMOTE_ADDR="192.0.2.165")
+        api.force_authenticate(self.admin)
+        self.assertEqual(api.put(path, {"approved": True}, format="json").status_code, 409)
+        review = CredentialReview.objects.create(
+            provider=doctor, reviewer=self.admin, verified=True, expires=timezone.localdate(),
+            authority="fixture", reference="synthetic-reference",
+        )
+        self.assertEqual(api.put(path, {"approved": True}, format="json").status_code, 204)
+        self.assertIsNotNone(PortalBackend().get_user(doctor.pk))
+        self.assertTrue(Account.objects.filter(available(""), pk=doctor.pk).exists())
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(self.console), doctor.username)
+        with patch("native.provider_credentials.timezone.localdate", return_value=review.expires + timedelta(days=1)):
+            self.assertIsNone(PortalBackend().get_user(doctor.pk))
+            self.assertFalse(Account.objects.filter(available(""), pk=doctor.pk).exists())
+            self.assertEqual(api.put(path, {"approved": True}, format="json").status_code, 409)
+        revocation = dict(reference="withdrawn", authority="fixture", expires=review.expires)
+        url = f"{self.console}?provider={doctor.pk}"
+        self.assertEqual(self.client.post(url, revocation).status_code, 302)
+        doctor.refresh_from_db()
+        self.assertFalse(doctor.is_active)
+        self.assertIsNone(PortalBackend().get_user(doctor.pk))
 
     def test_private_receipt_survives_approved_removal(self):
         data = {"identifier": "07800000123", "password": self.password, "confirm": "yes"}

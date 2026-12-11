@@ -20,10 +20,11 @@ from . import visit_portal
 from .legal_public import legal_document
 from .privacy_requests import RegistrationPolicies, DeletionRequest, PublicLegalDocument
 
-from . import compliance, erasure_status
+from . import compliance, erasure_status, governance_cases
 urlpatterns = [
     path("legal/delete", erasure_status.deletion_page, name="legal-delete"),
     path("portal/admin/compliance", compliance.console, name="portal-compliance"),
+    path("portal/admin/compliance/cases", governance_cases.cases, name="portal-governance-cases"),
     path("v2/legal/registration", RegistrationPolicies.as_view()),
     path("v2/legal/document/<str:kind>", PublicLegalDocument.as_view()),
     path("v2/account/deletion-request", DeletionRequest.as_view()),

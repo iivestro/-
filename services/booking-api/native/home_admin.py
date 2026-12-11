@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .care import Pages, one, read, require
+from .provider_credentials import can_activate
 from .models import Account, Contact, HomeProvider, Membership
 
 
@@ -73,6 +74,8 @@ class ProviderAdmin(APIView):
                       homeprovider__isnull=False)
         if data["approved"] and not account.has_usable_password():
             raise serializers.ValidationError("Complete the invitation first.")
+        if data["approved"] and not can_activate(account):
+            return Response(status=409)
         account.set_portal_access(data["approved"])
         return Response(status=204)
 
