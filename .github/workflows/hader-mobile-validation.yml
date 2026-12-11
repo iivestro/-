@@ -62,7 +62,10 @@ jobs:
           assert production["scheme"] == default["scheme"]
           with open("eas.json") as file:
               profiles = json.load(file)["build"]
-          assert list(profiles) == ["production"]
+          assert set(profiles) == {"production", "production-owner"}
+          assert profiles["production-owner"] == {
+              "extends": "production", "credentialsSource": "local",
+          }
           assert profiles["production"]["distribution"] == "store"
           assert profiles["production"]["android"]["buildType"] == "app-bundle"
           assert profiles["production"]["environment"] == "production"
