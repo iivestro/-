@@ -13,3 +13,24 @@
 
 # Generated hosting handoff archive
 /hader-production-*.tar.gz
+/hader-production-*.tar.gz.sha256
+/hader-production-*.tar.gz.sha256.asc
+
+# Local signing credentials and private key exports
+credentials.json
+*.key
+*.pem
+*.pfx
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+*.provisionprofile
+*.gpg
+*.pgp
+private-*.asc
+.gnupg/
+private-keys-v1.d/
+id_rsa
+id_ed25519

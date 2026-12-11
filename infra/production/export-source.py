@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 """Export a committed, allowlisted production source archive, not a database snapshot."""
+import hashlib
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 EXACT = {
-    "README.md", ".gitignore", "manifest.webmanifest",
+    "README.md", "COPYRIGHT", "LICENSE", ".gitignore", "manifest.webmanifest",
     "apps/package.json", "apps/package-lock.json", "apps/README.md", "apps/.gitignore",
     "services/booking-api/manage.py", "services/booking-api/Dockerfile.native",
     "services/booking-api/Dockerfile.native.dockerignore",
     "services/booking-api/requirements.txt", "services/booking-api/requirements-native.txt",
     "infra/images/postgres.Dockerfile", "infra/images/redis.Dockerfile",
     "infra/images/nginx.Dockerfile", "infra/images/prepare-runtime-config.sh",
-    "docs/mobile-device-acceptance.md",
+    "docs/mobile-device-acceptance.md", "docs/legal/software-ownership-ar-en.md",
 }
 PREFIXES = (
     "apps/hader-patient/", "apps/hader-pro/", "apps/mobile-shared/", "apps/security/",
@@ -34,9 +35,15 @@ def release_file(name: str) -> bool:
     # Security regression checks executed by the actual Docker build are required inputs.
     if name == "services/booking-api/security/test-pillow-backport.py":
         return True
-    if any(part in {"tests", "fixtures", "node_modules", "dist", "__pycache__"} for part in path.parts):
+    excluded_dirs = {"tests", "fixtures", "node_modules", "dist", "__pycache__", ".gnupg", "private-keys-v1.d"}
+    if excluded_dirs.intersection(path.parts):
         return False
     leaf = path.name
+    if leaf in {"credentials.json", "id_rsa", "id_ed25519"} or path.suffix.lower() in {
+        ".key", ".pem", ".pfx", ".p8", ".p12", ".jks", ".keystore",
+        ".mobileprovision", ".provisionprofile", ".gpg", ".pgp", ".asc",
+    }:
+        return False
     if leaf in {"demo.ts", "demo.tsx"}:
         return False
     if (leaf.startswith((".env", "test_", "test-", "check-backup-encryption"))
@@ -66,13 +73,28 @@ def main() -> None:
     if missing:
         raise RuntimeError(f"Missing release inputs: {sorted(missing)}")
     destination = ROOT / f"hader-production-{commit[:12]}.tar.gz"
-    if destination.exists():
-        raise FileExistsError(destination)
-    subprocess.run(
-        ["git", "-C", str(ROOT), "archive", "--format=tar.gz",
-         f"--output={destination}", commit, "--", *paths],
-        check=True,
-    )
+    checksum = destination.with_suffix(destination.suffix + ".sha256")
+    if checksum.exists():
+        raise FileExistsError(checksum)
+    archive = destination.open("xb")
+    try:
+        with archive:
+            subprocess.run(
+                ["git", "-C", str(ROOT), "archive", "--format=tar.gz", commit, "--", *paths],
+                stdout=archive, check=True,
+            )
+        with destination.open("rb") as source:
+            digest = hashlib.file_digest(source, "sha256").hexdigest()
+        manifest = checksum.open("x", encoding="ascii", newline="\n")
+        try:
+            with manifest:
+                manifest.write(f"{digest}  {destination.name}\n")
+        except BaseException:
+            checksum.unlink()
+            raise
+    except BaseException:
+        destination.unlink()
+        raise
     print(destination)
 
 

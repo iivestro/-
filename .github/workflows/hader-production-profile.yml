@@ -110,6 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           archive=$(python3 infra/production/export-source.py)
+          (cd "$(dirname "$archive")" && sha256sum --check "$(basename "$archive").sha256")
           echo "HADER_RELEASE_ARCHIVE=$archive" >> "$GITHUB_ENV"
           release=$(mktemp -d)
           echo "HADER_RELEASE_DIR=$release" >> "$GITHUB_ENV"
@@ -120,6 +121,7 @@ jobs:
               files = {m.name for m in bundle if m.isfile()}
               assert all(not n.startswith((".github/", "infra/staging/", "expo-preview/", "supabase/", "quality/", "apps/tests/", "tests/")) for n in files)
               assert not any(PurePosixPath(n).name in {"demo.ts", "demo.tsx", ".env", "privkey.pem"} for n in files)
+              assert {"COPYRIGHT", "LICENSE", "docs/legal/software-ownership-ar-en.md"} <= files
               assert "infra/production/.env.example" in files
               assert "apps/security/patch-dependencies.mts" in files
               assert "services/booking-api/security/test-pillow-backport.py" in files
@@ -144,5 +146,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: hader-clean-production-source
-          path: ${{ env.HADER_RELEASE_ARCHIVE }}
+          path: |
+            ${{ env.HADER_RELEASE_ARCHIVE }}
+            ${{ env.HADER_RELEASE_ARCHIVE }}.sha256
           if-no-files-found: error
