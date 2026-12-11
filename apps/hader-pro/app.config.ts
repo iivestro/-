@@ -1,3 +1,6 @@
+// Copyright © 2026 Ali mohanad Hussein Alwan.
+// See COPYRIGHT and LICENSE for the scope of this notice.
+
 import "tsx/cjs";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import manifest from "./app.json";
