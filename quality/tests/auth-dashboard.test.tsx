@@ -202,8 +202,14 @@ test('professional real session loads bookings, visits, notices and verifies log
   let r!: ReactTestRenderer;
   await scenario([sessionStep('doctor'),sessionStep('doctor')],async()=>{r=await render(<ProAuth portal="doctor"/>);});
   expect(r.root.findByType(ProDashboard)).toBeDefined();
-  await scenario(scoped('doctor','/v2/bookings',page([{id:otherId,patient_name:'Synthetic',requested_date:'2026-12-10',status:'pending'}])),()=>service(r,'الحجوزات'));
+  await scenario(scoped('doctor','/v2/bookings',page([{id:otherId,patient_name:'Synthetic',requested_date:'2026-12-10',status:'pending'},{id:accountId,patient_name:'Scheduled',requested_date:'2026-12-11',status:'confirmed'}])),()=>service(r,'الحجوزات'));
   expect(text(r,'موعد الحجز')).toBe(true);
+  expect(text(r,'Scheduled')).toBe(true);
+  await action(r,'الطلبات بانتظار الموافقة فقط');
+  expect(text(r,'Scheduled')).toBe(false);
+  expect(text(r,'Synthetic')).toBe(true);
+  await action(r,'عرض كل الحالات');
+  expect(text(r,'Scheduled')).toBe(true);
   await tap(r,'المزيد');
   await scenario(scoped('doctor','/v2/representatives/slots',page([{id:74,starts:'10:00',ends:'13:00'}])),()=>service(r,'أوقات استقبال المندوبين'));
   expect(text(r,'بداية الاستقبال')).toBe(true);

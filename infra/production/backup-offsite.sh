@@ -17,5 +17,5 @@ mkdir -- "$dest.partial"
 cp -- "$snapshot/database.dump.cms" "$snapshot/records.tar.cms" "$snapshot/SHA256SUMS" "$dest.partial/"
 (cd "$dest.partial" && sha256sum --check SHA256SUMS)
 mv -T --no-clobber -- "$dest.partial" "$dest"
-test ! -e "$dest.partial"
+[[ ! -e "$dest.partial" ]]
 printf '%s\n' "$dest"
