@@ -86,7 +86,8 @@ export function stageSession(origin: string, roles: readonly Role[]) {
       if (!account || account.id !== accountId) throw new Error('Session changed');
       return request('/v2/account/deletion-request', (value) => {
         if (!value || typeof value !== 'object' || !('status' in value) || value.status !== 'requested') throw new Error('Invalid deletion receipt');
-        return true;
+        if (!('receipt' in value) || typeof value.receipt !== 'string' || !/^[a-f0-9]{32}$/.test(value.receipt)) throw new Error('Invalid tracking code');
+        return value.receipt;
       }, {method:'POST', csrf:session.csrfToken, body:{password, confirm:true}});
     },
     async register(data: PatientSignup) {

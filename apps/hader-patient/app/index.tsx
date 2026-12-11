@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { MedicalIcon } from '../src/design';
+import { layout, MedicalIcon } from '../src/design';
 import brandSource from '../assets/hader-logo.webp';
 import heroArtwork from '../assets/hader-care.webp';
 
@@ -18,7 +18,7 @@ const palette = {
   ink: '#103C48',
   teal: '#006B72',
   hero: '#064A57',
-  muted: '#547079',
+  muted: '#365b65',
   mint: '#E0F3F0',
   white: '#FFFFFF',
 } as const;
@@ -53,12 +53,13 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 12,
     minHeight: 62,
   },
   brand: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10 },
-  logo: { width: 54, height: 54, borderRadius: 15, backgroundColor: palette.hero },
+  logo: layout.logo,
   brandName: { fontSize: 27, fontWeight: '800', color: palette.ink, textAlign: 'right' },
   caption: { fontSize: 12, color: palette.muted, flexShrink: 1, textAlign: 'left' },
   hero: { backgroundColor: palette.hero, borderRadius: 24, overflow: 'hidden', paddingBottom: 12 },
@@ -96,16 +97,16 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
   icon: {
-    width: 58,
-    height: 58,
+    width: 48,
+    height: 48,
     borderRadius: 16,
-    backgroundColor: '#20888B',
+    backgroundColor: '#147a7d',
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionCopy: { flex: 1, gap: 5 },
   actionTitle: { color: palette.white, fontWeight: '800', fontSize: 19, textAlign: 'right' },
-  actionDescription: { color: '#D7F5F0', fontSize: 12, lineHeight: 20, textAlign: 'right' },
+  actionDescription: { color: '#D7F5F0', fontSize: 14, lineHeight: 22, textAlign: 'right' },
   info: {
     marginTop: 6,
     backgroundColor: palette.mint,
@@ -116,10 +117,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   infoTitle: { fontSize: 15, fontWeight: '800', color: palette.ink, textAlign: 'right' },
-  infoText: { fontSize: 12, lineHeight: 20, color: palette.muted, textAlign: 'right' },
+  infoText: { fontSize: 14, lineHeight: 22, color: palette.muted, textAlign: 'right' },
   bottom: { flexGrow: 1, justifyContent: 'flex-end', gap: 18, paddingTop: 6 },
   privacy: { fontSize: 12, fontWeight: '600', color: palette.teal, textAlign: 'center' },
-  footer: { fontSize: 11, color: palette.muted, textAlign: 'center' },
+  footer: { fontSize: 13, color: palette.muted, textAlign: 'center' },
 });
 
 const openAuth = (mode: AuthMode) => {
@@ -159,9 +160,8 @@ const HomeHero = ({ imageWidth, imageHeight }: { imageWidth: number; imageHeight
   <View style={styles.hero}>
     <View style={styles.heroCopy}>
       <View style={styles.accent} />
-      <Text style={styles.heroTitle}>رعايتك الصحية،</Text>
-      <Text style={styles.heroTitle}>أقرب إليك.</Text>
-      <Text style={styles.heroText}>احجز موعدك وتابع رعايتك بسهولة.</Text>
+      <Text accessibilityRole="header" style={styles.heroTitle}>رعايتك الصحية أقرب إليك</Text>
+      <Text style={styles.heroText}>احجز موعدك وتابع دورك وتقاريرك.</Text>
     </View>
     <View style={styles.heroImageFrame}>
       <Image
@@ -178,8 +178,8 @@ const HomeInfo = () => (
   <View style={styles.info}>
     <MedicalIcon name="pulse" color={palette.teal} size={26} />
     <View style={styles.actionCopy}>
-      <Text style={styles.infoTitle}>صحتك أولويتنا</Text>
-      <Text style={styles.infoText}>خدمات الرعاية الصحية في مكان واحد.</Text>
+      <Text style={styles.infoTitle}>خصوصية حسابك</Text>
+      <Text style={styles.infoText}>لا تشارك كلمة المرور أو تقاريرك مع غير المخوّلين.</Text>
     </View>
   </View>
 );
@@ -194,8 +194,8 @@ const HomeContent = () => {
       <HomeHeader />
       <HomeHero imageWidth={imageWidth} imageHeight={imageHeight} />
       <View style={styles.intro}>
-        <Text style={styles.heading}>أهلاً بك في حاضر</Text>
-        <Text style={styles.subheading}>اختر طريقة الوصول إلى حسابك</Text>
+        <Text accessibilityRole="header" style={styles.heading}>أهلاً بك في حاضر</Text>
+        <Text style={styles.subheading}>لديك حساب؟ اختر تسجيل الدخول.</Text>
       </View>
       <View style={styles.actions}>
         {actions.map((action) => (
@@ -204,7 +204,7 @@ const HomeContent = () => {
       </View>
       <HomeInfo />
       <View style={styles.bottom}>
-        <Text style={styles.privacy}>خصوصيتك مهمة لنا</Text>
+
         <Text style={styles.footer}>حاضر · 2026</Text>
       </View>
     </ScrollView>

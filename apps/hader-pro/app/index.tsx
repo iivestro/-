@@ -3,7 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { portals } from '../src/portals';
-import { colors, MedicalIcon, ServiceCard, SectionHeading } from '@hader/mobile-shared/design';
+import { layout, colors, ServiceCard, SectionHeading } from '@hader/mobile-shared/design';
 import brandSource from '../assets/hader-logo.webp';
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
@@ -11,18 +11,19 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 8,
     minHeight: 64,
   },
   brand: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10 },
-  logo: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.navy },
+  logo: layout.logo,
   title: { fontSize: 25, fontWeight: '900', color: colors.ink, textAlign: 'right' },
-  caption: { fontSize: 11, color: colors.muted, flexShrink: 1 },
+  caption: { fontSize: 13, color: colors.muted, flexShrink: 1 },
   hero: {
     borderRadius: 26,
-    padding: 20,
-    minHeight: 168,
+    padding: 16,
+    minHeight: 112,
     gap: 7,
     overflow: 'hidden',
     justifyContent: 'center',
@@ -39,8 +40,8 @@ const styles = StyleSheet.create({
   },
   mark: { alignSelf: 'flex-end', padding: 10, borderRadius: 16, backgroundColor: '#ffffff1d' },
   heroTitle: { fontSize: 25, fontWeight: '900', color: 'white', textAlign: 'right' },
-  heroText: { fontSize: 13, lineHeight: 24, color: '#dff7f2', textAlign: 'right' },
-  footer: { fontSize: 11, textAlign: 'center', color: colors.muted, padding: 15 },
+  heroText: { fontSize: 15, lineHeight: 24, color: '#dff7f2', textAlign: 'right' },
+  footer: { fontSize: 13, textAlign: 'center', color: colors.muted, padding: 15 },
 });
 
 const HomeHeader = () => (
@@ -61,11 +62,9 @@ const HomeHero = () => (
     style={styles.hero}
   >
     <View style={styles.ring} />
-    <View style={styles.mark}>
-      <MedicalIcon name="pulse" size={30} color="#bceee0" />
-    </View>
-    <Text style={styles.heroTitle}>إدارة طبية متكاملة</Text>
-    <Text style={styles.heroText}>نظّم مواعيدك وخدماتك، وتابع عملك اليومي من مكان واحد.</Text>
+
+    <Text accessibilityRole="header" style={styles.heroTitle}>مساحة العمل</Text>
+    <Text style={styles.heroText}>تابع طلباتك ونظّم مواعيدك اليومية.</Text>
   </LinearGradient>
 );
 
@@ -74,7 +73,7 @@ const HomeContent = () => {
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
       <HomeHeader />
       <HomeHero />
-      <SectionHeading title="بوابات العمل" subtitle="اختر اختصاصك للدخول" />
+      <SectionHeading title="اختر بوابة العمل" subtitle="سجّل الدخول بحسب نوع حسابك" />
       {portals.map((p) => (
         <ServiceCard
           key={p.id}

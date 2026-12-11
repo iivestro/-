@@ -403,3 +403,35 @@ class ErasureReceipt(models.Model):
     decision_digest = models.CharField(max_length=64)
     pending_keys = models.JSONField(default=list)
     completed_at = models.DateTimeField(null=True)
+
+
+class CredentialReview(models.Model):
+    provider = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="credentials")
+    reviewer = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+")
+    authority = models.CharField(max_length=100)
+    reference = models.CharField(max_length=90)
+    expires = models.DateField()
+    verified = models.BooleanField()
+    checked_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]
+
+
+class PrivacyFollowup(models.Model):
+    ticket_number = models.PositiveBigIntegerField(primary_key=True)
+    lookup = models.CharField(max_length=64, unique=True)
+    queued_at = models.DateTimeField(null=True)
+    operator = models.ForeignKey(Account, null=True, on_delete=models.SET_NULL)
+    notified_at = models.DateTimeField(null=True)
+
+
+class Incident(models.Model):
+    category = models.CharField(max_length=20, choices=[
+        ("privacy", "خصوصية"), ("outage", "توقف خدمة"), ("access", "وصول غير مصرّح"),
+    ])
+    reference = models.SlugField(max_length=48, unique=True)
+    opened_by = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+")
+    opened_at = models.DateTimeField(auto_now_add=True)
+    closed_by = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+", null=True)
+    closed_at = models.DateTimeField(null=True)
