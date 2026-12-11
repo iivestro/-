@@ -6,7 +6,7 @@ import type {useProDashboard} from '../hooks/useProDashboard';
 type SectionProps=Pick<ReturnType<typeof useProDashboard>, 'mode' | 'a' | 'setA' | 'b' | 'setB' | 'quote' | 'setQuote' | 'rows' | 'busy' | 'clinical' | 'run' | 'setAttachments' | 'action' | 'api' | 'quotePrice' | 'validQuote' | 'attach' | 'setMessage'> & {demo:boolean};
 
 export function ProfessionalHomeRequests({mode,a,setA,b,setB,quote,setQuote,rows,busy,clinical,run,setAttachments,action,api,quotePrice,validQuote,attach,setMessage,demo}:SectionProps){
- return <>{mode==='home'&&<><Field label="وقت الوصول بتوقيت بغداد، مثال 2027-01-20 09:00" value={a} onChange={setA} disabled={busy}/>
+ return <>{mode==='home'&&<><Field label={'وقت الوصول بتوقيت بغداد\nمثال \u20662027-01-20 09:00\u2069'} value={a} onChange={setA} disabled={busy}/>
  {rows.some(r=>r.status==='pending')&&<Field label="سعر العرض بالدينار" value={quote} onChange={setQuote} maxLength={10} disabled={busy}/>}<Field label="النتيجة النصية للمختبر" value={b} onChange={setB} multiline maxLength={8000} disabled={busy}/>{rows.map(r=><Card key={txt(r.id)}><ProfileRow title={txt(r.patient_name)} icon="home"/><PatientStatus status={txt(r.status)}/><Line>{txt(r.description)}</Line><Line>{txt(r.address)} — {txt(r.contact_phone)}</Line>
  {typeof r.quoted_price==='number'&&<Line>السعر {r.quoted_price} د.ع</Line>}
  {clinical&&r.provider_kind==='lab'&&

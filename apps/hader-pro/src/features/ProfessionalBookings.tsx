@@ -7,7 +7,7 @@ import type {useProDashboard} from '../hooks/useProDashboard';
 type SectionProps=Pick<ReturnType<typeof useProDashboard>, 'mode' | 'a' | 'setA' | 'b' | 'setB' | 'rows' | 'busy' | 'clinical' | 'run' | 'setAttachments' | 'action' | 'api' | 'kind'> & {account:Props['account']};
 
 export function ProfessionalBookings({mode,a,setA,b,setB,rows,busy,clinical,run,setAttachments,action,api,kind,account}:SectionProps){
- return <>{mode==='bookings'&&<><Field label="موعد الحجز بتوقيت بغداد، مثال 2027-01-20 09:00" value={a} onChange={setA} disabled={busy}/><Field label="سبب الرفض" value={b} onChange={setB} disabled={busy}/>{rows.map(r=><Card key={txt(r.id)}><ProfileRow title={txt(r.patient_name)} subtitle={txt(r.requested_date)} icon="bookings"/><PatientStatus status={txt(r.status)}/>
+ return <>{mode==='bookings'&&<><Field label={'موعد الحجز بتوقيت بغداد\nمثال \u20662027-01-20 09:00\u2069'} value={a} onChange={setA} disabled={busy}/><Field label="سبب الرفض" value={b} onChange={setB} disabled={busy}/>{rows.map(r=><Card key={txt(r.id)}><ProfileRow title={txt(r.patient_name)} subtitle={txt(r.requested_date)} icon="bookings"/><PatientStatus status={txt(r.status)}/>
  {clinical&&['doctor','center_doctor'].includes(account.role??'')&&!!r.patient_id&&
   ['pending','confirmed','completed'].includes(txt(r.status))&&
   <Action label="تقارير المراجع" disabled={busy} secondary onPress={()=>void run(async()=>{
