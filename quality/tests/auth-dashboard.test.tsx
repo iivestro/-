@@ -5,7 +5,7 @@ import { ProAuth } from '../../apps/hader-pro/src/auth';
 import { PatientDashboard } from '../../apps/hader-patient/src/dashboard';
 import { ProDashboard } from '../../apps/hader-pro/src/dashboard';
 import { PatientAction, ServiceCard } from '../../apps/mobile-shared/src/design';
-import { origin, account, anonymous, accountId, otherId, scenario } from './api-fixtures';
+import { origin, account, anonymous, accountId, otherId, scenario, policyStep, policyFixture } from './api-fixtures';
 
 jest.mock('@hader/mobile-shared/backend-build', () => ({
   get backendOrigin() { return (globalThis as typeof globalThis & { fixtureOrigin?: string }).fixtureOrigin; },
@@ -82,7 +82,7 @@ test('patient cannot sign in or enter a demo without a configured backend', asyn
 test('patient registration rejects incomplete data then sends only validated fields', async () => {
   globals.fixtureOrigin = origin;
   let r!: ReactTestRenderer;
-  await scenario([{ path: '/v2/session', response: anonymous }], async () => {
+  await scenario([{ path: '/v2/session', response: anonymous }, policyStep], async () => {
     r = await render(<PatientAuthPreview />);
   });
   await tap(r, 'إنشاء الحساب');
@@ -98,10 +98,16 @@ test('patient registration rejects incomplete data then sends only validated fie
   expect(text(r, 'تعذر إكمال')).toBe(true);
   await input(r, 'العمر', '25');
   await input(r, 'كلمة المرور', password);
+  await tap(r, 'إنشاء الحساب');
+  expect(text(r, 'تعذر إكمال')).toBe(true);
+  await input(r, 'كلمة المرور', password);
+  const consent = host(r, 'Pressable').find(n => n.props.accessibilityRole === 'checkbox')!;
+  expect(consent.props.accessibilityState.checked).toBe(false);
+  await act(async () => { consent.props.onPress(); });
   await scenario([
     { path: '/v2/session', response: anonymous },
     { path: '/v2/patients', method: 'POST', status: 204, response: null, body: {
-      full_name: 'Synthetic Test', phone: '07812345678', age: 25, governorate: 'النجف', password,
+      full_name: 'Synthetic Test', phone: '07812345678', age: 25, governorate: 'النجف', password, accept_policies: true, policy_version: policyFixture.version,
     } },
   ], async () => { await tap(r, 'إنشاء الحساب'); });
   expect(text(r, 'تم إنشاء حسابك')).toBe(true);

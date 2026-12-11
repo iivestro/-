@@ -1,3 +1,4 @@
+import {LegalLinks} from '@hader/mobile-shared/legal-links';
 import {styles as s} from './styles/auth.styles';
 import {backendOrigin} from "@hader/mobile-shared/backend-build";
 import {ProDashboard} from './dashboard';
@@ -24,5 +25,6 @@ export function ProAuth({portal}:{portal:string}){
  return <ScrollView keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}><LinearGradient colors={['#0b737e','#073b4c']} style={s.hero}><View style={{alignSelf:'flex-end',backgroundColor:'#ffffff20',padding:12,borderRadius:16}}><MedicalIcon name="doctors" color="#d1f7ec" size={28}/></View><Text style={s.title}>أهلاً بك في حاضر برو</Text><Text style={s.heroText}>مساحة عمل خاصة بمقدمي الرعاية الصحية.</Text></LinearGradient>
  <PatientPanel><SectionHeading title="تسجيل الدخول"/>{!origin&&<PatientLine>الخادم غير مهيأ.</PatientLine>}<TextInput accessibilityLabel="البريد الإلكتروني أو اسم المستخدم" placeholder="البريد الإلكتروني أو اسم المستخدم" placeholderTextColor="#718b93" value={identifier} onChangeText={setIdentifier} editable={!!origin&&!busy&&!account} autoCapitalize="none" autoCorrect={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={()=>passwordRef.current?.focus()} style={s.input}/><TextInput ref={passwordRef} accessibilityLabel="كلمة المرور" placeholder="كلمة المرور" placeholderTextColor="#718b93" value={password} onChangeText={setPassword} editable={!!origin&&!busy&&!account} secureTextEntry returnKeyType="done" onSubmitEditing={()=>void submit()} style={s.input}/>{!!message&&<PatientLine>{message}</PatientLine>}<PatientAction label={busy?'جاري التحقق...':'تسجيل الدخول'} disabled={!origin||!roles||busy} onPress={()=>void submit()}/></PatientPanel>
  {origin&&roles&&portal==='representative'&&<ProOnboarding origin={origin} disabled={busy||restoring}/>}
+ {origin&&<LegalLinks origin={origin}/>}
  </ScrollView>
 }

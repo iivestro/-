@@ -4,7 +4,9 @@ import { createTransport } from './transport';
 export { ApiError } from './transport';
 export type { Role, SessionAccount } from './session-model';
 
-export type RepresentativeSignup = {
+type PolicyAcceptance = { accept_policies?: true; policy_version?: string };
+
+export type RepresentativeSignup = PolicyAcceptance & {
   full_name: string;
   phone: string;
   governorate: string;
@@ -14,7 +16,7 @@ export type RepresentativeSignup = {
   password: string;
 };
 
-type PatientSignup = {
+type PatientSignup = PolicyAcceptance & {
   full_name: string;
   phone: string;
   age: number;
@@ -78,6 +80,15 @@ export function stageSession(origin: string, roles: readonly Role[]) {
     },
     login,
     signOut,
+    async requestDeletion(accountId: string, password: string) {
+      const session = await read();
+      const account = verifiedAccount(session, roles);
+      if (!account || account.id !== accountId) throw new Error('Session changed');
+      return request('/v2/account/deletion-request', (value) => {
+        if (!value || typeof value !== 'object' || !('status' in value) || value.status !== 'requested') throw new Error('Invalid deletion receipt');
+        return true;
+      }, {method:'POST', csrf:session.csrfToken, body:{password, confirm:true}});
+    },
     async register(data: PatientSignup) {
       if (!roles.includes('patient')) throw new Error('Patient only');
       await anonymousWrite('/v2/patients', data);

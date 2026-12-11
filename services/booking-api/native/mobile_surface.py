@@ -45,6 +45,7 @@ class MobileAdminSurface:
             return HttpResponseNotFound()
         if (route.startswith("v2/")
                 or route in {"health", "ready"} or name in ASSETS
+                or name in {"legal-privacy", "legal-terms", "legal-support"}
                 or route in PUBLIC_ASSETS):
             return None
         if not settings.HADER_NATIVE_ONBOARDING_ONLY:

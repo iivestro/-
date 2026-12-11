@@ -14,8 +14,24 @@ export default function configure({ config }: ConfigContext): ExpoConfig {
   if ((suppliedId || linkedId) && !projectId)
     throw new Error("Malformed or conflicting Expo project identifiers");
   const googleServicesFile = patient ? process.env.HADER_PATIENT_GOOGLE_SERVICES_FILE : process.env.HADER_PRO_GOOGLE_SERVICES_FILE;
+  const collected = [
+    "Name", "PhoneNumber", "UserID", "DeviceID", "CustomerSupport", "OtherUserContent",
+    "PhotosorVideos", "Health", "OtherDataTypes",
+    ...(patient ? ["PreciseLocation"] : ["EmailAddress"]),
+  ];
+  const privacyManifests = {
+    NSPrivacyTracking: false,
+    NSPrivacyTrackingDomains: [],
+    NSPrivacyCollectedDataTypes: collected.map(kind => ({
+      NSPrivacyCollectedDataType: "NSPrivacyCollectedDataType" + kind,
+      NSPrivacyCollectedDataTypeLinked: true,
+      NSPrivacyCollectedDataTypeTracking: false,
+      NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+    })),
+  };
   const app = {...config, name, slug,
     ...(projectId ? {extra: {...config.extra, eas: {...config.extra?.eas, projectId}}} : {}),
+    ios: {...config.ios, privacyManifests},
     android: {...config.android, allowBackup:false, ...(googleServicesFile ? {googleServicesFile} : {})},
   };
   if (process.env.HADER_QA_BUILD === "1")

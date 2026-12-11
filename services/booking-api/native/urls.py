@@ -17,7 +17,16 @@ from .views import ClinicalRecords, Download, PatientHistory, PatientRecords, Re
 
 from . import visit_portal
 
+from .legal_public import legal_document
+from .privacy_requests import RegistrationPolicies, DeletionRequest, PublicLegalDocument
+
 urlpatterns = [
+    path("v2/legal/registration", RegistrationPolicies.as_view()),
+    path("v2/legal/document/<str:kind>", PublicLegalDocument.as_view()),
+    path("v2/account/deletion-request", DeletionRequest.as_view()),
+    path("legal/privacy", legal_document, {"kind": "privacy"}, name="legal-privacy"),
+    path("legal/terms", legal_document, {"kind": "terms"}, name="legal-terms"),
+    path("legal/support", legal_document, {"kind": "support"}, name="legal-support"),
     path("", portal_pages.start, name="portal-start"),
     path("index.html", portal_pages.start, name="portal-index"),
     path("portal/login", portal_pages.portal, name="portal-login"),

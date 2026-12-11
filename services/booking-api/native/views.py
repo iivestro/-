@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.pagination import CursorPagination
 from .admin_mfa import complete_login
+from .privacy_requests import registration_version, record_registration
 from .medical_files import validate_upload
 from .models import Account, Appointment, Clinic, History, HomeProvider, Membership, Record, RepresentativeProfile
 
@@ -87,6 +88,7 @@ class Register(APIView):
     def post(self, request):
         form = Registration(data=request.data)
         form.is_valid(raise_exception=True)
+        version = registration_version(request.data, patient_age=form.validated_data["age"])
         fields = dict(form.validated_data)
         account = Account(username=identifier(fields.pop("phone")), role="patient",
                           **{k: fields[k] for k in ("age", "governorate", "full_name")})
@@ -98,6 +100,7 @@ class Register(APIView):
         try:
             with transaction.atomic():
                 account.save(force_insert=True)
+                record_registration(account, version)
         except IntegrityError:
             raise serializers.ValidationError("Registration unavailable.")
         return Response(status=201)

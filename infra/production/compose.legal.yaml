@@ -1,0 +1,8 @@
+# Opt-in only after the operator supplies approved public documents.
+services:
+  api:
+    environment:
+      HADER_LEGAL_DOCUMENT_DIR: /run/hader/legal
+      HADER_MIN_SIGNUP_AGE: ${HADER_MIN_SIGNUP_AGE:?}
+    volumes:
+      - ${HADER_APPROVED_LEGAL_DIR:?}:/run/hader/legal:ro

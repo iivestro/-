@@ -1,3 +1,4 @@
+import {RegistrationConsent} from '@hader/mobile-shared/privacy-controls';
 import {styles as s} from './styles/onboarding.styles';
 import {isOnboardingEmail} from '@hader/mobile-shared/email-validation';
 import {useRef,useState} from 'react';
@@ -10,12 +11,13 @@ const empty=():Fields=>({name:'',phone:'',governorate:'',employer:'',email:'',pa
 function digits(value:string){return value.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632)))}
 export function ProOnboarding({origin,disabled}:{origin:string;disabled:boolean}){
  const [open,setOpen]=useState(false),[fields,setFields]=useState<Fields>(empty);
+ const [policyVersion,setPolicyVersion]=useState<string|null>(null);
  const [kind,setKind]=useState<RepresentativeSignup['employer_type']>('company');
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const pending=useRef(false),locked=disabled||busy;
  function select(next:boolean){
   Keyboard.dismiss();if(locked||pending.current)return;
-  setFields(empty());setKind('company');setMessage('');setOpen(next);
+  setFields(empty());setKind('company');setPolicyVersion(null);setMessage('');setOpen(next);
  }
  function field(key:keyof Fields,label:string,secret=false){
   return <TextInput key={key} accessibilityLabel={label} placeholder={label} placeholderTextColor="#718b93" value={fields[key]}
@@ -33,9 +35,10 @@ export function ProOnboarding({origin,disabled}:{origin:string;disabled:boolean}
   if(!fields.governorate.trim()||fields.employer.trim().length<2){setMessage('أدخل المحافظة واسم الشركة أو المكتب العلمي.');return}
   if(!isOnboardingEmail(email)){setMessage('أدخل عنوان بريد إلكتروني صالحاً لاستخدامه في تسجيل الدخول.');return}
   if(fields.password.length<8||fields.password!==fields.confirmation){setMessage('أدخل كلمة مرور قوية من 8 أحرف على الأقل وتأكد من تطابقها.');return}
+  if(!policyVersion){setMessage('اقرأ الوثائق القانونية ووافق عليها أولاً.');return}
   pending.current=true;setBusy(true);setMessage('');
   try{
-   await stageSession(origin,['representative']).registerRepresentative({full_name:name,phone,governorate:fields.governorate.trim(),employer_type:kind,employer_name:fields.employer.trim(),email,password:fields.password});
+   await stageSession(origin,['representative']).registerRepresentative({full_name:name,phone,governorate:fields.governorate.trim(),employer_type:kind,employer_name:fields.employer.trim(),email,password:fields.password,accept_policies:true,policy_version:policyVersion});
    setFields(empty());setOpen(false);setMessage('تم إرسال الطلب. إذا كانت البيانات جديدة فسيظهر لدى الإدارة. انتظر الموافقة قبل تسجيل الدخول.');
   }catch(error){
    setFields(previous=>({...previous,password:'',confirmation:''}));
@@ -51,6 +54,7 @@ export function ProOnboarding({origin,disabled}:{origin:string;disabled:boolean}
    <PatientAction label="شركة" secondary disabled={locked} onPress={()=>setKind('company')}/>
    <PatientAction label="مكتب علمي" secondary disabled={locked} onPress={()=>setKind('scientific_office')}/>
    {field('employer','اسم الجهة')}{field('email','البريد الإلكتروني')}{field('password','كلمة المرور',true)}{field('confirmation','تأكيد كلمة المرور',true)}
+   <RegistrationConsent origin={origin} onAccept={setPolicyVersion} disabled={locked}/>
    <PatientAction label={busy?'جاري الإرسال...':'إرسال طلب التسجيل'} disabled={locked} onPress={()=>void submit()}/>
    <PatientAction label="إلغاء" secondary disabled={locked} onPress={()=>select(false)}/>
   </View>}
