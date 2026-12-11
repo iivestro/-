@@ -88,7 +88,7 @@ class Register(APIView):
     def post(self, request):
         form = Registration(data=request.data)
         form.is_valid(raise_exception=True)
-        version = registration_version(request.data)
+        version = registration_version(request.data, patient_age=form.validated_data["age"])
         fields = dict(form.validated_data)
         account = Account(username=identifier(fields.pop("phone")), role="patient",
                           **{k: fields[k] for k in ("age", "governorate", "full_name")})

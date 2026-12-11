@@ -125,3 +125,6 @@ HADER_PLAY_INTEGRITY_ENABLED = os.environ.get('HADER_PLAY_INTEGRITY_ENABLED') ==
 HADER_PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE = os.environ.get('HADER_PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE', '')
 HADER_PLAY_PATIENT_SIGNING_DIGESTS = tuple(x.strip() for x in os.environ.get('HADER_PLAY_PATIENT_SIGNING_DIGESTS', '').split(',') if x.strip())
 HADER_PLAY_PRO_SIGNING_DIGESTS = tuple(x.strip() for x in os.environ.get('HADER_PLAY_PRO_SIGNING_DIGESTS', '').split(',') if x.strip())
+
+HADER_REQUIRE_POLICIES = os.environ.get("HADER_PRODUCTION") == "1"
+HADER_MIN_SIGNUP_AGE = int(os.environ.get("HADER_MIN_SIGNUP_AGE", "0"))

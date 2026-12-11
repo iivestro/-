@@ -18,6 +18,10 @@
       [
         "expo-location",
         {
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false,
           "locationWhenInUsePermission": "يستخدم حاضر موقعك عند طلب البحث عن أقرب طبيب فقط."
         }
       ]

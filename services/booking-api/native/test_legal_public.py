@@ -8,7 +8,7 @@ from django.test import Client, SimpleTestCase, override_settings
 class LegalDocumentTests(SimpleTestCase):
     def test_public_documents_are_accessible_and_escaped(self):
         with TemporaryDirectory() as directory, override_settings(HADER_LEGAL_DOCUMENT_DIR=directory):
-            client = Client()
+            client = Client(REMOTE_ADDR="192.0.2.221")
             for kind in ("privacy", "terms", "support"):
                 Path(directory, kind + ".txt").write_text("وثيقة معتمدة للاختبار\n<script>alert(1)</script>", encoding="utf-8")
                 response = client.get("/legal/" + kind, secure=True)

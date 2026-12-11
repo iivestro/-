@@ -4,13 +4,15 @@ import {PatientAction,PatientLine,PatientPanel,colors} from './design';
 import {createTransport} from './api/transport';
 import {stageSession,type Role} from './api/session';
 
-type Policies={privacy:string;terms:string;version:string};
+type Policies={privacy:string;terms:string;version:string;minimumAge?:number};
 
 function decodePolicies(value:unknown):Policies {
   if (!value || typeof value !== 'object') throw new Error('Invalid policies');
   const data=value as Record<string,unknown>;
   if (typeof data.privacy!=='string'||typeof data.terms!=='string'||typeof data.version!=='string'||!(/^[a-f0-9]{64}$/).test(data.version)) throw new Error('Invalid policies');
-  return {privacy:data.privacy,terms:data.terms,version:data.version};
+  const minimumAge=data.minimumAge;
+  if(minimumAge!==undefined&&(typeof minimumAge!=='number'||!Number.isInteger(minimumAge)||minimumAge<1||minimumAge>125))throw new Error('Invalid minimum age');
+  return {minimumAge,privacy:data.privacy,terms:data.terms,version:data.version};
 }
 
 export function RegistrationConsent({origin,onAccept,disabled=false}:{origin:string;onAccept:(version:string|null)=>void;disabled?:boolean}) {
@@ -29,6 +31,7 @@ export function RegistrationConsent({origin,onAccept,disabled=false}:{origin:str
   return <View style={{gap:8}}>
     <PatientAction label={expanded?'إخفاء الوثائق':'قراءة سياسة الخصوصية وشروط الاستخدام'} secondary disabled={disabled} onPress={()=>setExpanded(v=>!v)}/>
     {expanded&&<><PatientLine>سياسة الخصوصية</PatientLine><PatientLine>{policies.privacy}</PatientLine><PatientLine>شروط الاستخدام</PatientLine><PatientLine>{policies.terms}</PatientLine></>}
+    {policies.minimumAge!==undefined&&<PatientLine>{'التسجيل الذاتي متاح من عمر '+policies.minimumAge+' سنة. بموافقتك تؤكد بلوغ هذا العمر. إذا كنت أصغر فلا ترسل بياناتك.'}</PatientLine>}
     <Pressable accessibilityRole="checkbox" accessibilityLabel="الموافقة على سياسة الخصوصية وشروط الاستخدام" accessibilityState={{checked:accepted,disabled}} disabled={disabled} onPress={()=>{if(disabled)return;setAccepted(!accepted);onAccept(accepted?null:policies.version)}} style={{minHeight:48,justifyContent:'center'}}>
       <Text style={{color:colors.ink,textAlign:'right'}}>{accepted?'☑':'☐'} قرأت سياسة الخصوصية وشروط الاستخدام وأوافق عليهما</Text>
     </Pressable>

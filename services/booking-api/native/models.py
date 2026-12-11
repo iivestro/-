@@ -390,3 +390,16 @@ class RegistrationConsent(models.Model):
     account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
     document_version = models.CharField(max_length=64)
     accepted_at = models.DateTimeField(auto_now_add=True)
+
+
+class VerifiedErasure(models.Model):
+    account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
+    ticket = models.OneToOneField(Ticket, on_delete=models.PROTECT)
+    verified_at = models.DateTimeField(auto_now_add=True)
+
+
+class ErasureReceipt(models.Model):
+    ticket_number = models.PositiveBigIntegerField(primary_key=True)
+    decision_digest = models.CharField(max_length=64)
+    pending_keys = models.JSONField(default=list)
+    completed_at = models.DateTimeField(null=True)

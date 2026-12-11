@@ -10,8 +10,9 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .limits import SharedUserRateThrottle
 from .legal_public import read_document
-from .models import Account, RegistrationConsent, Ticket
+from .models import Account, RegistrationConsent, Ticket, VerifiedErasure
 
 
 class LegalUnavailable(APIException):
@@ -24,15 +25,22 @@ def registration_documents():
         documents = {kind: read_document(kind)[1] for kind in ("privacy", "terms")}
     except Http404 as exc:
         raise LegalUnavailable() from exc
+    age = settings.HADER_MIN_SIGNUP_AGE
+    if age or settings.HADER_REQUIRE_POLICIES:
+        if not 1 <= age <= 125:
+            raise LegalUnavailable()
+        documents["minimumAge"] = age
     version = hashlib.sha256(json.dumps(documents, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     return {**documents, "version": version}
 
 
-def registration_version(data):
-    # Production policy mount opts in; keep isolated legacy fixtures compatible.
-    if not settings.HADER_LEGAL_DOCUMENT_DIR:
+def registration_version(data, *, patient_age=None):
+    if not (settings.HADER_REQUIRE_POLICIES or settings.HADER_LEGAL_DOCUMENT_DIR or settings.HADER_MIN_SIGNUP_AGE):
         return None
-    version = registration_documents()["version"]
+    documents = registration_documents()
+    if patient_age is not None and patient_age < documents.get("minimumAge", 0):
+        raise ValidationError("Self-registration is unavailable for this age.")
+    version = documents["version"]
     if data.get("accept_policies") is not True or data.get("policy_version") != version:
         raise ValidationError("Read and accept the current registration policies.")
     return version
@@ -58,7 +66,13 @@ class PublicLegalDocument(APIView):
         return Response({"title": title, "body": body})
 
 
+class ReauthenticationLimit(SharedUserRateThrottle):
+    scope = "deletion"
+    rate = "5/min"
+
+
 class DeletionRequest(APIView):
+    throttle_classes = [*APIView.throttle_classes, ReauthenticationLimit]
     permission_classes = [IsAuthenticated]
     subject = "طلب حذف الحساب — موثّق"
 
@@ -74,8 +88,10 @@ class DeletionRequest(APIView):
             account = Account.objects.select_for_update().get(pk=request.user.pk)
             if not account.is_active or not account.check_password(password):
                 raise PermissionDenied()
-            row = Ticket.objects.filter(owner=account, subject=self.subject).order_by("pk").first()
-            if row is None:
-                row = Ticket.objects.create(owner=account, subject=self.subject,
+            verified = VerifiedErasure.objects.filter(account=account).first()
+            if verified:
+                return Response({"id": verified.ticket_id, "status": "requested"}, status=202)
+            row = Ticket.objects.create(owner=account, subject=self.subject,
                     body="طلب المستخدم حذف حسابه وبياناته بعد إعادة التحقق من كلمة المرور. يلزم تنفيذ الحذف وفق سياسة الاحتفاظ المعتمدة وإبلاغه بالنتيجة.")
+            VerifiedErasure.objects.create(account=account, ticket=row)
         return Response({"id": row.pk, "status": "requested"}, status=202)

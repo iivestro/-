@@ -48,5 +48,5 @@ export async function scenario<T>(steps: Step[], run: () => Promise<T>): Promise
   }
 }
 
-export const policyFixture = { privacy: 'Synthetic privacy notice', terms: 'Synthetic terms', version: 'a'.repeat(64) };
+export const policyFixture = { minimumAge: 21, privacy: 'Synthetic privacy notice', terms: 'Synthetic terms', version: 'a'.repeat(64) };
 export const policyStep = { path: '/v2/legal/registration', response: policyFixture };

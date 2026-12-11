@@ -42,6 +42,7 @@ test('registration shows the actual policy text and records and withdraws exact 
   expect(onAccept).toHaveBeenLastCalledWith(null);
   expect(checkbox(r).props.accessibilityState.checked).toBe(false);
   await press(r,'قراءة سياسة الخصوصية وشروط الاستخدام');
+  expect(message(r,'من عمر 21')).toBe(true);
   expect(message(r,policyFixture.privacy)).toBe(true);
   expect(message(r,policyFixture.terms)).toBe(true);
   await press(r,'إخفاء الوثائق');
@@ -60,7 +61,7 @@ test('unavailable or malformed policy blocks acceptance and can be retried',asyn
   const onAccept=jest.fn();
   const r=await scenario([{...policyStep,status:503,response:{}}],()=>render(<RegistrationConsent origin={origin} onAccept={onAccept}/>));
   expect(message(r,'تعذر تحميل')).toBe(true);
-  for(const invalid of [null,{}, {...policyFixture,privacy:123},{...policyFixture,terms:123},{...policyFixture,version:123},{...policyFixture,version:'bad'}]){
+  for(const invalid of [null,{}, ...[0,126,2.5,"bad"].map(minimumAge=>({...policyFixture,minimumAge})), {...policyFixture,privacy:123},{...policyFixture,terms:123},{...policyFixture,version:123},{...policyFixture,version:'bad'}]){
     await scenario([{...policyStep,response:invalid}],()=>press(r,'إعادة المحاولة'));
     expect(message(r,'تعذر تحميل')).toBe(true);
     expect(onAccept).toHaveBeenLastCalledWith(null);
