@@ -1,0 +1,45 @@
+{% extends "admin_base.html" %}
+{% block title %}التراخيص والخصوصية{% endblock %}
+{% block content %}
+<nav><a href="{% url 'portal-start' %}">بوابة الإدارة</a> · <a href="{% url 'portal-accounts' %}">الحسابات</a> · <a href="{% url 'portal-compliance' %}">متابعة الامتثال</a></nav>
+{% if failed %}<p role="alert">لم يُحفظ التغيير. راجع الحقول وحالة الطلب.</p>{% endif %}
+{% if provider %}
+<h1>التحقق من ترخيص {{ provider.full_name|default:provider.username }}</h1>
+<form class="card" method="post">{% csrf_token %}
+<p>طابق الهوية والاختصاص ومكان العمل مع جهة الإصدار. لا تغيّر هذه المراجعة صلاحيات الحساب. أوقف الحساب عند عدم استيفاء شروط العمل.</p>
+{{ credential.as_p }}<button>حفظ نتيجة التحقق</button></form>
+<h2>سجل المراجعات</h2>
+{% for item in provider.credentials.all %}
+<article class="card"><strong>{% if not item.verified %}غير موثّق{% elif item.expires < today %}منتهي الصلاحية{% else %}تم التحقق{% endif %}</strong>
+<p>{{ item.authority }} · {{ item.reference }} · ينتهي {{ item.expires|date:"Y-m-d" }}</p>
+<p>المراجع {{ item.reviewer.username }} · {{ item.checked_at|date:"Y-m-d H:i" }}</p></article>
+{% empty %}<p>لا توجد نتيجة تحقق مسجلة.</p>{% endfor %}
+{% else %}
+<h1>الخصوصية والحوادث</h1>
+<p><a href="{% url 'portal-accounts' %}">اختر حساب مقدم خدمة لتوثيق ترخيصه</a> · <a href="/ready">فحص جاهزية الخدمات</a></p>
+<h2>طلبات الحذف المفتوحة · {{ cases.paginator.count }}</h2>
+<p>الإحالة لا تمنح موافقة قانونية. لا ينفّذ المشغّل الحذف دون قرار مستقل. احتفظ بوسيلة إخطار آمنة خارج التذكرة قبل المحو.</p>
+{% for case in cases %}
+<form class="card" method="post">{% csrf_token %}<strong>طلب رقم {{ case.pk }}</strong>
+<input type="hidden" name="number" value="{{ case.pk }}">
+{% if case.result.completed_at %}
+<p>اكتمل محو التخزين النشط. راجع النسخ الاحتياطية ثم أبلغ صاحب الطلب عبر قناة موثّقة.</p>
+<label><input type="checkbox" name="confirm" required> تم إبلاغ صاحب الطلب بالفعل</label>
+<button name="action" value="notify">تسجيل الإبلاغ وإغلاق الطلب</button>
+{% elif case.result %}<p>حُذف الحساب وما زال تنظيف الملفات معلقاً.</p>
+{% elif case.queued_at %}<p>محال للتنفيذ المشروط بقرار الاحتفاظ</p>
+{% else %}<label><input type="checkbox" name="confirm" required> راجعت التذكرة الموثّقة ووسيلة الإبلاغ</label>
+<button name="action" value="queue">إحالة للمشغّل</button>{% endif %}</form>
+{% empty %}<p>لا توجد طلبات معلّقة.</p>{% endfor %}
+{% if cases.has_previous %}<a href="?page={{ cases.previous_page_number }}">السابق</a>{% endif %}
+{% if cases.has_next %}<a href="?page={{ cases.next_page_number }}">التالي</a>{% endif %}
+<h2>الحوادث المفتوحة</h2>
+{% for item in incidents %}<form class="card" method="post">{% csrf_token %}
+<strong>{{ item.get_category_display }} · {{ item.reference }}</strong> {{ item.opened_at|date:"Y-m-d H:i" }}
+<input type="hidden" name="number" value="{{ item.pk }}">
+<label><input type="checkbox" name="confirm" required> تم الاحتواء والتحقق من التعافي وتوثيق القرار</label>
+<button name="action" value="close">إغلاق الحادث</button></form>
+{% empty %}<p>لا توجد بلاغات مفتوحة مسجلة.</p>{% endfor %}
+<form class="card" method="post">{% csrf_token %}{{ incident.as_p }}<button name="action" value="incident">تسجيل حادث جديد</button></form>
+{% endif %}
+{% endblock %}

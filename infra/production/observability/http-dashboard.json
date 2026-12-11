@@ -93,6 +93,102 @@
           }
         }
       ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "موارد الخادم واتصالات القاعدة",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "hader-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "hader_ops_processor_busy",
+          "legendFormat": "processor_busy"
+        },
+        {
+          "refId": "B",
+          "expr": "hader_ops_memory_used",
+          "legendFormat": "memory_used"
+        },
+        {
+          "refId": "C",
+          "expr": "hader_ops_volume_used",
+          "legendFormat": "volume_used"
+        },
+        {
+          "refId": "D",
+          "expr": "hader_ops_database_connections",
+          "legendFormat": "database_connections"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "المهام المنتظرة",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "hader-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "hader_ops_queue_depth",
+          "legendFormat": "queue_depth"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "جاهزية الخدمات",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "hader-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "hader_ops_services_ready",
+          "legendFormat": "services_ready"
+        }
+      ]
     }
   ]
 }

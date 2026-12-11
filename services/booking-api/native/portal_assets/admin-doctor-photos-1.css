@@ -15,3 +15,12 @@ button:disabled{opacity:.5}
 .preview img{width:100px;height:100px;object-fit:cover;border-radius:14px;background:#e2f5f1}
 .msg{font-size:13px;color:#147f73;overflow-wrap:anywhere}
 .err{color:#b64b59}
+p,label{font-size:1rem;color:#345861}
+input,select,textarea,button{font:inherit;min-height:46px}
+input,select,textarea{border-color:#597e83}
+input[type=checkbox]{width:1.35rem;min-height:1.35rem;vertical-align:middle;accent-color:#006b72}
+button{background:#006b72}
+a{color:#005d65;text-underline-offset:.2em}
+:focus-visible{outline:3px solid #aa5100;outline-offset:3px}
+code,.card{overflow-wrap:anywhere}
+@media(max-width:480px){.card{padding:16px}main{margin-block:16px}}

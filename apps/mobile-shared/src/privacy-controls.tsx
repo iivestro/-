@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Pressable,TextInput,View,Text} from 'react-native';
 import {PatientAction,PatientLine,PatientPanel,colors} from './design';
 import {createTransport} from './api/transport';
@@ -40,17 +40,20 @@ export function RegistrationConsent({origin,onAccept,disabled=false}:{origin:str
 
 export function AccountDeletion({origin,accountId,roles,disabled=false}:{origin:string;accountId:string;roles:readonly string[];disabled?:boolean}) {
   const [open,setOpen]=useState(false),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+  const pending=useRef(false);
+  const [receipt,setReceipt]=useState('');
   async function submit(){
-    if(disabled||busy||!password)return;
+    if(disabled||busy||pending.current||!password)return;
+    pending.current=true;
     setBusy(true);setMessage('');
     try{
       const knownRoles:readonly Role[]=['patient','doctor','center_doctor','medical_center','representative','home_service_provider'];
       const permitted=knownRoles.filter(role=>roles.includes(role));
       if(!permitted.length)throw new Error('Invalid role');
-      await stageSession(origin,permitted).requestDeletion(accountId,password);
-      setOpen(false);setMessage('تم تسجيل طلب الحذف الموثّق. لم يُحذف الحساب بعد. راجع الدعم لمعرفة نتيجة التنفيذ.');
+      setReceipt(await stageSession(origin,permitted).requestDeletion(accountId,password));
+      setOpen(false);setMessage('تم تسجيل طلب الحذف الموثّق. لم يُحذف الحساب بعد. احتفظ برمز المتابعة سراً واستخدم صفحة الحذف حتى بعد خروجك.');
     }catch{setMessage('تعذر تسجيل الطلب. تحقق من كلمة المرور والاتصال.')}
-    finally{setPassword('');setBusy(false)}
+    finally{pending.current=false;setPassword('');setBusy(false)}
   }
   return <PatientPanel>
     <PatientAction label="طلب حذف الحساب والبيانات" secondary disabled={disabled||busy} onPress={()=>{setOpen(true);setMessage('')}}/>
@@ -58,6 +61,7 @@ export function AccountDeletion({origin,accountId,roles,disabled=false}:{origin:
     <TextInput accessibilityLabel="كلمة المرور لتأكيد الحذف" placeholder="كلمة المرور" secureTextEntry autoCapitalize="none" autoCorrect={false} maxLength={128} value={password} editable={!busy} onChangeText={setPassword} style={{minHeight:48,padding:12,borderWidth:1,borderColor:colors.border,color:colors.ink,textAlign:'right'}}/>
     <PatientAction label="تأكيد إرسال طلب الحذف" disabled={disabled||busy||!password} onPress={()=>void submit()}/>
     <PatientAction label="إلغاء" secondary disabled={busy} onPress={()=>{setOpen(false);setPassword('')}}/></>}
-    {!!message&&<PatientLine>{message}</PatientLine>}
+    {!!message&&<View accessibilityLiveRegion="polite"><PatientLine>{message}</PatientLine></View>}
+    {!!receipt&&<><Text selectable style={{color:colors.ink,textAlign:'center'}}>{receipt}</Text><Text selectable style={{color:colors.teal,textAlign:'center'}}>{origin+'/legal/delete'}</Text></>}
   </PatientPanel>;
 }

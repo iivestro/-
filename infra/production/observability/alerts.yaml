@@ -1,0 +1,27 @@
+groups:
+  - name: hader
+    rules:
+      - alert: HaderMonitoringSilent
+        expr: up{job="hader-api-otlp"} == 0 or absent(hader_ops_services_ready) or time() - hader_ops_last_sample > 180
+        for: 2m
+        labels: {severity: critical}
+      - alert: HaderDependencyUnavailable
+        expr: hader_ops_services_ready == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: HaderCapacityPressure
+        expr: hader_ops_processor_busy > 0.90 or hader_ops_memory_used > 0.85 or hader_ops_volume_used > 0.8 or hader_ops_database_connections > 0.8
+        for: 5m
+        labels: {severity: warning}
+      - alert: HaderQueueBacklog
+        expr: hader_ops_queue_depth > 100
+        for: 5m
+        labels: {severity: warning}
+      - alert: HaderLatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(hader_http_request_duration_seconds_bucket[5m]))) >= 1
+        for: 5m
+        labels: {severity: warning}
+      - alert: HaderServerErrors
+        expr: sum(rate(hader_http_request_duration_seconds_count{http_response_status_code=~"5.."}[5m])) / sum(rate(hader_http_request_duration_seconds_count[5m])) > 0.01
+        for: 3m
+        labels: {severity: critical}

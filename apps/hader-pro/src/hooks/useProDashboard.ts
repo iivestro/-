@@ -13,7 +13,7 @@ export function useProDashboard({origin,account,roles,portal,onLogout,demo}:Prop
  const [mode,setMode]=useState<Mode|null>(null),[rows,setRows]=useState<Row[]>([]),[more,setMore]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[a,setA]=useState(''),[b,setB]=useState(''),[quote,setQuote]=useState('');
  const tabs:Mode[]=portal==='doctor'?(account.role==='center_doctor'?['bookings','queue','notices','support']:['bookings','queue','slots','visits','notices','support']):portal==='center'?['bookings','queue','notices','support']:portal==='representative'?['slots','visits','notices','support']:portal==='home-provider'?['home','notices','support']:['notices','support'];
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await fn()}catch{setRows([]);setAttachments(null);setMessage('تعذر إكمال العملية. تحقق من الصلاحية وحدّث البيانات قبل تكرار الطلب.')}finally{lock.current=false;setBusy(false)}}
- async function load(m:Mode){setMode(m);setAttachments(null);setRows([]);setA('');setB('');setQuote('');const p=await (m==='home'?api.requests():m==='support'?api.tickets():api[m]());setRows(p.items);setMore(p.more)}
+ async function load(m:Mode){setMode(m);setPendingOnly(false);setAttachments(null);setRows([]);setA('');setB('');setQuote('');const p=await (m==='home'?api.requests():m==='support'?api.tickets():api[m]());setRows(p.items);setMore(p.more)}
  function go(m:Mode){setShowHours(false);setMenu(false);void run(()=>load(m))}
  function home(){if(lock.current)return;setShowHours(false);setMode(null);setAttachments(null);setMenu(false);setRows([]);setA('');setB('');setQuote('');setMessage('')}
  function logout(){void run(async()=>{try{if(!demo&&origin)await removeStagePush(careApi(origin,account.id,roles))}finally{await onLogout()}})}
@@ -22,5 +22,12 @@ export function useProDashboard({origin,account,roles,portal,onLogout,demo}:Prop
  const quotePrice = /^\d{1,10}$/.test(quote.trim()) ? Number(quote.trim()) : null;
  const validQuote = quotePrice !== null && quotePrice <= 2147483647 && a.trim() !== '';
  const primary=tabs.filter(t=>t!=='notices'&&t!=='support').slice(0,2);
- return {clinical,api,attach,menu,setMenu,showHours,setShowHours,attachments,setAttachments,mode,setMode,rows,setRows,more,busy,message,setMessage,a,setA,b,setB,quote,setQuote,tabs,run,load,go,home,logout,action,kind,quotePrice,validQuote,primary};
+ const [pendingOnly,setPendingOnly]=useState(false);
+ const canFilter=(mode==='bookings'||mode==='home'||mode==='visits')&&rows.length>1;
+ const visible=canFilter&&pendingOnly?rows.filter(row=>row.status==='pending'):rows;
+ function togglePending(){
+  setPendingOnly(value=>!value);
+  setA('');setB('');setQuote('');setAttachments(null);
+ }
+ return {pendingOnly,canFilter,visible,togglePending,clinical,api,attach,menu,setMenu,showHours,setShowHours,attachments,setAttachments,mode,setMode,rows,setRows,more,busy,message,setMessage,a,setA,b,setB,quote,setQuote,tabs,run,load,go,home,logout,action,kind,quotePrice,validQuote,primary};
 }

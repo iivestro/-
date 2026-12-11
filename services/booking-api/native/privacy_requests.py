@@ -12,7 +12,8 @@ from rest_framework.views import APIView
 
 from .limits import SharedUserRateThrottle
 from .legal_public import read_document
-from .models import Account, RegistrationConsent, Ticket, VerifiedErasure
+from .models import Account, RegistrationConsent
+from .erasure_status import ELIGIBLE, register_locked
 
 
 class LegalUnavailable(APIException):
@@ -74,11 +75,10 @@ class ReauthenticationLimit(SharedUserRateThrottle):
 class DeletionRequest(APIView):
     throttle_classes = [*APIView.throttle_classes, ReauthenticationLimit]
     permission_classes = [IsAuthenticated]
-    subject = "طلب حذف الحساب — موثّق"
+
 
     def post(self, request):
-        if request.user.role not in ("patient", "doctor", "center_doctor", "medical_center",
-                                     "representative", "home_service_provider"):
+        if request.user.role not in ELIGIBLE:
             raise PermissionDenied()
         password = request.data.get("password")
         if (request.data.get("confirm") is not True or not isinstance(password, str)
@@ -88,10 +88,6 @@ class DeletionRequest(APIView):
             account = Account.objects.select_for_update().get(pk=request.user.pk)
             if not account.is_active or not account.check_password(password):
                 raise PermissionDenied()
-            verified = VerifiedErasure.objects.filter(account=account).first()
-            if verified:
-                return Response({"id": verified.ticket_id, "status": "requested"}, status=202)
-            row = Ticket.objects.create(owner=account, subject=self.subject,
-                    body="طلب المستخدم حذف حسابه وبياناته بعد إعادة التحقق من كلمة المرور. يلزم تنفيذ الحذف وفق سياسة الاحتفاظ المعتمدة وإبلاغه بالنتيجة.")
-            VerifiedErasure.objects.create(account=account, ticket=row)
-        return Response({"id": row.pk, "status": "requested"}, status=202)
+            if account.role not in ELIGIBLE or account.is_staff or account.is_superuser:
+                raise PermissionDenied()
+            return Response(register_locked(account), status=202)

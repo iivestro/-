@@ -61,6 +61,7 @@ def overview(request, context):
             entry("home-admin", menu.pop("home-admin", "إدارة مقدمي الخدمات المنزلية"), home),
         ]),
         ("إدارة النظام", [
+            entry("accounts", "الخصوصية والتراخيص والحوادث", reverse("portal-compliance")),
             entry("accounts", "الحسابات والاشتراكات", accounts),
             *[entry(key, label, reverse("portal-section", args=[key])) for key, label in menu.items()],
         ]),

@@ -1,0 +1,18 @@
+{% extends "admin_base.html" %}
+{% block title %}حذف الحساب ومتابعته{% endblock %}
+{% block content %}
+<h1>حذف حساب حاضر أو حاضر برو</h1>
+<p>يمكنك تقديم الطلب هنا دون تثبيت التطبيق. بعد التحقق نراجع الحساب والحجوزات والتقارير والمرفقات وتذاكر الدعم. قد تتطلب السجلات المشتركة مراجعة إضافية. راجع مدد الاحتفاظ والاستثناءات في <a href="{% url 'legal-privacy' %}">سياسة الخصوصية</a> أو <a href="{% url 'legal-support' %}">تواصل مع الدعم</a>.</p>
+{% if message %}<p class="msg" role="status">{{ message }}</p>{% endif %}
+{% if receipt %}<section class="card" role="status"><h2>سُجّل الطلب ولم يكتمل الحذف بعد</h2>احتفظ بهذا الرمز سراً لمتابعة النتيجة حتى بعد حذف الحساب. <code dir="ltr">{{ receipt.receipt }}</code></section>{% endif %}
+<form class="card" method="post">{% csrf_token %}
+<h2>متابعة طلب سابق</h2>
+<label>رمز المتابعة<input name="code" dir="ltr" maxlength="32" autocomplete="off" required></label>
+<button name="action" value="status">عرض النتيجة</button></form>
+<form class="card" method="post">{% csrf_token %}
+<h2>طلب حذف جديد</h2>
+<label>رقم الهاتف أو بريد الدخول<input name="identifier" maxlength="150" autocomplete="username" required></label>
+<label>كلمة المرور<input type="password" name="password" maxlength="128" autocomplete="current-password" required></label>
+<label><input type="checkbox" name="confirm" value="yes" required> أطلب حذف حسابي وبياناتي وأفهم أن الحذف النهائي لا يمكن التراجع عنه.</label>
+<button name="action" value="request">تأكيد طلب الحذف</button></form>
+{% endblock %}

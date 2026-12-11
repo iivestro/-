@@ -79,7 +79,7 @@ server {
     # Never replay a client request automatically after an upstream failure.
     proxy_next_upstream off;
 
-    location ~ ^/(v2/(session|patients|activate|representatives/(register|verify))|portal/(activate|login|representative-verify|register/representative)|admin\.html|index\.html|)$ {
+    location ~ ^/(legal/delete|v2/(session|patients|activate|representatives/(register|verify))|portal/(activate|login|representative-verify|register/representative)|admin\.html|index\.html|)$ {
         limit_req zone=hader_login burst=10 nodelay;
         limit_req_status 429;
         proxy_pass http://hader_api;

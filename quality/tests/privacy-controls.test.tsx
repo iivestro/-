@@ -77,7 +77,7 @@ test('verified deletion sends only current account credentials and reports reque
   await password(r,'Synthetic-'+accountId);
   await scenario([
     {path:'/v2/session',response:account()},
-    {path:'/v2/account/deletion-request',method:'POST',status:202,response:{id:1,status:'requested'},body:{password:'Synthetic-'+accountId,confirm:true}},
+    {path:'/v2/account/deletion-request',method:'POST',status:202,response:{id:1,status:'requested',receipt:'a'.repeat(32)},body:{password:'Synthetic-'+accountId,confirm:true}},
   ],()=>press(r,'تأكيد إرسال طلب الحذف'));
   expect(message(r,'لم يُحذف الحساب بعد')).toBe(true);
   expect(button(r,'تأكيد إرسال طلب الحذف')).toBeUndefined();
@@ -93,7 +93,7 @@ test('deletion rejects unknown roles, other identities, bad password and invalid
   await password(r,'Synthetic-'+accountId);
   await scenario([{path:'/v2/session',response:account('doctor',otherId)}],()=>press(r,'تأكيد إرسال طلب الحذف'));
   expect(message(r,'تعذر تسجيل الطلب')).toBe(true);
-  for(const receipt of [{status:'completed'},null,{}]){
+  for(const receipt of [{status:'completed'},{status:'requested'},{status:'requested',receipt:3},{status:'requested',receipt:'bad'},null,{}]){
     await password(r,'Synthetic-'+accountId);
     await scenario([{path:'/v2/session',response:account('doctor')},{path:'/v2/account/deletion-request',method:'POST',response:receipt}],()=>press(r,'تأكيد إرسال طلب الحذف'));
     expect(message(r,'تعذر تسجيل الطلب')).toBe(true);

@@ -4,7 +4,8 @@
       <img width="48" height="48" alt="" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
       <span><strong>حاضر</strong><small>الإدارة المركزية</small></span>
     </a>
-    <nav aria-label="أقسام البوابة" class="dashboard-nav">
+    <a class="menu-switch" href="#sections-nav">عرض أقسام الإدارة</a>
+    <nav id="sections-nav" aria-label="أقسام البوابة" class="dashboard-nav">
       <a class="dashboard-current" href="{% url 'portal-start' %}" aria-current="page">نظرة عامة</a>
       {% for heading, links in groups %}
       <span class="dashboard-nav-heading">{{ heading }}</span>
@@ -16,5 +17,6 @@
       {% endfor %}
       {% endfor %}
     </nav>
+    <a class="menu-hide" href="#summary">إغلاق القائمة وعرض المؤشرات</a>
     <form method="post" class="dashboard-logout">{% csrf_token %}<button name="operation" value="logout">تسجيل الخروج</button></form>
   </aside>

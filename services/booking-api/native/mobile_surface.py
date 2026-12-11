@@ -5,7 +5,7 @@ from django.http import HttpResponseForbidden, HttpResponseNotFound
 
 
 ADMIN_HTML = frozenset({
-    "portal-start", "portal-index", "portal-login", "portal-section",
+    "portal-compliance", "portal-start", "portal-index", "portal-login", "portal-section",
     "portal-admin-bookings", "portal-admin-metrics", "portal-accounts",
     "portal-account-profile", "portal-center-profile", "portal-clinic-profile",
     "portal-specialties", "portal-specialty", "portal-patient-phone",
@@ -45,7 +45,7 @@ class MobileAdminSurface:
             return HttpResponseNotFound()
         if (route.startswith("v2/")
                 or route in {"health", "ready"} or name in ASSETS
-                or name in {"legal-privacy", "legal-terms", "legal-support"}
+                or name in {"legal-delete", "legal-privacy", "legal-terms", "legal-support"}
                 or route in PUBLIC_ASSETS):
             return None
         if not settings.HADER_NATIVE_ONBOARDING_ONLY:
