@@ -1,3 +1,6 @@
+# Copyright © 2026 Ali mohanad Hussein Alwan.
+# See COPYRIGHT and LICENSE for the scope of this notice.
+
 """Server-rendered administration landing page using existing authorized metrics."""
 from django.urls import reverse
 

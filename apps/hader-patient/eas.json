@@ -9,6 +9,10 @@
       "android": {
         "buildType": "app-bundle"
       }
+    },
+    "production-owner": {
+      "extends": "production",
+      "credentialsSource": "local"
     }
   }
 }
