@@ -6,6 +6,7 @@ import {createTransport,ApiError} from '../mobile-shared/src/api/transport';
 import {stageSession} from '../mobile-shared/src/api/session';
 import {readPrivateDocument} from '../mobile-shared/src/api/private-document';
 import {patientApi} from '../mobile-shared/src/api/patient';
+import {doctorTalkApi} from '../mobile-shared/src/api/doctor-talk';
 import {careApi} from '../mobile-shared/src/api/care';
 import {portalsFor} from '../mobile-shared/src/audience';
 const origin='https://stage.invalid';
@@ -280,4 +281,26 @@ test('representative email shape remains compatible with existing registration r
  for(const value of ['','@b.c','a@.c','a@b.','a@b','a@@b.c','a@b.c@d.e','a b@c.d','a@b.c\n','a@b.\u00a0c','a'.repeat(147)+'@b.c','a@'+'x'.repeat(100000)]){
   assert.equal(isOnboardingEmail(value),false,value.slice(0,40));
  }
+});
+
+test('doctor talk requires the current consent proof and verifies the same session on completion', async () => {
+ const contract = '/v2/talk-to-doctor';
+ const terms = {title:'إقرار',text:'نص اصطناعي',version:'1',proof:'synthetic-signed-proof'};
+ await scenario([
+  {path:contract,response:{enabled:true,available:true,room:null,terms}},session(),session(),
+  {path:contract+'/rooms',method:'POST',body:{agreed:true,proof:terms.proof},response:{id:other,started:false},status:201},
+  session(),
+ ],async()=>{
+  const api=doctorTalkApi(origin,uid,false);
+  const status=await api.status();
+  assert.ok(status.terms);
+  assert.deepEqual(status.terms,terms);
+  await api.start(status.terms);
+ });
+});
+test('doctor talk conceals a room response after the professional session changes', async () => {
+ await scenario([
+  {path:'/v2/talk-to-doctor',response:{enabled:true,available:false,room:{id:other,started:true},terms:null}},
+  session('doctor',other),
+ ],async()=>{await assert.rejects(doctorTalkApi(origin,uid,true).status(),/Session changed/)});
 });

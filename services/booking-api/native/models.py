@@ -471,3 +471,111 @@ class GovernanceEvent(models.Model):
     actor = models.UUIDField()
     state = models.CharField(max_length=8, choices=GovernanceCase.State.choices)
     occurred_at = models.DateTimeField(auto_now_add=True)
+
+
+class DoctorTalkPolicy(models.Model):
+    enabled = models.BooleanField(default=False)
+    retention_days = models.PositiveSmallIntegerField(null=True)
+    retention_reference = models.CharField(max_length=90, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(pk=1), name="doctor_talk_single_policy")]
+
+
+class DoctorTalkTerms(models.Model):
+    audience = models.CharField(max_length=7, choices=[("patient", "المراجع"), ("doctor", "الطبيب")])
+    version = models.CharField(max_length=40)
+    title = models.CharField(max_length=160)
+    text = models.TextField()
+    digest = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["audience", "version"], name="doctor_talk_terms_version")]
+
+
+class DoctorTalkProvider(models.Model):
+    doctor = models.OneToOneField(Account, on_delete=models.CASCADE, primary_key=True)
+    approved = models.BooleanField(default=False)
+    available_until = models.DateTimeField(null=True)
+    terms = models.ForeignKey(DoctorTalkTerms, null=True, on_delete=models.PROTECT)
+    account_revision = models.UUIDField(null=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["available_until"], condition=models.Q(approved=True),
+                                name="doctor_talk_available")]
+
+
+class DoctorTalkRoom(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # Evidence uses stable IDs without blocking unrelated account erasure workflows.
+    patient_id = models.UUIDField()
+    doctor_id = models.UUIDField()
+    doctor_revision = models.UUIDField(null=True)
+    requested_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True)
+    ended_at = models.DateTimeField(null=True, db_index=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["patient_id"], condition=models.Q(ended_at__isnull=True),
+                                    name="doctor_talk_active_patient"),
+            models.UniqueConstraint(fields=["doctor_id"], condition=models.Q(ended_at__isnull=True),
+                                    name="doctor_talk_active_doctor"),
+        ]
+
+
+class DoctorTalkConsent(models.Model):
+    terms = models.ForeignKey(DoctorTalkTerms, on_delete=models.PROTECT)
+    actor_id = models.UUIDField()
+    room = models.OneToOneField(DoctorTalkRoom, null=True, on_delete=models.PROTECT)
+    accepted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        permissions = [("review_doctortalkconsent", "Can review doctor chat consent evidence")]
+        constraints = [
+            models.UniqueConstraint(fields=["actor_id", "terms"], condition=models.Q(room__isnull=True),
+                                    name="doctor_talk_professional_consent"),
+        ]
+
+
+class DoctorTalkMessage(models.Model):
+    room = models.ForeignKey(DoctorTalkRoom, on_delete=models.PROTECT)
+    sender = models.CharField(max_length=7, choices=[("patient", "المراجع"), ("doctor", "الطبيب")])
+    ciphertext = models.BinaryField(editable=False)
+    mime = models.CharField(max_length=30, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["room", "-id"], name="doctor_talk_message_cursor")]
+
+
+class DoctorTalkCase(models.Model):
+    room = models.ForeignKey(DoctorTalkRoom, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=9, choices=[
+        ("complaint", "شكوى"), ("incident", "حادث"), ("legal", "أمر قانوني"),
+    ])
+    reference = models.CharField(max_length=90)
+    opened_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True)
+    release_reference = models.CharField(max_length=90, blank=True)
+
+
+class DoctorTalkEvent(models.Model):
+    actor_id = models.UUIDField()
+    action = models.CharField(max_length=32)
+    reference = models.CharField(max_length=90)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def label(self):
+        return {
+            "doctor_accepted": "موافقة الطبيب", "requested": "طلب محادثة", "started": "بدء المحادثة",
+            "closed": "إنهاء المحادثة", "referred": "توجيه إلى المستشفى", "expired": "انتهاء صلاحية المحادثة",
+            "service_closed": "إنهاء المحادثة بعد إيقاف الخدمة",
+            "provider_closed": "إنهاء المحادثة بعد تعليق الطبيب",
+            "service_enabled": "تفعيل الخدمة", "service_disabled": "إيقاف الخدمة",
+            "provider_approved": "تفعيل الطبيب", "provider_suspended": "تعليق الطبيب",
+            "terms_published": "نشر نسخة إقرار", "retention_recorded": "توثيق قرار الاحتفاظ",
+            "case_opened": "فتح معاملة وتثبيت الحفظ", "case_resolved": "إغلاق المعاملة ورفع الحفظ",
+            "evidence_viewed": "عرض أدلة الموافقات",
+        }.get(self.action, "إجراء محفوظ")

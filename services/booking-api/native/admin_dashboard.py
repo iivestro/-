@@ -50,6 +50,7 @@ def overview(request, context):
             entry("metrics", "لوحة المؤشرات الرئيسية", reverse("portal-admin-metrics")),
         ]),
         ("الأطباء والمراكز الطبية", [
+            entry("support", "تحدث مع طبيب", reverse("portal-doctor-talk")),
             entry("accounts", "إدارة الأطباء", accounts + "?role=doctor"),
             entry("accounts", "إدارة المراكز الطبية", accounts + "?role=medical_center"),
             entry("accounts", "إدارة أطباء المراكز", accounts + "?role=center_doctor"),
