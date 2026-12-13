@@ -132,11 +132,16 @@ HADER_PLAY_PRO_SIGNING_DIGESTS = tuple(x.strip() for x in os.environ.get('HADER_
 HADER_REQUIRE_POLICIES = os.environ.get("HADER_PRODUCTION") == "1"
 HADER_MIN_SIGNUP_AGE = int(os.environ.get("HADER_MIN_SIGNUP_AGE", "0"))
 
-# Release gate. This version allows only explicit staging activation.
+# Explicit, environment-specific activation; production also requires a recorded approval reference.
 HADER_TALK_TO_DOCTOR_STAGING = (
     os.environ.get("HADER_PRODUCTION") != "1" and
     os.environ.get("HADER_TALK_TO_DOCTOR_STAGING") == "1"
 )
+HADER_TALK_TO_DOCTOR_PRODUCTION = (
+    os.environ.get("HADER_PRODUCTION") == "1" and
+    os.environ.get("HADER_TALK_TO_DOCTOR_PRODUCTION") == "1"
+)
+HADER_TALK_TO_DOCTOR_APPROVAL_REFERENCE = os.getenv("HADER_TALK_TO_DOCTOR_APPROVAL_REFERENCE", "").strip()
 HADER_TALK_TO_DOCTOR_KEYS = tuple(
     key.strip() for key in os.getenv("HADER_TALK_TO_DOCTOR_KEYS", "").split(",") if key.strip()
 )
