@@ -259,5 +259,5 @@ class DoctorTalkTests(TestCase):
             result = self.patient_api.post(API + route + "/messages", {"image": image}, secure=True)
             self.assertEqual(result.status_code, code, result.content)
             if code == 400:
-                self.assertEqual(result.json(), ["Medical file rejected by the scanner."])
+                self.assertEqual(result.json(), {"image": ["Medical file rejected by the scanner."]})
         self.assertEqual(DoctorTalkMessage.objects.count(), 1)
