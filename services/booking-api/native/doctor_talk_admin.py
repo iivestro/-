@@ -12,7 +12,7 @@ from django.views.decorators.http import require_http_methods
 
 from .admin_accounts_portal import admin_template
 from .doctor_talk import (
-    DOCTOR_ROLES, audit, available_doctors, close_rooms, latest_terms, policy, qualified_doctors, staging_ready,
+    DOCTOR_ROLES, audit, available_doctors, close_rooms, latest_terms, policy, qualified_doctors, service_ready,
 )
 from .doctor_talk_terms import terms_digest
 from .models import (
@@ -61,7 +61,7 @@ class ReleaseForm(forms.Form):
 
 
 def change_switch(request, state, data):
-    if data["enabled"] and not staging_ready(request):
+    if data["enabled"] and not service_ready(request):
         return 409
     state.enabled = data["enabled"]
     state.save(update_fields=["enabled"])
@@ -178,7 +178,7 @@ def console(request):
         if status == 200:
             return redirect("portal-doctor-talk")
     state = policy()
-    ready = staging_ready(request)
+    ready = service_ready(request)
     counts = DoctorTalkRoom.objects.aggregate(
         total=Count("id"), started=Count("id", filter=Q(started_at__isnull=False)),
         ended=Count("id", filter=Q(ended_at__isnull=False)),
@@ -189,7 +189,7 @@ def console(request):
         state=state, ready=ready, counts=counts,
         available=set(available_doctors(latest_terms('doctor')).values_list('doctor_id', flat=True))
         if ready and state.enabled else set(),
-        may_review=may_review, may_manage=user.has_perm(CASE_REVIEW), switch=SwitchForm(initial={"enabled": "0"}),
+        may_review=may_review, may_manage=user.has_perm(CASE_REVIEW), switch=SwitchForm(initial={"enabled": "1" if state.enabled else "0"}),
         provider_form=ProviderForm(), terms_form=TermsForm(), retention_form=RetentionForm(),
         case_form=CaseForm(),
         providers=Paginator(providers, 30).get_page(request.GET.get("providers")),
