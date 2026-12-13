@@ -23,6 +23,7 @@
     "^react-native$": "<rootDir>/quality/tests/native-shim.ts",
     "^expo-linear-gradient$": "<rootDir>/quality/tests/native-shim.ts",
     "^react-native-svg$": "<rootDir>/quality/tests/native-shim.ts",
+    "^@hader/mobile-shared/doctor-chat$": "<rootDir>/apps/mobile-shared/src/doctor-chat.tsx",
     "^@hader/mobile-shared/design$": "<rootDir>/apps/mobile-shared/src/design.tsx",
     "^@hader/mobile-shared/patient$": "<rootDir>/apps/mobile-shared/src/api/patient.ts",
     "^@hader/mobile-shared/care$": "<rootDir>/apps/mobile-shared/src/api/care.ts",
