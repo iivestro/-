@@ -65,7 +65,7 @@ test("each portal includes adapter before its application scripts",()=>{
 test("retired emergency pages load no adapters, scripts, or forms",()=>{
  for(const name of ["emergency","emergency-chat"]){
   const html=fs.readFileSync(path.join(root,name+".html"),"utf8");
-  assert.match(html,/تم إيقاف خدمة طبيب الطوارئ نهائياً/,name);
+  assert.match(html,/هذه الصفحة غير متاحة/,name);
   assert.doesNotMatch(html,/<(?:script|form|input|textarea)\b/i,name);
   assert.doesNotMatch(html,/assets\/js\/api\/service-gateway\.js|assets\/js\/supabase-config\.js/,name);
  }
