@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET
 from rest_framework.permissions import AllowAny
 from rest_framework.schemas.openapi import AutoSchema
 
-from . import integrity_api, appointments, care, directory, home_admin, operations, representative_registration, views
+from . import integrity_api, appointments, care, directory, doctor_talk, home_admin, operations, representative_registration, views
 
 TEXT = {"type": "string"}
 UUID = {"type": "string", "format": "uuid"}
@@ -25,6 +25,8 @@ def choice(*values):
 
 
 FORMS = {
+    "Room.post": doctor_talk.RoomAction,
+    "Messages.post": doctor_talk.MessageForm,
     "PlayChallenge.post": integrity_api.PlayChallengeForm, "PlayProof.post": integrity_api.PlayProofForm,
     "AccountAccess.put": home_admin.ApprovalForm,
     "Register.post": views.Registration, "PatientHistory.put": views.HistoryForm,
@@ -43,6 +45,8 @@ FORMS = {
 DEVICE = {"oneOf": [obj("expo", expo=TEXT), obj("endpoint keys", endpoint=TEXT,
     keys=obj("p256dh auth", p256dh=TEXT, auth=TEXT))]}
 BODY = {
+    "Start.post": obj("agreed proof", agreed={"type":"boolean","enum":[True]}, proof=TEXT),
+    "Availability.post": obj("available", available={"type":"boolean"}, agreed={"type":"boolean","enum":[True]}, proof=TEXT),
     "Session.post": obj("identifier password", identifier=TEXT, password={"type":"string","format":"password"},
         otp={"type":"string","format":"password","pattern":"^[0-9]{6}$"}),
     "HomeFiles.post": obj("file", file=FILE),
@@ -99,7 +103,11 @@ def document():
                     schema["properties"]["file"] = FILE
                 op["requestBody"] = {"required":True,"content":{
                     "multipart/form-data" if multipart else "application/json":{"schema":schema}}}
-            if name == "Download" or (method == "get" and name == "HomeFiles" and "{document}" in path):
+            if key == "Messages.post":
+                op["requestBody"]["content"]["multipart/form-data"] = {"schema": obj("image", image=FILE)}
+            if key == "Messages.get":
+                op["parameters"].append({"in":"query", "name":"before", "schema":TEXT})
+            if name in ("Download", "ImageDownload") or (method == "get" and name == "HomeFiles" and "{document}" in path):
                 op["responses"]["2XX"]["content"] = {"application/octet-stream": {"schema": FILE}}
             if key in ("Bookings.get", "PatientRecords.get"):
                 record = appointments.BookingData if name == "Bookings" else views.RecordForm

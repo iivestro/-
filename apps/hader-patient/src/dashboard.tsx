@@ -1,3 +1,4 @@
+import {DoctorTalk} from '@hader/mobile-shared/doctor-talk';
 import {AccountDeletion} from '@hader/mobile-shared/privacy-controls';
 import {LegalLinks} from '@hader/mobile-shared/legal-links';
 import {PatientBookingDialog} from './features/PatientBookingDialog';
@@ -24,6 +25,7 @@ export function PatientDashboard(props:DashboardProps){
  {demo&&<View style={s.demo}><Text style={s.demoText}>نسخة معاينة محلية • بيانات وهمية فقط</Text></View>}
  <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} showsVerticalScrollIndicator={false}>
  {tab==='home'&&<PatientHome account={account} busy={busy} go={go}/>} 
+ {tab==='home'&&!demo&&!!origin&&<DoctorTalk origin={origin} accountId={account.id} disabled={busy}/>}
  {tab!=='home'&&<View style={s.sectionTop}><View style={{flex:1}}><SectionHeading title={labels[tab]} subtitle={directory?'اختر من القائمة أو ابحث بالاسم':undefined}/></View><Pressable accessibilityRole="button" accessibilityLabel="العودة إلى الرئيسية" onPress={()=>go('home')} disabled={busy} style={s.topIcon}><MedicalIcon name="arrow" size={22}/></Pressable></View>}
  {tab==='more'&&<><ServiceCard title="السجل الطبي" description="تقاريرك ومعلوماتك الصحية" icon="history" onPress={()=>go('history')}/><ServiceCard title="العروض" description="عروض الأطباء والمراكز" icon="offers" onPress={()=>go('offers')}/><ServiceCard title="الدعم والخصوصية" description="تواصل معنا وراجع طلباتك" icon="support" onPress={()=>go('support')}/>{!demo&&!!origin&&<LegalLinks origin={origin}/>}{!demo&&!!origin&&<AccountDeletion origin={origin} accountId={account.id} roles={['patient']} disabled={busy}/>}{!demo&&<DeviceLockSetting/>}<PatientAction label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
  {isCare(tab)&&<PatientCare key={tab} section={tab} api={medical} clinical={clinical} demo={!!demo}/>}

@@ -20,8 +20,15 @@ from . import visit_portal
 from .legal_public import legal_document
 from .privacy_requests import RegistrationPolicies, DeletionRequest, PublicLegalDocument
 
-from . import compliance, erasure_status, governance_cases
+from . import compliance, doctor_talk, doctor_talk_admin, erasure_status, governance_cases
 urlpatterns = [
+    path("portal/admin/talk-to-doctor", doctor_talk_admin.console, name="portal-doctor-talk"),
+    path("v2/talk-to-doctor", doctor_talk.Status.as_view()),
+    path("v2/talk-to-doctor/availability", doctor_talk.Availability.as_view()),
+    path("v2/talk-to-doctor/rooms", doctor_talk.Start.as_view()),
+    path("v2/talk-to-doctor/rooms/<uuid:pk>", doctor_talk.Room.as_view()),
+    path("v2/talk-to-doctor/rooms/<uuid:pk>/messages", doctor_talk.Messages.as_view()),
+    path("v2/talk-to-doctor/rooms/<uuid:pk>/images/<int:message>", doctor_talk.ImageDownload.as_view()),
     path("legal/delete", erasure_status.deletion_page, name="legal-delete"),
     path("portal/admin/compliance", compliance.console, name="portal-compliance"),
     path("portal/admin/compliance/cases", governance_cases.cases, name="portal-governance-cases"),

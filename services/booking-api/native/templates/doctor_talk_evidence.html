@@ -1,0 +1,19 @@
+{% extends "admin_base.html" %}
+{% block title %}سجل الموافقات القانونية{% endblock %}
+{% block content %}
+<h1>سجل الموافقات القانونية</h1>
+<a href="{% url 'portal-doctor-talk' %}">تحدث مع طبيب</a>
+{% for consent in evidence %}
+<article class="card">
+<h2>{{ consent.terms.get_audience_display }} · {{ consent.terms.version }}</h2>
+<p>معرّف صاحب الموافقة <bdi>{{ consent.actor_id }}</bdi> · الوقت {{ consent.accepted_at|date:"c" }}</p>
+{% if consent.room %}
+<p>الطبيب <bdi>{{ consent.room.doctor_id }}</bdi> · المحادثة <bdi>{{ consent.room_id }}</bdi></p>
+<p>البدء {{ consent.room.started_at|date:"c"|default:"—" }} · الإنهاء {{ consent.room.ended_at|date:"c"|default:"—" }}</p>
+{% endif %}
+<details><summary>{{ consent.terms.title }}</summary><p>{{ consent.terms.text|linebreaksbr }}</p><p><bdi>{{ consent.terms.digest }}</bdi></p></details>
+</article>
+{% empty %}<p>لا توجد موافقات مسجلة.</p>{% endfor %}
+{% if evidence.has_previous %}<a href="?tab=consents&amp;page={{ evidence.previous_page_number }}">السابق</a>{% endif %}
+{% if evidence.has_next %}<a href="?tab=consents&amp;page={{ evidence.next_page_number }}">التالي</a>{% endif %}
+{% endblock %}

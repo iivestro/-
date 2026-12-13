@@ -64,7 +64,7 @@ for slug in ("emergency-chat", "admin-manage-emergency-doctor"):
         fail(f"retired function must reject without data access: {slug}")
 for name in ("emergency.html", "emergency-chat.html"):
     retired = (ROOT / name).read_text(encoding="utf-8")
-    if "تم إيقاف خدمة طبيب الطوارئ نهائياً" not in retired or re.search(r"<(?:form|script|input|textarea)\\b", retired, re.I):
+    if "هذه الصفحة غير متاحة" not in retired or re.search(r"<(?:form|script|input|textarea)\\b", retired, re.I):
         fail(f"retired page must not accept data or execute scripts: {name}")
 
 def page_sources(page: Path) -> list[tuple[str, str]]:
