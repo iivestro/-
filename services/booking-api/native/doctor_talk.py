@@ -47,8 +47,12 @@ def cipher():
         raise Unavailable() from exc
 
 
-def staging_ready(request):
-    if not (settings.HADER_TALK_TO_DOCTOR_STAGING and request.is_secure() and settings.MEDICAL_CLAMAV_HOST):
+def service_ready(request):
+    production_authorized = (
+        settings.HADER_TALK_TO_DOCTOR_PRODUCTION and settings.HADER_TALK_TO_DOCTOR_APPROVAL_REFERENCE
+    )
+    activation_allowed = settings.HADER_TALK_TO_DOCTOR_STAGING or production_authorized
+    if not (activation_allowed and request.is_secure() and settings.MEDICAL_CLAMAV_HOST):
         return False
     try:
         cipher()
@@ -63,7 +67,7 @@ def policy(lock=False):
 
 
 def enabled(request, lock=False):
-    if not staging_ready(request) or not policy(lock).enabled:
+    if not service_ready(request) or not policy(lock).enabled:
         raise Unavailable()
 
 
@@ -170,7 +174,7 @@ class TalkView(APIView):
 
 class Status(TalkView):
     def get(self, request):
-        if not staging_ready(request) or not policy().enabled:
+        if not service_ready(request) or not policy().enabled:
             return Response({"enabled": False, "available": False, "room": None, "terms": None})
         user = request.user
         professional = role_for(user) == "doctor"
