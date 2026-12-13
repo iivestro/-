@@ -12,7 +12,8 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from native.models import (
-    Account, Clinic, ErasureReceipt, HomeProvider, Record, Ticket, VerifiedErasure,
+    Account, Appointment, Clinic, DoctorTalkRoom, ErasureReceipt, HomeDocument,
+    HomeProvider, HomeRequest, QueueEntry, Record, Ticket, VerifiedErasure,
 )
 from native.views import storage
 
@@ -37,11 +38,11 @@ def approval(number):
         raise CommandError("Missing or invalid decision.") from exc
     if not valid:
         raise CommandError("Retention not released.")
-    return decision["account"], hashlib.sha256(raw).hexdigest()
+    return decision["account"], hashlib.sha256(raw).hexdigest(), decision.get("release_shared_care") is True
 
 
 @transaction.atomic
-def remove_account(number, identity, digest):
+def remove_account(number, identity, digest, release_shared_care=False):
     receipt = ErasureReceipt.objects.filter(pk=number).first()
     if receipt:
         if receipt.decision_digest != digest:
@@ -55,6 +56,24 @@ def remove_account(number, identity, digest):
         raise CommandError("Privileged account.")
     keys = [f"{account.pk}/{pk}" for pk in
             Record.objects.filter(patient=account).values_list("pk", flat=True)]
+    if DoctorTalkRoom.objects.filter(patient_id=account.pk).exists() or DoctorTalkRoom.objects.filter(doctor_id=account.pk).exists():
+        raise CommandError("Doctor conversation evidence requires a separate retention review.")
+    if account.role == "patient":
+        bookings = Appointment.objects.filter(patient=account)
+        visits = HomeRequest.objects.filter(patient=account)
+        if bookings.exists() or visits.exists():
+            if not release_shared_care:
+                raise CommandError("Shared care records require an explicit independent release.")
+            if (bookings.exclude(status__in=("completed", "cancelled", "rejected")).exists()
+                    or bookings.filter(requested_date__gte=timezone.localdate()).exists()
+                    or visits.exclude(status__in=("results_ready", "cancelled", "rejected")).exists()):
+                raise CommandError("Active or recent care records remain protected.")
+            documents = HomeDocument.objects.filter(request__in=visits)
+            keys.extend(f"{account.pk}/{pk}" for pk in documents.values_list("pk", flat=True))
+            documents.delete()
+            visits.delete()
+            QueueEntry.objects.filter(appointment__in=bookings).delete()
+            bookings.delete()
     request.delete()
     Ticket.objects.filter(owner=account).delete()
     Clinic.objects.filter(doctor=account).delete()
@@ -85,9 +104,9 @@ class Command(BaseCommand):
         parser.add_argument("ticket", type=int)
 
     def handle(self, ticket, **options):
-        identity, digest = approval(ticket)
+        identity, digest, release_shared_care = approval(ticket)
         try:
-            remove_account(ticket, identity, digest)
+            remove_account(ticket, identity, digest, release_shared_care)
         except ProtectedError as exc:
             raise CommandError("Shared records protected. Review dependencies first.") from exc
         receipt = ErasureReceipt.objects.get(pk=ticket)
