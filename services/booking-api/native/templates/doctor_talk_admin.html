@@ -5,7 +5,8 @@
 {% if failed %}<p role="alert">تعذر حفظ التغيير. تحقق من بيانات النموذج وحالة الخدمة والترخيص.</p>{% endif %}
 <section class="card">
 <h2>حالة الخدمة</h2>
-<p>{% if ready and state.enabled %}مفعّلة في بيئة الاختبار{% else %}معطّلة{% endif %}</p>
+<p>{% if ready and state.enabled %}مفعّلة{% else %}معطّلة{% endif %}</p>
+{% if not ready %}<p>يتطلب التشغيل إعداد الخادم الآمن ومفتاح التشفير واعتماد التشغيل في الإنتاج.</p>{% endif %}
 {% if ready or state.enabled %}
 <form method="post">{% csrf_token %}{{ switch.as_p }}<button name="action" value="switch">حفظ حالة الخدمة</button></form>
 {% endif %}

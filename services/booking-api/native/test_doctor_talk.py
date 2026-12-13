@@ -29,6 +29,7 @@ ADMIN = "/portal/admin/talk-to-doctor"
 
 @override_settings(
     ALLOWED_HOSTS=["testserver"], HADER_TALK_TO_DOCTOR_STAGING=True,
+    HADER_TALK_TO_DOCTOR_PRODUCTION=False, HADER_TALK_TO_DOCTOR_APPROVAL_REFERENCE="",
     HADER_TALK_TO_DOCTOR_KEYS=(Fernet.generate_key().decode(),), HADER_MOBILE_ADMIN_ONLY=True,
     MEDICAL_CLAMAV_HOST="clamav.invalid", HADER_LIMIT_REDIS_URL="",
     CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
@@ -200,6 +201,20 @@ class DoctorTalkTests(TestCase):
             self.assertFalse(self.status(self.patient_api)["enabled"])
             self.assertEqual(self.post(self.patient_api, "/rooms").status_code, 503)
             self.assertEqual(self.admin_api.post(ADMIN, {"action": "switch", "enabled": "1"}, secure=True).status_code, 409)
+
+    @override_settings(HADER_TALK_TO_DOCTOR_STAGING=False, HADER_TALK_TO_DOCTOR_PRODUCTION=True)
+    def test_production_activation_requires_reference_and_secure_configuration(self):
+        self.assertFalse(self.status(self.patient_api)["enabled"])
+        with override_settings(HADER_TALK_TO_DOCTOR_APPROVAL_REFERENCE="synthetic-approval"):
+            DoctorTalkPolicy.objects.filter(pk=1).update(enabled=False)
+            self.assertFalse(self.status(self.patient_api)["enabled"])
+            self.assertEqual(self.admin_api.post(ADMIN, {"action": "switch", "enabled": "1"}, secure=True).status_code, 302)
+            self.assertTrue(self.status(self.patient_api)["enabled"])
+            self.assertFalse(self.patient_api.get(API).json()["enabled"])
+            with override_settings(HADER_TALK_TO_DOCTOR_KEYS=()):
+                self.assertFalse(self.status(self.patient_api)["enabled"])
+            with override_settings(MEDICAL_CLAMAV_HOST=""):
+                self.assertFalse(self.status(self.patient_api)["enabled"])
 
     def test_session_csrf_for_write_and_anonymous_denial(self):
         client = APIClient(enforce_csrf_checks=True)
