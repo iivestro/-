@@ -42,7 +42,15 @@ FORMS = {
 }
 DEVICE = {"oneOf": [obj("expo", expo=TEXT), obj("endpoint keys", endpoint=TEXT,
     keys=obj("p256dh auth", p256dh=TEXT, auth=TEXT))]}
+CHAT_ACCEPTANCE = obj("accepted version digest", accepted={"type": "boolean", "enum": [True]},
+                      version={"type": "integer", "minimum": 1},
+                      digest={"type": "string", "pattern": "^[a-f0-9]{64}$"})
 BODY = {
+    "DoctorChatStart.post": CHAT_ACCEPTANCE,
+    "DoctorChatProfessionalConsent.post": CHAT_ACCEPTANCE,
+    "DoctorChatAvailability.post": obj("available", available={"type": "boolean"}),
+    "DoctorChatMessages.post": {"oneOf": [obj("body", body={"type": "string", "maxLength": 2000}),
+                                        obj("refer", refer={"type": "boolean", "enum": [True]})]},
     "Session.post": obj("identifier password", identifier=TEXT, password={"type":"string","format":"password"},
         otp={"type":"string","format":"password","pattern":"^[0-9]{6}$"}),
     "HomeFiles.post": obj("file", file=FILE),
@@ -99,7 +107,9 @@ def document():
                     schema["properties"]["file"] = FILE
                 op["requestBody"] = {"required":True,"content":{
                     "multipart/form-data" if multipart else "application/json":{"schema":schema}}}
-            if name == "Download" or (method == "get" and name == "HomeFiles" and "{document}" in path):
+            if key == "DoctorChatMessages.post":
+                op["requestBody"]["content"]["multipart/form-data"] = {"schema": obj("image", image=FILE)}
+            if name in {"Download", "DoctorChatImage"} or (method == "get" and name == "HomeFiles" and "{document}" in path):
                 op["responses"]["2XX"]["content"] = {"application/octet-stream": {"schema": FILE}}
             if key in ("Bookings.get", "PatientRecords.get"):
                 record = appointments.BookingData if name == "Bookings" else views.RecordForm

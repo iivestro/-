@@ -20,7 +20,7 @@ from . import visit_portal
 from .legal_public import legal_document
 from .privacy_requests import RegistrationPolicies, DeletionRequest, PublicLegalDocument
 
-from . import compliance, erasure_status, governance_cases
+from . import compliance, doctor_chat, doctor_chat_admin, erasure_status, governance_cases
 urlpatterns = [
     path("legal/delete", erasure_status.deletion_page, name="legal-delete"),
     path("portal/admin/compliance", compliance.console, name="portal-compliance"),
@@ -140,3 +140,15 @@ urlpatterns = [
 if settings.HADER_STAGE_PORTALS:
     from .stage_views import portal
     urlpatterns += [path("stage/<str:name>", portal)]
+
+urlpatterns += [
+    path("portal/admin/doctor-chat", doctor_chat_admin.console, name="portal-doctor-chat"),
+    path("v2/doctor-chat", doctor_chat.DoctorChatStatus.as_view()),
+    path("v2/doctor-chat/start", doctor_chat.DoctorChatStart.as_view()),
+    path("v2/doctor-chat/professional-consent", doctor_chat.DoctorChatProfessionalConsent.as_view()),
+    path("v2/doctor-chat/availability", doctor_chat.DoctorChatAvailability.as_view()),
+    path("v2/doctor-chat/<uuid:pk>/accept", doctor_chat.DoctorChatDecision.as_view()),
+    path("v2/doctor-chat/<uuid:pk>/end", doctor_chat.DoctorChatEnd.as_view()),
+    path("v2/doctor-chat/<uuid:pk>/messages", doctor_chat.DoctorChatMessages.as_view()),
+    path("v2/doctor-chat/<uuid:pk>/images/<int:message>", doctor_chat.DoctorChatImage.as_view()),
+]

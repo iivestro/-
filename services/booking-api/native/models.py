@@ -471,3 +471,107 @@ class GovernanceEvent(models.Model):
     actor = models.UUIDField()
     state = models.CharField(max_length=8, choices=GovernanceCase.State.choices)
     occurred_at = models.DateTimeField(auto_now_add=True)
+
+
+class DoctorChatPolicy(models.Model):
+    class Audience(models.TextChoices):
+        PATIENT = "patient", "المراجع"
+        DOCTOR = "doctor", "الطبيب"
+
+    audience = models.CharField(max_length=7, choices=Audience)
+    version = models.PositiveIntegerField()
+    body = models.TextField()
+    digest = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["audience", "version"], name="chat_policy_version_unique")]
+
+
+class DoctorChatControl(models.Model):
+    enabled = models.BooleanField(default=False)
+    patient_policy = models.ForeignKey(DoctorChatPolicy, on_delete=models.PROTECT, related_name="+")
+    doctor_policy = models.ForeignKey(DoctorChatPolicy, on_delete=models.PROTECT, related_name="+")
+    retention_days = models.PositiveIntegerField(null=True, blank=True)
+    retention_reference = models.CharField(max_length=80, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(pk=1), name="chat_control_singleton")]
+        permissions = [("manage_doctor_chat", "Can manage doctor chat settings and review consent records")]
+
+
+class DoctorChatProvider(models.Model):
+    account = models.OneToOneField(Account, on_delete=models.CASCADE, primary_key=True)
+    approved = models.BooleanField(default=False)
+    available_until = models.DateTimeField(null=True, blank=True)
+
+
+class DoctorThread(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # Preserve evidence independently of the lifecycle of the login accounts.
+    patient = models.UUIDField()
+    doctor = models.UUIDField()
+    patient_revision = models.UUIDField(null=True)
+    doctor_revision = models.UUIDField(null=True)
+    requested_at = models.DateTimeField(default=timezone.now)
+    started_at = models.DateTimeField(null=True)
+    ended_at = models.DateTimeField(null=True)
+    purged_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["patient"], condition=models.Q(ended_at__isnull=True),
+                                    name="chat_open_per_patient"),
+            models.UniqueConstraint(fields=["doctor"], condition=models.Q(ended_at__isnull=True),
+                                    name="chat_open_per_doctor"),
+        ]
+        indexes = [models.Index(fields=["ended_at"], condition=models.Q(purged_at__isnull=True),
+                                name="chat_retention_lookup")]
+
+
+class DoctorChatConsent(models.Model):
+    account = models.UUIDField()
+    thread = models.OneToOneField(DoctorThread, on_delete=models.PROTECT, null=True)
+    policy = models.ForeignKey(DoctorChatPolicy, on_delete=models.PROTECT)
+    accepted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["account", "policy"], condition=models.Q(thread__isnull=True),
+                                    name="chat_professional_consent_unique"),
+        ]
+
+
+class DoctorChatMessage(models.Model):
+    thread = models.ForeignKey(DoctorThread, on_delete=models.PROTECT)
+    sender = models.UUIDField()
+    content = models.BinaryField()
+    mime = models.CharField(max_length=24, blank=True)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["thread", "id"])]
+
+
+class DoctorChatHold(models.Model):
+    thread = models.ForeignKey(DoctorThread, on_delete=models.PROTECT)
+    case = models.ForeignKey(GovernanceCase, on_delete=models.PROTECT)
+    released_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["thread", "case"], name="chat_hold_unique")]
+
+
+class DoctorChatAudit(models.Model):
+    actor = models.UUIDField(null=True)
+    action = models.CharField(max_length=32, choices=[
+        ("thread_closed", "إنهاء المحادثة"), ("thread_started", "بدء المحادثة"),
+        ("patient_consent", "موافقة المراجع"), ("professional_consent", "موافقة الطبيب"),
+        ("provider_approved", "اعتماد الطبيب"), ("provider_suspended", "تعليق الطبيب"),
+        ("policy_published", "نشر الإقرار"), ("retention_hold", "تثبيت الحفظ القانوني"),
+        ("retention_release", "رفع الحفظ القانوني"), ("retention_set", "ضبط الاحتفاظ"),
+        ("service_enabled", "تفعيل الخدمة"), ("service_disabled", "إيقاف الخدمة"),
+        ("content_purged", "إتلاف محتوى المحادثة"),
+    ])
+    target = models.CharField(max_length=80)
+    occurred_at = models.DateTimeField(auto_now_add=True)

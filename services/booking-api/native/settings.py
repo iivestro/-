@@ -131,3 +131,10 @@ HADER_PLAY_PRO_SIGNING_DIGESTS = tuple(x.strip() for x in os.environ.get('HADER_
 
 HADER_REQUIRE_POLICIES = os.environ.get("HADER_PRODUCTION") == "1"
 HADER_MIN_SIGNUP_AGE = int(os.environ.get("HADER_MIN_SIGNUP_AGE", "0"))
+
+# Deploy-time approval and encryption keys are independent of the admin switch.
+HADER_DOCTOR_CHAT_ALLOWED = os.getenv("HADER_DOCTOR_CHAT_ALLOWED") == "1" and (
+    os.getenv("HADER_PRODUCTION") != "1" or bool(os.getenv("HADER_DOCTOR_CHAT_RELEASE_REFERENCE", "").strip())
+)
+HADER_DOCTOR_CHAT_KEYS = tuple(key.strip() for key in os.getenv("HADER_DOCTOR_CHAT_KEYS", "").split(",") if key.strip())
+HADER_DOCTOR_CHAT_RETENTION_APPROVAL = os.getenv("HADER_DOCTOR_CHAT_RETENTION_APPROVAL", "").strip()
