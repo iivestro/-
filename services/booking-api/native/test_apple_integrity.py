@@ -8,6 +8,8 @@ from .device_integrity import IntegrityDenied, digest
 
 class AppleAssertionTests(SimpleTestCase):
     def test_signature_challenge_identity_and_counter(self):
+        # Ephemeral fixture for the verifier's required App Attest P-256 assertion format.
+        # nosemgrep: python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size
         key = ec.generate_private_key(ec.SECP256R1())
         challenge = digest("synthetic Apple challenge")
         prefix, app = "ABCDE12345", "com.hader.patient"
