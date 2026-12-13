@@ -402,7 +402,7 @@ for (const variant of [""]) {
     assert.equal(await page.locator('a[href="emergency.html"],a[href="emergency-chat.html"]').count(), 0);
     for (const name of ["emergency.html", "emergency-chat.html"]) {
       await open(name);
-      await page.getByRole("heading", {name: "تم إيقاف خدمة طبيب الطوارئ نهائياً"}).waitFor();
+      await page.getByRole("heading", {name: "هذه الصفحة غير متاحة"}).waitFor();
       assert.equal(await page.locator("form, input, textarea, script").count(), 0);
     }
     assert.equal(requests.filter(r => r.path.includes("emergency-chat") || r.path.includes("emergency-doctor")).length, 0);
