@@ -26,7 +26,7 @@ export function ProDashboard(props:Props){
  return <View style={s.root}>{demo&&<View style={s.demo}><Text style={s.demoText}>معاينة محلية · بيانات وهمية فقط</Text></View>}<ScrollView key={showHours?'clinic-hours':menu?'menu':mode??'home'} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
  {showHours&&clinical&&<ClinicHours api={clinical}/>}
  {!showHours&&!mode&&!menu&&<ProfessionalHome account={account} busy={busy} go={go} tabs={tabs}/>} 
- {!showHours&&!mode&&!menu&&!demo&&!!origin&&(portal==='doctor'||portal==='center')&&<DoctorTalk origin={origin} accountId={account.id} doctor disabled={busy}/>}
+ {!showHours&&!mode&&!menu&&!demo&&!!origin&&(account.role==='doctor'||account.role==='center_doctor')&&<DoctorTalk origin={origin} accountId={account.id} doctor disabled={busy}/>}
  {!showHours&&menu&&<><SectionHeading title="المزيد"/>
  {clinical&&(portal==='doctor'||portal==='center')&&<ServiceCard title="الدوام وسعة الحجوزات" description="تعديل الفترات الأسبوعية" icon="clock"
    disabled={busy} onPress={()=>{setAttachments(null);setMenu(false);setShowHours(true)}}/>}{tabs.map(t=><ServiceCard key={t} title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)}/>)}{!demo&&!!origin&&<LegalLinks origin={origin}/>}{!demo&&!!origin&&<AccountDeletion origin={origin} accountId={account.id} roles={roles} disabled={busy}/>}{!demo&&<DeviceLockSetting/>}<Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
