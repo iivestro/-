@@ -42,7 +42,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["native.permissions.CurrentMembership"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["native.http.ObjectParser"],
-    "DEFAULT_THROTTLE_RATES": {"anon": "12/min", "user": "240/min"},
+    "DEFAULT_THROTTLE_RATES": {"anon": "60/min", "user": "240/min"},
     "DEFAULT_THROTTLE_CLASSES": ["native.limits.SharedAnonRateThrottle",
                                  "native.limits.SharedUserRateThrottle"],
     "NUM_PROXIES": 1,
@@ -109,6 +109,8 @@ if os.environ.get("HADER_PRODUCTION") == "1":
     from urllib.parse import urlsplit
     from django.core.exceptions import ImproperlyConfigured
 
+    if not HADER_LIMIT_REDIS_URL:
+        raise ImproperlyConfigured("Production requires shared authentication rate limiting.")
     if not HADER_MOBILE_ADMIN_ONLY or not HADER_NATIVE_ONBOARDING_ONLY:
         raise ImproperlyConfigured("Production requires the mobile-only administration and onboarding surface.")
     if HADER_STAGE_PORTALS or not HADER_ADMIN_MFA_REQUIRED or not MEDICAL_CLAMAV_HOST:
