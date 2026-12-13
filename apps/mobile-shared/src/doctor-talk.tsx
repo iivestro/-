@@ -108,8 +108,8 @@ function ChatMessage({api, room, message, busy, open, toggle}: {
 }) {
   return <PatientPanel>
     <PatientLine>{message.sender === 'doctor' ? 'الطبيب' : 'المراجع'}</PatientLine>
-    {message.mime && !open && <PatientAction label="عرض الصورة الطبية" secondary disabled={busy} onPress={toggle}/>}
-    {message.mime && open && <><PatientAction label="إخفاء الصورة" secondary onPress={toggle}/><MedicalViewer mime={message.mime} disabled={busy} load={() => api.image(room.id, message)}
+    {!!message.mime && !open && <PatientAction label="عرض الصورة الطبية" secondary disabled={busy} onPress={toggle}/>}
+    {!!message.mime && open && <><PatientAction label="إخفاء الصورة" secondary onPress={toggle}/><MedicalViewer mime={message.mime} disabled={busy} load={() => api.image(room.id, message)}
       assertSession={async () => {
         const current = await api.status();
         if (current.room?.id !== room.id || !current.room.started) throw new Error('Room unavailable');
