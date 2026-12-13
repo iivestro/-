@@ -579,3 +579,19 @@ class DoctorTalkEvent(models.Model):
             "case_opened": "فتح معاملة وتثبيت الحفظ", "case_resolved": "إغلاق المعاملة ورفع الحفظ",
             "evidence_viewed": "عرض أدلة الموافقات",
         }.get(self.action, "إجراء محفوظ")
+
+
+class MedicalAccessAudit(models.Model):
+    """Restricted, append-only evidence of authorized medical record access."""
+    actor_id = models.UUIDField()
+    patient_id = models.UUIDField(db_index=True)
+    object_id = models.CharField(max_length=64, blank=True)
+    route = models.CharField(max_length=160)
+    method = models.CharField(max_length=8)
+    request_id = models.CharField(max_length=32, unique=True)
+    network_fingerprint = models.CharField(max_length=64, blank=True)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        permissions = [("review_medicalaccessaudit", "Can review medical access evidence")]
+        indexes = [models.Index(fields=["patient_id", "-occurred_at"], name="medical_access_patient_time")]
