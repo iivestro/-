@@ -32,7 +32,8 @@ def category(route, method, role):
     if (route.startswith(("v2/medical/records", "v2/clinical/patients/", "portal/charts/",
                           "portal/home-files/"))
             or route.startswith("v2/home/requests/") and "/files" in route
-            or route.startswith(("v2/emergency/chats/", "v2/emergency/guest/")) and "/images" in route):
+            or route.startswith(("v2/emergency/chats/", "v2/emergency/guest/", "v2/doctor-chat/"))
+            and "/images" in route):
         return "private_file"
     return ""
 

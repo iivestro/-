@@ -1,3 +1,4 @@
+import {createDoctorChat} from "../mobile-shared/src/api/doctor-chat";
 import {resolveBackendOrigin} from "../mobile-shared/src/api/backend-origin";
 import {test} from 'node:test';
 import {resolvePushProjectId} from '../mobile-shared/src/api/push-project';
@@ -280,4 +281,31 @@ test('representative email shape remains compatible with existing registration r
  for(const value of ['','@b.c','a@.c','a@b.','a@b','a@@b.c','a@b.c@d.e','a b@c.d','a@b.c\n','a@b.\u00a0c','a'.repeat(147)+'@b.c','a@'+'x'.repeat(100000)]){
   assert.equal(isOnboardingEmail(value),false,value.slice(0,40));
  }
+});
+
+test('doctor chat submits only the displayed consent version and digest', async () => {
+  const policy = {version: 2, digest: 'a'.repeat(64), body: 'إقرار تجريبي'};
+  await scenario([
+    session(), {path: '/v2/doctor-chat', response: {available: true, policy, thread: null}},
+    session(), session(), {path: '/v2/doctor-chat/start', method: 'POST',
+      body: {accepted: true, version: policy.version, digest: policy.digest},
+      response: {id: other, started: false}, status: 201},
+  ], async () => {
+    const chat = createDoctorChat(origin, uid, ['patient']);
+    const status = await chat.status();
+    assert.equal(status.thread, null);
+    await chat.consent(status.policy, false);
+  });
+});
+
+test('doctor chat hides medical content if the session changes during a read', async () => {
+  await scenario([
+    session('doctor'),
+    {path: '/v2/doctor-chat/' + other + '/messages',
+      response: {messages: [{id: '1', mime: '', mine: false, body: 'تجريبي'}], previous: null}},
+    session('doctor', other),
+  ], async () => {
+    const chat = createDoctorChat(origin, uid, ['doctor']);
+    await assert.rejects(chat.messages(other), /Session changed/);
+  });
 });

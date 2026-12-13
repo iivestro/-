@@ -118,6 +118,8 @@ unset fixture_password
 # Run the production scanner protocol on an internal network with shipped signatures.
 docker compose --profile medical-scan up --detach scanner
 docker compose --profile medical-scan run --rm -T --no-deps -e MEDICAL_CLAMAV_HOST=scanner api python manage.py shell < clamav_check.py
+docker compose --profile medical-scan run --rm -T --no-deps -e HADER_TEST_CHAT_SCANNER=scanner \
+  api python manage.py test native.test_doctor_chat
 docker compose --profile medical-scan stop scanner
 docker compose --profile medical-scan run --rm -T --no-deps -e MEDICAL_CLAMAV_HOST=scanner -e EXPECT_CLAMAV_OFFLINE=1 api python manage.py shell < clamav_check.py
 # Run last in this disposable Compose project. Committed fixtures are visible to

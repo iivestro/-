@@ -13,6 +13,7 @@ jest.mock('@hader/mobile-shared/backend-build', () => ({
   pushProjectId: undefined,
 }));
 jest.mock('@hader/mobile-shared/device-lock', () => ({ DeviceLockSetting: () => null }));
+jest.mock("@hader/mobile-shared/doctor-chat", () => ({ DoctorChatEntry: () => null }));
 jest.mock('@hader/mobile-shared/notifications', () => ({
   StageNotifications: () => null,
   removeStagePush: jest.fn(async () => undefined),

@@ -69,6 +69,8 @@ def overview(request, context):
             *[entry(key, label, reverse("portal-section", args=[key])) for key, label in menu.items()],
         ]),
     ]
+    if request.user.has_perm("native.manage_doctor_chat"):
+        groups[-1][1].append(entry("services", "تحدث مع طبيب", reverse("portal-doctor-chat")))
     if not context["mobile_admin_only"]:
         groups[-1][1].append(entry("services", "خدمات حاضر", reverse("portal-visit-services")))
     response = api_call(request, AdminMetrics, "GET")
