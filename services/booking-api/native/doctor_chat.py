@@ -1,7 +1,5 @@
 """Participant-only API for تحدث مع طبيب."""
 
-from datetime import timedelta
-
 from cryptography.fernet import InvalidToken
 from django.conf import settings
 from django.db import transaction
@@ -24,6 +22,8 @@ from .doctor_chat_services import (
     availability_deadline,
     available_doctors,
     eligible_doctors,
+    pending_cutoff,
+    shared_control,
     cipher,
     close_threads,
     control,
@@ -83,9 +83,7 @@ def thread_json(thread):
 
 
 def pending_valid(thread):
-    return thread.started_at is not None or thread.requested_at > timezone.now() - timedelta(
-        minutes=5
-    )
+    return thread.started_at is not None or thread.requested_at > pending_cutoff()
 
 
 class ChatAPI(APIView):
@@ -100,8 +98,8 @@ class ChatAPI(APIView):
         return [*super().get_throttles(), ChatWriteRate()]
 
     @staticmethod
-    def chat_config(*, lock=False):
-        config = control(lock=lock)
+    def chat_config(*, lock=False, reserve=False):
+        config = shared_control() if reserve else control(lock=lock)
         if not config.enabled:
             raise Http404()
         return config
@@ -175,7 +173,7 @@ class DoctorChatStatus(ChatAPI):
 class DoctorChatStart(ChatAPI):
     @transaction.atomic
     def post(self, request):
-        config = self.chat_config(lock=True)
+        config = self.chat_config(reserve=True)
         if request.user.role != "patient":
             raise PermissionDenied()
         accepting(request.data, config.patient_policy)
@@ -189,18 +187,7 @@ class DoctorChatStart(ChatAPI):
             return Response(thread_json(existing))
         if existing:
             close_threads(my_threads(patient))
-        close_threads(
-            DoctorThread.objects.filter(
-                started_at=None,
-                requested_at__lte=timezone.now() - timedelta(minutes=5),
-            )
-        )
-        provider = (
-            available_doctors(config.doctor_policy).select_for_update().order_by("pk").first()
-        )
-        if provider is None:
-            raise ChatConflict("لا يوجد طبيب متاح حالياً.")
-        doctor = get_object_or_404(eligible_doctors_for_start(), pk=provider.pk)
+        doctor = reserve_doctor(config.doctor_policy)
         thread = DoctorThread.objects.create(
             patient=patient.pk,
             doctor=doctor.pk,
@@ -214,9 +201,24 @@ class DoctorChatStart(ChatAPI):
         return Response(thread_json(thread), status=201)
 
 
-def eligible_doctors_for_start():
-    # Lock the account independently of the review subqueries and nullable membership join.
-    return Account.objects.select_for_update().filter(pk__in=eligible_doctors().values("pk"))
+def reserve_doctor(policy):
+    available = available_doctors(policy)
+    provider = available.select_for_update(skip_locked=True).order_by("pk").first()
+    if provider is None:
+        raise ChatConflict("لا يوجد طبيب متاح حالياً.")
+    # Recheck against a fresh snapshot after obtaining the row lock.
+    if not available.filter(pk=provider.pk).exists():
+        raise ChatConflict("لا يوجد طبيب متاح حالياً.")
+    eligible = Account.objects.select_for_update().filter(pk__in=eligible_doctors().values("pk"))
+    doctor = get_object_or_404(eligible, pk=provider.pk)
+    close_threads(
+        DoctorThread.objects.filter(
+            doctor=doctor.pk,
+            started_at=None,
+            requested_at__lte=pending_cutoff(),
+        )
+    )
+    return doctor
 
 
 class DoctorChatProfessionalConsent(ChatAPI):

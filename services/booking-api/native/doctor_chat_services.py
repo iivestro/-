@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from cryptography.fernet import Fernet, MultiFernet
 from django.conf import settings
+from django.db import connection
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
@@ -43,6 +44,17 @@ def control(*, lock=False):
     return rows.get(pk=1)
 
 
+def shared_control():
+    # Starts may run concurrently. Admin changes still wait for reservations to commit.
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT id FROM native_doctorchatcontrol WHERE id = 1 FOR SHARE")
+    return control()
+
+
+def pending_cutoff():
+    return timezone.now() - timedelta(minutes=5)
+
+
 def eligible_doctors():
     return (
         reviewed_accounts()
@@ -77,7 +89,13 @@ def available_doctors(policy):
                 "account"
             ),
         )
-        .filter(~Exists(DoctorThread.objects.filter(doctor=OuterRef("pk"), ended_at=None)))
+        .filter(
+            ~Exists(
+                DoctorThread.objects.filter(doctor=OuterRef("pk"), ended_at=None).filter(
+                    Q(started_at__isnull=False) | Q(requested_at__gt=pending_cutoff())
+                )
+            )
+        )
     )
 
 
