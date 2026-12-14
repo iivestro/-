@@ -77,7 +77,6 @@ services:
       timeout: 3s
       retries: 15
   cache:
-    restart: unless-stopped
     image: hader-redis:local
     build:
       context: ../images
@@ -91,7 +90,6 @@ services:
       timeout: 3s
       retries: 15
   task-broker:
-    restart: unless-stopped
     image: hader-redis:local
     build:
       context: ../images
