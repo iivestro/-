@@ -7,7 +7,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.db.models import ProtectedError
+from django.db.models import ProtectedError, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -65,8 +65,9 @@ def remove_account(number, identity, digest, release_shared_care=False):
             if not release_shared_care:
                 raise CommandError("Shared care records require an explicit independent release.")
             if (bookings.exclude(status__in=("completed", "cancelled", "rejected")).exists()
-                    or bookings.filter(requested_date__gte=timezone.localdate()).exists()
-                    or visits.exclude(status__in=("results_ready", "cancelled", "rejected")).exists()):
+                    or bookings.filter(Q(requested_date__gte=timezone.localdate()) | Q(appointment_at__date__gte=timezone.localdate())).exists()
+                    or QueueEntry.objects.filter(appointment__in=bookings, day__gte=timezone.localdate()).exists()
+                    or visits.exclude(Q(status__in=("results_ready", "cancelled", "rejected")) | Q(status="completed") & ~Q(provider__kind="lab")).exists()):
                 raise CommandError("Active or recent care records remain protected.")
             documents = HomeDocument.objects.filter(request__in=visits)
             keys.extend(f"{account.pk}/{pk}" for pk in documents.values_list("pk", flat=True))
