@@ -17,7 +17,7 @@ from redis import RedisError
 from rest_framework.test import APIRequestFactory
 
 from .directory import invalidate_specialties
-from .limits import SharedAnonRateThrottle, redis_client
+from .limits import SharedAnonRateThrottle, allow_login_attempt, redis_client
 from .models import Account, Appointment, BroadcastFanout, Clinic, Delivery, Device, Notice, Offer
 from .models import RequestReplay, Shift, Specialty
 from .push import enqueue_broadcast, fanout_one_batch
@@ -43,6 +43,15 @@ class SharedRedisTests(SimpleTestCase):
             self.assertEqual(sum(pool.map(attempt, range(40))), 12)
         with patch("native.limits.redis_client", side_effect=RedisError):
             self.assertFalse(attempt(0))
+
+    def test_account_login_budget_is_shared_across_workers(self):
+        identifier = uuid4().hex
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            self.assertEqual(sum(pool.map(lambda _: allow_login_attempt(identifier), range(40))), 10)
+        self.assertFalse(allow_login_attempt(identifier.upper()))
+        self.assertTrue(allow_login_attempt(uuid4().hex))
+        with patch("native.limits.redis_client", side_effect=RedisError):
+            self.assertFalse(allow_login_attempt(uuid4().hex))
 
     def test_circuit_limits_probes_after_transient_failure(self):
         provider = uuid4().hex
