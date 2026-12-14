@@ -14,7 +14,7 @@ from django.utils.decorators import method_decorator
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import serializers
-from rest_framework.exceptions import APIException, AuthenticationFailed, NotFound
+from rest_framework.exceptions import APIException, AuthenticationFailed, NotFound, Throttled
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
@@ -73,6 +73,8 @@ class Session(APIView):
                 or not 0 < len(name.strip()) <= 150 or not 0 < len(password) <= 128):
             raise AuthenticationFailed()
         account = authenticate(request, username=identifier(name.strip()), password=password)
+        if getattr(request, "hader_login_limited", False):
+            raise Throttled()
         if account is None or not complete_login(request, account, request.data.get("otp")):
             raise AuthenticationFailed()
         return session_response(request, account)
