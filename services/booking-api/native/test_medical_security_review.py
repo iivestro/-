@@ -50,6 +50,23 @@ class MedicalSecurityReviewTests(TestCase):
         self.assertEqual(self.api.get(self.route).status_code, 404)
         self.assertEqual(MedicalAccessAudit.objects.filter(patient_id=self.patient.pk).count(), 1)
 
+    def test_future_or_unscheduled_appointments_do_not_authorize_access(self):
+        appointment = Appointment.objects.create(
+            clinic=self.clinic, patient=self.patient, status="confirmed",
+            requested_date=timezone.localdate() + timedelta(days=14),
+            appointment_at=timezone.now() + timedelta(days=14))
+        self.assertEqual(self.api.get(self.route).status_code, 404)
+        appointment.appointment_at = None
+        appointment.save(update_fields=["appointment_at"])
+        self.assertEqual(self.api.get(self.route).status_code, 404)
+        appointment.appointment_at = timezone.now() + timedelta(hours=2)
+        appointment.requested_date = timezone.localdate(appointment.appointment_at)
+        appointment.save(update_fields=["appointment_at", "requested_date"])
+        self.assertEqual(self.api.get(self.route).status_code, 200)
+        appointment.status = "cancelled"
+        appointment.save(update_fields=["status"])
+        self.assertEqual(self.api.get(self.route).status_code, 404)
+
     def test_erasure_requires_independent_shared_care_release(self):
         ticket = Ticket.objects.create(owner=self.patient, subject="Synthetic", body="Synthetic")
         VerifiedErasure.objects.create(account=self.patient, ticket=ticket)
