@@ -8,6 +8,7 @@ import bcrypt
 from django.contrib.auth import authenticate
 from django.core.management import call_command
 from django.test import TestCase
+from django.utils import timezone
 from .models import Account, Appointment, History
 from .transfer import import_snapshot
 
@@ -38,7 +39,7 @@ class TransferTests(TestCase):
         source = fixture()
         import_snapshot(source)
         row = Appointment.objects.get()
-        patient = authenticate(username="مراجع تجريبي", password=_FIXTURE_CREDENTIAL_1)
+        patient = authenticate(username="+9647700000001", password=_FIXTURE_CREDENTIAL_1)
         self.assertEqual(str(patient.pk), source["profiles"][0]["id"])
         self.assertEqual(row.patient_id, patient.pk)
         self.assertEqual(str(row.clinic_id), source["profiles"][1]["id"])
@@ -159,13 +160,16 @@ class TransferTests(TestCase):
             client.force_login(Account.objects.get(pk=lab))
             copied = client.get(f"/v2/home/requests/{HomeRequest.objects.get().pk}/files/{historic_file}")
             self.assertEqual(b"".join(copied.streaming_content),data)
-            for uid in [doctor, assigned]:
+            Appointment.objects.filter(clinic_id=doctor).update(appointment_at=timezone.now())
+            for uid in [doctor]:
                 client.force_login(Account.objects.get(pk=uid))
                 path = f"/v2/clinical/patients/{patient}/records"
                 metadata = client.get(path).json()["results"][0]
                 self.assertEqual(metadata["record_date"], "2026-12-01")
                 self.assertEqual(metadata["file_size"], len(data))
                 self.assertEqual(b"".join(client.get(path+"/"+record).streaming_content), data)
+            client.force_login(Account.objects.get(pk=assigned))
+            self.assertEqual(client.get(path).status_code, 404)
             client.force_login(Account.objects.get(pk=rep))
             self.assertEqual(client.get(path+"/"+record).status_code, 404)
 
