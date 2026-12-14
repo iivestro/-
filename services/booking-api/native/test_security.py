@@ -2,7 +2,7 @@
 from datetime import timedelta
 from django.core.cache import cache
 from django.test import TestCase, Client
-from django.utils.timezone import localdate
+from django.utils.timezone import localdate, now
 from .models import Account, Appointment, Clinic, History, Membership, Notice, Record
 
 
@@ -16,7 +16,7 @@ class SecurityBoundaryTests(TestCase):
         self.clinic = Clinic.objects.create(doctor=self.doctor, daily_limit=2)
         self.history = History.objects.create(patient=self.patient, chronic_conditions="synthetic confidential fixture")
         self.record = Record.objects.create(patient=self.patient, title="synthetic record")
-        self.booking = Appointment.objects.create(patient=self.patient, clinic=self.clinic, requested_date=localdate(), status="confirmed")
+        self.booking = Appointment.objects.create(patient=self.patient, clinic=self.clinic, requested_date=localdate(), status="confirmed", appointment_at=now())
 
     def test_sensitive_responses_disable_cache_even_without_proxy(self):
         self.client.force_login(self.patient)

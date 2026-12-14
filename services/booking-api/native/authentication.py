@@ -1,5 +1,9 @@
+import re
+
+from django.conf import settings
 from django.contrib.auth.backends import ModelBackend
 from django.contrib.auth.hashers import BCryptPasswordHasher
+from .limits import allow_login_attempt
 from .models import Account
 from .provider_credentials import can_activate
 
@@ -17,16 +21,18 @@ class PortalBackend(ModelBackend):
         return account if self.user_can_authenticate(account) else None
 
     def authenticate(self, request, username=None, password=None, **kwargs):
+        username = username if username is not None else kwargs.get(Account.USERNAME_FIELD)
+        if not isinstance(username, str) or not isinstance(password, str) or not 0 < len(username) <= 150 or not 0 < len(password) <= 128:
+            return None
+        if not allow_login_attempt(username):
+            if request is not None:
+                request.hader_login_limited = True
+            return None
         account = super().authenticate(request, username=username, password=password, **kwargs)
-        if account or not username or not password or len(username) > 150:
-            return account
-        if "@" in username or username.startswith(("+", "07")):
-            return None
-        matches = list(Account.objects.filter(role="patient", full_name__iexact=" ".join(username.split()))[:21])
-        if len(matches) > 20:
-            return None
-        valid = [user for user in matches if user.check_password(password)]
-        return valid[0] if len(valid) == 1 and self.user_can_authenticate(valid[0]) else None
+        if account and account.role == "patient" and settings.HADER_REQUIRE_POLICIES:
+            if not re.fullmatch(r"\+9647[0-9]{9}", username):
+                return None
+        return account
 
 
 class LegacyBCrypt(BCryptPasswordHasher):

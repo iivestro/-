@@ -4,6 +4,7 @@ from hashlib import sha256
 from uuid import uuid4
 
 from django.conf import settings
+from django.utils.crypto import salted_hmac
 from redis import Redis, RedisError
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
@@ -25,6 +26,18 @@ return 0
 @lru_cache(maxsize=2)
 def redis_client(url):
     return Redis.from_url(url, socket_connect_timeout=1, socket_timeout=1)
+
+
+def allow_login_attempt(identifier):
+    """Bound password verification across all replicas, including unknown identifiers."""
+    if not settings.HADER_LIMIT_REDIS_URL:
+        return not settings.HADER_REQUIRE_POLICIES
+    key = "hader:login:" + salted_hmac("hader.login", identifier.strip().casefold(), algorithm="sha256").hexdigest()
+    try:
+        return redis_client(settings.HADER_LIMIT_REDIS_URL).register_script(_WINDOW)(
+            keys=[key], args=[300000, 10, uuid4().hex]) == 0
+    except RedisError:
+        return False
 
 
 class SharedWindow:

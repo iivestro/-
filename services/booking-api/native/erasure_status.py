@@ -53,6 +53,7 @@ def progress(code):
 
 
 class PublicLimit(SharedAnonRateThrottle):
+    rate = "12/min"
     def get_cache_key(self, request, view):
         return "public-erasure:" + self.get_ident(request)
 

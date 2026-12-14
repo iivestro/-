@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
+from django.utils import timezone
 from PIL import Image
 
 from .models import Account, Appointment, Clinic, History, HomeDocument, HomeProvider, HomeRequest, Record
@@ -18,7 +19,8 @@ class ClinicalPortalTests(TestCase):
         cls.doctor = Account.objects.create_user("synthetic-chart-doctor", role="doctor")
         cls.lab = Account.objects.create_user("synthetic-chart-lab", role="home_service_provider")
         clinic = Clinic.objects.create(doctor=cls.doctor, daily_limit=2)
-        Appointment.objects.create(clinic=clinic, patient=cls.patient, requested_date=date.today())
+        Appointment.objects.create(clinic=clinic, patient=cls.patient, requested_date=date.today(),
+                                   status="confirmed", appointment_at=timezone.now())
         History.objects.create(patient=cls.patient, chronic_conditions="Synthetic patient history",
                                current_complaints="Synthetic complaint")
         cls.record = Record.objects.create(patient=cls.patient, title="Synthetic private record",

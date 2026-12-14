@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 from functools import lru_cache
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
@@ -10,9 +11,10 @@ from django.db import IntegrityError, transaction
 from django.http import FileResponse
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import serializers
-from rest_framework.exceptions import APIException, AuthenticationFailed, NotFound
+from rest_framework.exceptions import APIException, AuthenticationFailed, NotFound, Throttled
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
@@ -71,6 +73,8 @@ class Session(APIView):
                 or not 0 < len(name.strip()) <= 150 or not 0 < len(password) <= 128):
             raise AuthenticationFailed()
         account = authenticate(request, username=identifier(name.strip()), password=password)
+        if getattr(request, "hader_login_limited", False):
+            raise Throttled()
         if account is None or not complete_login(request, account, request.data.get("otp")):
             raise AuthenticationFailed()
         return session_response(request, account)
@@ -188,8 +192,11 @@ class PatientRecords(APIView):
 
 
 def clinical_owner(request, patient_id):
+    now = timezone.now()
     if request.user.role not in ("doctor", "center_doctor") or not Appointment.objects.filter(
-            clinic__doctor=request.user, patient_id=patient_id, status__in=["pending","confirmed","completed"]).exists():
+            clinic__doctor=request.user, patient_id=patient_id, status__in=["confirmed", "completed"],
+            appointment_at__gte=now - timedelta(days=30),
+            appointment_at__lte=now + timedelta(days=1)).exists():
         raise NotFound()
     return patient_id
 

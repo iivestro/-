@@ -5,6 +5,8 @@
 ويصل Django إلى خدمة S3 الخاصة وإلى SMTP عبر الشبكة الخارجية. Nginx هو
 المنفذ العلني الوحيد. هدف البداية 100 شخص متزامن. اتبع [دليل الإطلاق والتعافي](LAUNCH-AR.md) لتفعيل متطلبات التسجيل والمراقبة.
 
+> في الإنتاج استخدم ملفات Compose معاً: `docker compose -f compose.yaml -f compose.legal.yaml -f compose.observability.yaml`. استخدم `bash deploy.sh` للتحقق من الإعداد أو `bash deploy.sh up -d --build` للتشغيل. لا تستبدل الوثائق المعتمدة بمسودات ولا تفتح التسجيل قبل تحديد العمر المعتمد. راجع دليل الإطلاق.
+
 1. جهّز اسم المضيف والشهادتين `fullchain.pem` و`privkey.pem`، وحاوية S3
    خاصة عبر HTTPS وأسرار SMTP. انسخ `.env.example` إلى `.env` واحمِه
    بصلاحية `0600`. اضبط كلمة مختلفة لكل من دور تهيئة PostgreSQL ودور Django.
