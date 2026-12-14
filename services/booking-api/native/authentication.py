@@ -25,6 +25,8 @@ class PortalBackend(ModelBackend):
         if not isinstance(username, str) or not isinstance(password, str) or not 0 < len(username) <= 150 or not 0 < len(password) <= 128:
             return None
         if not allow_login_attempt(username):
+            if request is not None:
+                request.hader_login_limited = True
             return None
         account = super().authenticate(request, username=username, password=password, **kwargs)
         if account and account.role == "patient" and settings.HADER_REQUIRE_POLICIES:
