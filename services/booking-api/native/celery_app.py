@@ -7,6 +7,7 @@ app.conf.update(
     broker_url=os.environ["CELERY_BROKER_URL"],
     task_serializer="json",
     accept_content=["json"],
+    result_backend=None,
     task_ignore_result=True,
     worker_prefetch_multiplier=1,
     task_acks_late=True,
@@ -36,3 +37,10 @@ app.conf.update(
     },
     imports=("native.tasks",),
 )
+
+
+# HADER uses Celery only for fire-and-forget tasks. The Celery settings accessor
+# honors CELERY_RESULT_BACKEND ahead of application defaults; reject overrides
+# before a worker or scheduler can initialize any result backend.
+if app.conf.result_backend is not None:
+    raise RuntimeError("HADER Celery result backends are disabled")
