@@ -4,7 +4,7 @@
 """Server-rendered administration landing page using existing authorized metrics."""
 from django.urls import reverse
 
-from .admin_metrics import AdminMetrics, LABELS
+from .admin_metrics import AdminMetrics, AdminTrends, LABELS, chart_series
 from .portal_pages import api_call, screen
 
 
@@ -54,6 +54,7 @@ def overview(request, context):
             entry("accounts", "إدارة الأطباء", accounts + "?role=doctor"),
             entry("accounts", "إدارة المراكز الطبية", accounts + "?role=medical_center"),
             entry("accounts", "إدارة أطباء المراكز", accounts + "?role=center_doctor"),
+            *([entry("accounts", "إضافة طبيب", reverse("portal-create-doctor"))] if context["mobile_admin_only"] else []),
             entry("accounts", "إضافة مقدم رعاية", accounts + "#create-account"),
             entry("services", "إدارة التخصصات", reverse("portal-specialties")),
             entry("portraits", "إدارة صور الأطباء", reverse("doctor-portrait-admin")),
@@ -74,4 +75,6 @@ def overview(request, context):
         groups[-1][1].append(entry("services", "خدمات حاضر", reverse("portal-visit-services")))
     response = api_call(request, AdminMetrics, "GET")
     metrics = [(label, response.data[key]) for key, label in LABELS] if response.status_code == 200 else None
-    return screen(request, template="admin_dashboard.html", groups=groups, metrics=metrics, **context)
+    trend = api_call(request, AdminTrends, "GET")
+    charts = chart_series(trend.data["days"] if trend.status_code == 200 else None)
+    return screen(request, template="admin_dashboard.html", groups=groups, metrics=metrics, charts=charts, **context)
