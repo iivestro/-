@@ -8,9 +8,9 @@
           <td>{{ row.patient_name|default:"المراجع" }}</td>
           <td><bdi>{{ row.patient_phone|default:"غير مسجل" }}</bdi></td>
           <td>{{ row.kind }}</td><td>{{ row.doctor_name|default:"—" }}</td>
-          <td>{{ row.center_name }}{{ row.provider_name }}</td><td>{{ row.created_at|date:"Y-m-d H:i"|default:"غير مسجّل" }}</td>
+          <td>{% firstof row.center_name row.provider_name "—" %}</td><td>{{ row.created_at|date:"Y-m-d H:i"|default:"غير مسجّل" }}</td>
           <td>{{ row.specialty|default:"—" }}</td>
-          <td>{% if row.appointment_at %}{{ row.appointment_at|date:"Y-m-d H:i" }}{% else %}{{ row.requested_date|date:"Y-m-d" }}، بانتظار تحديد الساعة{% endif %}</td>
+          <td>{% if row.appointment_at %}{{ row.appointment_at|date:"Y-m-d H:i" }}{% elif row.requested_date %}{{ row.requested_date|date:"Y-m-d" }}، بانتظار تحديد الساعة{% else %}بانتظار تحديد الموعد{% endif %}</td>
           <td>{{ row.status_label }}</td>
         </tr>
       {% endfor %}</tbody>
