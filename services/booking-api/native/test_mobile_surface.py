@@ -96,6 +96,41 @@ class MobileAdminSurfaceTests(TestCase):
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get(route, {"kind": "laboratory"}, secure=True).status_code, 403)
 
+    def test_mobile_admin_sections_are_scoped_and_server_rendered(self):
+        doctor = Account.objects.create_user("doctor-sections@surface.invalid", role="doctor",
+                                             full_name="Unique doctor", password=_FIXTURE_CREDENTIAL_1)
+        for kind in ("lab", "nurse_male"):
+            provider = Account.objects.create_user(f"{kind}@sections.invalid", role="home_service_provider",
+                                                   full_name=f"Unique {kind}", password=_FIXTURE_CREDENTIAL_1)
+            HomeProvider.objects.create(account=provider, kind=kind)
+        self.client.force_login(self.admin)
+        patients = self.client.get("/portal/admin/accounts?role=patient", secure=True)
+        self.assertContains(patients, "<h1>إدارة المراجعين</h1>", html=True)
+        self.assertNotContains(patients, 'id="create-account"')
+        self.assertNotContains(patients, doctor.full_name)
+        doctors = self.client.get("/portal/admin/accounts?role=doctor", secure=True)
+        self.assertContains(doctors, "<h1>إدارة الأطباء</h1>", html=True)
+        self.assertContains(doctors, doctor.full_name)
+        self.assertNotContains(doctors, 'name="center"')
+        self.assertNotContains(doctors, "Patient")
+        for category, label, present, absent in (
+            ("laboratory", "إدارة المختبرات الطبية", "Unique lab", "Unique nurse_male"),
+            ("nursing", "إدارة التمريض", "Unique nurse_male", "Unique lab"),
+        ):
+            page = self.client.get(f"/home-admin.html?kind={category}", secure=True, follow=True)
+            self.assertContains(page, label)
+            self.assertContains(page, present)
+            self.assertNotContains(page, absent)
+            self.assertNotContains(page, "<script")
+            self.assertContains(page, "/portal-assets/admin-doctor-photos-1.css")
+        reps = self.client.get("/admin-representatives.html", secure=True, follow=True)
+        self.assertContains(reps, "إدارة المندوبين")
+        self.assertNotContains(reps, "دخول المدير")
+        self.assertNotContains(reps, "<script")
+        self.client.force_login(self.patient)
+        for path in ("/portal/home-admin?kind=laboratory", "/portal/rep-admin"):
+            self.assertEqual(self.client.get(path, secure=True).status_code, 403)
+
     def test_onboarding_and_health_remain_available(self):
         for path in ("/portal/register/representative", "/health", "/v2/session"):
             self.assertEqual(self.client.get(path, secure=True).status_code, 200, path)
