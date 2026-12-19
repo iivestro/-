@@ -101,6 +101,7 @@ def accounts(request):
     )
     if q:
         search = Q(full_name__icontains=q) | Q(username__icontains=q) | Q(governorate__icontains=q)
+        search |= Q(clinic__specialty_name__icontains=q) | Q(clinic__specialty__name_ar__icontains=q) | Q(doctortalkprovider__specialty__icontains=q)
         if q.startswith("07") and q.isascii() and q.isdigit():
             search |= Q(role="patient", username__startswith="+964" + q[1:])
         rows = rows.filter(search)

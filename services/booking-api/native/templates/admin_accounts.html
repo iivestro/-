@@ -4,7 +4,7 @@
   <a href="{% url 'portal-start' %}">بوابة الإدارة</a>
   <h1>{{ section_title }}</h1>
   {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
-  {% if invited %}<p class="msg" role="status">{% if direct %}تم إنشاء الحساب. يمكن لصاحبه تسجيل الدخول في حاضر برو.{% else %}تم تسجيل الدعوة.{% endif %}</p>{% endif %}
+  {% if invited %}<p class="msg" role="status">{% if direct %}تم إنشاء الحساب. راجع الترخيص وحالة التفعيل قبل الدخول إلى حاضر برو.{% else %}تم تسجيل الدعوة.{% endif %}</p>{% endif %}
   <p>عدد الحسابات المطابقة {{ page.paginator.count }} · <a href="">تحديث القائمة</a></p>
   {% if doctor_stats %}
     <section class="card"><h2>إجمالي الأطباء {{ page.paginator.count }}</h2>

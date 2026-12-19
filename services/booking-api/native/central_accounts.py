@@ -74,16 +74,6 @@ class IdentityForm(forms.Form):
         data["email"] = email
         if data.get("password") != data.get("confirmation"):
             self.add_error("confirmation", "كلمتا المرور غير متطابقتين.")
-        elif data.get("password"):
-            try:
-                validate_password(
-                    data["password"],
-                    Account(
-                        username=email, email=email, full_name=data.get("full_name", "")
-                    ),
-                )
-            except forms.ValidationError:
-                self.add_error("password", "اختر كلمة مرور قوية لا تشبه بيانات الحساب.")
         return data
 
 
@@ -91,6 +81,7 @@ def save_identity(account, data, actor, talk, new):
     account.username = account.email = data["email"]
     account.full_name = data["full_name"]
     if data["password"]:
+        validate_password(data["password"], account)
         account.set_password(data["password"])
     account.session_revision = uuid4()
     account.save()
@@ -165,6 +156,8 @@ def identities(request, pk=None, talk=False):
         try:
             with transaction.atomic():
                 secret = save_identity(account, form.cleaned_data, actor, talk, not pk)
+        except forms.ValidationError:
+            form.add_error("password", "اختر كلمة مرور قوية لا تشبه بيانات الحساب.")
         except IntegrityError:
             form.add_error(None, "تعذر الحفظ، تحقق من البريد الإلكتروني.")
         else:

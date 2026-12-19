@@ -49,7 +49,16 @@ class AdminBookings(APIView):
         ):
             return Response({"detail": "Invalid filter."}, status=400)
         day = request.query_params.get("date", "")
-        homes = HomeRequest.objects.select_related("patient", "provider__account")
+        homes = HomeRequest.objects.select_related("patient", "provider__account").only(
+            "id",
+            "patient__full_name",
+            "provider__kind",
+            "provider__account__full_name",
+            "contact_phone",
+            "arrival",
+            "status",
+            "created_at",
+        )
         if day:
             try:
                 day = date.fromisoformat(day).isoformat()

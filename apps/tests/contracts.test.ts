@@ -301,6 +301,17 @@ test('doctor talk requires the current consent proof and verifies the same sessi
 test('doctor talk conceals a room response after the professional session changes', async () => {
  await scenario([
   {path:'/v2/talk-to-doctor',response:{enabled:true,available:false,room:{id:other,started:true},terms:null}},
-  session('doctor',other),
+  session('talk_doctor',other),
  ],async()=>{await assert.rejects(doctorTalkApi(origin,uid,true).status(),/Session changed/)});
+});
+
+test('only a dedicated chat account can receive the professional chat status', async () => {
+ const status={enabled:true,available:false,room:null,terms:null};
+ for(const role of ['doctor','center_doctor','talk_doctor']){
+  await scenario([{path:'/v2/talk-to-doctor',response:status},session(role)],async()=>{
+   const result=doctorTalkApi(origin,uid,true).status();
+   if(role==='talk_doctor')assert.deepEqual(await result,status);
+   else await assert.rejects(result,/Session changed/);
+  });
+ }
 });

@@ -12,7 +12,7 @@ from django.views.decorators.http import require_http_methods
 
 from .admin_accounts_portal import admin_template
 from .doctor_talk import (
-    DOCTOR_ROLES, audit, available_doctors, close_rooms, latest_terms, policy, qualified_doctors, service_ready,
+    DOCTOR_ROLES, audit, available_doctors, close_rooms, latest_terms, policy, qualified_doctors, service_ready, service_blockers,
 )
 from .doctor_talk_terms import terms_digest
 from .models import (
@@ -178,7 +178,8 @@ def console(request):
         if status == 200:
             return redirect("portal-doctor-talk")
     state = policy()
-    ready = service_ready(request)
+    blockers = service_blockers(request)
+    ready = not blockers
     counts = DoctorTalkRoom.objects.aggregate(
         total=Count("id"), started=Count("id", filter=Q(started_at__isnull=False)),
         ended=Count("id", filter=Q(ended_at__isnull=False)),
@@ -186,7 +187,7 @@ def console(request):
     providers = DoctorTalkProvider.objects.filter(doctor__role__in=DOCTOR_ROLES).select_related("doctor").order_by("doctor__full_name", "doctor_id")
     return admin_template(
         request, "doctor_talk_admin.html", status=status, failed=status != 200,
-        state=state, ready=ready, counts=counts,
+        state=state, ready=ready, counts=counts, blockers=blockers,
         available=set(available_doctors(latest_terms('doctor')).values_list('doctor_id', flat=True))
         if ready and state.enabled else set(),
         may_review=may_review, may_manage=user.has_perm(CASE_REVIEW), switch=SwitchForm(initial={"enabled": "1" if state.enabled else "0"}),
