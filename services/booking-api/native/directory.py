@@ -231,6 +231,9 @@ class RepresentativeDirectory(APIView):
                 "account_id", "profile_id", "full_name", "governorate", "phone",
                 "created_at", "status", "employer_type", "employer_name",
                 "subscription_started_at", "subscription_expires_at")
+        query = request.query_params.get("q", "").strip()[:150]
+        if query:
+            rows = rows.filter(Q(account__full_name__icontains=query) | Q(employer_name__icontains=query))
         pages = DirectoryPages()
         page = pages.paginate_queryset(rows, request)
         if settings.HADER_MOBILE_ADMIN_ONLY:
