@@ -30,6 +30,8 @@ ALIASES = {
 
 
 def screen(request, status=200, *, template="portal.html", **context):
+    context["admin_shell"] = (settings.HADER_MOBILE_ADMIN_ONLY and template != "admin_dashboard.html"
+                              and context.get("admin", False))
     response = render(request, template, context, status=status)
     response["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
@@ -40,12 +42,12 @@ def screen(request, status=200, *, template="portal.html", **context):
     return response
 
 
-def api_call(request, view, method, data=None, **kwargs):
+def api_call(request, view, method, data=None, *, forward_files=True, **kwargs):
     # Use the existing API authentication, permissions, throttles and validators for HTML too.
     meta = {key: request.META[key] for key in ("REMOTE_ADDR", "HTTP_X_FORWARDED_FOR",
             "HTTP_ORIGIN", "HTTP_REFERER", "HTTP_X_FORWARDED_PROTO") if key in request.META}
     meta["HTTP_HOST"] = request.get_host()
-    if method == "POST" and request.FILES:
+    if forward_files and method == "POST" and request.FILES:
         return view.as_view()(request, **kwargs)
     if request.method == "POST":
         meta["HTTP_X_CSRFTOKEN"] = request.POST.get("csrfmiddlewaretoken", "")
