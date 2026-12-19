@@ -24,3 +24,21 @@ a{color:#005d65;text-underline-offset:.2em}
 :focus-visible{outline:3px solid #aa5100;outline-offset:3px}
 code,.card{overflow-wrap:anywhere}
 @media(max-width:480px){.card{padding:16px}main{margin-block:16px}}
+
+/* Shared administration surfaces: compact, readable RTL content and mobile tables. */
+h1{font-size:clamp(1.35rem,4vw,1.75rem);margin-block:0 1rem}
+h2{font-size:clamp(1.1rem,3.4vw,1.4rem);margin-block:0 .75rem}
+main{width:min(1080px,calc(100% - 32px))}
+.card{padding:clamp(16px,3vw,24px)}
+textarea{width:100%;padding:12px;border:1px solid #597e83;border-radius:10px;background:#fbfdfc;color:#17343b;resize:vertical}
+summary{cursor:pointer;font-weight:bold;color:#005d65;padding:12px 0}
+details>summary+form{margin-top:10px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:.875rem}
+caption{text-align:start;margin-bottom:12px;color:#345861}
+th,td{padding:.6rem .35rem;text-align:center;border-bottom:1px solid #e2ece9}
+thead th{background:#e5f0ee;color:#17343b}
+tbody tr:nth-child(even){background:#f4f8f7}
+time{white-space:nowrap}
+dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px}
+dd{margin:0;text-align:end}
+@media(max-width:480px){main{width:calc(100% - 24px)}table{font-size:.75rem}th,td{padding:.5rem .2rem}}
