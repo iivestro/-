@@ -10,6 +10,7 @@
     <p role="alert">تعذر تحميل المؤشرات. حاول مرة أخرى.</p>
   {% else %}
     {% include "admin/metrics/totals.html" %}
-    {% include "admin/metrics/trends.html" %}
+    {% include "admin/metrics/charts.html" %}
+    <details class="card"><summary>عرض بيانات النشاط اليومية</summary>{% include "admin/metrics/trends.html" %}</details>
   {% endif %}
 {% endblock %}
