@@ -7,6 +7,8 @@
 {% block extra_head %}{% endblock %}
 <link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
 </head>
-<body><main>
+<body><main{% if admin_shell %} class="admin-layout"{% endif %}>
+{% if admin_shell %}{% include "admin/section_nav.html" %}<div class="admin-workspace">{% endif %}
 {% block content %}{% endblock %}
+{% if admin_shell %}</div>{% endif %}
 </main></body></html>
