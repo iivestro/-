@@ -58,3 +58,5 @@ dd{margin:0;text-align:end}
 .admin-section-menu nav a:hover{background:#fff;color:#0e777b}
 .admin-workspace{min-width:0}
 @media(max-width:760px){.admin-layout{grid-template-columns:1fr;gap:18px}.admin-section-nav{position:static}.admin-section-menu nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.admin-record-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:15px}.admin-record-grid>.card{margin-bottom:0}.admin-table-wrap{overflow-x:auto}.admin-table-wrap table{min-width:620px}
