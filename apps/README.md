@@ -10,6 +10,17 @@ Provision the independent Django HTTPS backend using infra/production. Set HADER
 
 Run from each app directory: `eas build --platform android --profile production` and `eas build --platform ios --profile production`. Android uses AAB and iOS uses store distribution. No hosting, signing service purchase or store submission happens automatically. Verify signed builds and actual server connectivity before releasing. See docs/mobile-device-acceptance.md. Do not stop legacy production services before verified cutover.
 
+## Signed device builds without public submission
+
+Use the owner’s signing credentials and the same production security configuration. Configure the authorized HTTPS origin and its current and backup public-key pins before building; do not use CI fixtures, check private keys into Git, or use the live database for synthetic bookings. Test writes against an isolated HTTPS backend.
+
+| App folder | Direct Android installation | iOS installation through TestFlight |
+|---|---|---|
+| `apps/hader-patient` | `eas build --platform android --profile android-apk-owner` | `eas build --platform ios --profile production-owner` |
+| `apps/hader-pro` | `eas build --platform android --profile android-apk-owner` | `eas build --platform ios --profile production-owner` |
+
+Run each command from its app folder. The APK profile inherits the production and owner-signing settings and changes only Android's output from AAB to APK. No Expo Go, development backend, or store submission is enabled by these commands. Review available build quota before starting any cloud build; do not opt in to a paid plan. For local builds use Expo’s supported Android toolchain or macOS/Xcode for iOS. Keep signing credentials off chat and GitHub. Submit to a controlled TestFlight group only after the owner authorizes that upload and provides an active Apple Developer team. Verify each Android APK with `apksigner verify` and check application identifiers and live connectivity on devices before distribution.
+
 ## Required security backports
 
 After a script-disabled install, run `npm run security:patch` before Expo or tests. Normal npm installs run this as a postinstall hook. The script checks the official lock integrity, exact source replacements, installed package identities and behavioral regressions. It rejects unknown versions or unexpected source. The picomatch globstar fix is upstream commit `838c9d791cbd0e7c92e858f71ae38f6597416c09`; the xml2js CDATA fix is proposed upstream PR 724 (not merged). Do not change package names or versions to make a scanner report zero; remove the backports only after reviewed official releases and complete regression tests. Node 22 is required. Signed EAS device builds still need independent verification.
