@@ -37,6 +37,8 @@ EDITABLE_PROFILES = ("patient", "doctor", "center_doctor")
 
 
 def admin_template(request, template, status=200, **context):
+    context["admin_shell"] = (settings.HADER_MOBILE_ADMIN_ONLY and request.user.is_authenticated
+                              and request.user.role == "admin")
     response = render(request, template, context, status=status)
     response["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
