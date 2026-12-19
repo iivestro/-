@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
@@ -106,7 +107,10 @@ def action_for(action, idx, role, row=None):
             return None
         if action.pk_field:
             hidden["record"] = row[action.pk_field]
-        if action.view is appointments.Bookings:
+        if action.view is directory.RepresentativeRenewal:
+            expires = row.get("subscription_expires_at")
+            hidden["expected_ends"] = expires.isoformat() if hasattr(expires, "isoformat") else expires or ""
+        elif action.view is appointments.Bookings:
             hidden.update(doctor_id=row["doctor_id"], center_id=row.get("center_id") or "")
         elif action.view is appointments.Decide:
             hidden.update(appointment_id=row["id"], kind=row["kind"])
@@ -138,7 +142,9 @@ def submit(request, feature):
                 if field.kind == "datetime-local":
                     value = datetime.fromisoformat(value).replace(tzinfo=BAGHDAD).isoformat()
                 payload[field.name] = value
-        if action.view is appointments.Bookings:
+        if action.view is directory.RepresentativeRenewal:
+            payload["expected_ends"] = request.POST.get("expected_ends") or None
+        elif action.view is appointments.Bookings:
             payload.update(doctor_id=str(UUID(request.POST["doctor_id"])), kind="doctor")
             if request.POST.get("center_id"):
                 payload.update(center_id=str(UUID(request.POST["center_id"])), kind="center")
@@ -225,9 +231,14 @@ def render_section_row(feature, item, role, row):
     forms = visible_forms(feature.row_actions, role, row, len(feature.actions))
     photo = section_row_portrait(item, row)
     map_url = row_map_url(item, row)
+    cells = [(label, row.get(key)) for key, label in feature.columns]
+    if item == "rep-admin":
+        statuses = {"pending": "قيد المراجعة", "pending_email": "بانتظار التحقق", "approved": "معتمد",
+                    "rejected": "مرفوض", "suspended": "معلّق"}
+        cells = [(label, statuses.get(value, value) if label == "الحالة" else value) for label, value in cells]
     return {
         "photo": photo,
-        "cells": [(label, row.get(key)) for key, label in feature.columns],
+        "cells": cells,
         "forms": forms,
         "link": link,
         "map_url": map_url,
@@ -251,7 +262,8 @@ def render_portal_section(request, feature, item, role, context):
     if request.method == "POST":
         status = submit(request, feature)
         if 200 <= status < 300:
-            return redirect("portal-section", item=item)
+            query = {"kind": request.GET["kind"]} if item == "home-admin" and request.GET.get("kind") else None
+            return redirect(reverse("portal-section", args=[item], query=query))
         errors = {
             400: "تحقق من الحقول المطلوبة.",
             403: "لا تملك صلاحية تنفيذ العملية.",
@@ -309,4 +321,21 @@ def portal(request, item=None, alias=None):
     if role not in feature.roles or not CurrentMembership().has_permission(request, None):
         return HttpResponseForbidden()
 
+    if item == "rep-admin":
+        context["representative_search"] = True
+        context["query"] = request.GET.get("q", "")[:150]
+    if item == "home-admin":
+        category = request.GET.get("kind", "")
+        if category:
+            if category not in ("laboratory", "nursing"):
+                raise Http404
+            kinds = ("laboratory",) if category == "laboratory" else ("male", "female")
+            # Keep the category during creation; API authorization still controls all actions.
+            action = feature.actions[0]
+            fields = tuple(replace(field, choices=tuple(choice for choice in field.choices if choice[0] in kinds))
+                           if field.name == "kind" else field for field in action.fields)
+            feature = replace(feature, label="إدارة المختبرات الطبية" if category == "laboratory" else "إدارة التمريض",
+                              actions=(replace(action, fields=fields),))
+            if request.method == "POST" and request.POST.get("operation") == "0" and request.POST.get("kind") not in kinds:
+                return HttpResponseForbidden()
     return render_portal_section(request, feature, item, role, context)
