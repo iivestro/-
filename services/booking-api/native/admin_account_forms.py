@@ -34,6 +34,7 @@ class SpecialtyChoice(forms.ModelChoiceField):
 
 
 class ClinicProfileForm(forms.ModelForm):
+    experience_years = forms.IntegerField(label="سنوات الخبرة", min_value=0, max_value=70, required=False)
     consultation_fee = forms.DecimalField(label="أجور الاستشارة", min_value=0, max_digits=14,
                                           decimal_places=2, required=False)
     specialty = SpecialtyChoice(
@@ -55,12 +56,19 @@ class ClinicProfileForm(forms.ModelForm):
 
 
 class PracticeForm(CenterProfileForm):
+    latitude = forms.FloatField(label="خط العرض", min_value=-90, max_value=90, required=False)
+    longitude = forms.FloatField(label="خط الطول", min_value=-180, max_value=180, required=False)
     name = forms.CharField(label="اسم العيادة", max_length=180, required=False)
     phone = forms.RegexField(r"^\+?[0-9][0-9 ()-]{5,29}[0-9]$", label="رقم العيادة العام", required=False)
 
     def clean(self):
         values = super().clean()
-        if any(values.get(field) for field in ("address", "city", "maps_url", "phone")) and not values.get("name"):
+        if (values.get("latitude") is None) != (values.get("longitude") is None):
+            self.add_error("longitude", "أدخل الإحداثيين معاً.")
+        if values.get("latitude") is None and values.get("longitude") is None:
+            for key in ("latitude", "longitude"):
+                values[key] = self.initial.get(key)
+        if any(values.get(field) for field in ("address", "city", "maps_url", "phone", "latitude", "longitude")) and not values.get("name"):
             self.add_error("name", "أدخل اسم العيادة لحفظ بياناتها.")
         return values
 

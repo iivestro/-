@@ -15,7 +15,7 @@
   {% if scoped %}
     {% include "admin/accounts/search-form.html" %}
     {% include "admin/accounts/account-list.html" %}
-    {% if role == "doctor" and direct %}<p><a class="admin-action-link" href="{% url 'portal-create-doctor' %}">إضافة طبيب جديد</a></p>{% elif invite_roles %}<details{% if error %} open{% endif %}><summary>{{ create_title }}</summary>{% include "admin/accounts/create-form.html" %}</details>{% endif %}
+    {% if role == "doctor" and direct %}<p id="create-account"><a class="admin-action-link" href="{% url 'portal-create-doctor' %}">إضافة طبيب جديد</a></p>{% elif invite_roles %}<details{% if error %} open{% endif %}><summary>{{ create_title }}</summary>{% include "admin/accounts/create-form.html" %}</details>{% endif %}
   {% else %}
     {% if invite_roles %}{% include "admin/accounts/create-form.html" %}{% endif %}
     {% include "admin/accounts/search-form.html" %}

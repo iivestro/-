@@ -6,7 +6,7 @@ from django_otp.oath import totp
 from django.test import Client, TestCase, override_settings
 
 from .admin_mfa import admin_cipher
-from .models import Account, AdminAuthenticator, Clinic, HomeProvider, RepresentativeProfile, Specialty
+from .models import Account, AdminAuthenticator, Clinic, HomeProvider, ProviderLocation, RepresentativeProfile, Specialty
 
 _FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 _FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
@@ -141,7 +141,7 @@ class MobileAdminSurfaceTests(TestCase):
         data = {"full_name": "Complete doctor", "email": "complete-doctor@surface.invalid",
                 "governorate": "Najaf", "phone": "07700000123", "password": _FIXTURE_CREDENTIAL_1,
                 "confirmation": _FIXTURE_CREDENTIAL_1, "specialty": str(specialty.pk),
-                "clinic_name": "Complete clinic", "clinic_address": "Synthetic address",
+                "latitude": "32", "longitude": "44", "clinic_name": "Complete clinic", "clinic_address": "Synthetic address",
                 "maps_url": "https://example.invalid/maps", "daily_limit": 30,
                 "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value}
         response = self.client.post(route, data, secure=True, HTTP_ORIGIN="https://testserver")
@@ -153,6 +153,16 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertContains(listing, specialty.name_ar)
         self.assertContains(listing, data["clinic_name"])
         self.assertContains(listing, "اشتراكات فعالة")
+        self.assertTrue(ProviderLocation.objects.filter(pk=clinic.pk, latitude=32, longitude=44).exists())
+        profile = f"/portal/admin/clinic-profile/{clinic.pk}"
+        changes = {"name": "Complete clinic", "latitude": "31.99", "specialty": str(specialty.pk),
+                   "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value}
+        self.assertEqual(self.client.post(profile, changes, secure=True, HTTP_ORIGIN="https://testserver").status_code, 400)
+        changes["longitude"] = "44.33"
+        self.assertEqual(self.client.post(profile, changes, secure=True, HTTP_ORIGIN="https://testserver").status_code, 302)
+        clinic.refresh_from_db()
+        self.assertEqual(clinic.practice.longitude, 44.33)
+        self.assertTrue(ProviderLocation.objects.filter(pk=clinic.pk, latitude=31.99, longitude=44.33).exists())
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get(route, secure=True).status_code, 403)
 

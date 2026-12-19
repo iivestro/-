@@ -16,7 +16,7 @@ from .admin_account_forms import SpecialtyChoice
 from .admin_accounts_portal import admin_template
 from .chat_images import Upload
 from .medical_files import MedicalScannerUnavailable
-from .models import Clinic, DoctorPortrait, Practice, Specialty
+from .models import Clinic, DoctorPortrait, Practice, ProviderLocation, Specialty
 from .operations import CreateProfessional
 from .portal_pages import api_call
 
@@ -105,6 +105,9 @@ def create_doctor(request):
                             DoctorPortrait.objects.create(clinic=clinic, mime=mime, content=content)
                             clinic.photo_url = reverse("doctor-portrait", args=[clinic.pk]) + f"?v={uuid4().hex}"
                         clinic.save()
+                        if data["latitude"] is not None:
+                            ProviderLocation.objects.create(account_id=clinic.pk, latitude=data["latitude"],
+                                                            longitude=data["longitude"])
                         return redirect(reverse("portal-accounts", query={"role": "doctor"}))
                 else:
                     status = account.status_code

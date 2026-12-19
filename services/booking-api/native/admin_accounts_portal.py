@@ -19,7 +19,7 @@ from .admin_account_forms import (
     AccountProfileForm, CenterProfileForm, ClinicProfileForm, PracticeForm, SpecialtyForm,
 )
 from .directory import Phones, invalidate_specialties
-from .models import Account, CenterPortrait, CenterProfile, Clinic, DoctorPortrait, Practice, Specialty
+from .models import Account, CenterPortrait, CenterProfile, Clinic, DoctorPortrait, Practice, ProviderLocation, Specialty
 from .operations import Activate, CreateProfessional, Invite, Subscriptions
 from .portal_features import ROLE_LABELS
 from .portal_pages import api_call
@@ -247,16 +247,23 @@ def clinic_profile(request, account_id):
     form = ClinicProfileForm(data, instance=clinic)
     practice = clinic.practice
     initial = {key: getattr(practice, key) for key in PracticeForm.base_fields} if practice else {}
+    point = getattr(clinic.doctor, "providerlocation", None)
+    if point and clinic.doctor.role == "doctor":
+        initial.update(latitude=point.latitude, longitude=point.longitude)
     location = PracticeForm(data, initial=initial)
     if request.method == "POST" and all((form.is_valid(), location.is_valid())):
         if location.cleaned_data["name"]:
             if not practice or any(getattr(practice, key) != value for key, value in location.cleaned_data.items()):
                 if not practice or Clinic.objects.filter(practice=practice).exclude(pk=clinic.pk).exists():
-                    legacy = {"latitude": practice.latitude, "longitude": practice.longitude,
-                              "is_active": practice.is_active} if practice else {}
-                    clinic.practice = Practice.objects.create(**legacy, **location.cleaned_data)
+                    clinic.practice = Practice.objects.create(
+                        is_active=practice.is_active if practice else True, **location.cleaned_data,
+                    )
                 else:
                     Practice.objects.filter(pk=practice.pk).update(**location.cleaned_data)
+            if clinic.doctor.role == "doctor" and data.get("latitude") and data.get("longitude"):
+                ProviderLocation.objects.update_or_create(account_id=clinic.pk, defaults={
+                    "latitude": location.cleaned_data["latitude"], "longitude": location.cleaned_data["longitude"],
+                })
         else:
             clinic.practice = None
         form.save()
