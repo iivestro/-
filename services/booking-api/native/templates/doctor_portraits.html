@@ -7,12 +7,13 @@
     {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
     {% if admin %}
       <h1>إدارة صور الأطباء</h1>
+      <p><a href="{% url 'portal-start' %}">العودة إلى الإدارة</a></p>
       <form method="get">
         <label for="q">البحث باسم الطبيب</label>
         <input id="q" name="q" value="{{ query }}" maxlength="150">
         <button type="submit" class="secondary">بحث</button>
       </form>
-      <form method="get">
+      {% if doctors %}<form method="get">
         <input type="hidden" name="q" value="{{ query }}">
         <input type="hidden" name="page" value="{{ doctors.number }}">
         <label for="doctorSelect">الطبيب</label>
@@ -25,7 +26,7 @@
           {% endfor %}
         </select>
         <button type="submit">عرض الطبيب</button>
-      </form>
+      </form>{% else %}<p role="status">لا يوجد أطباء مطابقون. أضف حساب الطبيب أولاً من إدارة الأطباء.</p>{% endif %}
       {% if doctors.has_previous %}<a href="?q={{ query|urlencode }}&amp;page={{ doctors.previous_page_number }}">السابق</a>{% endif %}
       {% if doctors.has_next %}<a href="?q={{ query|urlencode }}&amp;page={{ doctors.next_page_number }}">التالي</a>{% endif %}
       {% if clinic %}
