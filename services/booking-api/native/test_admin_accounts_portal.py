@@ -181,6 +181,8 @@ class AdminAccountsPortalTests(TestCase):
             self.assertContains(self.client.get(f"/portal/admin/accounts?role=patient&q={query}", secure=True), path)
         detail = self.client.get(path, secure=True)
         self.assertContains(detail, "+9647700000004")
+        self.assertContains(detail, 'href="/portal/admin/accounts">إدارة الحسابات')
+        self.assertContains(self.client.get("/portal/admin/accounts", secure=True), 'id="role"')
         self.assertIn("no-store", detail["Cache-Control"])
         self.assertEqual(self.client.post(path, {"phone": "07700000006"}, secure=True).status_code, 403)
         self.assertEqual(self.post_form(path, phone="invalid").status_code, 400)
@@ -220,6 +222,8 @@ class AdminAccountsPortalTests(TestCase):
         self.client.force_login(self.admin)
         self.assertEqual(upload(first).status_code, 302)
         self.assertEqual(bytes(CenterPortrait.objects.get(pk=self.center.pk).content), first)
+        directory = self.client.get("/portal/admin/accounts?role=medical_center", secure=True)
+        self.assertContains(directory, f'src="{image_url}"')
         self.assertEqual(upload(b"invalid").status_code, 400)
         from .medical_files import MedicalScannerUnavailable
         with patch("native.chat_images.scan", side_effect=MedicalScannerUnavailable()):

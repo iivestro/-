@@ -59,3 +59,8 @@
 @media(max-width:760px){.dashboard-logout button{margin-top:0}.dashboard-nav a{min-height:46px}.dashboard-nav{display:none}.dashboard-nav:target{display:grid}.dashboard-grid{grid-template-columns:1fr}}
 .menu-switch,.menu-hide{display:none;padding:12px;color:white;border:1px solid #78bdbd;border-radius:12px}
 @media(max-width:760px){.menu-switch,.dashboard-nav:target+.menu-hide{display:block}.dashboard-header h1{font-size:21px}.dashboard-intro{padding:18px}.dashboard-nav a{font-size:14px}}
+.dashboard-sidebar{background:linear-gradient(165deg,#102f46,#125d70 70%,#0e777b)}
+.dashboard-nav a{background:#ffffff14}
+.dashboard-nav a:hover,.dashboard-nav a.dashboard-current{background:white;color:#0c7779}
+.dashboard-metrics div{background:linear-gradient(145deg,#fff,#f0f8f7);border:1px solid #dcebea;border-radius:17px}
+.dashboard-metrics dd{color:#087c79;text-align:start}

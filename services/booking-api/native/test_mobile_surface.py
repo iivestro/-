@@ -149,6 +149,10 @@ class MobileAdminSurfaceTests(TestCase):
         clinic = Clinic.objects.get(doctor__username=data["email"])
         self.assertEqual(clinic.practice.name, data["clinic_name"])
         self.assertEqual(clinic.specialty, specialty)
+        listing = self.client.get(response.url, secure=True)
+        self.assertContains(listing, specialty.name_ar)
+        self.assertContains(listing, data["clinic_name"])
+        self.assertContains(listing, "اشتراكات فعالة")
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get(route, secure=True).status_code, 403)
 

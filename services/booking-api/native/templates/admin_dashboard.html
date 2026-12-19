@@ -8,7 +8,8 @@
   {% include "admin/dashboard/sidebar.html" %}
   <div class="dashboard-content">
     <header class="dashboard-header">
-      <div><p class="dashboard-kicker">لوحة التحكم</p><h1>بوابة الإدارة</h1></div>
+      <div><p class="dashboard-kicker">بوابة الإدارة</p><h1>لوحة المؤشرات الرئيسية</h1></div>
+      <a class="dashboard-role" href="{% url 'portal-start' %}">تحديث البيانات</a>
       <a class="dashboard-role" href="{% url 'portal-compliance' %}">الخصوصية والحوادث</a>
     </header>
     <section class="dashboard-intro" aria-labelledby="welcome">

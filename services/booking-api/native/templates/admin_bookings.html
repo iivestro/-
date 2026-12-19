@@ -3,6 +3,7 @@
 {% block content %}
   <a href="{% url 'portal-start' %}">بوابة الإدارة</a>
   <h1>حجوزات المراجعين</h1>
+  <p><a href="">تحديث الحجوزات</a></p>
   {% include "admin/bookings/search-form.html" %}
   {% if error %}<p class="msg err" role="alert">تعذر عرض الحجوزات. أعد البحث.</p>{% endif %}
   {% include "admin/bookings/booking-list.html" %}

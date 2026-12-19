@@ -1,11 +1,12 @@
 <aside class="admin-section-nav">
   <a class="admin-section-brand" href="{% url 'portal-start' %}"><img width="48" height="48" alt="شعار حاضر" src="{% url 'portrait-asset' 'hader-logo.webp' %}">حاضر · الإدارة المركزية</a>
-  <details class="admin-section-menu">
+  <details class="admin-section-menu" open>
     <summary>مركز التحكم الإداري</summary>
     <nav aria-label="أقسام الإدارة">
       <a href="{% url 'portal-start' %}">الرئيسية</a>
       <a href="{% url 'portal-accounts' %}?role=patient">إدارة المراجعين</a>
       <a href="{% url 'portal-admin-bookings' %}">إدارة الحجوزات</a>
+      <a href="{% url 'portal-specialties' %}">إدارة التخصصات</a>
       <a href="{% url 'portal-create-doctor' %}">إضافة طبيب</a>
       <a href="{% url 'portal-accounts' %}?role=doctor">إدارة الأطباء</a>
       <a href="{% url 'portal-section' 'rep-admin' %}">إدارة المندوبين</a>

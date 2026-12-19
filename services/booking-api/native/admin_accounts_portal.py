@@ -3,10 +3,11 @@ from uuid import uuid4
 
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.timezone import localdate
 from .chat_images import Upload
 from .medical_files import MedicalScannerUnavailable
 from django.views.decorators.cache import never_cache
@@ -18,7 +19,7 @@ from .admin_account_forms import (
     AccountProfileForm, CenterProfileForm, ClinicProfileForm, PracticeForm, SpecialtyForm,
 )
 from .directory import Phones, invalidate_specialties
-from .models import Account, CenterPortrait, CenterProfile, Clinic, Practice, Specialty
+from .models import Account, CenterPortrait, CenterProfile, Clinic, DoctorPortrait, Practice, Specialty
 from .operations import Activate, CreateProfessional, Invite, Subscriptions
 from .portal_features import ROLE_LABELS
 from .portal_pages import api_call
@@ -85,7 +86,10 @@ def accounts(request):
         }.get(status, "تعذر إنشاء الحساب." if direct else "تعذر إرسال الدعوة.")
     q = request.GET.get("q", "").strip()[:150]
     rows = Account.objects.select_related("membership").order_by("full_name", "pk")
-    rows = rows.exclude(role="emergency_doctor")
+    rows = rows.exclude(role="emergency_doctor").select_related("clinic__practice", "clinic__specialty", "centerprofile").annotate(
+        has_doctor_photo=Exists(DoctorPortrait.objects.filter(pk=OuterRef("pk"))),
+        has_center_photo=Exists(CenterPortrait.objects.filter(pk=OuterRef("pk"))),
+    )
     if q:
         search = Q(full_name__icontains=q) | Q(username__icontains=q) | Q(governorate__icontains=q)
         if q.startswith("07") and q.isascii() and q.isdigit():
@@ -94,12 +98,17 @@ def accounts(request):
     if role in ROLE_LABELS:
         rows = rows.filter(role=role)
     page = Paginator(rows, 40).get_page(request.GET.get("page"))
+    stats = None
+    if role in ("doctor", "center_doctor"):
+        today = localdate()
+        active = rows.filter(is_active=True, membership__starts__lte=today, membership__ends__gte=today).count()
+        stats = {"active": active, "other": page.paginator.count - active}
     for account in page.object_list:
         account.portal_role_label = ROLE_LABELS[account.role]
         account.may_edit_profile = account.role in EDITABLE_PROFILES
         account.may_edit_membership = account.role not in ("admin", "patient")
         account.may_toggle_access = account.role in MANAGED_ROLES and account.has_usable_password()
-    return admin_template(request, "admin_accounts.html", status=status, page=page, query=q, role=role,
+    return admin_template(request, "admin_accounts.html", status=status, page=page, doctor_stats=stats, query=q, role=role,
                           section_title=ACCOUNT_TITLES.get(role, "إدارة الحسابات والاشتراكات"),
                           create_title=CREATE_TITLES.get(role, ""), scoped=role in ACCOUNT_TITLES,
                           roles=[(key, label) for key, label in ROLE_LABELS.items()],

@@ -60,3 +60,13 @@ dd{margin:0;text-align:end}
 @media(max-width:760px){.admin-layout{grid-template-columns:1fr;gap:18px}.admin-section-nav{position:static}.admin-section-menu nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .admin-record-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:15px}.admin-record-grid>.card{margin-bottom:0}.admin-table-wrap{overflow-x:auto}.admin-table-wrap table{min-width:620px}
+
+.admin-workspace,.admin-section-nav,.admin-layout .card{overflow-wrap:anywhere;min-width:0}
+.admin-layout input,.admin-layout select,.admin-layout textarea{min-width:0;max-width:100%}
+.admin-layout dl{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+.admin-layout .card,.admin-chart{border:1px solid #dce8eb;border-radius:20px;box-shadow:0 14px 36px #102f4611;padding:clamp(14px,2vw,24px)}
+.admin-layout thead th{background:#edf7f6;color:#244e5b}
+.admin-layout tbody tr:hover{background:#f5fbfa}
+.admin-section-menu nav a{background:#ffffff14;min-height:44px}
+@media(min-width:761px){.admin-section-nav{max-height:calc(100vh - 32px);overflow:auto}}
+@media(max-width:760px){.admin-layout{grid-template-columns:minmax(0,1fr)}.admin-section-menu nav{display:flex;overflow-x:auto}.admin-section-menu nav a{flex:none}}

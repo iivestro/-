@@ -233,7 +233,11 @@ class RepresentativeDirectory(APIView):
                 "subscription_started_at", "subscription_expires_at")
         query = request.query_params.get("q", "").strip()[:150]
         if query:
-            rows = rows.filter(Q(account__full_name__icontains=query) | Q(employer_name__icontains=query))
+            phone = "+964" + query[1:] if query.startswith("07") and query.isdigit() else query
+            rows = rows.filter(
+                Q(account__full_name__icontains=query) | Q(employer_name__icontains=query)
+                | Q(governorate__icontains=query) | Q(phone__icontains=phone) | Q(phone__icontains=query)
+            )
         pages = DirectoryPages()
         page = pages.paginate_queryset(rows, request)
         if settings.HADER_MOBILE_ADMIN_ONLY:

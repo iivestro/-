@@ -115,7 +115,10 @@ services:
     depends_on:
       init: {condition: service_completed_successfully}
   scanner:
-    image: clamav/clamav:1.4.7
+    image: hader-clamav:local
+    build:
+      context: ../images
+      dockerfile: clamav.Dockerfile
     profiles: [medical-scan]
     environment:
       CLAMAV_NO_FRESHCLAMD: "true"

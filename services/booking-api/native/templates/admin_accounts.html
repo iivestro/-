@@ -6,6 +6,12 @@
   {% if role == "doctor" or role == "center_doctor" or not role %}<p><a href="{% url 'portal-specialties' %}">إدارة التخصصات</a></p>{% endif %}
   {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
   {% if invited %}<p class="msg" role="status">{% if direct %}تم إنشاء الحساب. يمكن لصاحبه تسجيل الدخول في حاضر برو.{% else %}تم تسجيل الدعوة.{% endif %}</p>{% endif %}
+  <p>عدد الحسابات المطابقة {{ page.paginator.count }} · <a href="">تحديث القائمة</a></p>
+  {% if doctor_stats %}
+    <section class="card"><h2>إجمالي الأطباء {{ page.paginator.count }}</h2>
+      <p>اشتراكات فعالة {{ doctor_stats.active }} · موقوفون أو بلا اشتراك سارٍ {{ doctor_stats.other }}</p>
+    </section>
+  {% endif %}
   {% if scoped %}
     {% include "admin/accounts/search-form.html" %}
     {% include "admin/accounts/account-list.html" %}
