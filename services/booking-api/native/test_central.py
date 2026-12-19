@@ -130,7 +130,9 @@ class CentralTests(TestCase):
             self.settings(MEDICAL_CLAMAV_HOST="scanner"),
             patch("native.medical_files.scan") as scan,
         ):
-            self.assertEqual(upload().status_code, 302)
+            response = upload()
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.url, route)
             scan.assert_called_once()
         self.assertFalse(CredentialReview.objects.exists())
         url = reverse("license-file", args=[LicenseFile.objects.get().pk])
@@ -159,4 +161,62 @@ class CentralTests(TestCase):
         self.assertNotContains(
             self.client.get(page, dict(date=timezone.localdate() + timedelta(days=1))),
             "مراجع</td>",
+        )
+
+    def test_clinicians_cannot_use_chat_or_private_files(self):
+        for role in ("doctor", "center_doctor"):
+            regular = Account.objects.create_user(role, role=role)
+            browser = Client()
+            browser.force_login(regular)
+            for path in (
+                "/v2/talk-to-doctor",
+                reverse("licenses"),
+                reverse("license-file", args=[1]),
+                reverse("managers"),
+            ):
+                self.assertEqual(browser.get(path, secure=True).status_code, 403)
+
+    def test_mixed_paging(self):
+        from .models import Appointment
+
+        patient = Account.objects.create_user("mixed-patient")
+        doctor = Account.objects.create_user("mixed-doctor", role="doctor")
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=30)
+        provider = HomeProvider.objects.create(
+            account=Account.objects.create_user(
+                "mixed-nurse", role="home_service_provider"
+            ),
+            kind="nurse_female",
+        )
+        now = timezone.now()
+        Appointment.objects.bulk_create(
+            [
+                Appointment(
+                    patient=patient,
+                    clinic=clinic,
+                    created_at=now,
+                    requested_date=timezone.localdate() + timedelta(days=n),
+                )
+                for n in range(28)
+            ]
+        )
+        HomeRequest.objects.bulk_create(
+            [HomeRequest(patient=patient, provider=provider) for _ in range(29)]
+        )
+        HomeRequest.objects.filter(provider=provider).update(created_at=now)
+        HomeRequest.objects.filter(pk=HomeRequest.objects.first().pk).update(
+            created_at=None
+        )
+        api = "/v2/admin/bookings"
+        first = self.client.get(api).json()
+        second = self.client.get(api, {"cursor": first["next"]}).json()
+        self.assertIsNone(second["next"])
+        all_rows = first["results"] + second["results"]
+        self.assertEqual(len({row["id"] for row in all_rows}), 57)
+        self.assertIsNone(all_rows[-1]["created_at"])
+        self.assertEqual(
+            self.client.get(
+                api, {"cursor": first["next"], "date": timezone.localdate()}
+            ).status_code,
+            400,
         )

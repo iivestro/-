@@ -8,6 +8,7 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -155,12 +156,16 @@ def console(request):
             return HttpResponseForbidden()
         provider = get_object_or_404(Account, pk=pk, role__in=PROVIDERS)
         action = request.POST.get("action")
+        if action == "review":
+            request.admin_activity = "مراجعة الترخيص"
+        elif action == "upload":
+            request.admin_activity = "رفع وثيقة"
         upload = Evidence(request.POST if action == "upload" else None, request.FILES)
         review = Review(request.POST if action == "review" else None)
         if (action == "upload" and store(provider, request.user, upload)) or (
             action == "review" and decide(provider, request.user, review)
         ):
-            return redirect(request.get_full_path())
+            return redirect(reverse("licenses", query={"provider": provider.pk}))
         files = (
             LicenseFile.objects.filter(provider=provider)
             .defer("content")

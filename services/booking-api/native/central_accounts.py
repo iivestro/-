@@ -132,6 +132,7 @@ def identities(request, pk=None, talk=False):
     target = "portal-doctor-talk" if talk else "managers"
     if post and pk and action in ("enable", "disable"):
         active = action == "enable"
+        request.admin_activity = "تفعيل" if active else "تعليق"
         review = (
             CredentialReview.objects.filter(provider=account).first() if talk else None
         )
@@ -153,6 +154,15 @@ def identities(request, pk=None, talk=False):
             transaction.set_rollback(True)
             return HttpResponseForbidden()
     elif post and action == "save" and form.is_valid():
+        request.admin_activity = (
+            "إنشاء"
+            if not pk
+            else (
+                "تغيير كلمة المرور"
+                if form.cleaned_data["password"]
+                else "تعديل البيانات"
+            )
+        )
         try:
             with transaction.atomic():
                 secret = save_identity(account, form.cleaned_data, actor, talk, not pk)

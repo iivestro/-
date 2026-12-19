@@ -70,6 +70,30 @@ def network_fingerprint(request):
     return salted_hmac("hader.medical_access_network", address, algorithm="sha256").hexdigest()
 
 
+def operation_name(request, match):
+    """Describe operations without recording form values or file identifiers."""
+    labels = {
+        "managers": "إدارة المديرين", "manager": "حساب المدير",
+        "talk-account": "حساب طبيب المحادثة", "talk-create": "إضافة طبيب محادثة",
+        "portal-doctor-talk": "تحدث مع طبيب", "portal-compliance": "الخصوصية",
+        "portal-admin-bookings": "حجوزات المراجعين", "portal-admin-metrics": "التقارير",
+        "portal-accounts": "الحسابات", "portal-create-doctor": "إضافة طبيب",
+        "portal-account-access": "صلاحية الدخول", "portal-membership": "الاشتراكات",
+        "portal-clinic-profile": "ملف العيادة", "portal-center-profile": "ملف المركز",
+        "portal-account-profile": "الملف الشخصي", "licenses": "التحقق من التراخيص",
+        "license-file": "تنزيل وثيقة ترخيص", "doctor-portrait-admin": "صور الأطباء",
+        "portal-governance-cases": "المعاملات القانونية", "portal-patient-phone": "هاتف المراجع",
+    }
+    section = labels.get(match.url_name, "الإدارة")
+    if match.url_name == "portal-section":
+        section = {"notifications": "التنبيهات", "support": "الدعم", "offers": "العروض",
+                   "home-admin": "الخدمات المنزلية", "rep-admin": "المندوبون"}.get(match.kwargs.get("item"), section)
+    if request.method in SAFE_METHODS:
+        return "عرض · " + section
+    action = getattr(request, "admin_activity", "تعديل")
+    return action + " · " + section
+
+
 class SecurityAudit:
     def __init__(self, get_response):
         self.get_response = get_response
@@ -84,7 +108,7 @@ class SecurityAudit:
         if event:
             account_id, role = before if before[0] else actor(request)
             if account_id and role == "admin" and event == "administration":
-                AdministrationEvent.objects.create(actor_id=account_id, operation=f"{request.method} {match.route}"[:180], status=response.status_code)
+                AdministrationEvent.objects.create(actor_id=account_id, operation=operation_name(request, match), status=response.status_code)
             correlation = uuid4().hex
             response["X-Hader-Request-ID"] = correlation
             if event in ("medical_history", "private_file") and account_id and 200 <= response.status_code < 300:
