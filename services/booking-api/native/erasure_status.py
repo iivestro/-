@@ -15,7 +15,7 @@ from .limits import SharedAnonRateThrottle
 from .models import Account, ErasureReceipt, PrivacyFollowup, Ticket, VerifiedErasure
 
 
-ELIGIBLE = {"patient", "doctor", "center_doctor", "medical_center", "representative",
+ELIGIBLE = {"talk_doctor", "patient", "doctor", "center_doctor", "medical_center", "representative",
             "home_service_provider"}
 
 

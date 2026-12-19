@@ -6,7 +6,7 @@ from django.utils import timezone
 from .models import Account, CredentialReview
 
 
-PROVIDERS = ("doctor", "center_doctor", "medical_center", "home_service_provider", "representative")
+PROVIDERS = ("talk_doctor", "doctor", "center_doctor", "medical_center", "home_service_provider", "representative")
 
 
 def reviewed_accounts():

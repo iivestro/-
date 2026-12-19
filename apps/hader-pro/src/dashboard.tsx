@@ -23,10 +23,19 @@ import {dashboardStyles as s} from './styles/dashboard.styles';
 export function ProDashboard(props:Props){
  const {origin,account,roles,portal,demo}=props;
  const {clinical,api,attach,menu,setMenu,showHours,setShowHours,attachments,setAttachments,mode,setMode,rows,setRows,more,busy,message,setMessage,a,setA,b,setB,quote,setQuote,tabs,run,load,go,home,logout,action,kind,quotePrice,validQuote,primary,pendingOnly,canFilter,visible,togglePending}=useProDashboard(props);
+ if(account.role==='talk_doctor') return <ScrollView contentContainerStyle={s.content}>
+   <SectionHeading title="تحدث مع طبيب" subtitle={account.full_name}/>
+   {!!origin&&!demo&&<>
+     <DoctorTalk origin={origin} accountId={account.id} doctor disabled={busy}/>
+     <LegalLinks origin={origin}/>
+     <AccountDeletion origin={origin} accountId={account.id} roles={roles} disabled={busy}/>
+     <DeviceLockSetting/>
+   </>}
+   <Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/>
+ </ScrollView>;
  return <View style={s.root}>{demo&&<View style={s.demo}><Text style={s.demoText}>معاينة محلية · بيانات وهمية فقط</Text></View>}<ScrollView key={showHours?'clinic-hours':menu?'menu':mode??'home'} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
  {showHours&&clinical&&<ClinicHours api={clinical}/>}
  {!showHours&&!mode&&!menu&&<ProfessionalHome account={account} busy={busy} go={go} tabs={tabs}/>} 
- {!showHours&&!mode&&!menu&&!demo&&!!origin&&(account.role==='doctor'||account.role==='center_doctor')&&<DoctorTalk origin={origin} accountId={account.id} doctor disabled={busy}/>}
  {!showHours&&menu&&<><SectionHeading title="المزيد"/>
  {clinical&&(portal==='doctor'||portal==='center')&&<ServiceCard title="الدوام وسعة الحجوزات" description="تعديل الفترات الأسبوعية" icon="clock"
    disabled={busy} onPress={()=>{setAttachments(null);setMenu(false);setShowHours(true)}}/>}{tabs.map(t=><ServiceCard key={t} title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)}/>)}{!demo&&!!origin&&<LegalLinks origin={origin}/>}{!demo&&!!origin&&<AccountDeletion origin={origin} accountId={account.id} roles={roles} disabled={busy}/>}{!demo&&<DeviceLockSetting/>}<Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}

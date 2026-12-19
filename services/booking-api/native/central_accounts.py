@@ -1,0 +1,190 @@
+"""Only administrators provision these identities. Existing administrators are protected by default."""
+
+import base64
+import secrets
+from uuid import uuid4
+
+from django import forms
+from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.paginator import Paginator
+from django.db import IntegrityError, transaction
+from django.http import HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.http import require_http_methods
+
+from .admin_accounts_portal import admin_template
+from .admin_mfa import admin_cipher
+from .doctor_talk_admin import change_provider
+from .models import (
+    Account,
+    AdminAuthenticator,
+    AdministrationEvent,
+    CredentialReview,
+    Delegation,
+    DoctorTalkProvider,
+)
+from django.utils import timezone
+
+
+class IdentityForm(forms.Form):
+    full_name = forms.CharField(label="الاسم الكامل", max_length=150)
+    email = forms.EmailField(label="البريد الإلكتروني", max_length=150)
+    specialty = forms.CharField(label="التخصص", max_length=180)
+    password = forms.CharField(
+        label="كلمة المرور",
+        min_length=10,
+        max_length=128,
+        strip=False,
+        widget=forms.PasswordInput,
+    )
+    confirmation = forms.CharField(
+        label="تأكيد كلمة المرور",
+        max_length=128,
+        strip=False,
+        widget=forms.PasswordInput,
+    )
+
+    def __init__(self, account, talk, *args):
+        self.account = account
+        super().__init__(
+            *args, initial=dict(full_name=account.full_name, email=account.email)
+        )
+        if not talk:
+            del self.fields["specialty"]
+        elif not account._state.adding:
+            self.initial["specialty"] = account.doctortalkprovider.specialty
+        if not account._state.adding:
+            self.fields["password"].required = self.fields["confirmation"].required = (
+                False
+            )
+            self.fields["password"].label = "كلمة مرور جديدة (اختياري)"
+
+    def clean(self):
+        data = super().clean()
+        email = data.get("email", "").lower()
+        if (
+            Account.objects.exclude(pk=self.account.pk)
+            .filter(username__iexact=email)
+            .exists()
+        ):
+            self.add_error("email", "البريد مستخدم.")
+        data["email"] = email
+        if data.get("password") != data.get("confirmation"):
+            self.add_error("confirmation", "كلمتا المرور غير متطابقتين.")
+        elif data.get("password"):
+            try:
+                validate_password(
+                    data["password"],
+                    Account(
+                        username=email, email=email, full_name=data.get("full_name", "")
+                    ),
+                )
+            except forms.ValidationError:
+                self.add_error("password", "اختر كلمة مرور قوية لا تشبه بيانات الحساب.")
+        return data
+
+
+def save_identity(account, data, actor, talk, new):
+    account.username = account.email = data["email"]
+    account.full_name = data["full_name"]
+    if data["password"]:
+        account.set_password(data["password"])
+    account.session_revision = uuid4()
+    account.save()
+    if talk:
+        DoctorTalkProvider.objects.update_or_create(
+            doctor=account,
+            defaults={"specialty": data["specialty"], "available_until": None},
+        )
+    elif new:
+        Delegation.objects.create(account=account, creator=actor)
+        key = secrets.token_bytes(20)
+        AdminAuthenticator.objects.create(
+            account=account, encrypted_key=admin_cipher().encrypt(key)
+        )
+        return base64.b32encode(key).decode()
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def identities(request, pk=None, talk=False):
+    actor = request.user
+    if (
+        not actor.is_authenticated
+        or not actor.is_active
+        or actor.role != "admin"
+        or not settings.HADER_ADMIN_MFA_REQUIRED
+    ):
+        return HttpResponseForbidden()
+    role = "talk_doctor" if talk else "admin"
+    rows = Account.objects.filter(role=role)
+    account = (
+        get_object_or_404(rows.select_for_update(), pk=pk)
+        if pk
+        else Account(role=role, is_active=not talk)
+    )
+    protected = (
+        pk
+        and not talk
+        and (pk == actor.pk or not Delegation.objects.filter(account=account).exists())
+    )
+    post = request.method == "POST"
+    if post and protected:
+        return HttpResponseForbidden()
+    form = IdentityForm(account, talk, request.POST if post else None)
+    action = request.POST.get("action")
+    target = "portal-doctor-talk" if talk else "managers"
+    if post and pk and action in ("enable", "disable"):
+        active = action == "enable"
+        review = (
+            CredentialReview.objects.filter(provider=account).first() if talk else None
+        )
+        if (
+            talk
+            and active
+            and not (
+                review and review.verified and review.expires >= timezone.localdate()
+            )
+        ):
+            form.add_error(None, "اعتمد ترخيصاً سارياً أولاً.")
+        else:
+            account.set_portal_access(active)
+            if (
+                not talk
+                or change_provider(actor, dict(doctor=pk, approved=active)) == 200
+            ):
+                return redirect(target)
+            transaction.set_rollback(True)
+            return HttpResponseForbidden()
+    elif post and action == "save" and form.is_valid():
+        try:
+            with transaction.atomic():
+                secret = save_identity(account, form.cleaned_data, actor, talk, not pk)
+        except IntegrityError:
+            form.add_error(None, "تعذر الحفظ، تحقق من البريد الإلكتروني.")
+        else:
+            if secret:
+                return admin_template(request, "identities.html", secret=secret)
+            return redirect(target)
+    logs = (
+        AdministrationEvent.objects.filter(actor_id=pk).order_by("-pk")
+        if pk and not talk
+        else ()
+    )
+    return admin_template(
+        request,
+        "identities.html",
+        status=400 if post else 200,
+        form=form,
+        editing=pk,
+        account=account,
+        protected=protected,
+        talk=talk,
+        admins=rows.order_by("full_name", "pk") if not pk and not talk else (),
+        events=Paginator(logs, 30).get_page(request.GET.get("page")),
+    )

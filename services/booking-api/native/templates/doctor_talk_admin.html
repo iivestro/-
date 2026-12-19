@@ -15,11 +15,9 @@
 </section>
 <section class="card">
 <h2>الأطباء</h2>
-<p><a href="{% url 'portal-accounts' %}?role=doctor#create-account">إدارة حسابات الأطباء وإضافتها</a> ·
-<a href="{% url 'portal-compliance' %}">توثيق إجازات ممارسة المهنة</a></p>
-<form method="post">{% csrf_token %}{{ provider_form.as_p }}<button name="action" value="provider">حفظ صلاحية الطبيب</button></form>
+<p><a href="{% url 'talk-create' %}">إضافة طبيب للمحادثة</a> · <a href="{% url 'licenses' %}?kind=talk_doctor">التراخيص</a></p>
 {% for provider in providers %}
-<p>{{ provider.doctor.full_name }} <bdi>{{ provider.doctor_id }}</bdi> ·
+<p><a href="{% url 'talk-account' provider.doctor_id %}">{{ provider.doctor.full_name }}</a> · {{ provider.specialty }} ·
 {% if not provider.approved or not provider.doctor.is_active %}معلّق{% elif provider.doctor_id in available %}متاح حتى {{ provider.available_until|date:"H:i" }}{% else %}غير متاح{% endif %}</p>
 {% endfor %}
 {% if providers.has_previous %}<a href="?providers={{ providers.previous_page_number }}">السابق</a>{% endif %}

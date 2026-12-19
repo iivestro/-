@@ -183,7 +183,7 @@ def console(request):
         total=Count("id"), started=Count("id", filter=Q(started_at__isnull=False)),
         ended=Count("id", filter=Q(ended_at__isnull=False)),
     )
-    providers = DoctorTalkProvider.objects.select_related("doctor").order_by("doctor__full_name", "doctor_id")
+    providers = DoctorTalkProvider.objects.filter(doctor__role__in=DOCTOR_ROLES).select_related("doctor").order_by("doctor__full_name", "doctor_id")
     return admin_template(
         request, "doctor_talk_admin.html", status=status, failed=status != 200,
         state=state, ready=ready, counts=counts,

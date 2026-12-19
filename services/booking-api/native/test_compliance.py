@@ -28,32 +28,16 @@ class ComplianceTests(TestCase):
         self.patient = Account.objects.create_user("+9647800000123", password=self.password)
         self.client = Client(REMOTE_ADDR="192.0.2.164")
 
-    def test_only_admin_can_record_incidents_and_credentials(self):
+    def test_incident_forms_are_retired(self):
         self.assertEqual(self.client.get(self.console).status_code, 403)
         self.client.force_login(self.patient)
         self.assertEqual(self.client.post(self.console).status_code, 403)
         self.client.force_login(self.admin)
-        self.assertContains(self.client.get(self.console), "الحوادث المفتوحة")
-        self.assertEqual(self.client.post(self.console, {"action": "incident", "category": "privacy",
-                                                        "reference": "sample-12"}).status_code, 302)
-        row = Incident.objects.get()
-        self.client.post(self.console, {"action": "close", "number": row.pk, "confirm": "on"})
-        row.refresh_from_db()
-        self.assertEqual(row.closed_by, self.admin)
-        self.assertEqual(self.client.get(self.console, {"provider": self.patient.pk}).status_code, 404)
-        doctor = Account.objects.create_user("provider-review", role="doctor", is_active=False)
-        route = f"{self.console}?provider={doctor.pk}"
-        data = dict(reference="sample", authority="fixture", verified=True,
-                    expires=timezone.localdate()-timedelta(days=1))
-        self.assertEqual(self.client.post(route, data).status_code, 400)
-        data["expires"] = timezone.localdate()+timedelta(days=1)
-        self.assertEqual(self.client.post(route, data).status_code, 302)
-        self.assertContains(self.client.get(route), "تم التحقق")
-        self.assertEqual(CredentialReview.objects.get().reviewer, self.admin)
-        doctor.refresh_from_db()
-        self.assertFalse(doctor.is_active)
+        self.assertNotContains(self.client.get(self.console), "الحوادث المفتوحة")
+        self.assertEqual(self.client.post(self.console, {"action":"incident"}).status_code,400)
+        self.assertFalse(Incident.objects.exists())
 
-    @override_settings(HADER_REQUIRE_PROVIDER_CREDENTIALS=True)
+    @override_settings(HADER_REQUIRE_PROVIDER_CREDENTIALS=True,HADER_ADMIN_MFA_REQUIRED=True)
     def test_access_and_directory_follow_latest_provider_review(self):
         doctor = Account.objects.create_user(
             "provider-eligibility@example.invalid", password=self.password, role="doctor", is_active=False,
@@ -70,13 +54,19 @@ class ComplianceTests(TestCase):
         self.assertIsNotNone(PortalBackend().get_user(doctor.pk))
         self.assertTrue(Account.objects.filter(available(""), pk=doctor.pk).exists())
         self.client.force_login(self.admin)
-        self.assertContains(self.client.get(self.console), doctor.username)
+        from .admin_mfa import SESSION_KEY
+        from .models import AdminAuthenticator
+        device = AdminAuthenticator.objects.create(account=self.admin, encrypted_key=b"unused")
+        session=self.client.session
+        session[SESSION_KEY]=str(device.revision)
+        session.save()
+        self.assertContains(self.client.get("/portal/admin/licenses"),doctor.username)
         with patch("native.provider_credentials.timezone.localdate", return_value=review.expires + timedelta(days=1)):
             self.assertIsNone(PortalBackend().get_user(doctor.pk))
             self.assertFalse(Account.objects.filter(available(""), pk=doctor.pk).exists())
             self.assertEqual(api.put(path, {"approved": True}, format="json").status_code, 409)
-        revocation = dict(reference="withdrawn", authority="fixture", expires=review.expires)
-        url = f"{self.console}?provider={doctor.pk}"
+        revocation = dict(action="review",decision="reject",confirm="on",reference="withdrawn", authority="fixture", expires=review.expires)
+        url = f"/portal/admin/licenses?provider={doctor.pk}"
         self.assertEqual(self.client.post(url, revocation).status_code, 302)
         doctor.refresh_from_db()
         self.assertFalse(doctor.is_active)

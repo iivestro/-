@@ -1,10 +1,13 @@
-  <form class="card" method="get">
-    <label for="q">اسم المراجع أو رقمه أو الطبيب أو التخصص أو المركز</label>
+  <form class="card booking-filters" method="get">
+    <label for="q">المراجع أو مقدم الخدمة أو التخصص</label>
     <input id="q" name="q" value="{{ query }}" maxlength="150">
+    <label for="date">تاريخ الموعد</label><input id="date" name="date" type="date" value="{{ day }}">
     <label for="kind">نوع الحجز</label>
     <select id="kind" name="kind"><option value="">جميع الحجوزات</option>
       <option value="doctor"{% if current_kind == "doctor" %} selected{% endif %}>الأطباء المستقلون</option>
       <option value="center"{% if current_kind == "center" %} selected{% endif %}>المراكز الطبية</option>
+      <option value="lab"{% if current_kind == "lab" %} selected{% endif %}>مختبر منزلي</option>
+      <option value="nurse"{% if current_kind == "nurse" %} selected{% endif %}>تمريض منزلي</option>
     </select>
     <label for="status">الحالة</label>
     <select id="status" name="status"><option value="">جميع الحالات</option>

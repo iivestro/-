@@ -9,7 +9,7 @@ from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from rest_framework import serializers
-from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -25,7 +25,7 @@ from .models import (
 from .provider_credentials import reviewed_accounts
 
 
-DOCTOR_ROLES = ("doctor", "center_doctor")
+DOCTOR_ROLES = ("talk_doctor",)
 REFERRAL = "توجّه الآن إلى أقرب مستشفى أو اتصل بالإسعاف. لا تنتظر ردّاً عبر التطبيق."
 CONSENT_SALT = "native.doctor_talk.terms.v1"
 

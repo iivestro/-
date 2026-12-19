@@ -2,6 +2,7 @@
 {% block title %}بيانات المركز{% endblock %}
 {% block content %}
   <a href="{% url 'portal-accounts' %}?role=medical_center">إدارة حسابات المراكز</a>
+  <a href="{% url 'portal-accounts' %}?role=center_doctor&amp;center={{ center.pk }}#create-account">إضافة طبيب لهذا المركز</a>
   <h1>بيانات {{ center.full_name|default:"المركز" }}</h1>
   {% if updated %}<p class="msg" role="status">تم حفظ بيانات المركز.</p>{% endif %}
   <form class="card" method="post">

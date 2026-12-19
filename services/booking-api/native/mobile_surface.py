@@ -8,7 +8,7 @@ ADMIN_HTML = frozenset({
     "portal-doctor-talk", "portal-compliance", "portal-governance-cases", "portal-start", "portal-index", "portal-login", "portal-section",
     "portal-admin-bookings", "portal-admin-metrics", "portal-accounts", "portal-create-doctor",
     "portal-account-profile", "portal-center-profile", "portal-clinic-profile",
-    "portal-specialties", "portal-specialty", "portal-patient-phone",
+    "licenses", "license-file", "managers", "manager", "talk-account", "talk-create", "portal-patient-phone",
     "portal-account-access", "portal-membership", "doctor-portrait-admin",
     "portal-original-representative-admin", "portal-original-home-admin",
     "portal-original-notifications",

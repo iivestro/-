@@ -6,7 +6,7 @@ from django_otp.oath import totp
 from django.test import Client, TestCase, override_settings
 
 from .admin_mfa import admin_cipher
-from .models import Account, AdminAuthenticator, Clinic, HomeProvider, ProviderLocation, RepresentativeProfile, Specialty
+from .models import Account, AdminAuthenticator, Clinic, HomeProvider, ProviderLocation, RepresentativeProfile
 
 _FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 _FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
@@ -68,7 +68,7 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertEqual(dict(response.context["metrics"])["إجمالي المراجعين المسجلين"], 1)
         for path in ("/portal/admin/accounts?role=patient", "/portal/admin/accounts?role=doctor",
                      "/portal/admin/accounts?role=medical_center", "/portal/admin/accounts?role=center_doctor",
-                     "/portal/admin/accounts#create-account", "/portal/admin/specialties",
+                     "/portal/admin/managers", "/portal/admin/licenses",
                      "/home-admin.html?kind=laboratory", "/home-admin.html?kind=nursing"):
             self.assertContains(response, f'href="{path}"')
         for path in ("/portal/admin/metrics", "/portal/admin/accounts", "/portal/admin/bookings",
@@ -132,7 +132,7 @@ class MobileAdminSurfaceTests(TestCase):
             self.assertEqual(self.client.get(path, secure=True).status_code, 403)
 
     def test_complete_doctor_creation_uses_existing_admin_session(self):
-        specialty = Specialty.objects.create(name_ar="اختصاص تجريبي")
+        specialty = "اختصاص تجريبي"
         self.client.force_login(self.admin)
         route = "/portal/admin/create-doctor"
         response = self.client.get(route, secure=True)
@@ -140,7 +140,7 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertContains(response, "صورة الطبيب")
         data = {"full_name": "Complete doctor", "email": "complete-doctor@surface.invalid",
                 "governorate": "Najaf", "phone": "07700000123", "password": _FIXTURE_CREDENTIAL_1,
-                "confirmation": _FIXTURE_CREDENTIAL_1, "specialty": str(specialty.pk),
+                "confirmation": _FIXTURE_CREDENTIAL_1, "specialty_name": specialty,
                 "latitude": "32", "longitude": "44", "clinic_name": "Complete clinic", "clinic_address": "Synthetic address",
                 "maps_url": "https://example.invalid/maps", "daily_limit": 30,
                 "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value}
@@ -148,14 +148,15 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertEqual(response.status_code, 302)
         clinic = Clinic.objects.get(doctor__username=data["email"])
         self.assertEqual(clinic.practice.name, data["clinic_name"])
-        self.assertEqual(clinic.specialty, specialty)
+        self.assertEqual(clinic.specialty_name, specialty)
         listing = self.client.get(response.url, secure=True)
-        self.assertContains(listing, specialty.name_ar)
+        self.assertContains(listing, specialty)
         self.assertContains(listing, data["clinic_name"])
         self.assertContains(listing, "اشتراكات فعالة")
-        self.assertTrue(ProviderLocation.objects.filter(pk=clinic.pk, latitude=32, longitude=44).exists())
+        self.assertFalse(ProviderLocation.objects.filter(pk=clinic.pk).exists())
+        self.assertEqual(clinic.practice.phone, "")
         profile = f"/portal/admin/clinic-profile/{clinic.pk}"
-        changes = {"name": "Complete clinic", "latitude": "31.99", "specialty": str(specialty.pk),
+        changes = {"name": "Complete clinic", "latitude": "31.99", "specialty_name": specialty,
                    "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value}
         self.assertEqual(self.client.post(profile, changes, secure=True, HTTP_ORIGIN="https://testserver").status_code, 400)
         changes["longitude"] = "44.33"

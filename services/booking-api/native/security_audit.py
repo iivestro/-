@@ -8,7 +8,7 @@ from django.utils.crypto import salted_hmac
 from django.conf import settings
 from ipaddress import ip_address
 
-from .models import DoctorTalkRoom, HomeRequest, MedicalAccessAudit
+from .models import AdministrationEvent, DoctorTalkRoom, HomeRequest, MedicalAccessAudit
 
 
 LOGGER = logging.getLogger("hader.security_audit")
@@ -83,6 +83,8 @@ class SecurityAudit:
         event = category(match.route, request.method, before[1])
         if event:
             account_id, role = before if before[0] else actor(request)
+            if account_id and role == "admin" and event == "administration":
+                AdministrationEvent.objects.create(actor_id=account_id, operation=f"{request.method} {match.route}"[:180], status=response.status_code)
             correlation = uuid4().hex
             response["X-Hader-Request-ID"] = correlation
             if event in ("medical_history", "private_file") and account_id and 200 <= response.status_code < 300:

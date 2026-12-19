@@ -9,6 +9,7 @@ REP_ROLES = ("doctor", "representative")
 HOME_ROLES = ("patient", "home_service_provider")
 
 ROLE_LABELS = {
+    "talk_doctor": "طبيب المحادثة",
     "patient": "بوابة المراجعين", "doctor": "بوابة الأطباء", "center_doctor": "بوابة طبيب المركز",
     "medical_center": "بوابة المراكز الطبية", "representative": "بوابة المندوبين",
     "home_service_provider": "بوابة المختبرات والتمريض",
