@@ -22,7 +22,14 @@ from .privacy_requests import RegistrationPolicies, DeletionRequest, PublicLegal
 
 from . import doctor_creation
 from . import compliance, doctor_talk, doctor_talk_admin, erasure_status, governance_cases
+from . import central_accounts, licenses
 urlpatterns = [
+    path("portal/admin/licenses", licenses.console, name="licenses"),
+    path("portal/admin/licenses/files/<int:pk>", licenses.download, name="license-file"),
+    path("portal/admin/managers", central_accounts.identities, name="managers"),
+    path("portal/admin/managers/<uuid:pk>", central_accounts.identities, name="manager"),
+    path("portal/admin/talk-accounts", central_accounts.identities, {"talk": True}, name="talk-create"),
+    path("portal/admin/talk-accounts/<uuid:pk>", central_accounts.identities, {"talk": True}, name="talk-account"),
     path("portal/admin/talk-to-doctor", doctor_talk_admin.console, name="portal-doctor-talk"),
     path("v2/talk-to-doctor", doctor_talk.Status.as_view()),
     path("v2/talk-to-doctor/availability", doctor_talk.Availability.as_view()),
@@ -61,8 +68,6 @@ urlpatterns = [
          name="portal-center-profile"),
     path("portal/admin/clinic-profile/<uuid:account_id>", admin_accounts_portal.clinic_profile,
          name="portal-clinic-profile"),
-    path("portal/admin/specialties", admin_accounts_portal.specialties, name="portal-specialties"),
-    path("portal/admin/specialties/<uuid:specialty_id>", admin_accounts_portal.specialties, name="portal-specialty"),
     path("portal/admin/patient-phone/<uuid:account_id>", admin_accounts_portal.patient_phone, name="portal-patient-phone"),
     path("portal/admin/account-access/<uuid:account_id>", admin_accounts_portal.access, name="portal-account-access"),
     path("portal/admin/membership/<uuid:account_id>", admin_accounts_portal.membership, name="portal-membership"),

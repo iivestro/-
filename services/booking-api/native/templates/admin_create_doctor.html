@@ -2,7 +2,7 @@
 {% block title %}إضافة طبيب جديد{% endblock %}
 {% block content %}
   <h1>إضافة طبيب جديد</h1>
-  <p><a href="{% url 'portal-accounts' %}?role=doctor">إدارة الأطباء</a> · <a href="{% url 'portal-specialties' %}">إدارة التخصصات</a></p>
+  <p><a href="{% url 'portal-accounts' %}?role=doctor">إدارة الأطباء</a></p>
   <form class="card" method="post" enctype="multipart/form-data">
     {% csrf_token %}
     {{ form.non_field_errors }}

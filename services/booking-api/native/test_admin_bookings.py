@@ -47,6 +47,7 @@ class AdminBookingTests(TestCase):
         search = {"q": "07700000021"}
         page = self.client.get("/portal/admin/bookings", search)
         self.assertContains(page, "Independent Doctor")
+        self.assertNotContains(page, ">None<")
         self.assertContains(page, "Center Registry")
         self.assertContains(page, "&lt;b&gt;Patient Name&lt;/b&gt;")
         self.assertContains(page, "+9647700000021")

@@ -41,6 +41,8 @@ class AdminAccountsPortalTests(TestCase):
         response = self.client.get(path, secure=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn("no-store", response["Cache-Control"])
+        self.assertNotContains(response, 'id="create-account"')
+        self.client.get(path+"?role=center_doctor",secure=True)
         csrf_headers = {
             "HTTP_X_CSRFTOKEN": self.client.cookies["csrftoken"].value,
             "HTTP_ORIGIN": "https://testserver",
@@ -53,13 +55,14 @@ class AdminAccountsPortalTests(TestCase):
         self.client.force_login(self.admin)
         self.assertContains(self.client.get("/admin.html"), "/portal/admin/accounts")
         with self.captureOnCommitCallbacks(execute=True):
-            response = self.post_form("/portal/admin/accounts", role="center_doctor",
+            response = self.post_form("/portal/admin/accounts?role=center_doctor", role="center_doctor",
                                       center=str(self.center.pk), email="synthetic-doctor@stage.invalid",
-                                      full_name="Synthetic Doctor", governorate="Najaf", daily_limit="5")
+                                      full_name="Synthetic Doctor", governorate="Najaf", specialty_name="طب الأطفال")
         self.assertEqual(response.status_code, 302)
         doctor = Account.objects.get(username="synthetic-doctor@stage.invalid")
         self.assertFalse(doctor.is_active)
         self.assertEqual(doctor.clinic.center_id, self.center.pk)
+        self.assertEqual(doctor.clinic.specialty_name, "طب الأطفال")
         message = mail.outbox[-1]
         self.assertEqual(message.to, [doctor.email])
         self.assertIn(f"/portal/activate?account={doctor.pk}", message.body)
@@ -112,15 +115,12 @@ class AdminAccountsPortalTests(TestCase):
         path = f"/portal/admin/clinic-profile/{doctor.pk}"
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get(path).status_code, 403)
-        self.assertEqual(self.client.get("/portal/admin/specialties").status_code, 403)
+        self.assertEqual(self.client.get("/portal/admin/specialties").status_code, 404)
         self.client.force_login(admin)
         self.assertContains(self.client.get("/portal/admin/accounts?role=doctor"), path)
-        added = self.post_form("/portal/admin/specialties", name_ar="طب الأسرة", name_en="Family medicine",
-                               is_active="on")
-        self.assertEqual(added.status_code, 302)
-        specialty = Specialty.objects.get()
-        self.assertContains(self.client.get(path), specialty.name_ar)
-        fields = {"specialty": specialty.pk, "qualification": "Board", "experience_years": 8,
+        self.assertEqual(self.client.get("/portal/admin/specialties").status_code, 404)
+        self.assertFalse(Specialty.objects.exists())
+        fields = {"specialty_name": "طب الأسرة", "qualification": "Board", "experience_years": 8,
                   "consultation_fee": "12000.00", "bio":"<b>Profile</b>", "name": "HADER Clinic",
                   "address": "New address", "city": "Najaf", "phone": "07700000111",
                   "maps_url": "https://maps.example.invalid/location"}
@@ -143,12 +143,8 @@ class AdminAccountsPortalTests(TestCase):
         self.assertIn("&lt;b&gt;Profile&lt;/b&gt;", listed)
         catalog = self.client.get("/v2/catalog/doctors", {"center": self.center.pk}).json()["results"]
         self.assertEqual([row["doctor_id"] for row in catalog], [str(center_doctor.pk)])
-        self.assertEqual(catalog[0]["specialty__name_ar"], "طب الأسرة")
-        self.assertEqual(len(self.client.get("/v2/catalog/specialties").json()["results"]), 1)
-        self.client.force_login(admin)
-        with self.captureOnCommitCallbacks(execute=True):
-            self.assertEqual(self.post_form(added.url, name_ar=specialty.name_ar).status_code, 302)
-        self.client.force_login(self.patient)
+        self.assertEqual(catalog[0]["specialty_name"], "طب الأسرة")
+        self.assertFalse(Specialty.objects.exists())
         self.assertEqual(self.client.get("/v2/catalog/specialties").json()["results"], [])
         self.assertContains(self.client.get("/portal/doctors?q=Listed"), "طب الأسرة")
 

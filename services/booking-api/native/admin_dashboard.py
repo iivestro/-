@@ -55,8 +55,6 @@ def overview(request, context):
             entry("accounts", "إدارة المراكز الطبية", accounts + "?role=medical_center"),
             entry("accounts", "إدارة أطباء المراكز", accounts + "?role=center_doctor"),
             *([entry("accounts", "إضافة طبيب", reverse("portal-create-doctor"))] if context["mobile_admin_only"] else []),
-            entry("accounts", "إضافة مقدم رعاية", accounts + "#create-account"),
-            entry("services", "إدارة التخصصات", reverse("portal-specialties")),
             entry("portraits", "إدارة صور الأطباء", reverse("doctor-portrait-admin")),
         ]),
         ("الخدمات المهنية والمنزلية", [
@@ -66,7 +64,9 @@ def overview(request, context):
             entry("home-admin", menu.pop("home-admin", "إدارة مقدمي الخدمات المنزلية"), home),
         ]),
         ("إدارة النظام", [
-            entry("accounts", "الخصوصية والتراخيص والحوادث", reverse("portal-compliance")),
+            entry("accounts", "إدارة المديرين", reverse("managers")),
+            entry("accounts", "التحقق من التراخيص", reverse("licenses")),
+            entry("accounts", "الخصوصية", reverse("portal-compliance")),
             entry("accounts", "الحسابات والاشتراكات", accounts),
             *[entry(key, label, reverse("portal-section", args=[key])) for key, label in menu.items()],
         ]),

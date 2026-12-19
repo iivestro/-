@@ -1,0 +1,23 @@
+{% extends "admin_base.html" %}
+{% block title %}التحقق من التراخيص{% endblock %}
+{% block content %}
+<h1><a href="{% url 'licenses' %}">التحقق من التراخيص</a></h1>
+{% if provider %}
+<h2>{{ provider.full_name|default:provider.username }}</h2>
+<section class="card"><h3>الوثائق الخاصة</h3>
+{% for label,file in documents %}<p><a href="{% url 'license-file' file.pk %}">{{ label }} · {{ file.created|date:"Y-m-d H:i" }}</a></p>{% empty %}لم تُرفع وثائق بعد.{% endfor %}
+<form enctype="multipart/form-data" method="post">{% csrf_token %}{{ upload.as_p }}<button name="action" value="upload">رفع وثيقة</button></form></section>
+<form method="post" class="card">{% csrf_token %}<h3>مراجعة الترخيص</h3>{{ review.as_p }}<button name="action" value="review">تسجيل القرار</button></form>
+<h3>سجل التحقق</h3>
+{% for item in provider.credentials.all %}<p>{{ item.reference }} · {{ item.authority }} · {{ item.expires|date:"Y-m-d" }} · {% if not item.verified %}مرفوض{% elif item.expires < today %}منتهي{% elif item.expires <= soon %}معتمد، ينتهي قريباً{% else %}معتمد{% endif %} · {{ item.reviewer.full_name }}</p>{% empty %}بانتظار المراجعة{% endfor %}
+{% else %}
+<nav class="license-nav">{% for key,label in groups %}<a href="?kind={{ key }}">{{ label }}</a>{% endfor %}</nav>
+<form method="get" class="card"><input type="hidden" name="kind" value="{{ kind }}"><label>الاسم<input name="q" value="{{ query }}" maxlength="150"></label><button>بحث</button></form>
+<div class="admin-table-wrap"><table><thead><tr><th>الاسم</th><th>حالة التحقق</th><th>انتهاء الترخيص</th></tr></thead><tbody>
+{% for row in page %}<tr><td><a href="?provider={{ row.pk }}">{{ row.centerprofile.name|default:row.full_name|default:row.username }}</a></td>
+<td>{% if not row.expiry %}بانتظار المراجعة{% elif not row.verified %}مرفوض{% elif row.expiry < today %}منتهي{% elif row.expiry <= soon %}<strong>ينتهي خلال ٣٠ يوماً</strong>{% else %}معتمد{% endif %}</td><td>{{ row.expiry|date:"Y-m-d"|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="3">لا توجد أسماء مطابقة.</td></tr>{% endfor %}</tbody></table></div>
+{% if page.has_previous %}<a href="?kind={{ kind }}&amp;q={{ query|urlencode }}&amp;page={{ page.previous_page_number }}">السابق</a>{% endif %}
+{% if page.has_next %}<a href="?kind={{ kind }}&amp;q={{ query|urlencode }}&amp;page={{ page.next_page_number }}">التالي</a>{% endif %}
+{% endif %}
+{% endblock %}

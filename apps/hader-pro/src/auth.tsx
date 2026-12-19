@@ -9,7 +9,7 @@ import {useCallback,useRef,useState,type ComponentRef} from 'react';
 import {useRestoreSession,useSessionGuard} from '@hader/mobile-shared/session-guard';
 import {View,Text,TextInput,ScrollView,ActivityIndicator, Keyboard,Platform} from 'react-native';
 import {stageSession,type Role} from '@hader/mobile-shared/session';
-const roleMap={'doctor':['doctor','center_doctor'],'center':['medical_center'],'representative':['representative'],'home-provider':['home_service_provider']} as const;
+const roleMap={'doctor':['doctor','center_doctor','talk_doctor'],'center':['medical_center'],'representative':['representative'],'home-provider':['home_service_provider']} as const;
 export function ProAuth({portal}:{portal:string}){
  const origin=backendOrigin;
  const passwordRef=useRef<ComponentRef<typeof TextInput>>(null);

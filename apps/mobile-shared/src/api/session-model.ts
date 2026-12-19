@@ -2,6 +2,7 @@ export type Role =
   | 'patient'
   | 'doctor'
   | 'center_doctor'
+  | 'talk_doctor'
   | 'medical_center'
   | 'representative'
   | 'home_service_provider';

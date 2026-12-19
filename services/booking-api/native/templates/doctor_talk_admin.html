@@ -6,7 +6,7 @@
 <section class="card">
 <h2>حالة الخدمة</h2>
 <p>{% if ready and state.enabled %}مفعّلة{% else %}معطّلة{% endif %}</p>
-{% if not ready %}<p>يتطلب التشغيل إعداد الخادم الآمن ومفتاح التشفير واعتماد التشغيل في الإنتاج.</p>{% endif %}
+<ul>{% for reason in blockers %}<li>{{ reason }}</li>{% endfor %}</ul>
 {% if ready or state.enabled %}
 <form method="post">{% csrf_token %}{{ switch.as_p }}<button name="action" value="switch">حفظ حالة الخدمة</button></form>
 {% endif %}
@@ -15,13 +15,11 @@
 </section>
 <section class="card">
 <h2>الأطباء</h2>
-<p><a href="{% url 'portal-accounts' %}?role=doctor#create-account">إدارة حسابات الأطباء وإضافتها</a> ·
-<a href="{% url 'portal-compliance' %}">توثيق إجازات ممارسة المهنة</a></p>
-<form method="post">{% csrf_token %}{{ provider_form.as_p }}<button name="action" value="provider">حفظ صلاحية الطبيب</button></form>
+<p><a href="{% url 'talk-create' %}">إضافة طبيب للمحادثة</a> · <a href="{% url 'licenses' %}?kind=talk_doctor">التراخيص</a></p>
 {% for provider in providers %}
-<p>{{ provider.doctor.full_name }} <bdi>{{ provider.doctor_id }}</bdi> ·
+<p><a href="{% url 'talk-account' provider.doctor_id %}">{{ provider.doctor.full_name }}</a> · {{ provider.specialty }} ·
 {% if not provider.approved or not provider.doctor.is_active %}معلّق{% elif provider.doctor_id in available %}متاح حتى {{ provider.available_until|date:"H:i" }}{% else %}غير متاح{% endif %}</p>
-{% endfor %}
+{% empty %}<p>لا يوجد أطباء محادثة مسجّلون. أضف حساباً خاصاً ثم اعتمد الترخيص وفعّل الحساب.</p>{% endfor %}
 {% if providers.has_previous %}<a href="?providers={{ providers.previous_page_number }}">السابق</a>{% endif %}
 {% if providers.has_next %}<a href="?providers={{ providers.next_page_number }}">التالي</a>{% endif %}
 </section>

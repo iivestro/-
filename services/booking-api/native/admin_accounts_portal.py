@@ -16,10 +16,10 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .account_access import AccountAccess, MANAGED_ROLES
 from .admin_account_forms import (
-    AccountProfileForm, CenterProfileForm, ClinicProfileForm, PracticeForm, SpecialtyForm,
+    AccountProfileForm, CenterProfileForm, ClinicProfileForm, PracticeForm,
 )
-from .directory import Phones, invalidate_specialties
-from .models import Account, CenterPortrait, CenterProfile, Clinic, DoctorPortrait, Practice, ProviderLocation, Specialty
+from .directory import Phones
+from .models import Account, CenterPortrait, CenterProfile, Clinic, DoctorPortrait, Practice, ProviderLocation
 from .operations import Activate, CreateProfessional, Invite, Subscriptions
 from .portal_features import ROLE_LABELS
 from .portal_pages import api_call
@@ -65,16 +65,25 @@ def accounts(request):
     role = request.GET.get("role", "")
     if role not in ROLE_LABELS:
         role = ""
-    allowed_roles = (role,) if role in INVITABLE else (() if role else INVITABLE)
+    allowed_roles = (role,) if role in INVITABLE else ()
+    if direct and role == "doctor":
+        allowed_roles = ()
     error = request.session.pop("portal_access_error", "")
     if request.method == "POST":
-        data = payload(request, ("email", "role", "full_name", "governorate", "center", "daily_limit"))
+        data = payload(request, ("email", "role", "full_name", "governorate", "center"))
         if direct:
             data["password"] = request.POST.get("password", "")
-        if data.get("role") not in allowed_roles or (direct and data["password"] != request.POST.get("confirmation")):
+        specialty = request.POST.get("specialty_name","").strip()
+        if role in ("doctor","center_doctor") and not 0 < len(specialty) <= 180:
+            status = 400
+        elif data.get("role") not in allowed_roles or (direct and data["password"] != request.POST.get("confirmation")):
             status = 400
         else:
-            status = api_call(request, CreateProfessional if direct else Invite, "POST", data).status_code
+            with transaction.atomic():
+                result = api_call(request, CreateProfessional if direct else Invite, "POST", data)
+                status = result.status_code
+                if status in (200,201) and role in ("doctor","center_doctor"):
+                    Clinic.objects.filter(pk=result.data["id"]).update(specialty=None,specialty_name=specialty)
         if status in (200, 201):
             request.session["portal_invitation_sent"] = True
             return redirect(reverse("portal-accounts", query={"role": role}) if role else "portal-accounts")
@@ -92,6 +101,7 @@ def accounts(request):
     )
     if q:
         search = Q(full_name__icontains=q) | Q(username__icontains=q) | Q(governorate__icontains=q)
+        search |= Q(clinic__specialty_name__icontains=q) | Q(clinic__specialty__name_ar__icontains=q) | Q(doctortalkprovider__specialty__icontains=q)
         if q.startswith("07") and q.isascii() and q.isdigit():
             search |= Q(role="patient", username__startswith="+964" + q[1:])
         rows = rows.filter(search)
@@ -113,7 +123,7 @@ def accounts(request):
                           create_title=CREATE_TITLES.get(role, ""), scoped=role in ACCOUNT_TITLES,
                           roles=[(key, label) for key, label in ROLE_LABELS.items()],
                           invited=request.session.pop("portal_invitation_sent", False), direct=direct,
-                          invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles], error=error)
+                          centers=Account.objects.filter(role="medical_center").select_related("centerprofile").order_by("full_name") if role=="center_doctor" else (), selected_center=request.GET.get("center",""), invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles], error=error)
 
 
 @never_cache
@@ -266,37 +276,13 @@ def clinic_profile(request, account_id):
                 })
         else:
             clinic.practice = None
+        clinic.specialty = None
         form.save()
         request.session["portal_clinic_updated"] = str(account_id)
         return redirect("portal-clinic-profile", account_id=account_id)
     updated = request.session.pop("portal_clinic_updated", None) == str(account_id)
     return admin_template(request, "admin_clinic_profile.html", status=400 if data is not None else 200,
                           clinic=clinic, form=form, location=location, updated=updated)
-
-
-@never_cache
-@csrf_protect
-@require_http_methods(["GET", "POST"])
-@transaction.atomic
-def specialties(request, specialty_id=None):
-    if not request.user.is_authenticated or request.user.role != "admin":
-        return HttpResponseForbidden()
-    specialty = None
-    if specialty_id is not None:
-        rows = Specialty.objects.select_for_update() if request.method == "POST" else Specialty.objects.all()
-        specialty = get_object_or_404(rows, pk=specialty_id)
-    data = request.POST if request.method == "POST" else None
-    form = SpecialtyForm(data, instance=specialty)
-    if data is not None and form.is_valid():
-        specialty = form.save()
-        transaction.on_commit(invalidate_specialties)
-        request.session["portal_specialty_updated"] = str(specialty.pk)
-        return redirect("portal-specialty", specialty_id=specialty.pk)
-    rows = Specialty.objects.order_by("name_ar", "pk")
-    page = Paginator(rows, 40).get_page(request.GET.get("page"))
-    updated = specialty is not None and request.session.pop("portal_specialty_updated", None) == str(specialty.pk)
-    return admin_template(request, "admin_specialties.html", status=400 if data is not None else 200,
-                          form=form, specialty=specialty, page=page, updated=updated)
 
 
 @never_cache

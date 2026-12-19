@@ -2,9 +2,9 @@
 
 from django import forms
 from django.core.validators import URLValidator
-from django.db.models import Q
 
-from .models import Clinic, Specialty
+
+from .models import Clinic
 
 class AccountProfileForm(forms.Form):
     full_name = forms.CharField(label="الاسم الكامل", max_length=150)
@@ -28,31 +28,21 @@ class CenterProfileForm(forms.Form):
     )
 
 
-class SpecialtyChoice(forms.ModelChoiceField):
-    def label_from_instance(self, specialty):
-        return specialty.name_ar
-
-
 class ClinicProfileForm(forms.ModelForm):
     experience_years = forms.IntegerField(label="سنوات الخبرة", min_value=0, max_value=70, required=False)
     consultation_fee = forms.DecimalField(label="أجور الاستشارة", min_value=0, max_digits=14,
                                           decimal_places=2, required=False)
-    specialty = SpecialtyChoice(
-        label="التخصص", queryset=Specialty.objects.filter(is_active=True).order_by("name_ar"), required=False,
-    )
-
+    specialty_name = forms.CharField(label="التخصص", max_length=180)
     class Meta:
         model = Clinic
-        fields = ("specialty", "specialty_name", "qualification", "bio", "experience_years", "consultation_fee")
-        labels = {"specialty_name": "اسم التخصص عند عدم اختياره من القائمة", "qualification": "المؤهل",
+        fields = ("specialty_name", "qualification", "bio", "experience_years", "consultation_fee")
+        labels = {"specialty_name": "التخصص", "qualification": "المؤهل",
                   "bio": "النبذة", "experience_years": "سنوات الخبرة", "consultation_fee": "أجور الاستشارة"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.specialty_id:
-            self.fields["specialty"].queryset = Specialty.objects.filter(
-                Q(is_active=True) | Q(pk=self.instance.specialty_id),
-            ).order_by("name_ar")
+            self.initial["specialty_name"] = self.instance.specialty.name_ar
 
 
 class PracticeForm(CenterProfileForm):
@@ -71,10 +61,3 @@ class PracticeForm(CenterProfileForm):
         if any(values.get(field) for field in ("address", "city", "maps_url", "phone", "latitude", "longitude")) and not values.get("name"):
             self.add_error("name", "أدخل اسم العيادة لحفظ بياناتها.")
         return values
-
-
-class SpecialtyForm(forms.ModelForm):
-    class Meta:
-        model = Specialty
-        fields = ("name_ar", "name_en", "is_active")
-        labels = {"name_ar": "اسم التخصص بالعربية", "name_en": "اسم التخصص بالإنجليزية", "is_active": "متاح للاختيار"}

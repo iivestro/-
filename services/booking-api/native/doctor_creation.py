@@ -12,36 +12,31 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
-from .admin_account_forms import SpecialtyChoice
 from .admin_accounts_portal import admin_template
 from .chat_images import Upload
 from .medical_files import MedicalScannerUnavailable
-from .models import Clinic, DoctorPortrait, Practice, ProviderLocation, Specialty
+from .models import Clinic, DoctorPortrait, Practice
 from .operations import CreateProfessional
 from .portal_pages import api_call
 
 
 class DoctorCreationForm(forms.Form):
     full_name = forms.CharField(label="اسم الطبيب الكامل", max_length=150)
-    phone = forms.RegexField(r"^\+?[0-9][0-9 ()-]{5,29}[0-9]$", label="رقم العيادة العام")
     email = forms.EmailField(label="البريد الإلكتروني", max_length=150)
     governorate = forms.CharField(label="المحافظة", max_length=80)
     password = forms.CharField(label="كلمة المرور الأولية", min_length=10, max_length=128,
                                strip=False, widget=forms.PasswordInput)
     confirmation = forms.CharField(label="تأكيد كلمة المرور", strip=False, max_length=128,
                                    widget=forms.PasswordInput)
-    specialty = SpecialtyChoice(label="التخصص", queryset=Specialty.objects.filter(is_active=True).order_by("name_ar"))
+    specialty_name = forms.CharField(label="التخصص", max_length=180)
     clinic_name = forms.CharField(label="اسم العيادة", max_length=180)
     clinic_address = forms.CharField(label="عنوان العيادة بالتفصيل", max_length=500)
     maps_url = forms.URLField(label="موقع العيادة على الخريطة", max_length=2048, assume_scheme="https",
                                validators=[URLValidator(schemes=["https"])])
-    latitude = forms.FloatField(label="خط العرض", min_value=-90, max_value=90, required=False)
-    longitude = forms.FloatField(label="خط الطول", min_value=-180, max_value=180, required=False)
     qualification = forms.CharField(label="المؤهل العلمي", max_length=500, required=False)
     experience_years = forms.IntegerField(label="سنوات الخبرة", min_value=0, max_value=70, required=False)
     consultation_fee = forms.DecimalField(label="أجرة الكشف", min_value=0, max_digits=14,
                                            decimal_places=2, required=False)
-    daily_limit = forms.IntegerField(label="السعة اليومية للطبيب", min_value=1, max_value=1000, initial=30)
     bio = forms.CharField(label="نبذة عن الطبيب", max_length=4000, required=False, widget=forms.Textarea)
     photo = forms.FileField(label="صورة الطبيب (اختياري)", required=False,
                             widget=forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}))
@@ -50,8 +45,6 @@ class DoctorCreationForm(forms.Form):
         values = super().clean()
         if values.get("password") != values.get("confirmation"):
             self.add_error("confirmation", "كلمتا المرور غير متطابقتين.")
-        if (values.get("latitude") is None) != (values.get("longitude") is None):
-            self.add_error("longitude", "أدخل الإحداثيين معاً.")
         return values
 
 
@@ -84,7 +77,6 @@ def create_doctor(request):
                 account = api_call(request, CreateProfessional, "POST", {
                     "email": data["email"], "role": "doctor", "full_name": data["full_name"],
                     "governorate": data["governorate"], "password": data["password"],
-                    "daily_limit": data["daily_limit"],
                 }, forward_files=False)
                 if account.status_code in (200, 201):
                     clinic = Clinic.objects.select_for_update().get(pk=account.data["id"])
@@ -95,19 +87,15 @@ def create_doctor(request):
                     else:
                         clinic.practice = Practice.objects.create(
                             name=data["clinic_name"], address=data["clinic_address"], city=data["governorate"],
-                            phone=data["phone"], maps_url=data["maps_url"], latitude=data["latitude"],
-                            longitude=data["longitude"],
+                            maps_url=data["maps_url"],
                         )
-                        for field in ("specialty", "qualification", "experience_years", "consultation_fee", "bio"):
+                        for field in ("specialty_name", "qualification", "experience_years", "consultation_fee", "bio"):
                             setattr(clinic, field, data[field])
                         if portrait is not None:
                             mime, content = portrait
                             DoctorPortrait.objects.create(clinic=clinic, mime=mime, content=content)
                             clinic.photo_url = reverse("doctor-portrait", args=[clinic.pk]) + f"?v={uuid4().hex}"
                         clinic.save()
-                        if data["latitude"] is not None:
-                            ProviderLocation.objects.create(account_id=clinic.pk, latitude=data["latitude"],
-                                                            longitude=data["longitude"])
                         return redirect(reverse("portal-accounts", query={"role": "doctor"}))
                 else:
                     status = account.status_code

@@ -9,7 +9,7 @@ from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from rest_framework import serializers
-from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -25,7 +25,7 @@ from .models import (
 from .provider_credentials import reviewed_accounts
 
 
-DOCTOR_ROLES = ("doctor", "center_doctor")
+DOCTOR_ROLES = ("talk_doctor",)
 REFERRAL = "توجّه الآن إلى أقرب مستشفى أو اتصل بالإسعاف. لا تنتظر ردّاً عبر التطبيق."
 CONSENT_SALT = "native.doctor_talk.terms.v1"
 
@@ -47,18 +47,26 @@ def cipher():
         raise Unavailable() from exc
 
 
-def service_ready(request):
-    production_authorized = (
-        settings.HADER_TALK_TO_DOCTOR_PRODUCTION and settings.HADER_TALK_TO_DOCTOR_APPROVAL_REFERENCE
-    )
-    activation_allowed = settings.HADER_TALK_TO_DOCTOR_STAGING or production_authorized
-    if not (activation_allowed and request.is_secure() and settings.MEDICAL_CLAMAV_HOST):
-        return False
+def service_blockers(request):
+    missing = []
+    if not settings.HADER_TALK_TO_DOCTOR_STAGING:
+        if not settings.HADER_TALK_TO_DOCTOR_PRODUCTION:
+            missing.append("لم يُفعّل تشغيل الخدمة في إعدادات الإنتاج.")
+        if not settings.HADER_TALK_TO_DOCTOR_APPROVAL_REFERENCE:
+            missing.append("مرجع اعتماد التشغيل غير مسجّل.")
+    if not request.is_secure():
+        missing.append("الاتصال الآمن مطلوب.")
+    if not settings.MEDICAL_CLAMAV_HOST:
+        missing.append("خادم فحص المرفقات غير مهيّأ.")
     try:
         cipher()
     except Unavailable:
-        return False
-    return True
+        missing.append("مفاتيح تشفير المحادثة مفقودة أو غير صالحة.")
+    return missing
+
+
+def service_ready(request):
+    return not service_blockers(request)
 
 
 def policy(lock=False):

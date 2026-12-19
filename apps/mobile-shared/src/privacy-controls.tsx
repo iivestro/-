@@ -47,7 +47,7 @@ export function AccountDeletion({origin,accountId,roles,disabled=false}:{origin:
     pending.current=true;
     setBusy(true);setMessage('');
     try{
-      const knownRoles:readonly Role[]=['patient','doctor','center_doctor','medical_center','representative','home_service_provider'];
+      const knownRoles:readonly Role[]=['patient','talk_doctor','doctor','center_doctor','medical_center','representative','home_service_provider'];
       const permitted=knownRoles.filter(role=>roles.includes(role));
       if(!permitted.length)throw new Error('Invalid role');
       setReceipt(await stageSession(origin,permitted).requestDeletion(accountId,password));

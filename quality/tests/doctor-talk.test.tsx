@@ -96,7 +96,7 @@ async function show(doctor = false) {
   return renderer;
 }
 
-function fixture(role: 'patient' | 'doctor', initial: TalkStatus) {
+function fixture(role: 'patient' | 'talk_doctor', initial: TalkStatus) {
   let status = initial;
   let failStatus = false;
   let failWrite = false;
@@ -208,7 +208,7 @@ test('absence, failure and recovery block the patient start action', async () =>
 });
 
 test('provider accepts terms and a request, sends and closes with confirmation', async () => {
-  const api = fixture('doctor', { ...baseStatus, available: false });
+  const api = fixture('talk_doctor', { ...baseStatus, available: false });
   const renderer = await show(true);
   await press(renderer, 'إعلان التوفر لمدة ٣٠ دقيقة');
   const consent = renderer.root.findByType(DoctorTalkConsent);

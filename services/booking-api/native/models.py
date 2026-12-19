@@ -9,7 +9,7 @@ class Account(AbstractUser):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     role = models.CharField(max_length=32, default="patient", choices=[(r, r) for r in
         ("patient", "doctor", "center_doctor", "medical_center", "representative",
-         "home_service_provider", "staff", "admin")])
+         "home_service_provider", "staff", "talk_doctor", "admin")])
     full_name = models.CharField(max_length=150, blank=True)
     governorate = models.CharField(max_length=80, blank=True)
     age = models.PositiveSmallIntegerField(null=True)
@@ -142,6 +142,7 @@ ACTIVE_HOME_QUEUE_STATES = ("confirmed", "en_route", "arrived")
 
 
 class HomeRequest(models.Model):
+    created_at = models.DateTimeField(null=True, auto_now_add=True, db_index=True)
     legacy_id = models.UUIDField(null=True, unique=True)
     patient = models.ForeignKey(Account, on_delete=models.PROTECT)
     provider = models.ForeignKey(HomeProvider, on_delete=models.PROTECT)
@@ -494,6 +495,7 @@ class DoctorTalkTerms(models.Model):
 
 
 class DoctorTalkProvider(models.Model):
+    specialty = models.CharField(max_length=180, blank=True)
     doctor = models.OneToOneField(Account, on_delete=models.CASCADE, primary_key=True)
     approved = models.BooleanField(default=False)
     available_until = models.DateTimeField(null=True)
@@ -595,3 +597,27 @@ class MedicalAccessAudit(models.Model):
     class Meta:
         permissions = [("review_medicalaccessaudit", "Can review medical access evidence")]
         indexes = [models.Index(fields=["patient_id", "-occurred_at"], name="medical_access_patient_time")]
+
+
+class Delegation(models.Model):
+    account = models.OneToOneField(Account, primary_key=True, on_delete=models.PROTECT)
+    creator = models.ForeignKey(Account, related_name="+", on_delete=models.PROTECT)
+
+
+class AdministrationEvent(models.Model):
+    actor_id = models.UUIDField()
+    created = models.DateTimeField(auto_now_add=True)
+    operation = models.CharField(max_length=180)
+    status = models.PositiveSmallIntegerField()
+
+    class Meta:
+        indexes = [models.Index(fields=["actor_id", "-id"], name="admin_events_by_actor")]
+
+
+class LicenseFile(models.Model):
+    provider = models.ForeignKey(Account, on_delete=models.CASCADE)
+    uploader = models.ForeignKey(Account, related_name="+", on_delete=models.PROTECT)
+    kind = models.CharField(max_length=16)
+    mime = models.CharField(max_length=60)
+    content = models.BinaryField()
+    created = models.DateTimeField(auto_now_add=True)

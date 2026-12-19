@@ -1,4 +1,3 @@
-from datetime import timedelta
 from io import BytesIO
 from os import getenv
 from unittest import skipUnless
@@ -39,8 +38,8 @@ class DoctorTalkTests(TestCase):
     def setUpTestData(cls):
         cls.patient = Account.objects.create_user(username="talk-patient", role="patient")
         cls.other = Account.objects.create_user(username="talk-other", role="patient")
-        cls.doctor = Account.objects.create_user(username="talk-doctor", role="doctor")
-        cls.other_doctor = Account.objects.create_user(username="talk-doctor2", role="center_doctor")
+        cls.doctor = Account.objects.create_user(username="talk-doctor", role="talk_doctor")
+        cls.other_doctor = Account.objects.create_user(username="talk-doctor2", role="talk_doctor")
         cls.admin = Account.objects.create_user(username="talk-admin", role="admin")
         for doctor in (cls.doctor, cls.other_doctor):
             CredentialReview.objects.create(provider=doctor, reviewer=cls.admin, authority="Test",

@@ -28,10 +28,10 @@
       {% elif account.centerprofile %}
         <p>{{ account.centerprofile.name }} {{ account.centerprofile.address }}</p>
       {% endif %}
-      {% if account.role != "admin" and account.role != "staff" and account.role != "patient" %}<a href="{% url 'portal-compliance' %}?provider={{ account.pk }}">توثيق الترخيص أو التفويض</a>{% endif %}
+      {% if account.role != "admin" and account.role != "staff" and account.role != "patient" %}<a href="{% url 'licenses' %}?provider={{ account.pk }}">توثيق الترخيص أو التفويض</a>{% endif %}
       <p>{% if account.is_active %}فعّال{% elif account.has_usable_password %}موقوف{% else %}بانتظار التفعيل{% endif %}</p>
       {% if account.role == "medical_center" %}
-        <p>معرّف المركز <code>{{ account.pk }}</code></p>
+        <a href="{% url 'portal-accounts' %}?role=center_doctor&amp;center={{ account.pk }}#create-account">إضافة طبيب للمركز</a>
         <a href="{% url 'portal-center-profile' account.pk %}">تعديل بيانات المركز</a>
       {% endif %}
       {% if account.clinic %}

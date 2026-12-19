@@ -70,3 +70,27 @@ dd{margin:0;text-align:end}
 .admin-section-menu nav a{background:#ffffff14;min-height:44px}
 @media(min-width:761px){.admin-section-nav{max-height:calc(100vh - 32px);overflow:auto}}
 @media(max-width:760px){.admin-layout{grid-template-columns:minmax(0,1fr)}.admin-section-menu nav{display:flex;overflow-x:auto}.admin-section-menu nav a{flex:none}}
+
+/* Central administration */
+.admin-workspace :is(input:not([type=checkbox]),select,textarea){padding:7px 11px;min-height:40px;line-height:1.45;border:1px solid #acc5c4;border-radius:10px;width:100%}
+.admin-workspace textarea{height:7rem;resize:vertical}
+.admin-workspace .card{padding:16px;margin-block:12px;border-radius:15px;box-shadow:0 4px 16px #17343b08}
+.admin-workspace button{min-height:42px;padding:7px 18px;width:auto}
+.admin-workspace label{margin:6px 0 3px;font-size:.93rem}
+.admin-workspace h1{font-size:1.45rem;margin-block:10px}
+.admin-workspace h2{font-size:1.15rem}
+.admin-workspace .admin-table-wrap{border-radius:12px;border:1px solid #dae9e9;background:white}
+.admin-workspace table{width:100%;border-collapse:collapse;text-align:right}
+.admin-workspace :is(td,th){padding:11px;border-bottom:1px solid #e5eeee;white-space:nowrap}
+.admin-workspace .errorlist{color:#a33440}
+.license-nav{display:flex;flex-wrap:wrap;gap:8px}
+.license-nav a{padding:8px 14px;color:#005c60;border:1px solid #b9d9d5;border-radius:12px;background:white;text-decoration:none}
+.license-nav a:hover{background:#dff6ef}
+@media(min-width:960px){
+.admin-workspace .admin-form-grid,.admin-workspace form.card:has(>p>input):not(:has(textarea)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.admin-workspace .admin-form-grid .admin-form-wide,.admin-workspace form.card>h3{grid-column:1/-1}
+.admin-workspace form.card>p{margin:0}
+.admin-workspace .booking-filters{display:grid;grid-template-columns:2fr repeat(3,minmax(130px,1fr)) auto;align-items:end;gap:8px}
+.admin-workspace .booking-filters label{grid-row:1}
+.admin-workspace .booking-filters :is(input,select,button){grid-row:2;margin:0}
+}

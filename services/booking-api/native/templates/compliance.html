@@ -1,27 +1,9 @@
 {% extends "admin_base.html" %}
-{% block title %}التراخيص والخصوصية{% endblock %}
+{% block title %}الخصوصية{% endblock %}
 {% block content %}
 <nav><a href="{% url 'portal-start' %}">بوابة الإدارة</a> · <a href="{% url 'portal-accounts' %}">الحسابات</a> · <a href="{% url 'portal-compliance' %}">متابعة الامتثال</a></nav>
 {% if failed %}<p role="alert">لم يُحفظ التغيير. راجع الحقول وحالة الطلب.</p>{% endif %}
-{% if provider %}
-<h1>التحقق من ترخيص {{ provider.full_name|default:provider.username }}</h1>
-<form class="card" method="post">{% csrf_token %}
-<p>طابق الهوية والاختصاص ومكان العمل مع جهة الإصدار. حفظ مراجعة صالحة لا يفعّل الحساب تلقائياً. عند فرض التحقق، توقف المراجعة غير المستوفية صلاحية الحساب.</p>
-{{ credential.as_p }}<button>حفظ نتيجة التحقق</button></form>
-<h2>سجل المراجعات</h2>
-{% for item in provider.credentials.all %}
-<article class="card"><strong>{% if not item.verified %}غير موثّق{% elif item.expires < today %}منتهي الصلاحية{% else %}تم التحقق{% endif %}</strong>
-<p>{{ item.authority }} · {{ item.reference }} · ينتهي {{ item.expires|date:"Y-m-d" }}</p>
-<p>المراجع {{ item.reviewer.username }} · {{ item.checked_at|date:"Y-m-d H:i" }}</p></article>
-{% empty %}<p>لا توجد نتيجة تحقق مسجلة.</p>{% endfor %}
-{% else %}
-<h1>الخصوصية والحوادث</h1>
-<p><a href="{% url 'portal-governance-cases' %}">سجل المعاملات القانونية</a></p>
-<p><a href="{% url 'portal-accounts' %}">اختر حساب مقدم خدمة لتوثيق ترخيصه</a> · <a href="/ready">فحص جاهزية الخدمات</a></p>
-<h2>تراخيص تنتهي خلال 30 يوماً</h2>
-<ul>{% for account in expiring %}
-<li><a href="{% url 'portal-compliance' %}?provider={{ account.pk }}">{{ account.full_name|default:account.username }}</a> · {{ account.expires|date:"Y-m-d" }}</li>
-{% empty %}<li>لا توجد تراخيص فعّالة تقترب من الانتهاء.</li>{% endfor %}</ul>
+<h1>الخصوصية</h1><a href="{% url 'portal-governance-cases' %}">سجل المعاملات القانونية</a>
 <h2>طلبات الحذف المفتوحة · {{ cases.paginator.count }}</h2>
 <p>الإحالة لا تمنح موافقة قانونية. لا ينفّذ المشغّل الحذف دون قرار مستقل. احتفظ بوسيلة إخطار آمنة خارج التذكرة قبل المحو.</p>
 {% for case in cases %}
@@ -38,13 +20,4 @@
 {% empty %}<p>لا توجد طلبات معلّقة.</p>{% endfor %}
 {% if cases.has_previous %}<a href="?page={{ cases.previous_page_number }}">السابق</a>{% endif %}
 {% if cases.has_next %}<a href="?page={{ cases.next_page_number }}">التالي</a>{% endif %}
-<h2>الحوادث المفتوحة</h2>
-{% for item in incidents %}<form class="card" method="post">{% csrf_token %}
-<strong>{{ item.get_category_display }} · {{ item.reference }}</strong> {{ item.opened_at|date:"Y-m-d H:i" }}
-<input type="hidden" name="number" value="{{ item.pk }}">
-<label><input type="checkbox" name="confirm" required> تم الاحتواء والتحقق من التعافي وتوثيق القرار</label>
-<button name="action" value="close">إغلاق الحادث</button></form>
-{% empty %}<p>لا توجد بلاغات مفتوحة مسجلة.</p>{% endfor %}
-<form class="card" method="post">{% csrf_token %}{{ incident.as_p }}<button name="action" value="incident">تسجيل حادث جديد</button></form>
-{% endif %}
 {% endblock %}

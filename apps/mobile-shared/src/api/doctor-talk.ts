@@ -61,7 +61,7 @@ function decodePage(value: unknown): Page {
 }
 
 export function doctorTalkApi(origin: string, accountId: string, doctor: boolean) {
-  const roles: readonly Role[] = doctor ? ['doctor', 'center_doctor'] : ['patient'];
+  const roles: readonly Role[] = doctor ? ['talk_doctor'] : ['patient'];
   const request = createTransport(origin);
   const base = new URL(origin);
   const roomPath = (id: string) => route + '/rooms/' + uuid(id);
