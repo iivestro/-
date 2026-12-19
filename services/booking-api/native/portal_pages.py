@@ -240,6 +240,7 @@ def render_section_row(feature, item, role, row):
         cells = [(label, statuses.get(value, value) if label == "الحالة" else value) for label, value in cells]
     return {
         "photo": photo,
+        "pending": item == "rep-admin" and row.get("status") in ("pending", "pending_email"),
         "cells": cells,
         "forms": forms,
         "link": link,
@@ -285,6 +286,9 @@ def render_portal_section(request, feature, item, role, context):
         for row in section_data(feature, response)
     ]
     pages = pagination_links(request, response)
+    if item == "rep-admin":
+        context.update(rep_pending=[row for row in rows if row["pending"]],
+                       rep_other=[row for row in rows if not row["pending"]])
     context["link_label"] = {
         "home-requests": "مرفقات الزيارة",
         "bookings": "السجل الطبي",
