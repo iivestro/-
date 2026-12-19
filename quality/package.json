@@ -23,6 +23,7 @@
     "typescript": "5.9.2"
   },
   "overrides": {
+    "semver@7": "7.8.6",
     "@stryker-mutator/core": {
       "minimatch": "11.0.10"
     },

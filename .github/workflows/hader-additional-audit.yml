@@ -205,7 +205,7 @@ jobs:
           - {name: postgres, image: 'hader-postgres:local', dockerfile: 'postgres.Dockerfile'}
           - {name: redis, image: 'hader-redis:local', dockerfile: 'redis.Dockerfile'}
           - {name: nginx, image: 'hader-nginx:local', dockerfile: 'nginx.Dockerfile'}
-          - {name: clamav, image: 'clamav/clamav:1.4.7', dockerfile: ''}
+          - {name: clamav, image: 'hader-clamav:local', dockerfile: 'clamav.Dockerfile'}
           - {name: staging-objects, image: 'hader-seaweedfs:local', dockerfile: 'seaweedfs.Dockerfile'}
     steps:
       - uses: actions/checkout@v4

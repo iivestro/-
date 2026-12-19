@@ -20,6 +20,7 @@ from . import visit_portal
 from .legal_public import legal_document
 from .privacy_requests import RegistrationPolicies, DeletionRequest, PublicLegalDocument
 
+from . import doctor_creation
 from . import compliance, doctor_talk, doctor_talk_admin, erasure_status, governance_cases
 urlpatterns = [
     path("portal/admin/talk-to-doctor", doctor_talk_admin.console, name="portal-doctor-talk"),
@@ -52,6 +53,7 @@ urlpatterns = [
     *[path(alias, portal_pages.portal, {"alias": alias}) for alias in portal_pages.ALIASES],
     path("portal/admin/bookings", admin_bookings.bookings_page, name="portal-admin-bookings"),
     path("portal/admin/metrics", dashboard, name="portal-admin-metrics"),
+    path("portal/admin/create-doctor", doctor_creation.create_doctor, name="portal-create-doctor"),
     path("portal/admin/accounts", admin_accounts_portal.accounts, name="portal-accounts"),
     path("portal/admin/account-profile/<uuid:account_id>", admin_accounts_portal.account_profile,
          name="portal-account-profile"),

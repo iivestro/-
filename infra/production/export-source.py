@@ -12,6 +12,7 @@ EXACT = {
     "services/booking-api/manage.py", "services/booking-api/Dockerfile.native",
     "services/booking-api/Dockerfile.native.dockerignore",
     "services/booking-api/requirements.txt", "services/booking-api/requirements-native.txt",
+    "infra/images/clamav.Dockerfile",
     "infra/images/postgres.Dockerfile", "infra/images/redis.Dockerfile",
     "infra/images/nginx.Dockerfile", "infra/images/prepare-runtime-config.sh",
     "docs/mobile-device-acceptance.md", "docs/legal/software-ownership-ar-en.md",

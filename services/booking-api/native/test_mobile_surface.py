@@ -6,7 +6,7 @@ from django_otp.oath import totp
 from django.test import Client, TestCase, override_settings
 
 from .admin_mfa import admin_cipher
-from .models import Account, AdminAuthenticator, HomeProvider, RepresentativeProfile
+from .models import Account, AdminAuthenticator, Clinic, HomeProvider, ProviderLocation, RepresentativeProfile, Specialty
 
 _FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 _FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
@@ -95,6 +95,76 @@ class MobileAdminSurfaceTests(TestCase):
             self.assertEqual({row["display_name"] for row in response.json()["results"]}, expected)
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get(route, {"kind": "laboratory"}, secure=True).status_code, 403)
+
+    def test_mobile_admin_sections_are_scoped_and_server_rendered(self):
+        doctor = Account.objects.create_user("doctor-sections@surface.invalid", role="doctor",
+                                             full_name="Unique doctor", password=_FIXTURE_CREDENTIAL_1)
+        for kind in ("lab", "nurse_male"):
+            provider = Account.objects.create_user(f"{kind}@sections.invalid", role="home_service_provider",
+                                                   full_name=f"Unique {kind}", password=_FIXTURE_CREDENTIAL_1)
+            HomeProvider.objects.create(account=provider, kind=kind)
+        self.client.force_login(self.admin)
+        patients = self.client.get("/portal/admin/accounts?role=patient", secure=True)
+        self.assertContains(patients, "<h1>إدارة المراجعين</h1>", html=True)
+        self.assertNotContains(patients, 'id="create-account"')
+        self.assertNotContains(patients, doctor.full_name)
+        doctors = self.client.get("/portal/admin/accounts?role=doctor", secure=True)
+        self.assertContains(doctors, "<h1>إدارة الأطباء</h1>", html=True)
+        self.assertContains(doctors, doctor.full_name)
+        self.assertNotContains(doctors, 'name="center"')
+        self.assertNotContains(doctors, "Patient")
+        for category, label, present, absent in (
+            ("laboratory", "إدارة المختبرات الطبية", "Unique lab", "Unique nurse_male"),
+            ("nursing", "إدارة التمريض", "Unique nurse_male", "Unique lab"),
+        ):
+            page = self.client.get(f"/home-admin.html?kind={category}", secure=True, follow=True)
+            self.assertContains(page, label)
+            self.assertContains(page, present)
+            self.assertNotContains(page, absent)
+            self.assertNotContains(page, "<script")
+            self.assertContains(page, "/portal-assets/admin-doctor-photos-1.css")
+        reps = self.client.get("/admin-representatives.html", secure=True, follow=True)
+        self.assertContains(reps, "إدارة المندوبين")
+        self.assertNotContains(reps, "دخول المدير")
+        self.assertNotContains(reps, "<script")
+        self.client.force_login(self.patient)
+        for path in ("/portal/home-admin?kind=laboratory", "/portal/rep-admin"):
+            self.assertEqual(self.client.get(path, secure=True).status_code, 403)
+
+    def test_complete_doctor_creation_uses_existing_admin_session(self):
+        specialty = Specialty.objects.create(name_ar="اختصاص تجريبي")
+        self.client.force_login(self.admin)
+        route = "/portal/admin/create-doctor"
+        response = self.client.get(route, secure=True)
+        self.assertContains(response, "اسم العيادة")
+        self.assertContains(response, "صورة الطبيب")
+        data = {"full_name": "Complete doctor", "email": "complete-doctor@surface.invalid",
+                "governorate": "Najaf", "phone": "07700000123", "password": _FIXTURE_CREDENTIAL_1,
+                "confirmation": _FIXTURE_CREDENTIAL_1, "specialty": str(specialty.pk),
+                "latitude": "32", "longitude": "44", "clinic_name": "Complete clinic", "clinic_address": "Synthetic address",
+                "maps_url": "https://example.invalid/maps", "daily_limit": 30,
+                "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value}
+        response = self.client.post(route, data, secure=True, HTTP_ORIGIN="https://testserver")
+        self.assertEqual(response.status_code, 302)
+        clinic = Clinic.objects.get(doctor__username=data["email"])
+        self.assertEqual(clinic.practice.name, data["clinic_name"])
+        self.assertEqual(clinic.specialty, specialty)
+        listing = self.client.get(response.url, secure=True)
+        self.assertContains(listing, specialty.name_ar)
+        self.assertContains(listing, data["clinic_name"])
+        self.assertContains(listing, "اشتراكات فعالة")
+        self.assertTrue(ProviderLocation.objects.filter(pk=clinic.pk, latitude=32, longitude=44).exists())
+        profile = f"/portal/admin/clinic-profile/{clinic.pk}"
+        changes = {"name": "Complete clinic", "latitude": "31.99", "specialty": str(specialty.pk),
+                   "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value}
+        self.assertEqual(self.client.post(profile, changes, secure=True, HTTP_ORIGIN="https://testserver").status_code, 400)
+        changes["longitude"] = "44.33"
+        self.assertEqual(self.client.post(profile, changes, secure=True, HTTP_ORIGIN="https://testserver").status_code, 302)
+        clinic.refresh_from_db()
+        self.assertEqual(clinic.practice.longitude, 44.33)
+        self.assertTrue(ProviderLocation.objects.filter(pk=clinic.pk, latitude=31.99, longitude=44.33).exists())
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get(route, secure=True).status_code, 403)
 
     def test_onboarding_and_health_remain_available(self):
         for path in ("/portal/register/representative", "/health", "/v2/session"):

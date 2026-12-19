@@ -7,7 +7,7 @@
   <form class="card" method="post">
     {% csrf_token %}
     {{ form.as_p }}
-    <h2>معلومات العيادة</h2>
+    <h2 id="location">معلومات العيادة</h2>
     {{ location.as_p }}
     <button type="submit">حفظ البيانات</button>
   </form>

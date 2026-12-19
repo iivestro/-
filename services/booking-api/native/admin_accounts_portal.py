@@ -3,10 +3,11 @@ from uuid import uuid4
 
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.timezone import localdate
 from .chat_images import Upload
 from .medical_files import MedicalScannerUnavailable
 from django.views.decorators.cache import never_cache
@@ -18,17 +19,27 @@ from .admin_account_forms import (
     AccountProfileForm, CenterProfileForm, ClinicProfileForm, PracticeForm, SpecialtyForm,
 )
 from .directory import Phones, invalidate_specialties
-from .models import Account, CenterPortrait, CenterProfile, Clinic, Practice, Specialty
+from .models import Account, CenterPortrait, CenterProfile, Clinic, DoctorPortrait, Practice, ProviderLocation, Specialty
 from .operations import Activate, CreateProfessional, Invite, Subscriptions
 from .portal_features import ROLE_LABELS
 from .portal_pages import api_call
 
 
 INVITABLE = ("doctor", "center_doctor", "medical_center")
+ACCOUNT_TITLES = {
+    "patient": "إدارة المراجعين", "doctor": "إدارة الأطباء",
+    "medical_center": "إدارة المراكز الطبية", "center_doctor": "إدارة أطباء المراكز",
+}
+CREATE_TITLES = {
+    "doctor": "إضافة طبيب", "medical_center": "إضافة مركز طبي",
+    "center_doctor": "إضافة طبيب مركز",
+}
 EDITABLE_PROFILES = ("patient", "doctor", "center_doctor")
 
 
 def admin_template(request, template, status=200, **context):
+    context["admin_shell"] = (settings.HADER_MOBILE_ADMIN_ONLY and request.user.is_authenticated
+                              and request.user.role == "admin")
     response = render(request, template, context, status=status)
     response["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
@@ -51,7 +62,10 @@ def accounts(request):
         return HttpResponseForbidden()
     status = 200
     direct = settings.HADER_MOBILE_ADMIN_ONLY
-    allowed_roles = INVITABLE
+    role = request.GET.get("role", "")
+    if role not in ROLE_LABELS:
+        role = ""
+    allowed_roles = (role,) if role in INVITABLE else (() if role else INVITABLE)
     error = request.session.pop("portal_access_error", "")
     if request.method == "POST":
         data = payload(request, ("email", "role", "full_name", "governorate", "center", "daily_limit"))
@@ -63,7 +77,7 @@ def accounts(request):
             status = api_call(request, CreateProfessional if direct else Invite, "POST", data).status_code
         if status in (200, 201):
             request.session["portal_invitation_sent"] = True
-            return redirect("portal-accounts")
+            return redirect(reverse("portal-accounts", query={"role": role}) if role else "portal-accounts")
         error = {
             400: "تحقق من بيانات الحساب وكلمة المرور والمركز المرتبط." if direct else "تحقق من بيانات الدعوة والمركز المرتبط.",
             404: "المركز المحدد غير موجود.",
@@ -71,9 +85,11 @@ def accounts(request):
             429: "طلبات كثيرة. حاول مجدداً بعد دقيقة.",
         }.get(status, "تعذر إنشاء الحساب." if direct else "تعذر إرسال الدعوة.")
     q = request.GET.get("q", "").strip()[:150]
-    role = request.GET.get("role", "")
     rows = Account.objects.select_related("membership").order_by("full_name", "pk")
-    rows = rows.exclude(role="emergency_doctor")
+    rows = rows.exclude(role="emergency_doctor").select_related("clinic__practice", "clinic__specialty", "centerprofile").annotate(
+        has_doctor_photo=Exists(DoctorPortrait.objects.filter(pk=OuterRef("pk"))),
+        has_center_photo=Exists(CenterPortrait.objects.filter(pk=OuterRef("pk"))),
+    )
     if q:
         search = Q(full_name__icontains=q) | Q(username__icontains=q) | Q(governorate__icontains=q)
         if q.startswith("07") and q.isascii() and q.isdigit():
@@ -82,12 +98,19 @@ def accounts(request):
     if role in ROLE_LABELS:
         rows = rows.filter(role=role)
     page = Paginator(rows, 40).get_page(request.GET.get("page"))
+    stats = None
+    if role in ("doctor", "center_doctor"):
+        today = localdate()
+        active = rows.filter(is_active=True, membership__starts__lte=today, membership__ends__gte=today).count()
+        stats = {"active": active, "other": page.paginator.count - active}
     for account in page.object_list:
         account.portal_role_label = ROLE_LABELS[account.role]
         account.may_edit_profile = account.role in EDITABLE_PROFILES
         account.may_edit_membership = account.role not in ("admin", "patient")
         account.may_toggle_access = account.role in MANAGED_ROLES and account.has_usable_password()
-    return admin_template(request, "admin_accounts.html", status=status, page=page, query=q, role=role,
+    return admin_template(request, "admin_accounts.html", status=status, page=page, doctor_stats=stats, query=q, role=role,
+                          section_title=ACCOUNT_TITLES.get(role, "إدارة الحسابات والاشتراكات"),
+                          create_title=CREATE_TITLES.get(role, ""), scoped=role in ACCOUNT_TITLES,
                           roles=[(key, label) for key, label in ROLE_LABELS.items()],
                           invited=request.session.pop("portal_invitation_sent", False), direct=direct,
                           invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles], error=error)
@@ -224,16 +247,23 @@ def clinic_profile(request, account_id):
     form = ClinicProfileForm(data, instance=clinic)
     practice = clinic.practice
     initial = {key: getattr(practice, key) for key in PracticeForm.base_fields} if practice else {}
+    point = getattr(clinic.doctor, "providerlocation", None)
+    if point and clinic.doctor.role == "doctor":
+        initial.update(latitude=point.latitude, longitude=point.longitude)
     location = PracticeForm(data, initial=initial)
     if request.method == "POST" and all((form.is_valid(), location.is_valid())):
         if location.cleaned_data["name"]:
             if not practice or any(getattr(practice, key) != value for key, value in location.cleaned_data.items()):
                 if not practice or Clinic.objects.filter(practice=practice).exclude(pk=clinic.pk).exists():
-                    legacy = {"latitude": practice.latitude, "longitude": practice.longitude,
-                              "is_active": practice.is_active} if practice else {}
-                    clinic.practice = Practice.objects.create(**legacy, **location.cleaned_data)
+                    clinic.practice = Practice.objects.create(
+                        is_active=practice.is_active if practice else True, **location.cleaned_data,
+                    )
                 else:
                     Practice.objects.filter(pk=practice.pk).update(**location.cleaned_data)
+            if clinic.doctor.role == "doctor" and data.get("latitude") and data.get("longitude"):
+                ProviderLocation.objects.update_or_create(account_id=clinic.pk, defaults={
+                    "latitude": location.cleaned_data["latitude"], "longitude": location.cleaned_data["longitude"],
+                })
         else:
             clinic.practice = None
         form.save()

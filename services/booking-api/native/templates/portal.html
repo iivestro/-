@@ -3,25 +3,30 @@
 {% block html_attributes %}data-hader-engine="django" {% endblock %}
 {% block full_title %}{{ title|default:"حاضر" }}{% endblock %}
 {% block content %}
-  <img width="48" height="48" alt="حاضر" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
+  {% if not admin_shell %}<img width="48" height="48" alt="حاضر" src="{% url 'portrait-asset' 'hader-logo.webp' %}">{% endif %}
   <h1>{{ title|default:"حاضر" }}</h1>
   {% if notice %}<p class="msg" role="status">{{ notice }}</p>{% endif %}
   {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
   {% if active %}
     {% if in_section %}
       <p><a href="{% url 'portal-start' %}">العودة إلى البوابة</a></p>
+      {% if representative_search %}
+        <form method="get" class="card">
+          <label for="rep-query">ابحث باسم المندوب أو الهاتف أو المحافظة أو جهة العمل</label>
+          <input id="rep-query" name="q" value="{{ query }}" maxlength="150">
+          <button type="submit">بحث</button>
+        </form>
+      {% endif %}
       {% for form in forms %}<section class="card">{% include "portal_form.html" %}</section>{% endfor %}
-      {% for row in rows %}
-        <section class="card">
-          {% if row.photo %}<div class="preview"><img src="{{ row.photo }}" alt="صورة مقدم الخدمة"></div>{% endif %}
-          <dl>{% for label, cell in row.cells %}{% if cell != None and cell != "" %}
-            <dt>{{ label }}</dt><dd>{{ cell }}</dd>
-          {% endif %}{% endfor %}</dl>
-          {% with target=row.map_url|https_target %}{% if target %}<p><a href="https://{{ target }}" rel="noreferrer">موقع العيادة على الخريطة</a></p>{% endif %}{% endwith %}
-            {% if row.link %}<a href="/{{ row.link|local_path }}">{{ link_label }}</a>{% endif %}
-          {% for form in row.forms %}{% include "portal_form.html" %}{% endfor %}
-        </section>
-      {% empty %}<p>لا توجد بيانات للعرض.</p>{% endfor %}
+      {% if representative_search %}
+        <p><a href="">تحديث القائمة</a> · طلبات هذه الصفحة {{ rep_pending|length }}</p>
+        <h2>طلبات تسجيل جديدة</h2>
+        <div class="admin-record-grid">{% for row in rep_pending %}{% include "admin/section_row.html" %}{% empty %}<p>لا توجد طلبات تسجيل جديدة.</p>{% endfor %}</div>
+        <h2>الحسابات الأخرى</h2>
+        <div class="admin-record-grid">{% for row in rep_other %}{% include "admin/section_row.html" %}{% empty %}<p>لا توجد حسابات أخرى.</p>{% endfor %}</div>
+      {% else %}
+        {% for row in rows %}{% include "admin/section_row.html" %}{% empty %}<p>لا توجد بيانات للعرض.</p>{% endfor %}
+      {% endif %}
       {% if pages.previous %}<a href="?{{ pages.previous|page_query }}">السابق</a>{% endif %}
       {% if pages.next %}<a href="?{{ pages.next|page_query }}">التالي</a>{% endif %}
     {% else %}

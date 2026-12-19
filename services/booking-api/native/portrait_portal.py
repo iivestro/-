@@ -93,7 +93,7 @@ def center_portrait(request, pk):
 
 def page(request, *, error="", status=200):
     admin = request.user.is_authenticated and request.user.role == "admin"
-    context = {"admin": admin, "error": error, "admin_mfa": settings.HADER_ADMIN_MFA_REQUIRED}
+    context = {"admin": admin, "admin_shell": admin and settings.HADER_MOBILE_ADMIN_ONLY, "error": error, "admin_mfa": settings.HADER_ADMIN_MFA_REQUIRED}
     if admin:
         query = request.GET.get("q", "").strip()[:150]
         directory = CLINICS.select_related("doctor").order_by("doctor__full_name", "pk")

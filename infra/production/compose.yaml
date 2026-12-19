@@ -124,7 +124,10 @@ services:
       task-broker: {condition: service_healthy}
     networks: [data]
   scanner:
-    image: clamav/clamav:1.4.7
+    image: hader-clamav:local
+    build:
+      context: ../images
+      dockerfile: clamav.Dockerfile
     restart: unless-stopped
     volumes: [av-signatures:/var/lib/clamav]
     networks: [data, exchange]
