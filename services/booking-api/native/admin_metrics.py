@@ -66,6 +66,22 @@ class AdminTrends(APIView):
         return Response({"timezone": "Asia/Baghdad", "days": days})
 
 
+def chart_series(days):
+    """Translate verified daily counts into three deterministic graph paths."""
+    if not days:
+        return []
+    charts = []
+    for key, title in (("patients", "نمو تسجيل المراجعين"), ("bookings", "نمو الحجوزات"),
+                       ("doctors", "نمو تسجيل الأطباء")):
+        maximum = max(1, max(day[key] for day in days))
+        points = " ".join(f"{40 + index * 520 / max(1, len(days) - 1):.2f},"
+                          f"{154 - day[key] * 124 / maximum:.2f}" for index, day in enumerate(days))
+        charts.append({"title": title, "maximum": maximum, "points": points,
+                       "first": days[0]["date"], "last": days[-1]["date"],
+                       "total": sum(day[key] for day in days)})
+    return charts
+
+
 @never_cache
 @require_GET
 def dashboard(request):
@@ -75,6 +91,7 @@ def dashboard(request):
     if response.status_code != 200:
         return admin_template(request, "admin_metrics.html", status=response.status_code, unavailable=True)
     trend = api_call(request, AdminTrends, "GET")
+    days = trend.data["days"] if trend.status_code == 200 else None
     return admin_template(request, "admin_metrics.html",
-                          days=trend.data["days"] if trend.status_code == 200 else None,
+                          days=days, charts=chart_series(days),
                           metrics=[(label, response.data[key]) for key, label in LABELS])
