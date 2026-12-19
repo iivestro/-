@@ -1,0 +1,12 @@
+{% for chart in charts %}
+<section class="card admin-chart">
+  <h2>{{ chart.title }} – آخر 30 يوماً</h2>
+  <p>الإجمالي خلال الفترة: <strong>{{ chart.total }}</strong></p>
+  <svg viewBox="0 0 600 185" role="img" aria-label="{{ chart.title }}؛ الإجمالي {{ chart.total }}" width="600" height="185">
+    <g fill="none" stroke="#dbe7e9"><path d="M40 30H560M40 92H560M40 154H560M40 30V154"/></g>
+    <g fill="#345861" font-size="12"><text x="32" y="34" text-anchor="end">{{ chart.maximum }}</text><text x="32" y="158" text-anchor="end">0</text>
+    <text x="40" y="177" direction="ltr">{{ chart.first }}</text><text x="560" y="177" text-anchor="end" direction="ltr">{{ chart.last }}</text></g>
+    <polyline points="{{ chart.points }}" fill="none" stroke="#0d8f91" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</section>
+{% endfor %}
