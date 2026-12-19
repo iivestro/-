@@ -6,7 +6,7 @@ from django_otp.oath import totp
 from django.test import Client, TestCase, override_settings
 
 from .admin_mfa import admin_cipher
-from .models import Account, AdminAuthenticator, HomeProvider, RepresentativeProfile
+from .models import Account, AdminAuthenticator, Clinic, HomeProvider, RepresentativeProfile, Specialty
 
 _FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
 _FIXTURE_CREDENTIAL_2 = "FixtureA1!" + token_urlsafe(24)
@@ -130,6 +130,27 @@ class MobileAdminSurfaceTests(TestCase):
         self.client.force_login(self.patient)
         for path in ("/portal/home-admin?kind=laboratory", "/portal/rep-admin"):
             self.assertEqual(self.client.get(path, secure=True).status_code, 403)
+
+    def test_complete_doctor_creation_uses_existing_admin_session(self):
+        specialty = Specialty.objects.create(name_ar="اختصاص تجريبي")
+        self.client.force_login(self.admin)
+        route = "/portal/admin/create-doctor"
+        response = self.client.get(route, secure=True)
+        self.assertContains(response, "اسم العيادة")
+        self.assertContains(response, "صورة الطبيب")
+        data = {"full_name": "Complete doctor", "email": "complete-doctor@surface.invalid",
+                "governorate": "Najaf", "phone": "07700000123", "password": _FIXTURE_CREDENTIAL_1,
+                "confirmation": _FIXTURE_CREDENTIAL_1, "specialty": str(specialty.pk),
+                "clinic_name": "Complete clinic", "clinic_address": "Synthetic address",
+                "maps_url": "https://example.invalid/maps", "daily_limit": 30,
+                "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value}
+        response = self.client.post(route, data, secure=True, HTTP_ORIGIN="https://testserver")
+        self.assertEqual(response.status_code, 302)
+        clinic = Clinic.objects.get(doctor__username=data["email"])
+        self.assertEqual(clinic.practice.name, data["clinic_name"])
+        self.assertEqual(clinic.specialty, specialty)
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get(route, secure=True).status_code, 403)
 
     def test_onboarding_and_health_remain_available(self):
         for path in ("/portal/register/representative", "/health", "/v2/session"):
