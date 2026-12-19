@@ -25,6 +25,14 @@ from .portal_pages import api_call
 
 
 INVITABLE = ("doctor", "center_doctor", "medical_center")
+ACCOUNT_TITLES = {
+    "patient": "إدارة المراجعين", "doctor": "إدارة الأطباء",
+    "medical_center": "إدارة المراكز الطبية", "center_doctor": "إدارة أطباء المراكز",
+}
+CREATE_TITLES = {
+    "doctor": "إضافة طبيب", "medical_center": "إضافة مركز طبي",
+    "center_doctor": "إضافة طبيب مركز",
+}
 EDITABLE_PROFILES = ("patient", "doctor", "center_doctor")
 
 
@@ -51,7 +59,10 @@ def accounts(request):
         return HttpResponseForbidden()
     status = 200
     direct = settings.HADER_MOBILE_ADMIN_ONLY
-    allowed_roles = INVITABLE
+    role = request.GET.get("role", "")
+    if role not in ROLE_LABELS:
+        role = ""
+    allowed_roles = (role,) if role in INVITABLE else (() if role else INVITABLE)
     error = request.session.pop("portal_access_error", "")
     if request.method == "POST":
         data = payload(request, ("email", "role", "full_name", "governorate", "center", "daily_limit"))
@@ -63,7 +74,7 @@ def accounts(request):
             status = api_call(request, CreateProfessional if direct else Invite, "POST", data).status_code
         if status in (200, 201):
             request.session["portal_invitation_sent"] = True
-            return redirect("portal-accounts")
+            return redirect(reverse("portal-accounts", query={"role": role}) if role else "portal-accounts")
         error = {
             400: "تحقق من بيانات الحساب وكلمة المرور والمركز المرتبط." if direct else "تحقق من بيانات الدعوة والمركز المرتبط.",
             404: "المركز المحدد غير موجود.",
@@ -71,7 +82,6 @@ def accounts(request):
             429: "طلبات كثيرة. حاول مجدداً بعد دقيقة.",
         }.get(status, "تعذر إنشاء الحساب." if direct else "تعذر إرسال الدعوة.")
     q = request.GET.get("q", "").strip()[:150]
-    role = request.GET.get("role", "")
     rows = Account.objects.select_related("membership").order_by("full_name", "pk")
     rows = rows.exclude(role="emergency_doctor")
     if q:
@@ -88,6 +98,8 @@ def accounts(request):
         account.may_edit_membership = account.role not in ("admin", "patient")
         account.may_toggle_access = account.role in MANAGED_ROLES and account.has_usable_password()
     return admin_template(request, "admin_accounts.html", status=status, page=page, query=q, role=role,
+                          section_title=ACCOUNT_TITLES.get(role, "إدارة الحسابات والاشتراكات"),
+                          create_title=CREATE_TITLES.get(role, ""), scoped=role in ACCOUNT_TITLES,
                           roles=[(key, label) for key, label in ROLE_LABELS.items()],
                           invited=request.session.pop("portal_invitation_sent", False), direct=direct,
                           invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles], error=error)
