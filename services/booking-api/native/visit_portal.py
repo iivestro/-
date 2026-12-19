@@ -4,6 +4,8 @@ from pathlib import Path
 import re
 from secrets import token_urlsafe
 
+from django.conf import settings
+from django.urls import reverse
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect
 from django.views.decorators.http import require_safe
@@ -127,6 +129,10 @@ def visit_services(request):
 def home_admin(request):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
+    if settings.HADER_MOBILE_ADMIN_ONLY:
+        kind = request.GET.get("kind")
+        query = {"kind": kind} if kind in ("laboratory", "nursing") else None
+        return redirect(reverse("portal-section", args=["home-admin"], query=query))
     return page_response("home-admin.html", "home-admin-inline-01.js")
 
 
@@ -152,6 +158,8 @@ def representative_admin(request):
         return redirect("/admin.html")
     if request.user.role != "admin":
         return HttpResponseForbidden()
+    if settings.HADER_MOBILE_ADMIN_ONLY:
+        return redirect("portal-section", item="rep-admin")
     return page_response("admin-representatives.html", "admin-representatives-inline-01.js",
                          scripts=("admin-representatives-actions.js",))
 
