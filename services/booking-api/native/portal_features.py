@@ -128,11 +128,15 @@ FEATURES = {
                    pk_field="id", when=("pending",)),
         )),
     "rep-admin": Feature("إدارة المندوبين", directory.RepresentativeDirectory, (
-        ("full_name", "اسم المندوب"), ("governorate", "المحافظة"), ("status", "الحالة")),
+        ("full_name", "اسم المندوب"), ("employer_name", "جهة العمل"),
+        ("governorate", "المحافظة"), ("phone", "الهاتف"), ("status", "الحالة"),
+        ("subscription_expires_at", "انتهاء الاشتراك")),
         ("admin",), row_actions=(Action("تحديث الاعتماد", directory.RepresentativeStatus, "PUT", ("admin",), (
             Field("status", "الحالة", choices=(("approved", "قبول"), ("rejected", "رفض"),
                                                ("suspended", "تعليق"), ("pending", "قيد المراجعة"))),),
-            pk_field="account_id"),)),
+            pk_field="account_id"),
+            Action("تجديد الاشتراك", directory.RepresentativeRenewal, "POST", ("admin",),
+                   pk_field="account_id", when=("approved",)))),
     "providers": Feature("المختبرات والتمريض", care.Providers, (
         ("account__full_name", "المقدم"), ("kind", "الخدمة"), ("account__governorate", "المحافظة")),
         ("patient",), row_actions=(Action("طلب خدمة منزلية", care.Home, "POST", ("patient",), (
