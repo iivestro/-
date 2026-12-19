@@ -10,6 +10,13 @@
   {% if active %}
     {% if in_section %}
       <p><a href="{% url 'portal-start' %}">العودة إلى البوابة</a></p>
+      {% if representative_search %}
+        <form method="get" class="card">
+          <label for="rep-query">ابحث باسم المندوب أو جهة العمل</label>
+          <input id="rep-query" name="q" value="{{ query }}" maxlength="150">
+          <button type="submit">بحث</button>
+        </form>
+      {% endif %}
       {% for form in forms %}<section class="card">{% include "portal_form.html" %}</section>{% endfor %}
       {% for row in rows %}
         <section class="card">
