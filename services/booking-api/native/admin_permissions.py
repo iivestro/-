@@ -141,4 +141,7 @@ def navigation(scopes):
         ("الشكاوى والمشاكل", reverse("portal-complaints")),
         ("الدعم الفني", reverse("portal-section", args=["support"])),
     ]
-    return [(label, url) for label, url in links if allowed_url(scopes, url)]
+    # Render only local paths; the template supplies the leading slash.
+    return [(label, url[1:]) for label, url in links
+            if url.startswith("/") and not url.startswith("//") and "\\" not in url
+            and allowed_url(scopes, url)]

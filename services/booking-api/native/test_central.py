@@ -66,7 +66,9 @@ class CentralTests(TestCase):
             403,
         )
         self.assertEqual(client.get(reverse("managers")).status_code, 403)
-        self.assertEqual(client.get("/portal/admin/bookings").status_code, 200)
+        bookings = client.get("/portal/admin/bookings")
+        self.assertContains(bookings, 'href="/portal/admin/bookings"')
+        self.assertNotContains(bookings, 'href="/portal/admin/managers"')
         self.assertEqual(client.get("/v2/admin/bookings").status_code, 200)
         self.assertEqual(client.get("/portal/admin/accounts?role=doctor").status_code, 403)
         self.assertEqual(client.get("/v2/admin/metrics").status_code, 403)

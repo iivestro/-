@@ -3,7 +3,7 @@
   <details class="admin-section-menu" open>
     <summary>مركز التحكم الإداري</summary>
     <nav aria-label="أقسام الإدارة">
-      {% for label, url in admin_nav %}<a href="{{ url }}">{{ label }}</a>{% endfor %}
+      {% for label, path in admin_nav %}<a href="/{{ path }}">{{ label }}</a>{% endfor %}
     </nav>
   </details>
   <form action="{% url 'portal-start' %}" method="post">{% csrf_token %}<button class="secondary" name="operation" value="logout">تسجيل الخروج</button></form>
