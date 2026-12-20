@@ -220,7 +220,7 @@ class MobileOnlyReleaseTests(TestCase):
             return self.admin_browser.post("/", fields, secure=True, HTTP_ORIGIN="https://testserver")
         self.assertEqual(submit(form).status_code, 403)
         self.assertEqual(submit({**form, "otp": f"{totp(self.key):06d}"}).status_code, 302)
-        self.assertContains(self.admin_browser.get("/", secure=True), "إدارة صور الأطباء")
+        self.assertNotContains(self.admin_browser.get("/", secure=True), "إدارة صور الأطباء")
         self.assertEqual(self.admin_browser.get("/portal/admin/accounts", secure=True).status_code, 200)
 
     def test_admin_creates_professional_with_password_and_no_invitation(self):
