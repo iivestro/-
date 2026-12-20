@@ -112,6 +112,9 @@ class AdminBookingTests(TestCase):
         data = dict(action="cancel", confirm="on", kind="doctor", booking_id=str(self.independent_id))
         self.assertEqual(self.client.post(url, data).status_code, 403)
         self.client.force_login(self.admin)
+        # The HTML portal forwards a real CSRF token to the session-authenticated API.
+        self.assertContains(self.client.get(url), "csrfmiddlewaretoken")
+        data["csrfmiddlewaretoken"] = self.client.cookies["csrftoken"].value
         page = self.client.get(url, {"q": "not found"})
         self.assertContains(page, "<table>")
         self.assertContains(page, "لا توجد حجوزات")
