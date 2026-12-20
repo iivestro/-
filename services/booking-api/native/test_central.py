@@ -2,6 +2,7 @@ from datetime import timedelta
 from secrets import token_urlsafe
 
 from cryptography.fernet import Fernet
+from django.contrib.auth.hashers import make_password
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -13,7 +14,7 @@ from .models import (
     CredentialReview,
     HomeProvider,
     HomeRequest,
-    LicenseFile,
+    LicenseFile, Delegation, UserManagementGate,
 )
 
 
@@ -30,12 +31,14 @@ class CentralTests(TestCase):
         AdminAuthenticator.objects.create(account=self.owner, encrypted_key=b"unused")
         self.authenticate(self.client, self.owner)
         password = token_urlsafe(24)
+        self.gate_code = token_urlsafe(24)
+        UserManagementGate.objects.create(password_hash=make_password(self.gate_code))
         self.data = dict(
             full_name="New User",
             email="new@example.invalid",
             password=password,
             confirmation=password,
-            action="save",
+            action="save", permissions=["bookings"],
         )
 
     def authenticate(self, client, account):
@@ -45,6 +48,9 @@ class CentralTests(TestCase):
         session.save()
 
     def test_delegation(self):
+        self.assertContains(self.client.get(reverse("managers")), "رمز الدخول الإضافي")
+        self.assertEqual(self.client.post(reverse("managers"), self.data).status_code, 403)
+        self.assertEqual(self.client.post(reverse("managers"), {"action": "unlock", "gate_code": self.gate_code}).status_code, 302)
         response = self.client.post(reverse("managers"), self.data)
         self.assertContains(response, "تفعيل المصادقة الثنائية")
         delegate = Account.objects.get(email=self.data["email"])
@@ -59,7 +65,14 @@ class CentralTests(TestCase):
             ).status_code,
             403,
         )
-        self.assertEqual(client.get(reverse("managers")).status_code, 200)
+        self.assertEqual(client.get(reverse("managers")).status_code, 403)
+        bookings = client.get("/portal/admin/bookings")
+        self.assertContains(bookings, 'href="/portal/admin/bookings"')
+        self.assertNotContains(bookings, 'href="/portal/admin/managers"')
+        self.assertEqual(client.get("/v2/admin/bookings").status_code, 200)
+        self.assertEqual(client.get("/portal/admin/accounts?role=doctor").status_code, 403)
+        self.assertEqual(client.get("/v2/admin/metrics").status_code, 403)
+        self.assertEqual(Delegation.objects.get(account=delegate).permissions, ["bookings"])
         for action in ["disable", "enable"]:
             self.assertEqual(
                 self.client.post(
@@ -179,3 +192,71 @@ class CentralTests(TestCase):
             ).status_code,
             400,
         )
+
+    def test_archive_provider_keeps_history_and_disallows_reactivation(self):
+        from .models import Appointment
+        doctor = Account.objects.create_user("archive-doctor", role="doctor")
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=3)
+        patient = Account.objects.create_user("archive-patient")
+        appointment = Appointment.objects.create(clinic=clinic, patient=patient, requested_date=timezone.localdate())
+        route = reverse("provider-archive", args=[doctor.pk])
+        self.assertEqual(self.client.post(route, {"confirm": "yes"}).status_code, 302)
+        doctor.refresh_from_db()
+        self.assertIsNone(doctor.archived_at)
+        appointment.status = "completed"
+        appointment.save(update_fields=["status"])
+        self.assertEqual(self.client.post(route, {"confirm": "yes"}).status_code, 302)
+        doctor.refresh_from_db()
+        self.assertIsNotNone(doctor.archived_at)
+        self.assertFalse(doctor.is_active)
+        self.assertTrue(Appointment.objects.filter(pk=appointment.pk).exists())
+        self.assertNotContains(self.client.get("/portal/admin/accounts?role=doctor"), doctor.username)
+        doctor.set_portal_access(True)
+        doctor.refresh_from_db()
+        self.assertFalse(doctor.is_active)
+
+    def test_user_management_archive_and_lock(self):
+        self.assertEqual(self.client.post(reverse("managers"), {"action": "unlock", "gate_code": self.gate_code}).status_code, 302)
+        self.assertContains(self.client.post(reverse("managers"), self.data), "تفعيل المصادقة الثنائية")
+        delegate = Account.objects.get(email=self.data["email"])
+        route = reverse("manager", args=[delegate.pk])
+        self.assertEqual(self.client.post(route, {"action": "archive", "confirm": "yes"}).status_code, 302)
+        delegate.refresh_from_db()
+        self.assertFalse(delegate.is_active)
+        self.assertIsNotNone(delegate.archived_at)
+        self.assertEqual(self.client.post(reverse("managers"), {"action": "lock"}).status_code, 302)
+        self.assertContains(self.client.get(reverse("managers")), "رمز الدخول الإضافي")
+
+    def test_archive_home_providers_and_empty_center(self):
+        for index, kind in enumerate(("lab", "nurse_male", "nurse_female")):
+            account = Account.objects.create_user("archive-home-" + str(index), role="home_service_provider")
+            HomeProvider.objects.create(account=account, kind=kind)
+            self.assertEqual(self.client.post(reverse("provider-archive", args=[account.pk]), {"confirm": "yes"}).status_code, 302)
+            account.refresh_from_db()
+            self.assertIsNotNone(account.archived_at)
+            self.assertFalse(account.is_active)
+        response = self.client.get("/v2/admin/home/providers")
+        self.assertEqual(response.json()["results"], [])
+        center = Account.objects.create_user("archive-center", role="medical_center")
+        doctor = Account.objects.create_user("archive-center-doctor", role="center_doctor")
+        Clinic.objects.create(doctor=doctor, center=center, daily_limit=3)
+        route = reverse("provider-archive", args=[center.pk])
+        self.assertEqual(self.client.post(route, {"confirm": "yes"}).status_code, 302)
+        center.refresh_from_db()
+        self.assertIsNone(center.archived_at)
+        self.assertEqual(self.client.post(reverse("provider-archive", args=[doctor.pk]), {"confirm": "yes"}).status_code, 302)
+        self.assertEqual(self.client.post(route, {"confirm": "yes"}).status_code, 302)
+        center.refresh_from_db()
+        self.assertIsNotNone(center.archived_at)
+
+    def test_delegate_cannot_archive_provider_or_access_user_management(self):
+        self.assertEqual(self.client.post(reverse("managers"), {"action": "unlock", "gate_code": self.gate_code}).status_code, 302)
+        self.assertContains(self.client.post(reverse("managers"), self.data), "تفعيل المصادقة الثنائية")
+        delegate = Account.objects.get(email=self.data["email"])
+        browser = Client()
+        self.authenticate(browser, delegate)
+        doctor = Account.objects.create_user("untouchable-doctor", role="doctor")
+        self.assertEqual(browser.post(reverse("provider-archive", args=[doctor.pk]), {"confirm": "yes"}).status_code, 403)
+        self.assertEqual(browser.post(reverse("managers"), {"action": "unlock", "gate_code": self.gate_code}).status_code, 403)
+        doctor.refresh_from_db()
+        self.assertIsNone(doctor.archived_at)

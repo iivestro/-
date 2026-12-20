@@ -73,7 +73,7 @@ def change_switch(request, state, data):
 
 
 def change_provider(user, data):
-    doctor = get_object_or_404(Account.objects.select_for_update(), pk=data["doctor"], role__in=DOCTOR_ROLES)
+    doctor = get_object_or_404(Account.objects.select_for_update(), pk=data["doctor"], role__in=DOCTOR_ROLES, archived_at__isnull=True)
     if data["approved"] and not qualified_doctors().filter(pk=doctor.pk).exists():
         return 409
     provider, _ = DoctorTalkProvider.objects.get_or_create(doctor=doctor)
@@ -181,7 +181,7 @@ def console(request):
     if advanced and not user.has_perm(CASE_REVIEW):
         return HttpResponseForbidden()
     if not advanced:
-        providers = DoctorTalkProvider.objects.filter(doctor__role__in=DOCTOR_ROLES).select_related("doctor").order_by("doctor__full_name", "doctor_id")
+        providers = DoctorTalkProvider.objects.filter(doctor__role__in=DOCTOR_ROLES, doctor__archived_at__isnull=True).select_related("doctor").order_by("doctor__full_name", "doctor_id")
         return admin_template(request, "doctor_talk_admin.html", status=status, failed=status != 200,
                               providers=Paginator(providers, 30).get_page(request.GET.get("providers")))
     state = policy()
@@ -191,7 +191,7 @@ def console(request):
         total=Count("id"), started=Count("id", filter=Q(started_at__isnull=False)),
         ended=Count("id", filter=Q(ended_at__isnull=False)),
     )
-    providers = DoctorTalkProvider.objects.filter(doctor__role__in=DOCTOR_ROLES).select_related("doctor").order_by("doctor__full_name", "doctor_id")
+    providers = DoctorTalkProvider.objects.filter(doctor__role__in=DOCTOR_ROLES, doctor__archived_at__isnull=True).select_related("doctor").order_by("doctor__full_name", "doctor_id")
     return admin_template(
         request, "doctor_talk_operations.html", status=status, failed=status != 200,
         state=state, ready=ready, counts=counts, blockers=blockers,

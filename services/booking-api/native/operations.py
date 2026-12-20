@@ -51,11 +51,11 @@ class Invite(APIView):
             account.set_unusable_password()
             account.save(update_fields=["password"])
             if role in ("doctor", "center_doctor"):
-                center = one(Account.objects, pk=data["center"], role="medical_center") if "center" in data else None
+                center = one(Account.objects.select_for_update(), pk=data["center"], role="medical_center", archived_at__isnull=True) if "center" in data else None
                 Clinic.objects.create(doctor=account, center=center, daily_limit=data.get("daily_limit", 30))
             if role == "home_service_provider":
                 HomeProvider.objects.create(account=account, kind=data["provider_kind"])
-        elif account.is_active or account.has_usable_password() or account.role != role:
+        elif account.archived_at is not None or account.is_active or account.has_usable_password() or account.role != role:
             return Response(status=409)
         token = default_token_generator.make_token(account)
         link = request.build_absolute_uri(reverse("portal-activate", query={"account": account.pk}))
@@ -87,7 +87,7 @@ class CreateProfessional(APIView):
         if created:
             account = Account(username=email, email=email, role=role, full_name=data["full_name"],
                               governorate=data["governorate"], is_active=not settings.HADER_REQUIRE_PROVIDER_CREDENTIALS)
-        elif account.role != role or account.is_active or account.has_usable_password():
+        elif account.archived_at is not None or account.role != role or account.is_active or account.has_usable_password():
             return Response(status=409)
         elif role in ("doctor", "center_doctor") and not Clinic.objects.filter(
                 doctor=account, center=center).exists():
@@ -124,7 +124,7 @@ class Activate(APIView):
     @transaction.atomic
     def post(self, request):
         data = read(ActivationData, request)
-        account = Account.objects.select_for_update().filter(pk=data["account_id"], is_active=False).first()
+        account = Account.objects.select_for_update().filter(pk=data["account_id"], is_active=False, archived_at__isnull=True).first()
         if (not account or account.role == "emergency_doctor"
                 or account.has_usable_password() or not default_token_generator.check_token(account, data["token"])):
             raise ValidationError("Invalid invitation.")
@@ -150,7 +150,7 @@ class Subscriptions(APIView):
         data = read(MembershipData, request)
         if data["ends"] < data["starts"]:
             raise ValidationError("Invalid dates.")
-        account = one(Account.objects.select_for_update().exclude(role__in=["admin", "patient"]), pk=pk)
+        account = one(Account.objects.select_for_update().filter(archived_at__isnull=True).exclude(role__in=["admin", "patient"]), pk=pk)
         Membership.objects.update_or_create(account=account, defaults=data)
         return Response(status=204)
 

@@ -11,12 +11,15 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
 from .admin_accounts_portal import admin_template
 from .admin_mfa import admin_cipher
+from .admin_permissions import SCOPES, scopes_for
+from .user_management_gate import SESSION_KEY as GATE_SESSION, unlock, unlocked
 from .doctor_talk_admin import change_provider
 from .manual_credentials import OfficeApprovalForm, record_review
 from .models import (
@@ -24,7 +27,7 @@ from .models import (
     AdminAuthenticator,
     AdministrationEvent,
     Delegation,
-    DoctorTalkProvider,
+    DoctorTalkProvider, DoctorTalkRoom,
 )
 
 
@@ -53,6 +56,10 @@ class IdentityForm(forms.Form):
         )
         if not talk:
             del self.fields["specialty"]
+            self.fields["permissions"] = forms.MultipleChoiceField(label="صلاحيات الوصول", choices=SCOPES,
+                widget=forms.CheckboxSelectMultiple, required=False)
+            if not account._state.adding:
+                self.initial["permissions"] = Delegation.objects.filter(account=account).values_list("permissions", flat=True).first() or []
         elif not account._state.adding:
             self.initial["specialty"] = account.doctortalkprovider.specialty
         if not account._state.adding:
@@ -90,12 +97,14 @@ def save_identity(account, data, actor, talk, new):
             defaults={"specialty": data["specialty"], "available_until": None},
         )
     elif new:
-        Delegation.objects.create(account=account, creator=actor)
+        Delegation.objects.create(account=account, creator=actor, permissions=data["permissions"])
         key = secrets.token_bytes(20)
         AdminAuthenticator.objects.create(
             account=account, encrypted_key=admin_cipher().encrypt(key)
         )
         return base64.b32encode(key).decode()
+    else:
+        Delegation.objects.filter(account=account).update(permissions=data["permissions"])
 
 
 @never_cache
@@ -111,8 +120,22 @@ def identities(request, pk=None, talk=False):
         or not settings.HADER_ADMIN_MFA_REQUIRED
     ):
         return HttpResponseForbidden()
+    if not talk:
+        if scopes_for(actor) is not None:
+            return HttpResponseForbidden()
+        if request.method == "POST" and request.POST.get("action") == "lock":
+            request.session.pop(GATE_SESSION, None)
+            return redirect("managers")
+        if request.method == "POST" and request.POST.get("action") == "unlock":
+            error = unlock(request, request.POST.get("gate_code", ""))
+            if not error:
+                return redirect("manager", pk=pk) if pk else redirect("managers")
+            return admin_template(request, "user_management_unlock.html", status=403, error=error)
+        if not unlocked(request):
+            return admin_template(request, "user_management_unlock.html",
+                                  status=403 if request.method == "POST" else 200)
     role = "talk_doctor" if talk else "admin"
-    rows = Account.objects.filter(role=role)
+    rows = Account.objects.filter(role=role, archived_at__isnull=True)
     account = (
         get_object_or_404(rows.select_for_update(), pk=pk)
         if pk
@@ -130,7 +153,21 @@ def identities(request, pk=None, talk=False):
     action = request.POST.get("action")
     office = OfficeApprovalForm(request.POST if post and talk and (not pk or action == "enable") else None)
     target = "portal-doctor-talk" if talk else "managers"
-    if post and pk and action in ("enable", "disable"):
+    if post and pk and action == "archive":
+        if request.POST.get("confirm") != "yes":
+            form.add_error(None, "أكد حذف الحساب.")
+        elif talk and DoctorTalkRoom.objects.filter(doctor=account, ended_at__isnull=True).exists():
+            form.add_error(None, "أنه المحادثات القائمة قبل حذف الطبيب.")
+        else:
+            account.set_portal_access(False)
+            if talk and change_provider(actor, dict(doctor=pk, approved=False)) != 200:
+                transaction.set_rollback(True)
+                return HttpResponseForbidden()
+            account.archived_at = timezone.now()
+            account.save(update_fields=["archived_at"])
+            request.admin_activity = "حذف حساب (أرشفة)"
+            return redirect(target)
+    elif post and pk and action in ("enable", "disable"):
         active = action == "enable"
         request.admin_activity = "تفعيل" if active else "تعليق"
         if talk and active and not office.is_valid():

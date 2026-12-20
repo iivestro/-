@@ -3,25 +3,7 @@
   <details class="admin-section-menu" open>
     <summary>مركز التحكم الإداري</summary>
     <nav aria-label="أقسام الإدارة">
-      <a href="{% url 'portal-start' %}">الرئيسية</a>
-      <a href="{% url 'portal-accounts' %}?role=patient">إدارة المراجعين</a>
-      <a href="{% url 'portal-admin-bookings' %}">إدارة الحجوزات</a>
-      <a href="{% url 'portal-create-doctor' %}">إضافة طبيب</a>
-      <a href="{% url 'portal-accounts' %}?role=doctor">إدارة الأطباء</a>
-      <a href="{% url 'portal-section' 'rep-admin' %}">إدارة المندوبين</a>
-      <a href="{% url 'portal-accounts' %}?role=medical_center">إدارة المراكز الطبية</a>
-      <a href="{% url 'portal-accounts' %}?role=center_doctor">إدارة أطباء المراكز</a>
-      <a href="{% url 'portal-section' 'home-admin' %}?kind=laboratory">إدارة المختبرات</a>
-      <a href="{% url 'portal-section' 'home-admin' %}?kind=nursing">إدارة التمريض</a>
-      <a href="{% url 'portal-doctor-talk' %}">تحدث مع طبيب</a>
-      <a href="{% url 'portal-admin-metrics' %}">لوحة المؤشرات الرئيسية</a>
-      <a href="{% url 'portal-accounts' %}">الحسابات والاشتراكات</a>
-      <a href="{% url 'portal-compliance' %}">الخصوصية</a>
-      <a href="{% url 'managers' %}">إدارة المديرين</a>
-      <a href="{% url 'portal-section' 'notifications' %}">التنبيهات</a>
-      <a href="{% url 'portal-section' 'offers' %}">العروض</a>
-      <a href="{% url 'portal-complaints' %}">الشكاوى والمشاكل</a>
-      <a href="{% url 'portal-section' 'support' %}">الدعم الفني</a>
+      {% for label, path in admin_nav %}<a href="/{{ path }}">{{ label }}</a>{% endfor %}
     </nav>
   </details>
   <form action="{% url 'portal-start' %}" method="post">{% csrf_token %}<button class="secondary" name="operation" value="logout">تسجيل الخروج</button></form>

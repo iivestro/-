@@ -17,6 +17,8 @@ from django.views.decorators.http import require_http_methods
 from booking.contracts import BAGHDAD
 from . import appointments, care, directory, operations, views
 from .admin_mfa import complete_login
+from .admin_permissions import navigation, scopes_for
+from .subscription_display import subscription_display
 from .permissions import CurrentMembership
 from .portal_features import CLINICIANS, FEATURES, ROLE_LABELS
 from .portrait_portal import AdminLoginThrottle
@@ -32,6 +34,8 @@ ALIASES = {
 def screen(request, status=200, *, template="portal.html", **context):
     context["admin_shell"] = (settings.HADER_MOBILE_ADMIN_ONLY and template != "admin_dashboard.html"
                               and context.get("admin", False))
+    if context["admin_shell"]:
+        context["admin_nav"] = navigation(scopes_for(request.user))
     response = render(request, template, context, status=status)
     response["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
@@ -234,11 +238,20 @@ def render_section_row(feature, item, role, row):
     photo = section_row_portrait(item, row)
     map_url = row_map_url(item, row)
     cells = [(label, row.get(key)) for key, label in feature.columns]
+    if item == "home-admin":
+        cells = [(label, ("فعّال" if value else "موقوف") if label == "الحالة" else value) for label, value in cells]
     if item == "rep-admin":
         statuses = {"pending": "قيد المراجعة", "pending_email": "بانتظار التحقق", "approved": "معتمد",
                     "rejected": "مرفوض", "suspended": "معلّق"}
         cells = [(label, statuses.get(value, value) if label == "الحالة" else value) for label, value in cells]
+    subscription = subscription_display(row.get("subscription_started_at"), row.get("subscription_expires_at")) if item in ("home-admin", "rep-admin") else None
+    if item in ("home-admin", "rep-admin"):
+        cells = [(label, value) for label, value in cells if label not in ("انتهاء الاشتراك", "تاريخ الاشتراك", "بداية الاشتراك")]
     return {
+        "provider_admin": item == "home-admin",
+        "subscription_section": item in ("home-admin", "rep-admin"),
+        "archive_id": row.get("account_id") if item == "home-admin" else None,
+        "subscription": subscription,
         "photo": photo,
         "pending": item == "rep-admin" and row.get("status") in ("pending", "pending_email"),
         "cells": cells,
@@ -331,6 +344,10 @@ def portal(request, item=None, alias=None):
         context["representative_search"] = True
         context["query"] = request.GET.get("q", "")[:150]
     if item == "home-admin":
+        if error := request.session.pop("portal_access_error", ""):
+            context["error"] = error
+        if notice := request.session.pop("provider_archive_notice", ""):
+            context["notice"] = notice
         category = request.GET.get("kind", "")
         if category:
             if category not in ("laboratory", "nursing"):

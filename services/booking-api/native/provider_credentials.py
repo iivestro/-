@@ -18,6 +18,8 @@ def reviewed_accounts():
 
 
 def can_activate(account):
+    if account.archived_at is not None:
+        return False
     if not settings.HADER_REQUIRE_PROVIDER_CREDENTIALS or account.role not in PROVIDERS:
         return True
     review = CredentialReview.objects.filter(provider=account).first()

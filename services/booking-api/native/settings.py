@@ -14,6 +14,7 @@ MIDDLEWARE = ["django.middleware.security.SecurityMiddleware",
                "django.contrib.auth.middleware.AuthenticationMiddleware",
                "native.security_audit.SecurityAudit",
                "native.admin_mfa.RequireAdminMFA",
+               "native.admin_permissions.AdminDelegationBoundary",
                "native.mobile_surface.MobileAdminSurface"]
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
 LOGGING = {

@@ -117,7 +117,7 @@ class Bookings(APIView):
         if item.kind == "center":
             clinic = clinic.filter(available("center__"), center__role="medical_center")
         clinic = clinic.select_related("doctor").first()
-        if not clinic:
+        if not clinic or not Clinic.objects.filter(pk=clinic.pk).filter(available("doctor__")).exists():
             raise NotFound()
         shifts = clinic.shift_set.filter(is_available=True, weekday=item.day.isoweekday() % 7)
         schedule = shifts.aggregate(shifts=Count("id"), capacity=Min("daily_limit"))

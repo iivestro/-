@@ -25,7 +25,7 @@
         <h2>الحسابات الأخرى</h2>
         <div class="admin-record-grid">{% for row in rep_other %}{% include "admin/section_row.html" %}{% empty %}<p>لا توجد حسابات أخرى.</p>{% endfor %}</div>
       {% else %}
-        {% for row in rows %}{% include "admin/section_row.html" %}{% empty %}<p>لا توجد بيانات للعرض.</p>{% endfor %}
+        <div class="admin-record-grid">{% for row in rows %}{% include "admin/section_row.html" %}{% empty %}<p>لا توجد بيانات للعرض.</p>{% endfor %}</div>
       {% endif %}
       {% if pages.previous %}<a href="?{{ pages.previous|page_query }}">السابق</a>{% endif %}
       {% if pages.next %}<a href="?{{ pages.next|page_query }}">التالي</a>{% endif %}

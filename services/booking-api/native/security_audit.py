@@ -73,7 +73,7 @@ def network_fingerprint(request):
 def operation_name(request, match):
     """Describe operations without recording form values or file identifiers."""
     labels = {
-        "managers": "إدارة المديرين", "manager": "حساب المدير",
+        "managers": "إدارة المستخدمين", "manager": "حساب المستخدم", "provider-archive": "حذف مقدم خدمة",
         "talk-account": "حساب طبيب المحادثة", "talk-create": "إضافة طبيب محادثة",
         "portal-doctor-talk": "تحدث مع طبيب", "portal-compliance": "الخصوصية",
         "portal-admin-bookings": "حجوزات المراجعين", "portal-admin-metrics": "التقارير",

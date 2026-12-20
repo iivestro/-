@@ -10,14 +10,14 @@
     <header class="dashboard-header">
       <div><p class="dashboard-kicker">بوابة الإدارة</p><h1>لوحة المؤشرات الرئيسية</h1></div>
       <a class="dashboard-role" href="{% url 'portal-start' %}">تحديث البيانات</a>
-      <a class="dashboard-role" href="{% url 'portal-compliance' %}">الخصوصية</a>
+      {% if show_privacy %}<a class="dashboard-role" href="{% url 'portal-compliance' %}">الخصوصية</a>{% endif %}
     </header>
     <section class="dashboard-intro" aria-labelledby="welcome">
       <div><h2 id="welcome">أهلاً بك في حاضر</h2><p>تابع نشاط التطبيقات وأدر الحسابات والحجوزات والخدمات الطبية من مكان واحد.</p></div>
-      <a href="{% url 'portal-admin-metrics' %}">عرض التقارير</a>
+      {% if show_metrics %}<a href="{% url 'portal-admin-metrics' %}">عرض التقارير</a>{% endif %}
     </section>
-    {% include "admin/dashboard/metrics.html" %}
-    {% include "admin/metrics/charts.html" %}
+    {% if show_metrics %}{% include "admin/dashboard/metrics.html" %}
+    {% include "admin/metrics/charts.html" %}{% endif %}
     {% include "admin/dashboard/sections.html" %}
     <footer class="dashboard-footer">حاضر · لوحة الإدارة</footer>
   </div>

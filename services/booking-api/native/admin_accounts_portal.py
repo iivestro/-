@@ -9,6 +9,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.timezone import localdate
 from .chat_images import Upload
+from .admin_permissions import navigation, scopes_for
+from .subscription_display import subscription_display
 from .medical_files import MedicalScannerUnavailable
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -40,6 +42,8 @@ EDITABLE_PROFILES = ("patient", "doctor", "center_doctor")
 def admin_template(request, template, status=200, **context):
     context["admin_shell"] = (settings.HADER_MOBILE_ADMIN_ONLY and request.user.is_authenticated
                               and request.user.role == "admin")
+    if context["admin_shell"]:
+        context["admin_nav"] = navigation(scopes_for(request.user))
     response = render(request, template, context, status=status)
     response["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
@@ -137,7 +141,7 @@ def accounts(request):
             429: "طلبات كثيرة. حاول مجدداً بعد دقيقة.",
         }.get(status, "تعذر إنشاء الحساب." if direct else "تعذر إرسال الدعوة.")
     q = request.GET.get("q", "").strip()[:150]
-    rows = Account.objects.select_related("membership").order_by("full_name", "pk")
+    rows = Account.objects.filter(archived_at__isnull=True).select_related("membership").order_by("full_name", "pk")
     rows = rows.exclude(role="emergency_doctor").select_related("clinic__practice", "clinic__specialty", "centerprofile").annotate(
         has_doctor_photo=Exists(DoctorPortrait.objects.filter(pk=OuterRef("pk"))),
         has_center_photo=Exists(CenterPortrait.objects.filter(pk=OuterRef("pk"))),
@@ -157,6 +161,9 @@ def accounts(request):
         active = rows.filter(is_active=True, membership__starts__lte=today, membership__ends__gte=today).count()
         stats = {"active": active, "other": page.paginator.count - active}
     for account in page.object_list:
+        membership = getattr(account, "membership", None)
+        account.subscription = subscription_display(membership.starts if membership else None, membership.ends if membership else None)
+        account.may_archive = account.role in ("doctor", "center_doctor", "medical_center", "home_service_provider")
         account.portal_role_label = ROLE_LABELS[account.role]
         account.may_edit_profile = account.role in EDITABLE_PROFILES
         account.may_edit_membership = account.role not in ("admin", "patient")
@@ -165,8 +172,8 @@ def accounts(request):
                           section_title=ACCOUNT_TITLES.get(role, "إدارة الحسابات والاشتراكات"),
                           create_title=CREATE_TITLES.get(role, ""), scoped=role in ACCOUNT_TITLES,
                           roles=[(key, label) for key, label in ROLE_LABELS.items()],
-                          invited=request.session.pop("portal_invitation_sent", False), direct=direct,
-                          centers=Account.objects.filter(role="medical_center").select_related("centerprofile").order_by("full_name") if role=="center_doctor" else (), selected_center=request.GET.get("center",""), invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles], error=error)
+                          invited=request.session.pop("portal_invitation_sent", False), archive_notice=request.session.pop("provider_archive_notice", ""), direct=direct,
+                          centers=Account.objects.filter(role="medical_center", archived_at__isnull=True).select_related("centerprofile").order_by("full_name") if role=="center_doctor" else (), selected_center=request.GET.get("center",""), invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles], error=error)
 
 
 @never_cache
@@ -207,7 +214,7 @@ def patient_phone(request, account_id):
 def account_profile(request, account_id):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
-    accounts = Account.objects.filter(role__in=EDITABLE_PROFILES)
+    accounts = Account.objects.filter(role__in=EDITABLE_PROFILES, archived_at__isnull=True)
     if request.method == "POST":
         accounts = accounts.select_for_update()
     account = get_object_or_404(accounts, pk=account_id)
@@ -237,7 +244,7 @@ def account_profile(request, account_id):
 def center_profile(request, account_id):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
-    accounts = Account.objects
+    accounts = Account.objects.filter(archived_at__isnull=True)
     if request.method == "POST":
         accounts = accounts.select_for_update()
     center = get_object_or_404(accounts, pk=account_id, role="medical_center")
@@ -292,7 +299,7 @@ def center_profile(request, account_id):
 def clinic_profile(request, account_id):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
-    clinics = Clinic.objects.select_related("doctor", "practice").filter(doctor__role__in=("doctor", "center_doctor"))
+    clinics = Clinic.objects.select_related("doctor", "practice").filter(doctor__role__in=("doctor", "center_doctor"), doctor__archived_at__isnull=True)
     if request.method == "POST":
         clinics = clinics.select_for_update(of=("self",))
     clinic = get_object_or_404(clinics, pk=account_id)
@@ -355,7 +362,8 @@ def access(request, account_id):
         request.session["portal_access_error"] = "حالة الحساب غير صالحة."
     elif api_call(request, AccountAccess, "PUT", {"approved":state == "yes"}, pk=account_id).status_code != 204:
         request.session["portal_access_error"] = "تعذر تعديل حالة الحساب."
-    return redirect("portal-accounts")
+    account = get_object_or_404(Account, pk=account_id, archived_at__isnull=True)
+    return redirect(reverse("portal-accounts", query={"role": account.role}))
 
 
 @never_cache
@@ -365,7 +373,7 @@ def membership(request, account_id):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
     account = Account.objects.select_related("membership").exclude(role__in=("admin", "patient")).filter(
-        pk=account_id).first()
+        pk=account_id, archived_at__isnull=True).first()
     if account is None:
         raise Http404
     status = 200
@@ -373,9 +381,11 @@ def membership(request, account_id):
     if request.method == "POST":
         status = api_call(request, Subscriptions, "PUT", payload(request, ("starts", "ends")), pk=account_id).status_code
         if status == 204:
-            return redirect("portal-accounts")
+            return redirect(reverse("portal-accounts", query={"role": account.role}))
         error = "تعذر حفظ الاشتراك. تحقق من تاريخ البداية والنهاية."
-    return admin_template(request, "admin_membership.html", status=status, account=account, error=error)
+    current = getattr(account, "membership", None)
+    return admin_template(request, "admin_membership.html", status=status, account=account, error=error,
+                          subscription=subscription_display(current.starts if current else None, current.ends if current else None))
 
 
 @never_cache

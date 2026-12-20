@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD
 from .care_common import Pages, listing, one, read, require
-from .models import ACTIVE_HOME_QUEUE_STATES, HomeProvider, HomeRequest, Notice
+from .models import Account, ACTIVE_HOME_QUEUE_STATES, HomeProvider, HomeRequest, Notice
 from .push import enqueue
 
 
@@ -79,11 +79,14 @@ class Home(APIView):
         ))
         return listing(request, rows, *columns, "patients_ahead")
 
+    @transaction.atomic
     def post(self, request):
         require(request, "patient")
         data = read(HomeForm, request)
         from .directory import available
-        provider = one(HomeProvider.objects.filter(available("account__")), pk=data.pop("provider"),
+        provider_id = data.pop("provider")
+        one(Account.objects.select_for_update(), pk=provider_id, role="home_service_provider", archived_at__isnull=True)
+        provider = one(HomeProvider.objects.filter(available("account__")), pk=provider_id,
                        account__role="home_service_provider")
         row = HomeRequest.objects.create(patient=request.user, provider=provider, **data)
         return Response({"id": row.pk}, 201)
