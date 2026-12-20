@@ -4,7 +4,7 @@ from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 
-from .models import Account, Appointment, CenterProfile, Clinic, Contact
+from .models import Account, Appointment, CenterProfile, Clinic, Contact, HomeProvider, HomeRequest, Notice
 
 
 class AdminBookingTests(TestCase):
@@ -96,3 +96,31 @@ class AdminBookingTests(TestCase):
             self.assertContains(self.client.get("/portal/bookings"), specialty)
         self.client.force_login(self.patient)
         self.assertNotIn("patient_age", self.client.get("/v2/bookings").json()["results"][0])
+
+    def test_admin_cancels_existing_bookings_only(self):
+        url = "/portal/admin/bookings"
+        provider = Account.objects.create_user("listed-lab", role="home_service_provider")
+        lab = HomeProvider.objects.create(account=provider, kind="lab")
+        home = HomeRequest.objects.create(patient=self.patient, provider=lab, description="fixture")
+        provider2 = Account.objects.create_user("listed-nurse", role="home_service_provider")
+        nurse = HomeProvider.objects.create(account=provider2, kind="nurse_female")
+        visit = HomeRequest.objects.create(patient=self.patient, provider=nurse, description="fixture")
+        self.client.force_login(self.patient)
+        data = dict(action="cancel", confirm="on", kind="doctor", booking_id=str(self.independent_id))
+        self.assertEqual(self.client.post(url, data).status_code, 403)
+        self.client.force_login(self.admin)
+        page = self.client.get(url, {"q": "not found"})
+        self.assertContains(page, "<table>")
+        self.assertContains(page, "لا توجد حجوزات")
+        self.assertEqual(self.client.post(url, {**data, "confirm": ""}).status_code, 400)
+        for kind, pk, model in (
+            ("doctor", self.independent_id, Appointment),
+            ("center", self.center_id, Appointment),
+            ("home", home.pk, HomeRequest),
+            ("home", visit.pk, HomeRequest),
+        ):
+            payload = {**data, "kind": kind, "booking_id": str(pk)}
+            self.assertEqual(self.client.post(url, payload).status_code, 302)
+            self.assertEqual(model.objects.get(pk=pk).status, "cancelled")
+            self.assertEqual(self.client.post(url, payload).status_code, 400)
+        self.assertTrue(Notice.objects.filter(recipient=self.patient).exists())
