@@ -1,0 +1,14 @@
+{% extends "admin_base.html" %}
+{% block title %}إدارة المستخدمين{% endblock %}
+{% block content %}
+<h1>إدارة المستخدمين</h1>
+<section class="card user-gate">
+  <h2>رمز الدخول الإضافي</h2>
+  {% if error %}<p role="alert" class="msg err">{{ error }}</p>{% endif %}
+  <form method="post">{% csrf_token %}
+    <label for="gate-code">الرمز السري</label>
+    <input id="gate-code" type="password" name="gate_code" maxlength="128" autocomplete="current-password" required>
+    <button name="action" value="unlock">فتح إدارة المستخدمين</button>
+  </form>
+</section>
+{% endblock %}

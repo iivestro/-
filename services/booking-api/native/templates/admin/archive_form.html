@@ -1,0 +1,6 @@
+<details class="archive-control"><summary>حذف مقدم الخدمة</summary>
+<form method="post" action="{% url 'provider-archive' archive_id %}">{% csrf_token %}
+  <p>سيختفي الحساب من القوائم ويتوقف دخوله، وتبقى سجلاته السابقة.</p>
+  <label><input type="checkbox" name="confirm" value="yes" required> تأكيد الحذف</label>
+  <button class="danger-button" type="submit">حذف الحساب</button>
+</form></details>

@@ -4,6 +4,7 @@
 """Server-rendered administration landing page using existing authorized metrics."""
 from django.urls import reverse
 
+from .admin_permissions import allowed_url, permitted, scopes_for
 from .admin_metrics import AdminMetrics, AdminTrends, LABELS, chart_series
 from .portal_pages import api_call, screen
 
@@ -61,7 +62,7 @@ def overview(request, context):
             entry("home-admin", menu.pop("home-admin", "إدارة مقدمي الخدمات المنزلية"), home),
         ]),
         ("إدارة النظام", [
-            entry("accounts", "إدارة المديرين", reverse("managers")),
+            entry("accounts", "إدارة المستخدمين", reverse("managers")),
             entry("support", "الشكاوى والمشاكل", reverse("portal-complaints")),
             entry("accounts", "الخصوصية", reverse("portal-compliance")),
             entry("accounts", "الحسابات والاشتراكات", accounts),
@@ -70,8 +71,15 @@ def overview(request, context):
     ]
     if not context["mobile_admin_only"]:
         groups[-1][1].append(entry("services", "خدمات حاضر", reverse("portal-visit-services")))
-    response = api_call(request, AdminMetrics, "GET")
-    metrics = [(label, response.data[key]) for key, label in LABELS] if response.status_code == 200 else None
-    trend = api_call(request, AdminTrends, "GET")
-    charts = chart_series(trend.data["days"] if trend.status_code == 200 else None)
+    scopes = scopes_for(request.user)
+    groups = [(heading, [link for link in links if allowed_url(scopes, link["url"])]) for heading, links in groups]
+    groups = [(heading, links) for heading, links in groups if links]
+    metrics, charts = None, []
+    if permitted(scopes, "metrics"):
+        response = api_call(request, AdminMetrics, "GET")
+        metrics = [(label, response.data[key]) for key, label in LABELS] if response.status_code == 200 else None
+        trend = api_call(request, AdminTrends, "GET")
+        charts = chart_series(trend.data["days"] if trend.status_code == 200 else None)
+    context["show_metrics"] = permitted(scopes, "metrics")
+    context["show_privacy"] = permitted(scopes, "privacy")
     return screen(request, template="admin_dashboard.html", groups=groups, metrics=metrics, charts=charts, **context)

@@ -16,7 +16,7 @@ class AccountAccess(APIView):
     def put(self, request, pk):
         require(request, "admin")
         approved = read(ApprovalForm, request)["approved"]
-        account = one(Account.objects.select_for_update(), pk=pk, role__in=MANAGED_ROLES)
+        account = one(Account.objects.select_for_update(), pk=pk, role__in=MANAGED_ROLES, archived_at__isnull=True)
         if approved and (not account.has_usable_password() or not can_activate(account)):
             return Response(status=409)
         account.set_portal_access(approved)

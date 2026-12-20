@@ -5,7 +5,7 @@ from django.http import HttpResponseForbidden, HttpResponseNotFound
 
 
 ADMIN_HTML = frozenset({
-    "portal-doctor-talk", "portal-complaints", "complaint-image", "office-approval", "portal-compliance", "portal-governance-cases", "portal-start", "portal-index", "portal-login", "portal-section",
+    "provider-archive", "portal-doctor-talk", "portal-complaints", "complaint-image", "office-approval", "portal-compliance", "portal-governance-cases", "portal-start", "portal-index", "portal-login", "portal-section",
     "portal-admin-bookings", "portal-admin-metrics", "portal-accounts", "portal-create-doctor",
     "portal-account-profile", "portal-center-profile", "portal-clinic-profile",
     "licenses", "license-file", "managers", "manager", "talk-account", "talk-create", "portal-patient-phone",

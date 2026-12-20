@@ -40,7 +40,7 @@ def record_review(provider, actor, expiry):
 def approve(request, account_id):
     if not request.user.is_authenticated or not request.user.is_active or request.user.role != "admin":
         return HttpResponseForbidden()
-    provider = get_object_or_404(Account.objects.select_for_update(), pk=account_id, role__in=PROVIDERS)
+    provider = get_object_or_404(Account.objects.select_for_update(), pk=account_id, role__in=PROVIDERS, archived_at__isnull=True)
     form = OfficeApprovalForm(request.POST)
     if not form.is_valid():
         request.session["portal_access_error"] = "أكد المراجعة المكتبية وأدخل تاريخ صلاحية سارياً."

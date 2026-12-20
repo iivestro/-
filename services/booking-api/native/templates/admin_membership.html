@@ -4,6 +4,7 @@
   <a href="{% url 'portal-accounts' %}">إدارة الحسابات</a>
   <h1>اشتراك {{ account.full_name|default:account.username }}</h1>
   {% if error %}<p class="msg err" role="alert">{{ error }}</p>{% endif %}
+  {% include "admin/subscription.html" with subscription=subscription %}
   <form class="card" method="post">
     {% csrf_token %}
     <label for="starts">تاريخ البداية</label>
