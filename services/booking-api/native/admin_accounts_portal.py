@@ -82,8 +82,8 @@ def accounts(request):
         else:
             portrait = None
             if request.FILES:
-                if role != "medical_center" or set(request.FILES) != {"image"} or len(request.FILES.getlist("image")) != 1:
-                    status, photo_error = 400, "اختر صورة واحدة للمركز الطبي."
+                if role not in INVITABLE or set(request.FILES) != {"image"} or len(request.FILES.getlist("image")) != 1:
+                    status, photo_error = 400, "اختر صورة واحدة لمقدم الخدمة."
                 else:
                     upload = Upload(data=request.FILES)
                     try:
@@ -98,7 +98,24 @@ def accounts(request):
                     result = api_call(request, CreateProfessional if direct else Invite, "POST", data, forward_files=False)
                     status = result.status_code
                     if status in (200, 201) and role in ("doctor", "center_doctor"):
-                        Clinic.objects.filter(pk=result.data["id"]).update(specialty=None, specialty_name=specialty)
+                        clinics = Clinic.objects.select_for_update().filter(pk=result.data["id"], doctor__role=role)
+                        clinic = clinics.filter(center_id=data.get("center")).first()
+                        if clinic is None:
+                            transaction.set_rollback(True)
+                            status, photo_error = 409, "حساب الطبيب غير مرتبط بالمركز المحدد."
+                        else:
+                            clinic.specialty = None
+                            clinic.specialty_name = specialty
+                            clinic.save(update_fields=["specialty", "specialty_name"])
+                            if portrait is not None:
+                                if DoctorPortrait.objects.filter(pk=clinic.pk).exists():
+                                    transaction.set_rollback(True)
+                                    status, photo_error = 409, "للطبيب صورة موجودة. استخدم تعديل بيانات الطبيب لتغييرها."
+                                else:
+                                    mime, content = portrait
+                                    DoctorPortrait.objects.create(clinic=clinic, mime=mime, content=content)
+                                    clinic.photo_url = reverse("doctor-portrait", args=[clinic.pk]) + f"?v={uuid4().hex}"
+                                    clinic.save(update_fields=["photo_url"])
                     if status in (200, 201) and role == "medical_center" and portrait is not None:
                         account = Account.objects.select_for_update().get(pk=result.data["id"], role="medical_center")
                         profile, _ = CenterProfile.objects.get_or_create(account=account, defaults={"name": account.full_name})

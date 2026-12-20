@@ -4,8 +4,8 @@ from datetime import date, datetime
 from uuid import UUID
 
 from django.core import signing
-from django.db.models import Case, CharField, F, Q, When
-from django.db.models.functions import Coalesce
+from django.db.models import Case, CharField, F, Q, Value, When
+from django.db.models.functions import Coalesce, NullIf
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
 from django.utils.crypto import salted_hmac
@@ -37,6 +37,23 @@ PAGE_SIZE = 50
 CURSOR_SALT = "hader-admin-bookings"
 
 
+def account_phone():
+    return Coalesce(
+        NullIf("patient__contact__phone", Value("")),
+        Case(
+            When(patient__username__regex=r"^(?:\+9647|07)[0-9]{9}$", then=F("patient__username")),
+            output_field=CharField(),
+        ),
+    )
+
+
+def phone_search(query):
+    phones = Q(patient_phone__icontains=query)
+    if query.isascii() and query.isdigit() and query.startswith("07"):
+        phones |= Q(patient_phone__icontains="+964" + query[1:])
+    return phones
+
+
 class AdminBookings(APIView):
     def get(self, request):
         require(request, "admin")
@@ -61,7 +78,7 @@ class AdminBookings(APIView):
             "arrival",
             "status",
             "created_at",
-        )
+        ).annotate(patient_phone=Coalesce(account_phone(), NullIf("contact_phone", Value(""))))
         if day:
             try:
                 day = date.fromisoformat(day).isoformat()
@@ -72,6 +89,7 @@ class AdminBookings(APIView):
             homes = homes.filter(
                 Q(patient__full_name__icontains=query)
                 | Q(provider__account__full_name__icontains=query)
+                | phone_search(query)
                 | Q(contact_phone__icontains=query)
             )
         if status:
@@ -87,16 +105,7 @@ class AdminBookings(APIView):
         ).hexdigest()
         bookings = Appointment.objects.annotate(
             patient_name=F("patient__full_name"),
-            patient_phone=Coalesce(
-                "patient__contact__phone",
-                Case(
-                    When(
-                        patient__username__regex=r"^(?:\+9647|07)[0-9]{9}$",
-                        then=F("patient__username"),
-                    ),
-                    output_field=CharField(),
-                ),
-            ),
+            patient_phone=account_phone(),
             doctor_name=F("clinic__doctor__full_name"),
             specialty=Coalesce("clinic__specialty__name_ar", "clinic__specialty_name"),
             center_name=Coalesce(
@@ -104,11 +113,8 @@ class AdminBookings(APIView):
             ),
         )
         if query:
-            phones = Q(patient_phone__icontains=query)
-            if query.isascii() and query.isdigit() and query.startswith("07"):
-                phones |= Q(patient_phone__icontains="+964" + query[1:])
             bookings = bookings.filter(
-                phones
+                phone_search(query)
                 | Q(patient_name__icontains=query)
                 | Q(doctor_name__icontains=query)
                 | Q(specialty__icontains=query)
@@ -179,7 +185,7 @@ class AdminBookings(APIView):
                 dict(
                     id=item.pk,
                     patient_name=item.patient.full_name,
-                    patient_phone=item.contact_phone,
+                    patient_phone=item.patient_phone,
                     kind="مختبر منزلي"
                     if item.provider.kind == "lab"
                     else "تمريض منزلي",
@@ -250,9 +256,11 @@ def bookings_page(request):
     for row in data["results"]:
         row["status_label"] = STATUSES.get(row["status"], row["status"])
         if "provider_name" in row:
+            row["service_name"] = row["provider_name"]
             row["cancel_kind"] = "home"
             row["can_cancel"] = row["status"] in ("pending", "quoted", "confirmed", "accepted")
         else:
+            row["service_name"] = row["center_name"] or row["doctor_name"]
             row["cancel_kind"] = "center" if row["center_name"] is not None else "doctor"
             row["can_cancel"] = row["status"] in ("pending", "confirmed")
     return admin_template(

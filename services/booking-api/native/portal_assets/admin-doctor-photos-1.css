@@ -94,3 +94,48 @@ dd{margin:0;text-align:end}
 .admin-workspace .booking-filters label{grid-row:1}
 .admin-workspace .booking-filters :is(input,select,button){grid-row:2;margin:0}
 }
+
+/* HADER Sky: full-width administration, matched to the dashboard shell. */
+main.admin-layout{width:100%;max-width:none;min-height:100vh;margin:0;grid-template-columns:260px minmax(0,1fr);gap:0;background:#f0f8ff;color:#16364d}
+.admin-layout .admin-section-nav{top:0;height:100vh;max-height:100vh;overflow-y:auto;border-radius:0;padding:24px 16px;background:linear-gradient(165deg,#0b416a,#075985 55%,#0369a1)}
+.admin-layout .admin-section-brand{padding:4px 10px 14px}
+.admin-layout .admin-section-menu nav a{color:#eaf6ff;background:#ffffff14}
+.admin-layout .admin-section-menu nav a:hover,.admin-layout .admin-section-menu nav a:focus-visible{background:#fff;color:#075985}
+.admin-layout .admin-workspace{width:100%;max-width:none;margin:0;padding:32px clamp(18px,3vw,48px);min-width:0}
+.admin-layout .admin-workspace h1{font-size:clamp(24px,3vw,32px);color:#153a59}
+.admin-layout .admin-workspace .card{border:1px solid #d7e8f6;background:white;box-shadow:0 6px 20px #164e6310;border-radius:16px}
+.admin-layout .admin-workspace :is(input:not([type=checkbox]),select,textarea){border-color:#afcde4;background:#fafdff;color:#17364d}
+.admin-layout .admin-workspace :is(a,summary){color:#075985}
+.admin-layout .admin-workspace :is(.admin-action-link,button){background:#0369a1;color:white}
+.admin-layout .admin-workspace .secondary{background:#e0f2fe;color:#075985}
+.admin-layout input[type=checkbox]{accent-color:#0369a1}
+.admin-layout .admin-workspace thead th{background:#e0f2fe;color:#17456a}
+.admin-layout .admin-workspace tbody tr:nth-child(even){background:#f4f9ff}
+.admin-layout .admin-workspace tbody tr:hover{background:#eaf6ff}
+.admin-layout .admin-workspace .admin-table-wrap{border-color:#d7e8f6}
+.admin-layout .admin-workspace .admin-table-wrap table{min-width:680px}
+.admin-layout .admin-booking-list td:first-child{white-space:normal;min-width:110px}
+.admin-layout .admin-booking-list td:nth-child(4){white-space:normal;min-width:110px}
+.admin-layout .admin-section-nav .secondary{background:#e0f2fe;color:#075985}
+.admin-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px;margin-block:18px 26px}
+.admin-charts .admin-chart{margin:0;min-width:0;border:1px solid #d6e8f7;border-radius:18px;background:linear-gradient(150deg,#fff,#f5faff);box-shadow:0 8px 24px #0759850c}
+.admin-chart-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.admin-chart-header h2{margin:0;color:#173d5c;font-size:1.1rem}
+.admin-chart-header p{margin:3px 0 0;color:#526d83;font-size:.85rem}
+.chart-total{text-align:end;color:#075985;white-space:nowrap}
+.chart-total span{display:block;font-size:.75rem;color:#526d83}
+.chart-total strong{display:block;font-size:1.9rem;line-height:1.25}
+.chart-guides{stroke:#d3e5f4;stroke-dasharray:4 4}
+.chart-line{stroke:#0284c7}
+.chart-marker{fill:#fff;stroke:#0369a1;stroke-width:2}
+.chart-axis{fill:#476980}
+.chart-summary{display:flex;flex-wrap:wrap;gap:8px 16px;border-top:1px solid #deebf5;padding-top:12px;font-size:.82rem;color:#476980}
+.chart-summary strong{color:#075985;margin-inline-start:4px}
+.chart-empty{color:#526d83}
+@media(max-width:760px){
+main.admin-layout{grid-template-columns:minmax(0,1fr)}
+.admin-layout .admin-section-nav{position:static;height:auto;max-height:none;padding:16px}
+.admin-layout .admin-workspace{padding:20px 14px}
+.admin-layout .admin-section-menu nav{flex-wrap:wrap;overflow:visible}
+.admin-layout .admin-section-menu nav a{flex:1 1 135px}
+}

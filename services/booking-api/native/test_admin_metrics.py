@@ -8,6 +8,7 @@ from django.utils.timezone import localdate
 from booking.contracts import BAGHDAD
 
 from .models import Account, Appointment, Clinic
+from .admin_metrics import chart_series
 
 
 class AdminMetricsTests(TestCase):
@@ -76,3 +77,15 @@ class AdminMetricsTests(TestCase):
                                                   "doctors": 1, "bookings": 1})
             self.assertEqual(sum(day["bookings"] for day in payload["days"]), 1)
             self.assertContains(self.client.get("/portal/admin/metrics"), "نشاط آخر 30 يوماً")
+
+    def test_chart_uses_real_daily_values_and_empty_series(self):
+        days = [{"date": "2026-12-01", "patients": 0, "bookings": 2, "doctors": 0},
+                {"date": "2026-12-02", "patients": 3, "bookings": 0, "doctors": 0}]
+        charts = {chart["key"]: chart for chart in chart_series(days)}
+        self.assertEqual(charts["patients"]["peak"], 3)
+        self.assertEqual(charts["patients"]["today"], 3)
+        self.assertEqual(charts["bookings"]["total"], 2)
+        self.assertEqual(charts["bookings"]["markers"][0]["value"], 2)
+        self.assertEqual(charts["doctors"]["total"], 0)
+        self.assertEqual(charts["doctors"]["markers"], [])
+        self.assertEqual(chart_series([]), [])

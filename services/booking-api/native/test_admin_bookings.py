@@ -48,15 +48,17 @@ class AdminBookingTests(TestCase):
         page = self.client.get("/portal/admin/bookings", search)
         self.assertContains(page, "Independent Doctor")
         self.assertNotContains(page, ">None<")
-        self.assertContains(page, "<th>اسم الطبيب</th>")
-        self.assertContains(page, "<th>اسم المركز الطبي</th>")
-        self.assertContains(page, "<td>Center Doctor</td>")
+        self.assertContains(page, "<th>اسم مقدم الخدمة</th>")
+        self.assertNotContains(page, "<th>اسم الطبيب</th>")
+        self.assertNotContains(page, "<th>اسم المركز الطبي</th>")
+        self.assertNotContains(page, "<th>الاختصاص</th>")
+        self.assertNotContains(page, "<td>Center Doctor</td>")
         self.assertContains(page, "<td>Center Registry</td>")
         self.assertContains(page, "&lt;b&gt;Patient Name&lt;/b&gt;")
         self.assertContains(page, "+9647700000021")
         self.assertIn("no-store", page["Cache-Control"])
-        self.assertContains(self.client.get("/portal/admin/bookings", {**search, "kind": "center"}), "Center Doctor")
-        self.assertNotContains(self.client.get("/portal/admin/bookings", {"status": "confirmed"}), "Center Doctor")
+        self.assertContains(self.client.get("/portal/admin/bookings", {**search, "kind": "center"}), "Center Registry")
+        self.assertNotContains(self.client.get("/portal/admin/bookings", {"status": "confirmed"}), "Center Registry")
         self.assertEqual(self.client.get("/v2/admin/bookings", {"status": "unknown"}).status_code, 400)
 
     def test_cursor_uses_stable_order_across_ties_and_missing_times(self):
@@ -130,3 +132,15 @@ class AdminBookingTests(TestCase):
             self.assertEqual(model.objects.get(pk=pk).status, "cancelled")
             self.assertEqual(self.client.post(url, payload).status_code, 400)
         self.assertTrue(Notice.objects.filter(recipient=self.patient).exists())
+
+    def test_unified_provider_and_patient_phone_for_home_requests(self):
+        self.client.force_login(self.admin)
+        for kind, name, filter_kind in (("lab", "Listed Lab", "lab"), ("nurse_female", "Listed Nurse", "nurse")):
+            provider = Account.objects.create_user("listed-" + kind, role="home_service_provider", full_name=name)
+            home_provider = HomeProvider.objects.create(account=provider, kind=kind)
+            HomeRequest.objects.create(patient=self.patient, provider=home_provider, description="fixture")
+            page = self.client.get("/portal/admin/bookings", {"kind": filter_kind, "q": "07700000021"})
+            self.assertContains(page, f"<td>{name}</td>")
+            self.assertContains(page, "+9647700000021")
+            self.assertContains(page, "<th>اسم مقدم الخدمة</th>")
+            self.assertNotContains(page, "<th>اسم مقدم الخدمة المنزلية</th>")
