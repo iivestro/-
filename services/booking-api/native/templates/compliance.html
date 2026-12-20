@@ -9,6 +9,8 @@
 {% for case in cases %}
 <form class="card" method="post">{% csrf_token %}<strong>طلب رقم {{ case.pk }}</strong>
 <input type="hidden" name="number" value="{{ case.pk }}">
+{% if case.requester and not case.result %}<p>قام المراجع {{ case.requester }} بطلب حذف حسابه.</p>{% endif %}
+{% if case.requested_at and not case.result %}<p>تاريخ الطلب: {{ case.requested_at|date:"Y-m-d H:i" }}</p>{% endif %}
 {% if case.result.completed_at %}
 <p>اكتمل محو التخزين النشط. راجع النسخ الاحتياطية ثم أبلغ صاحب الطلب عبر قناة موثّقة.</p>
 <label><input type="checkbox" name="confirm" required> تم إبلاغ صاحب الطلب بالفعل</label>
