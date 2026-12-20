@@ -5,6 +5,7 @@
   <h1>حجوزات المراجعين</h1>
   <p><a href="">تحديث الحجوزات</a></p>
   {% include "admin/bookings/search-form.html" %}
+  {% if cancel_error %}<p class="msg err" role="alert">تعذر إلغاء الحجز. تأكد من حالته وحاول مجدداً.</p>{% endif %}
   {% if error %}<p class="msg err" role="alert">تعذر عرض الحجوزات. أعد البحث.</p>{% endif %}
   {% include "admin/bookings/booking-list.html" %}
 {% endblock %}
