@@ -62,7 +62,7 @@ def overview(request, context):
         ]),
         ("إدارة النظام", [
             entry("accounts", "إدارة المديرين", reverse("managers")),
-            entry("accounts", "التحقق من التراخيص", reverse("licenses")),
+            entry("support", "الشكاوى والمشاكل", reverse("portal-complaints")),
             entry("accounts", "الخصوصية", reverse("portal-compliance")),
             entry("accounts", "الحسابات والاشتراكات", accounts),
             *[entry(key, label, reverse("portal-section", args=[key])) for key, label in menu.items()],

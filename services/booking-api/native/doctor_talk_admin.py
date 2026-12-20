@@ -177,6 +177,13 @@ def console(request):
             return HttpResponseForbidden()
         if status == 200:
             return redirect("portal-doctor-talk")
+    advanced = request.GET.get("tab") == "operations"
+    if advanced and not user.has_perm(CASE_REVIEW):
+        return HttpResponseForbidden()
+    if not advanced:
+        providers = DoctorTalkProvider.objects.filter(doctor__role__in=DOCTOR_ROLES).select_related("doctor").order_by("doctor__full_name", "doctor_id")
+        return admin_template(request, "doctor_talk_admin.html", status=status, failed=status != 200,
+                              providers=Paginator(providers, 30).get_page(request.GET.get("providers")))
     state = policy()
     blockers = service_blockers(request)
     ready = not blockers
@@ -186,7 +193,7 @@ def console(request):
     )
     providers = DoctorTalkProvider.objects.filter(doctor__role__in=DOCTOR_ROLES).select_related("doctor").order_by("doctor__full_name", "doctor_id")
     return admin_template(
-        request, "doctor_talk_admin.html", status=status, failed=status != 200,
+        request, "doctor_talk_operations.html", status=status, failed=status != 200,
         state=state, ready=ready, counts=counts, blockers=blockers,
         available=set(available_doctors(latest_terms('doctor')).values_list('doctor_id', flat=True))
         if ready and state.enabled else set(),

@@ -18,15 +18,14 @@ from django.views.decorators.http import require_http_methods
 from .admin_accounts_portal import admin_template
 from .admin_mfa import admin_cipher
 from .doctor_talk_admin import change_provider
+from .manual_credentials import OfficeApprovalForm, record_review
 from .models import (
     Account,
     AdminAuthenticator,
     AdministrationEvent,
-    CredentialReview,
     Delegation,
     DoctorTalkProvider,
 )
-from django.utils import timezone
 
 
 class IdentityForm(forms.Form):
@@ -129,22 +128,16 @@ def identities(request, pk=None, talk=False):
         return HttpResponseForbidden()
     form = IdentityForm(account, talk, request.POST if post else None)
     action = request.POST.get("action")
+    office = OfficeApprovalForm(request.POST if post and talk and (not pk or action == "enable") else None)
     target = "portal-doctor-talk" if talk else "managers"
     if post and pk and action in ("enable", "disable"):
         active = action == "enable"
         request.admin_activity = "تفعيل" if active else "تعليق"
-        review = (
-            CredentialReview.objects.filter(provider=account).first() if talk else None
-        )
-        if (
-            talk
-            and active
-            and not (
-                review and review.verified and review.expires >= timezone.localdate()
-            )
-        ):
-            form.add_error(None, "اعتمد ترخيصاً سارياً أولاً.")
+        if talk and active and not office.is_valid():
+            form.add_error(None, "أكد الاعتماد المكتبي وأدخل تاريخ صلاحية سارياً.")
         else:
+            if talk and active:
+                record_review(account, actor, office.cleaned_data["office_expires"])
             account.set_portal_access(active)
             if (
                 not talk
@@ -153,7 +146,7 @@ def identities(request, pk=None, talk=False):
                 return redirect(target)
             transaction.set_rollback(True)
             return HttpResponseForbidden()
-    elif post and action == "save" and form.is_valid():
+    elif post and action == "save" and form.is_valid() and (not talk or pk or office.is_valid()):
         request.admin_activity = (
             "إنشاء"
             if not pk
@@ -166,6 +159,11 @@ def identities(request, pk=None, talk=False):
         try:
             with transaction.atomic():
                 secret = save_identity(account, form.cleaned_data, actor, talk, not pk)
+                if talk and not pk:
+                    record_review(account, actor, office.cleaned_data["office_expires"])
+                    account.set_portal_access(True)
+                    if change_provider(actor, dict(doctor=account.pk, approved=True)) != 200:
+                        raise forms.ValidationError("تعذر اعتماد الطبيب.")
         except forms.ValidationError:
             form.add_error("password", "اختر كلمة مرور قوية لا تشبه بيانات الحساب.")
         except IntegrityError:
@@ -188,6 +186,7 @@ def identities(request, pk=None, talk=False):
         account=account,
         protected=protected,
         talk=talk,
+        office=office,
         admins=rows.order_by("full_name", "pk") if not pk and not talk else (),
         events=Paginator(logs, 30).get_page(request.GET.get("page")),
     )

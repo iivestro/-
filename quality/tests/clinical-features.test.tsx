@@ -61,20 +61,20 @@ test('patient booking dialog submits chosen day and refreshes bookings', async (
   expect(setDoctor).toHaveBeenCalledWith(null);
 });
 
-test('patient support submits ordinary tickets and does not expose unverified account deletion', async () => {
+test('patient support submits a patient complaint and does not expose unverified account deletion', async () => {
   const { care: api } = createPatientDemo();
   const setA = jest.fn();
   const setB = jest.fn();
   const load = jest.fn(async () => undefined);
-  const props = { mode: 'support' as const, api, demo: true, rows: [], busy: false, setA, setB, run, load, setMessage: jest.fn() };
+  const props = { mode: 'support' as const, api, demo: true, rows: [], busy: false, setA, setB, run, load, setMessage: jest.fn(), attach: async () => false };
   const renderer = await render(<PatientSupport {...props} a="" b="" />);
-  expect(button(renderer, 'إرسال إلى الدعم').props.disabled).toBe(true);
+  expect(button(renderer, 'إرسال البلاغ').props.disabled).toBe(true);
   expect(renderer.root.findAllByType(PatientAction).some(node => node.props.label === 'طلب حذف الحساب')).toBe(false);
   expect(setA).not.toHaveBeenCalled();
   expect(setB).not.toHaveBeenCalled();
-  await act(async () => { renderer.update(<PatientSupport {...props} a="fixture" b="fixture" />); });
-  await press(renderer, 'إرسال إلى الدعم');
-  expect((await api.tickets()).items[0]?.subject).toBe('fixture');
+  await act(async () => { renderer.update(<PatientSupport {...props} a="problem" b="fixture" />); });
+  await press(renderer, 'إرسال البلاغ');
+  expect((await api.complaints()).items[0]?.body).toBe('fixture');
   expect(load).toHaveBeenCalledWith('support');
 });
 

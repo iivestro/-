@@ -1,14 +1,10 @@
 from datetime import timedelta
-from io import BytesIO
 from secrets import token_urlsafe
-from unittest.mock import patch
 
 from cryptography.fernet import Fernet
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from PIL import Image
 from .admin_mfa import SESSION_KEY
 from .models import (
     Account,
@@ -74,73 +70,36 @@ class CentralTests(TestCase):
         self.assertEqual(client.get(reverse("managers")).status_code, 403)
 
     def test_talk(self):
-        self.assertEqual(
-            self.client.post(
-                reverse("talk-create"), {**self.data, "specialty": "طب عام"}
-            ).status_code,
-            302,
-        )
+        fields = {**self.data, "specialty": "طب عام"}
+        self.assertEqual(self.client.post(reverse("talk-create"), fields).status_code, 400)
+        fields.update(office_confirm="on", office_expires=timezone.localdate())
+        self.assertEqual(self.client.post(reverse("talk-create"), fields).status_code, 302)
         doctor = Account.objects.get(role="talk_doctor")
         self.assertFalse(Clinic.objects.filter(doctor=doctor).exists())
-        route = reverse("talk-account", args=[doctor.pk])
-        self.assertEqual(self.client.post(route, {"action": "enable"}).status_code, 400)
-        CredentialReview.objects.create(
-            provider=doctor,
-            reviewer=self.owner,
-            verified=True,
-            expires=timezone.localdate(),
-        )
-        self.assertEqual(self.client.post(route, {"action": "enable"}).status_code, 302)
-        doctor.refresh_from_db()
         self.assertTrue(doctor.is_active and doctor.doctortalkprovider.approved)
-        self.assertEqual(
-            self.client.post(route, {"action": "disable"}).status_code, 302
-        )
+        route = reverse("talk-account", args=[doctor.pk])
+        self.assertEqual(self.client.post(route, {"action": "disable"}).status_code, 302)
         doctor.refresh_from_db()
         self.assertFalse(doctor.is_active or doctor.doctortalkprovider.approved)
+        self.assertEqual(self.client.post(route, {"action": "enable"}).status_code, 400)
+        self.assertEqual(self.client.post(route, {"action": "enable", "office_confirm": "on",
+                         "office_expires": timezone.localdate()}).status_code, 302)
+        page = self.client.get(reverse("portal-doctor-talk"))
+        self.assertNotContains(page, "نسخ الإقرار")
+        self.assertNotContains(page, "حالة الخدمة")
 
     def test_review(self):
-        center = Account.objects.create_user("center", role="medical_center")
-        route = reverse("licenses") + "?provider=" + str(center.pk)
-        data = dict(
-            action="review",
-            reference="123",
-            authority="جهة",
-            expires=timezone.localdate(),
-            decision="approve",
-            confirm="on",
-        )
-        self.assertEqual(self.client.post(route, data).status_code, 400)
-
-        def upload():
-            buf = BytesIO()
-            Image.new("RGB", (4, 4)).save(buf, "PNG")
-            return self.client.post(
-                route,
-                dict(
-                    action="upload",
-                    kind="facility",
-                    file=SimpleUploadedFile("file.png", buf.getvalue()),
-                ),
-            )
-
-        self.assertEqual(upload().status_code, 400)
-        self.assertFalse(LicenseFile.objects.exists())
-        with (
-            self.settings(MEDICAL_CLAMAV_HOST="scanner"),
-            patch("native.medical_files.scan") as scan,
-        ):
-            response = upload()
-            self.assertEqual(response.status_code, 302)
-            self.assertEqual(response.url, route)
-            scan.assert_called_once()
+        center = Account.objects.create_user("center", role="medical_center", is_active=False)
+        route = reverse("office-approval", args=[center.pk])
+        self.assertEqual(self.client.get(reverse("licenses")).status_code, 410)
+        self.assertEqual(self.client.post(reverse("licenses"), {"action": "upload"}).status_code, 410)
+        self.assertEqual(self.client.get(reverse("license-file", args=[1])).status_code, 410)
+        self.assertEqual(self.client.post(route, {"office_expires": timezone.localdate()}).status_code, 302)
         self.assertFalse(CredentialReview.objects.exists())
-        url = reverse("license-file", args=[LicenseFile.objects.get().pk])
-        self.assertEqual(Client().get(url).status_code, 403)
-        self.assertIn("no-store", self.client.get(url)["Cache-Control"])
-        self.assertEqual(self.client.post(route, data).status_code, 302)
+        self.assertEqual(self.client.post(route, {"office_confirm": "on",
+                         "office_expires": timezone.localdate()}).status_code, 302)
         self.assertTrue(CredentialReview.objects.get().verified)
-        self.assertContains(self.client.get(reverse("licenses")), "ينتهي خلال")
+        self.assertFalse(LicenseFile.objects.exists())
 
     def test_home(self):
         person = Account.objects.create_user("user", full_name="مراجع")

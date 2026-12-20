@@ -279,7 +279,22 @@ def clinic_profile(request, account_id):
     if request.method == "POST":
         clinics = clinics.select_for_update(of=("self",))
     clinic = get_object_or_404(clinics, pk=account_id)
-    data = request.POST if request.method == "POST" else None
+    photo_action = request.POST.get("photo_action") if request.method == "POST" else None
+    photo_error = ""
+    photo_status = 200
+    if photo_action is not None:
+        if photo_action not in ("save", "delete"):
+            return HttpResponseForbidden()
+        from .portrait_portal import update_portrait
+        try:
+            photo_error = update_portrait(request, clinic, photo_action)
+            photo_status = 400 if photo_error else 200
+        except MedicalScannerUnavailable:
+            photo_error = "خدمة فحص الصور غير متاحة حالياً."
+            photo_status = 503
+        if not photo_error:
+            return redirect("portal-clinic-profile", account_id=account_id)
+    data = request.POST if request.method == "POST" and photo_action is None else None
     form = ClinicProfileForm(data, instance=clinic)
     practice = clinic.practice
     initial = {key: getattr(practice, key) for key in PracticeForm.base_fields} if practice else {}
@@ -287,7 +302,7 @@ def clinic_profile(request, account_id):
     if point and clinic.doctor.role == "doctor":
         initial.update(latitude=point.latitude, longitude=point.longitude)
     location = PracticeForm(data, initial=initial)
-    if request.method == "POST" and all((form.is_valid(), location.is_valid())):
+    if data is not None and all((form.is_valid(), location.is_valid())):
         if location.cleaned_data["name"]:
             if not practice or any(getattr(practice, key) != value for key, value in location.cleaned_data.items()):
                 if not practice or Clinic.objects.filter(practice=practice).exclude(pk=clinic.pk).exists():
@@ -307,8 +322,9 @@ def clinic_profile(request, account_id):
         request.session["portal_clinic_updated"] = str(account_id)
         return redirect("portal-clinic-profile", account_id=account_id)
     updated = request.session.pop("portal_clinic_updated", None) == str(account_id)
-    return admin_template(request, "admin_clinic_profile.html", status=400 if data is not None else 200,
-                          clinic=clinic, form=form, location=location, updated=updated)
+    return admin_template(request, "admin_clinic_profile.html", status=400 if data is not None else photo_status,
+                          clinic=clinic, form=form, location=location, updated=updated,
+                          photo_error=photo_error, has_photo=DoctorPortrait.objects.filter(pk=clinic.pk).exists())
 
 
 @never_cache

@@ -37,6 +37,8 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  homeDecision:(id:number,status:'confirmed'|'cancelled',reason?:string)=>call('/v2/home/requests/'+num(id)+'/decision','POST',{status,...(reason!==undefined?{cancellation_reason:reason.trim()}:{})}),
  progress:(id:number,body:HomeProgress)=>call('/v2/home/requests/'+num(id),'PATCH',body),
  offers:(audience:'doctor'|'center')=>list('/v2/offers?audience='+audience),
+ complaints:()=>list('/v2/complaints'),
+ complaint:(data:FormData|{kind:'complaint'|'problem';body:string})=>call('/v2/complaints','POST',data),
  tickets:()=>list('/v2/support'),
  ticket:(subject:string,body:string)=>call('/v2/support','POST',{subject,body}),
  bookings:()=>list('/v2/bookings'),
