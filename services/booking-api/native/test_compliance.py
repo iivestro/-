@@ -25,7 +25,7 @@ class ComplianceTests(TestCase):
     def setUp(self):
         self.admin = Account.objects.create_user("staff-review", role="admin")
         self.password = token_urlsafe(32)
-        self.patient = Account.objects.create_user("+9647800000123", password=self.password)
+        self.patient = Account.objects.create_user("+9647800000123", password=self.password, full_name="مراجع تجريبي")
         self.client = Client(REMOTE_ADDR="192.0.2.164")
 
     def test_incident_forms_are_retired(self):
@@ -85,6 +85,7 @@ class ComplianceTests(TestCase):
         number = receipt["id"]
         self.client.force_login(self.admin)
         self.assertContains(self.client.get(self.console), "إحالة للمشغّل")
+        self.assertContains(self.client.get(self.console), "قام المراجع مراجع تجريبي بطلب حذف حسابه.")
         decision = dict(number=number, confirm="on")
         self.assertEqual(self.client.post(self.console, dict(decision, action="notify")).status_code, 400)
         self.assertEqual(self.client.post(self.console, dict(decision, action="queue")).status_code, 302)
