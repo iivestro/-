@@ -120,9 +120,14 @@ class Home(APIView):
 class HomeDecision(APIView):
     @transaction.atomic
     def post(self, request, pk):
-        require(request, "patient")
-        row = one(HomeRequest.objects.select_for_update(), pk=pk, patient=request.user)
+        require(request, "patient", "admin")
         state = request.data.get("status")
+        if request.user.role == "admin":
+            if state != "cancelled" or not request.user.is_active:
+                return Response(status=403)
+            row = one(HomeRequest.objects.select_for_update(), pk=pk)
+        else:
+            row = one(HomeRequest.objects.select_for_update(), pk=pk, patient=request.user)
         if state == "confirmed" and row.status == "quoted":
             if row.arrival is None:
                 return Response(status=409)
@@ -138,6 +143,6 @@ class HomeDecision(APIView):
         row.status = state
         row.save(update_fields=["status", "cancellation_reason"])
         if state == "cancelled":
-            enqueue(Notice.objects.create(recipient_id=row.provider_id, body="ألغى المراجع طلب الخدمة المنزلية"))
+            enqueue(Notice.objects.create(recipient_id=row.provider_id, body="ألغت الإدارة طلب الخدمة المنزلية" if request.user.role == "admin" else "ألغى المراجع طلب الخدمة المنزلية"))
             enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم إلغاء طلب الخدمة المنزلية"))
         return Response(status=204)
