@@ -1,12 +1,23 @@
+<div class="admin-charts">
 {% for chart in charts %}
-<section class="card admin-chart">
-  <h2>{{ chart.title }} – آخر 30 يوماً</h2>
-  <p>الإجمالي خلال الفترة: <strong>{{ chart.total }}</strong></p>
-  <svg direction="ltr" viewBox="0 0 600 185" role="img" aria-label="{{ chart.title }}؛ الإجمالي {{ chart.total }}" width="600" height="185">
-    <g fill="none" stroke="#dbe7e9"><path d="M40 30H560M40 92H560M40 154H560M40 30V154"/></g>
-    <g fill="#345861" font-size="12"><text x="32" y="34" text-anchor="end">{{ chart.maximum }}</text><text x="32" y="158" text-anchor="end">0</text>
+<section class="card admin-chart" aria-labelledby="chart-title-{{ chart.key }}">
+  <header class="admin-chart-header">
+    <div><h2 id="chart-title-{{ chart.key }}">{{ chart.title }}</h2><p>آخر 30 يوماً</p></div>
+    <div class="chart-total"><span>الإجمالي</span><strong>{{ chart.total }}</strong></div>
+  </header>
+  <svg direction="ltr" viewBox="0 0 600 190" role="img" aria-label="{{ chart.title }}؛ الإجمالي {{ chart.total }}" width="600" height="190">
+    <defs><linearGradient id="sky-area-{{ chart.key }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8" stop-opacity=".38"/><stop offset="100%" stop-color="#e0f2fe" stop-opacity=".15"/></linearGradient></defs>
+    <g class="chart-guides" fill="none"><path d="M40 30H560M40 92H560M40 154H560M40 30V154"/></g>
+    <polygon points="40,154 {{ chart.points }} 560,154" fill="url(#sky-area-{{ chart.key }})"/>
+    <polyline points="{{ chart.points }}" fill="none" class="chart-line" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    {% for mark in chart.markers %}<circle cx="{{ mark.x }}" cy="{{ mark.y }}" r="4" class="chart-marker"><title>{{ mark.date }}: {{ mark.value }}</title></circle>{% endfor %}
+    <g class="chart-axis" font-size="13"><text x="32" y="34" text-anchor="end">{{ chart.maximum }}</text><text x="32" y="158" text-anchor="end">0</text>
     <text x="40" y="177" direction="ltr">{{ chart.first }}</text><text x="560" y="177" text-anchor="end" direction="ltr">{{ chart.last }}</text></g>
-    <polyline points="{{ chart.points }}" fill="none" stroke="#0d8f91" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>
+  <div class="chart-summary">
+    <span>اليوم <strong>{{ chart.today }}</strong></span><span>الأعلى يومياً <strong>{{ chart.peak }}</strong></span>
+    {% if not chart.total %}<span class="chart-empty">لا يوجد نشاط خلال الفترة</span>{% endif %}
+  </div>
 </section>
 {% empty %}<p role="status">تعذر تحميل الرسوم البيانية حالياً.</p>{% endfor %}
+</div>

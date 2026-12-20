@@ -1,4 +1,4 @@
-  <form id="create-account" class="card" method="post"{% if role == "medical_center" %} enctype="multipart/form-data"{% endif %}>
+  <form id="create-account" class="card" method="post"{% if role == "medical_center" or role == "center_doctor" or role == "doctor" %} enctype="multipart/form-data"{% endif %}>
     {% csrf_token %}
     <h2>{{ create_title }}</h2>
     <label for="invite-name">الاسم الكامل</label>
@@ -11,6 +11,11 @@
     {% if role == "medical_center" %}
     <label for="new-center-image">صورة المركز الطبي (اختياري)</label>
     <input id="new-center-image" type="file" name="image" accept="image/jpeg,image/png,image/webp">
+    <p>صورة JPG أو PNG أو WebP، حتى 5 ميغابايت.</p>
+    {% endif %}
+    {% if role == "center_doctor" or role == "doctor" %}
+    <label for="new-doctor-image">صورة الطبيب (اختياري)</label>
+    <input id="new-doctor-image" type="file" name="image" accept="image/jpeg,image/png,image/webp">
     <p>صورة JPG أو PNG أو WebP، حتى 5 ميغابايت.</p>
     {% endif %}
     {% if role == "center_doctor" %}
