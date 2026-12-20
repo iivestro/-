@@ -18,7 +18,6 @@ DESCRIPTIONS = {
     "bookings": "متابعة المواعيد وحالات الحجوزات",
     "metrics": "الاطلاع على الإحصائيات والنشاط اليومي",
     "accounts": "إدارة المستخدمين والصلاحيات والاشتراكات",
-    "portraits": "تحديث صور الأطباء",
 }
 ICONS = {
     "notifications": "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
@@ -30,7 +29,6 @@ ICONS = {
     "bookings": "M3 6h18v15H3zM7 3v6M17 3v6M3 11h18M8 15h3M14 15h3",
     "metrics": "M4 3v17h17M8 16v-4M13 16V8M18 16V5",
     "accounts": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2",
-    "portraits": "M3 3h18v18H3zM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4M3 18l6-6 4 4 4-5 4 4",
 }
 
 
@@ -55,7 +53,6 @@ def overview(request, context):
             entry("accounts", "إدارة المراكز الطبية", accounts + "?role=medical_center"),
             entry("accounts", "إدارة أطباء المراكز", accounts + "?role=center_doctor"),
             *([entry("accounts", "إضافة طبيب", reverse("portal-create-doctor"))] if context["mobile_admin_only"] else []),
-            entry("portraits", "إدارة صور الأطباء", reverse("doctor-portrait-admin")),
         ]),
         ("الخدمات المهنية والمنزلية", [
             entry("rep-admin", menu.pop("rep-admin", "إدارة المندوبين"), reverse("portal-original-representative-admin")),
@@ -65,7 +62,7 @@ def overview(request, context):
         ]),
         ("إدارة النظام", [
             entry("accounts", "إدارة المديرين", reverse("managers")),
-            entry("accounts", "التحقق من التراخيص", reverse("licenses")),
+            entry("support", "الشكاوى والمشاكل", reverse("portal-complaints")),
             entry("accounts", "الخصوصية", reverse("portal-compliance")),
             entry("accounts", "الحسابات والاشتراكات", accounts),
             *[entry(key, label, reverse("portal-section", args=[key])) for key, label in menu.items()],

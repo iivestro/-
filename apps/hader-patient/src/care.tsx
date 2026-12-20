@@ -20,7 +20,7 @@ export function PatientCare(props:CareProps){
  <HomeCareRequests mode={state.mode} api={state.api} clinical={state.clinical} demo={state.demo} rows={state.rows} other={state.other} busy={state.busy} a={state.a} setA={state.setA} b={state.b} setB={state.setB} provider={state.provider} setProvider={state.setProvider} run={state.run} load={state.load} attach={state.attach} setMessage={state.setMessage} cancelReasons={state.cancelReasons} setCancelReasons={state.setCancelReasons} files={state.files} setFiles={state.setFiles}/>
 
  <MedicalOffers mode={state.mode} rows={state.rows} other={state.other} busy={state.busy}/>
- <PatientSupport mode={state.mode} api={state.api} demo={state.demo} rows={state.rows} busy={state.busy} a={state.a} setA={state.setA} b={state.b} setB={state.setB} run={state.run} load={state.load} setMessage={state.setMessage}/>
+ <PatientSupport mode={state.mode} api={state.api} demo={state.demo} rows={state.rows} busy={state.busy} a={state.a} setA={state.setA} b={state.b} setB={state.setB} run={state.run} load={state.load} setMessage={state.setMessage} attach={state.attach}/>
  {more&&<Line>الصفحة الأولى فقط؛ بقية النتائج لم تُحمّل.</Line>}
  <Text accessibilityLiveRegion="polite" style={{color:'#426575',textAlign:'right'}}>{busy?'جاري الاتصال...':message}</Text></View>
 }

@@ -53,6 +53,10 @@ def console(request):
     cases = PrivacyFollowup.objects.filter(notified_at=None).order_by("pk")
     page = Paginator(cases, 25).get_page(request.GET.get("page"))
     receipts = ErasureReceipt.objects.in_bulk([case.pk for case in page])
+    requesters = {row.ticket_id: row for row in VerifiedErasure.objects.filter(ticket_id__in=[case.pk for case in page]).select_related("account")}
     for case in page:
         case.result = receipts.get(case.pk)
+        verified = requesters.get(case.pk)
+        case.requester = verified.account.full_name if verified and verified.account.role == "patient" else ""
+        case.requested_at = verified.verified_at if verified else None
     return admin_template(request, "compliance.html", status=status, cases=page, failed=status==400)

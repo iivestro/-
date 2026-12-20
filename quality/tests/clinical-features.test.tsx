@@ -61,20 +61,20 @@ test('patient booking dialog submits chosen day and refreshes bookings', async (
   expect(setDoctor).toHaveBeenCalledWith(null);
 });
 
-test('patient support submits ordinary tickets and does not expose unverified account deletion', async () => {
+test('patient support submits a patient complaint and does not expose unverified account deletion', async () => {
   const { care: api } = createPatientDemo();
   const setA = jest.fn();
   const setB = jest.fn();
   const load = jest.fn(async () => undefined);
-  const props = { mode: 'support' as const, api, demo: true, rows: [], busy: false, setA, setB, run, load, setMessage: jest.fn() };
+  const props = { mode: 'support' as const, api, demo: true, rows: [], busy: false, setA, setB, run, load, setMessage: jest.fn(), attach: async () => false };
   const renderer = await render(<PatientSupport {...props} a="" b="" />);
-  expect(button(renderer, 'إرسال إلى الدعم').props.disabled).toBe(true);
+  expect(button(renderer, 'إرسال البلاغ').props.disabled).toBe(true);
   expect(renderer.root.findAllByType(PatientAction).some(node => node.props.label === 'طلب حذف الحساب')).toBe(false);
   expect(setA).not.toHaveBeenCalled();
   expect(setB).not.toHaveBeenCalled();
-  await act(async () => { renderer.update(<PatientSupport {...props} a="fixture" b="fixture" />); });
-  await press(renderer, 'إرسال إلى الدعم');
-  expect((await api.tickets()).items[0]?.subject).toBe('fixture');
+  await act(async () => { renderer.update(<PatientSupport {...props} a="problem" b="fixture" />); });
+  await press(renderer, 'إرسال البلاغ');
+  expect((await api.complaints()).items[0]?.body).toBe('fixture');
   expect(load).toHaveBeenCalledWith('support');
 });
 
@@ -191,4 +191,19 @@ test('professional support submits a ticket only when required fields exist', as
   await act(async () => { renderer.update(<ProfessionalSupport {...props} a="fixture" b="fixture" />); });
   await press(renderer, 'إرسال طلب الدعم');
   expect((await api.tickets()).items[0]?.subject).toBe('fixture');
+});
+
+test('patient report chooses category and sends an optional image only when selected', async () => {
+  const {care:api}=createPatientDemo();
+  const setA=jest.fn(), setMessage=jest.fn(), load=jest.fn(async()=>undefined);
+  const props={mode:'support' as const,api,demo:false,rows:[{id:1,kind:'problem',body:'fixture',created_at:'2026-12-20'},{id:2,kind:'complaint',body:'fixture'}],busy:false,a:'',b:'fixture',setA,setB:jest.fn(),run,load,setMessage};
+  const renderer=await render(<PatientSupport {...props} attach={async()=>false}/>);
+  await press(renderer,'شكوى'); expect(setA).toHaveBeenCalledWith('complaint');
+  await press(renderer,'مشكلة'); expect(setA).toHaveBeenCalledWith('problem');
+  await press(renderer,'إرفاق صورة وإرسال البلاغ'); expect(load).not.toHaveBeenCalled();
+  const attach=async (_kind:string,_field:string,extra:Record<string,string>,upload:(data:FormData)=>Promise<unknown>)=>{await upload(demoForm(extra));return true};
+  await act(async()=>renderer.update(<PatientSupport {...props} attach={attach}/>));
+  await press(renderer,'إرفاق صورة وإرسال البلاغ');
+  expect((await api.complaints()).items[0]?.kind).toBe('complaint');
+  expect(setMessage).toHaveBeenCalledWith('تم إرسال البلاغ');
 });

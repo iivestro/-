@@ -7,14 +7,17 @@ from django.core import signing
 from django.db.models import Case, CharField, F, Q, When
 from django.db.models.functions import Coalesce
 from django.http import HttpResponseForbidden
+from django.shortcuts import redirect
 from django.utils.crypto import salted_hmac
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.http import require_http_methods
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .admin_accounts_portal import admin_template
-from .care import require
+from .care import require, HomeDecision
+from .appointments import Decide
 from .models import Appointment, HomeRequest
 from .portal_pages import api_call
 
@@ -212,10 +215,28 @@ class AdminBookings(APIView):
 
 
 @never_cache
-@require_GET
+@csrf_protect
+@require_http_methods(["GET", "POST"])
 def bookings_page(request):
-    if not request.user.is_authenticated or request.user.role != "admin":
+    if not request.user.is_authenticated or not request.user.is_active or request.user.role != "admin":
         return HttpResponseForbidden()
+    cancel_error = False
+    if request.method == "POST":
+        kind = request.POST.get("kind")
+        booking_id = request.POST.get("booking_id", "")
+        if request.POST.get("action") != "cancel" or request.POST.get("confirm") != "on":
+            cancel_error = True
+        elif kind in ("doctor", "center"):
+            result = api_call(request, Decide, "POST", dict(kind=kind, appointment_id=booking_id, action="cancel", cancellation_reason="إلغاء من الإدارة"))
+            cancel_error = result.status_code != 200
+        elif kind == "home" and booking_id.isascii() and booking_id.isdigit() and len(booking_id) <= 18:
+            result = api_call(request, HomeDecision, "POST", {"status": "cancelled", "cancellation_reason": "إلغاء من الإدارة"}, pk=int(booking_id))
+            cancel_error = result.status_code != 204
+        else:
+            cancel_error = True
+        if not cancel_error:
+            request.admin_activity = "إلغاء حجز"
+            return redirect("portal-admin-bookings")
     response = api_call(request, AdminBookings, "GET")
     parameters = request.GET.copy()
     parameters.pop("cursor", None)
@@ -228,10 +249,17 @@ def bookings_page(request):
         parameters["cursor"] = cursor
     for row in data["results"]:
         row["status_label"] = STATUSES.get(row["status"], row["status"])
+        if "provider_name" in row:
+            row["cancel_kind"] = "home"
+            row["can_cancel"] = row["status"] in ("pending", "quoted", "confirmed", "accepted")
+        else:
+            row["cancel_kind"] = "center" if row["center_name"] is not None else "doctor"
+            row["can_cancel"] = row["status"] in ("pending", "confirmed")
     return admin_template(
         request,
         "admin_bookings.html",
-        status=response.status_code,
+        status=400 if cancel_error else response.status_code,
+        cancel_error=cancel_error,
         rows=data["results"],
         error=response.status_code != 200,
         query=request.GET.get("q", "")[:150],

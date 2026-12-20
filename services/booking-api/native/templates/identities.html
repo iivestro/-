@@ -13,8 +13,9 @@
 {% if protected %}<p>حساب محمي من التعديل عبر هذه الصفحة.</p>{% else %}
 <form method="post" class="card">{% csrf_token %}{{ form.non_field_errors }}
 <div class="admin-form-grid">{% for field in form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</div>
+{% if talk and not editing %}{{ office.as_p }}{% endif %}
 <button name="action" value="save">{% if editing %}حفظ التعديل{% elif talk %}إنشاء حساب طبيب المحادثة{% else %}إنشاء حساب المدير{% endif %}</button></form>
-{% if editing %}<form method="post">{% csrf_token %}{% if account.is_active %}<button name="action" value="disable">تعليق الحساب</button>{% else %}<button name="action" value="enable">تفعيل الحساب</button>{% endif %}</form>{% endif %}
+{% if editing %}<form method="post">{% csrf_token %}{% if account.is_active %}<button name="action" value="disable">تعليق الحساب</button>{% if talk %}</form><form method="post">{% csrf_token %}{{ office.as_p }}<button name="action" value="enable">تجديد الاعتماد المكتبي</button>{% endif %}{% else %}{% if talk %}{{ office.as_p }}{% endif %}<button name="action" value="enable">تفعيل الحساب</button>{% endif %}</form>{% endif %}
 {% endif %}
 {% if editing and not talk %}<h2>سجل العمليات</h2>
 {% for event in events %}<p>{{ event.created|date:"Y-m-d H:i" }} · {{ event.operation }} · {{ event.status }}</p>{% empty %}لا توجد عمليات مسجلة.{% endfor %}

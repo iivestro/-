@@ -25,7 +25,7 @@ class ComplianceTests(TestCase):
     def setUp(self):
         self.admin = Account.objects.create_user("staff-review", role="admin")
         self.password = token_urlsafe(32)
-        self.patient = Account.objects.create_user("+9647800000123", password=self.password)
+        self.patient = Account.objects.create_user("+9647800000123", password=self.password, full_name="مراجع تجريبي")
         self.client = Client(REMOTE_ADDR="192.0.2.164")
 
     def test_incident_forms_are_retired(self):
@@ -60,14 +60,12 @@ class ComplianceTests(TestCase):
         session=self.client.session
         session[SESSION_KEY]=str(device.revision)
         session.save()
-        self.assertContains(self.client.get("/portal/admin/licenses"),doctor.username)
+        self.assertEqual(self.client.get("/portal/admin/licenses").status_code, 410)
         with patch("native.provider_credentials.timezone.localdate", return_value=review.expires + timedelta(days=1)):
             self.assertIsNone(PortalBackend().get_user(doctor.pk))
             self.assertFalse(Account.objects.filter(available(""), pk=doctor.pk).exists())
             self.assertEqual(api.put(path, {"approved": True}, format="json").status_code, 409)
-        revocation = dict(action="review",decision="reject",confirm="on",reference="withdrawn", authority="fixture", expires=review.expires)
-        url = f"/portal/admin/licenses?provider={doctor.pk}"
-        self.assertEqual(self.client.post(url, revocation).status_code, 302)
+        self.assertEqual(api.put(path, {"approved": False}, format="json").status_code, 204)
         doctor.refresh_from_db()
         self.assertFalse(doctor.is_active)
         self.assertIsNone(PortalBackend().get_user(doctor.pk))
@@ -85,6 +83,7 @@ class ComplianceTests(TestCase):
         number = receipt["id"]
         self.client.force_login(self.admin)
         self.assertContains(self.client.get(self.console), "إحالة للمشغّل")
+        self.assertContains(self.client.get(self.console), "قام المراجع مراجع تجريبي بطلب حذف حسابه.")
         decision = dict(number=number, confirm="on")
         self.assertEqual(self.client.post(self.console, dict(decision, action="notify")).status_code, 400)
         self.assertEqual(self.client.post(self.console, dict(decision, action="queue")).status_code, 302)

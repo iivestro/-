@@ -45,7 +45,7 @@ class AdminMFATests(TestCase):
         self.assertContains(self.client.get("/admin.html"), 'name="otp"')
         self.assertEqual(self.client.post("/admin.html", form).status_code, 403)
         self.assertEqual(self.client.post("/admin.html", {**form, "otp":f"{totp(self.key):06d}"}).status_code, 302)
-        self.assertContains(self.client.get("/admin.html"), "إدارة صور الأطباء")
+        self.assertNotContains(self.client.get("/admin.html"), "إدارة صور الأطباء")
         AdminAuthenticator.objects.filter(pk=self.admin.pk).update(revision=uuid4())
         self.assertContains(self.client.get("/admin.html"), "تسجيل الدخول")
         self.assertEqual(self.client.get("/v2/admin/home/providers").status_code, 403)
@@ -53,12 +53,12 @@ class AdminMFATests(TestCase):
     def test_existing_password_only_session_and_portrait_form_are_bound_by_same_policy(self):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get("/v2/admin/home/providers").status_code, 403)
-        form = {"action":"login", "email":self.admin.username, "password":self.password}
-        self.assertContains(self.client.get("/admin-doctor-photos.html"), 'name="otp"')
-        self.assertEqual(self.client.post("/admin-doctor-photos.html", form).status_code, 403)
-        self.assertEqual(self.client.post("/admin-doctor-photos.html", {
-            **form, "otp":f"{totp(self.key):06d}"}).status_code, 302)
-        self.assertContains(self.client.get("/admin-doctor-photos.html"), "إدارة صور الأطباء")
+        self.assertEqual(self.client.get("/admin-doctor-photos.html").status_code, 302)
+        form = {"identifier": self.admin.username, "password": self.password}
+        self.assertContains(self.client.get("/admin.html"), 'name="otp"')
+        self.assertEqual(self.client.post("/admin.html", form).status_code, 403)
+        self.assertEqual(self.client.post("/admin.html", {**form, "otp":f"{totp(self.key):06d}"}).status_code, 302)
+        self.assertEqual(self.client.get("/admin-doctor-photos.html").status_code, 302)
 
     def test_repeated_failed_codes_cool_down_the_account(self):
         otp = f"{totp(self.key):06d}"

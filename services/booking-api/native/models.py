@@ -182,6 +182,15 @@ class Ticket(models.Model):
     reply = models.TextField(blank=True)
 
 
+class Complaint(models.Model):
+    owner = models.ForeignKey(Account, on_delete=models.CASCADE)
+    kind = models.CharField(max_length=12, choices=[("complaint", "شكوى"), ("problem", "مشكلة")])
+    body = models.TextField()
+    image = models.BinaryField(blank=True, default=b"")
+    mime = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class Membership(models.Model):
     account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
     starts = models.DateField()

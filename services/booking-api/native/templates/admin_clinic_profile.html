@@ -11,4 +11,14 @@
     {{ location.as_p }}
     <button type="submit">حفظ البيانات</button>
   </form>
+  <section class="card">
+    <h2>صورة الطبيب</h2>
+    {% if photo_error %}<p role="alert">{{ photo_error }}</p>{% endif %}
+    {% if has_photo %}<img width="160" alt="صورة الطبيب" src="{% url 'doctor-portrait' clinic.pk %}">{% endif %}
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      <label>صورة الطبيب <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label>
+      <button name="photo_action" value="save">حفظ الصورة</button>
+    </form>
+    {% if has_photo %}<form method="post">{% csrf_token %}<button name="photo_action" value="delete">حذف الصورة</button></form>{% endif %}
+  </section>
 {% endblock %}

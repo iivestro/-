@@ -20,7 +20,7 @@ export function createPatientDemo():PatientDemo{
  const queue:Queue[]=[{id:33,provider:'طبيب تجريبي ١',number:4,ahead:2,status:'waiting'}];
  const reports:Row[]=[{id:id(40),title:'تقرير طبي تجريبي',created_at:day(),file_name:'sample.pdf'}];
  const requests:Row[]=[{id:41,provider_name:'مختبر تجريبي',provider_kind:'lab',status:'results_ready',arrival:'موعد وهمي',result:'نتيجة نموذجية للعرض فقط، ليست نتيجة طبية.'}];
- const homeFiles=new Map<number,Row[]>();const tickets:Row[]=[];
+ const homeFiles=new Map<number,Row[]>();const tickets:Row[]=[];const complaints:Row[]=[];
  function notice(title:string,body:string){notices.unshift({id:next(),title,body,read:false})}
  return {patient:{
   async doctors(q='',centerId?:string){return page(doctors.filter(d=>(!centerId||d.centerId===centerId)&&(!q||[d.name,d.specialty].some(v=>v.includes(q)))))},
@@ -42,6 +42,7 @@ export function createPatientDemo():PatientDemo{
   async homeFiles(n){return (homeFiles.get(n)??(n===41?[{id:id(42),name:'sample-result.pdf',kind:'result'}]:[])).map(x=>({...x}))},
   async uploadHome(n){const r=homeFiles.get(n)??[];r.push({id:id(next()),name:'sample-prescription.pdf',kind:'prescription'});homeFiles.set(n,r);return {}},
   async offers(audience){return page([{id:audience==='doctor'?51:52,body:audience==='doctor'?'عرض طبيب تجريبي — مثال توضيحي فقط':'عرض مركز تجريبي — مثال توضيحي فقط'}])},
+  async complaints(){return page(complaints)},async complaint(data){const pk=next();const kind=data instanceof FormData?data.get('kind'):data.kind;const body=data instanceof FormData?data.get('body'):data.body;complaints.unshift({id:pk,kind:String(kind),body:String(body),created_at:day()});return {id:pk}},
   async tickets(){return page(tickets)},async ticket(subject,body){const pk=next();tickets.unshift({id:pk,subject,body,reply:'طلب محلي للمعاينة، لم يُرسل إلى الدعم.'});return {id:pk}}
  }};
 }

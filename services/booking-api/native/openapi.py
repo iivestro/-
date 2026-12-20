@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET
 from rest_framework.permissions import AllowAny
 from rest_framework.schemas.openapi import AutoSchema
 
-from . import integrity_api, appointments, care, directory, doctor_talk, home_admin, operations, representative_registration, views
+from . import integrity_api, appointments, care, complaints, directory, doctor_talk, home_admin, operations, representative_registration, views
 
 TEXT = {"type": "string"}
 UUID = {"type": "string", "format": "uuid"}
@@ -33,6 +33,7 @@ FORMS = {
     "PatientRecords.post": views.RecordForm,
     "Slots.post": care.SlotForm, "Visits.post": care.VisitForm, "Visits.patch": care.VisitDecision,
     "Home.post": care.HomeForm, "Home.patch": care.ProgressForm, "Offers.post": care.OfferForm,
+    "Complaints.post": complaints.ComplaintForm,
     "Tickets.post": care.TicketForm, "Tickets.patch": care.TextForm,
     "Invite.post": operations.InviteData, "Activate.post": operations.ActivationData,
     "CreateProfessional.post": operations.ProfessionalData,
@@ -103,6 +104,9 @@ def document():
                     schema["properties"]["file"] = FILE
                 op["requestBody"] = {"required":True,"content":{
                     "multipart/form-data" if multipart else "application/json":{"schema":schema}}}
+            if key == "Complaints.post":
+                schema = obj("kind body", kind=choice("complaint", "problem"), body=TEXT)
+                op["requestBody"]["content"] = {"application/json": {"schema": schema}, "multipart/form-data": {"schema": obj("kind body", kind=choice("complaint", "problem"), body=TEXT, image=FILE)}}
             if key == "Messages.post":
                 op["requestBody"]["content"]["multipart/form-data"] = {"schema": obj("image", image=FILE)}
             if key == "Messages.get":

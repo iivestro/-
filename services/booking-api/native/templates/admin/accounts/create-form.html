@@ -1,4 +1,4 @@
-  <form id="create-account" class="card" method="post">
+  <form id="create-account" class="card" method="post"{% if role == "medical_center" %} enctype="multipart/form-data"{% endif %}>
     {% csrf_token %}
     <h2>{{ create_title }}</h2>
     <label for="invite-name">الاسم الكامل</label>
@@ -8,6 +8,11 @@
     <label for="invite-governorate">المحافظة</label>
     <input id="invite-governorate" name="governorate" maxlength="80" required>
     <input type="hidden" name="role" value="{{ role }}">
+    {% if role == "medical_center" %}
+    <label for="new-center-image">صورة المركز الطبي (اختياري)</label>
+    <input id="new-center-image" type="file" name="image" accept="image/jpeg,image/png,image/webp">
+    <p>صورة JPG أو PNG أو WebP، حتى 5 ميغابايت.</p>
+    {% endif %}
     {% if role == "center_doctor" %}
     <label for="invite-center">المركز الطبي</label>
     <select id="invite-center" name="center" required><option value="">اختر المركز</option>

@@ -28,7 +28,13 @@
       {% elif account.centerprofile %}
         <p>{{ account.centerprofile.name }} {{ account.centerprofile.address }}</p>
       {% endif %}
-      {% if account.role != "admin" and account.role != "staff" and account.role != "patient" %}<a href="{% url 'licenses' %}?provider={{ account.pk }}">توثيق الترخيص أو التفويض</a>{% endif %}
+      {% if account.role != "admin" and account.role != "staff" and account.role != "patient" and account.role != "talk_doctor" %}
+      <form method="post" action="{% url 'office-approval' account.pk %}">{% csrf_token %}
+        <label><input type="checkbox" name="office_confirm" required> تحققت من الوثائق الأصلية في المكتب</label>
+        <label>صالح لغاية <input type="date" name="office_expires" required></label>
+        <button name="action" value="approve">اعتماد مكتبي</button>
+      </form>
+      {% endif %}
       <p>{% if account.is_active %}فعّال{% elif account.has_usable_password %}موقوف{% else %}بانتظار التفعيل{% endif %}</p>
       {% if account.role == "medical_center" %}
         <a href="{% url 'portal-accounts' %}?role=center_doctor&amp;center={{ account.pk }}#create-account">إضافة طبيب للمركز</a>

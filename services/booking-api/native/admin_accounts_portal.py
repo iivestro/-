@@ -70,6 +70,7 @@ def accounts(request):
         allowed_roles = ()
     error = request.session.pop("portal_access_error", "")
     if request.method == "POST":
+        photo_error = ""
         data = payload(request, ("email", "role", "full_name", "governorate", "center"))
         if direct:
             data["password"] = request.POST.get("password", "")
@@ -79,15 +80,40 @@ def accounts(request):
         elif data.get("role") not in allowed_roles or (direct and data["password"] != request.POST.get("confirmation")):
             status = 400
         else:
-            with transaction.atomic():
-                result = api_call(request, CreateProfessional if direct else Invite, "POST", data)
-                status = result.status_code
-                if status in (200,201) and role in ("doctor","center_doctor"):
-                    Clinic.objects.filter(pk=result.data["id"]).update(specialty=None,specialty_name=specialty)
+            portrait = None
+            if request.FILES:
+                if role != "medical_center" or set(request.FILES) != {"image"} or len(request.FILES.getlist("image")) != 1:
+                    status, photo_error = 400, "اختر صورة واحدة للمركز الطبي."
+                else:
+                    upload = Upload(data=request.FILES)
+                    try:
+                        if upload.is_valid():
+                            portrait = upload.validated_data["image"]
+                        else:
+                            status, photo_error = 400, "اختر صورة JPG أو PNG أو WebP صالحة لا تتجاوز 5 ميغابايت."
+                    except MedicalScannerUnavailable:
+                        status, photo_error = 503, "خدمة فحص الصور غير متاحة حالياً. حاول مجدداً."
+            if not photo_error:
+                with transaction.atomic():
+                    result = api_call(request, CreateProfessional if direct else Invite, "POST", data, forward_files=False)
+                    status = result.status_code
+                    if status in (200, 201) and role in ("doctor", "center_doctor"):
+                        Clinic.objects.filter(pk=result.data["id"]).update(specialty=None, specialty_name=specialty)
+                    if status in (200, 201) and role == "medical_center" and portrait is not None:
+                        account = Account.objects.select_for_update().get(pk=result.data["id"], role="medical_center")
+                        profile, _ = CenterProfile.objects.get_or_create(account=account, defaults={"name": account.full_name})
+                        if CenterPortrait.objects.filter(pk=profile.pk).exists():
+                            transaction.set_rollback(True)
+                            status, photo_error = 409, "للمركز صورة موجودة. استخدم تعديل بيانات المركز لتغييرها."
+                        else:
+                            mime, content = portrait
+                            CenterPortrait.objects.create(center=profile, mime=mime, content=content)
+                            profile.image_url = reverse("center-portrait", args=[profile.pk]) + f"?v={uuid4().hex}"
+                            profile.save(update_fields=["image_url"])
         if status in (200, 201):
             request.session["portal_invitation_sent"] = True
             return redirect(reverse("portal-accounts", query={"role": role}) if role else "portal-accounts")
-        error = {
+        error = photo_error or {
             400: "تحقق من بيانات الحساب وكلمة المرور والمركز المرتبط." if direct else "تحقق من بيانات الدعوة والمركز المرتبط.",
             404: "المركز المحدد غير موجود.",
             409: "يوجد حساب فعّال أو حساب بدور مختلف على هذا العنوان.",
@@ -253,7 +279,22 @@ def clinic_profile(request, account_id):
     if request.method == "POST":
         clinics = clinics.select_for_update(of=("self",))
     clinic = get_object_or_404(clinics, pk=account_id)
-    data = request.POST if request.method == "POST" else None
+    photo_action = request.POST.get("photo_action") if request.method == "POST" else None
+    photo_error = ""
+    photo_status = 200
+    if photo_action is not None:
+        if photo_action not in ("save", "delete"):
+            return HttpResponseForbidden()
+        from .portrait_portal import update_portrait
+        try:
+            photo_error = update_portrait(request, clinic, photo_action)
+            photo_status = 400 if photo_error else 200
+        except MedicalScannerUnavailable:
+            photo_error = "خدمة فحص الصور غير متاحة حالياً."
+            photo_status = 503
+        if not photo_error:
+            return redirect("portal-clinic-profile", account_id=account_id)
+    data = request.POST if request.method == "POST" and photo_action is None else None
     form = ClinicProfileForm(data, instance=clinic)
     practice = clinic.practice
     initial = {key: getattr(practice, key) for key in PracticeForm.base_fields} if practice else {}
@@ -261,7 +302,7 @@ def clinic_profile(request, account_id):
     if point and clinic.doctor.role == "doctor":
         initial.update(latitude=point.latitude, longitude=point.longitude)
     location = PracticeForm(data, initial=initial)
-    if request.method == "POST" and all((form.is_valid(), location.is_valid())):
+    if data is not None and all((form.is_valid(), location.is_valid())):
         if location.cleaned_data["name"]:
             if not practice or any(getattr(practice, key) != value for key, value in location.cleaned_data.items()):
                 if not practice or Clinic.objects.filter(practice=practice).exclude(pk=clinic.pk).exists():
@@ -281,8 +322,9 @@ def clinic_profile(request, account_id):
         request.session["portal_clinic_updated"] = str(account_id)
         return redirect("portal-clinic-profile", account_id=account_id)
     updated = request.session.pop("portal_clinic_updated", None) == str(account_id)
-    return admin_template(request, "admin_clinic_profile.html", status=400 if data is not None else 200,
-                          clinic=clinic, form=form, location=location, updated=updated)
+    return admin_template(request, "admin_clinic_profile.html", status=400 if data is not None else photo_status,
+                          clinic=clinic, form=form, location=location, updated=updated,
+                          photo_error=photo_error, has_photo=DoctorPortrait.objects.filter(pk=clinic.pk).exists())
 
 
 @never_cache
