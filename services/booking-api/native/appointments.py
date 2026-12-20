@@ -139,7 +139,9 @@ class Decide(APIView):
     def post(self, request):
         item = parse(BookingDecision, request.data)
         account = request.user
-        if item.action == "cancel" and account.role == "patient":
+        if item.action == "cancel" and account.role == "admin" and account.is_active:
+            scope = Q()
+        elif item.action == "cancel" and account.role == "patient":
             scope = Q(patient=account)
         elif item.action != "cancel" and account.role in ("doctor", "center_doctor"):
             scope = Q(clinic__doctor=account)
@@ -188,7 +190,7 @@ class Decide(APIView):
         if item.action == "cancel":
             QueueEntry.objects.filter(appointment=row, status__in=["waiting", "called"]).update(status="cancelled")
             for uid in {row.clinic.doctor_id, row.clinic.center_id} - {None}:
-                enqueue(Notice.objects.create(recipient_id=uid, body="ألغى المراجع موعد الحجز"))
+                enqueue(Notice.objects.create(recipient_id=uid, body="ألغت الإدارة موعد الحجز" if account.role == "admin" else "ألغى المراجع موعد الحجز"))
             enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم إلغاء موعدك"))
         if item.action in ("confirm", "reschedule"):
             enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم تأكيد موعدك"))
