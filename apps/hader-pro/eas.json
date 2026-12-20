@@ -13,6 +13,12 @@
     "production-owner": {
       "extends": "production",
       "credentialsSource": "local"
+    },
+    "android-apk-owner": {
+      "extends": "production-owner",
+      "android": {
+        "buildType": "apk"
+      }
     }
   }
 }
