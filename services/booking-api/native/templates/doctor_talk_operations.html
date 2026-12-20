@@ -1,0 +1,52 @@
+{% extends "admin_base.html" %}
+{% block title %}تحدث مع طبيب{% endblock %}
+{% block content %}
+<h1>تحدث مع طبيب</h1>
+{% if failed %}<p role="alert">تعذر حفظ التغيير. تحقق من بيانات النموذج وحالة الخدمة والترخيص.</p>{% endif %}
+<section class="card">
+<h2>حالة الخدمة</h2>
+<p>{% if ready and state.enabled %}مفعّلة{% else %}معطّلة{% endif %}</p>
+<ul>{% for reason in blockers %}<li>{{ reason }}</li>{% endfor %}</ul>
+{% if ready or state.enabled %}
+<form method="post">{% csrf_token %}{{ switch.as_p }}<button name="action" value="switch">حفظ حالة الخدمة</button></form>
+{% endif %}
+<p>طلبات المحادثة {{ counts.total }} · بدأت {{ counts.started }} · أُغلقت {{ counts.ended }}</p>
+{% if may_review %}<a href="?tab=consents">سجل الموافقات القانونية</a>{% endif %}
+</section>
+<section class="card">
+<h2>الأطباء</h2>
+<p><a href="{% url 'talk-create' %}">إضافة طبيب للمحادثة</a></p>
+{% for provider in providers %}
+<p><a href="{% url 'talk-account' provider.doctor_id %}">{{ provider.doctor.full_name }}</a> · {{ provider.specialty }} ·
+{% if not provider.approved or not provider.doctor.is_active %}معلّق{% elif provider.doctor_id in available %}متاح حتى {{ provider.available_until|date:"H:i" }}{% else %}غير متاح{% endif %}</p>
+{% empty %}<p>لا يوجد أطباء محادثة مسجّلون. أضف حساباً خاصاً واعتمده مكتبياً.</p>{% endfor %}
+{% if providers.has_previous %}<a href="?providers={{ providers.previous_page_number }}">السابق</a>{% endif %}
+{% if providers.has_next %}<a href="?providers={{ providers.next_page_number }}">التالي</a>{% endif %}
+</section>
+<section class="card">
+<h2>نسخ الإقرار</h2>
+{% for version in versions %}<details><summary>{{ version.get_audience_display }} · {{ version.version }} · {{ version.title }}</summary><p>{{ version.text|linebreaksbr }}</p><p><bdi>{{ version.digest }}</bdi></p></details>{% endfor %}
+{% if may_manage %}<form method="post">{% csrf_token %}{{ terms_form.as_p }}<button name="action" value="terms">نشر إصدار جديد</button></form>{% endif %}
+</section>
+<section class="card">
+<h2>الاحتفاظ والشكاوى والحوادث</h2>
+<p>مدة الاحتفاظ المسجلة {% if state.retention_days %}{{ state.retention_days }} يوماً · {{ state.retention_reference }}{% else %}بانتظار الاعتماد{% endif %}. الإتلاف الآلي معطّل.</p>
+{% if may_manage %}<form method="post">{% csrf_token %}{{ retention_form.as_p }}<button name="action" value="retention">تسجيل قرار الاحتفاظ</button></form>{% endif %}
+<form method="post">{% csrf_token %}{{ case_form.as_p }}<button name="action" value="case">فتح معاملة وتثبيت الحفظ</button></form>
+{% for case in cases %}
+<p>{{ case.get_kind_display }} · <bdi>{{ case.reference }}</bdi> · <bdi>{{ case.room_id }}</bdi> ·
+{% if case.resolved_at %}رُفع الحفظ بمرجع {{ case.release_reference }}{% else %}الحفظ قائم{% endif %}</p>
+{% if may_manage and not case.resolved_at %}
+<form method="post">{% csrf_token %}<input type="hidden" name="case" value="{{ case.pk }}"><label>مرجع قرار رفع الحفظ <input name="reference" maxlength="90" required></label><button name="action" value="release">رفع الحفظ</button></form>
+{% endif %}
+{% endfor %}
+{% if cases.has_previous %}<a href="?cases={{ cases.previous_page_number }}">السابق</a>{% endif %}
+{% if cases.has_next %}<a href="?cases={{ cases.next_page_number }}">التالي</a>{% endif %}
+</section>
+<section class="card">
+<h2>سجل التدقيق</h2>
+{% for event in events %}<p>{{ event.label }} · {{ event.occurred_at|date:"Y-m-d H:i:s" }} · <bdi>{{ event.actor_id }}</bdi> · <bdi>{{ event.reference }}</bdi></p>{% endfor %}
+{% if events.has_previous %}<a href="?events={{ events.previous_page_number }}">السابق</a>{% endif %}
+{% if events.has_next %}<a href="?events={{ events.next_page_number }}">التالي</a>{% endif %}
+</section>
+{% endblock %}

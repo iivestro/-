@@ -173,7 +173,7 @@ FEATURES = {
         )),
     "home-admin": Feature("إدارة مقدمي الخدمات المنزلية", home_admin.ProviderAdmin, (
         ("display_name", "الاسم"), ("governorate", "المحافظة"), ("phone", "الهاتف"),
-        ("subscription_expires_at", "انتهاء الاشتراك")), ("admin",),
+        ("approved", "الحالة")), ("admin",),
         actions=(Action("إضافة مقدم خدمة", home_admin.ProviderAdmin, "POST", ("admin",), (
             Field("display_name", "الاسم"), Field("email", "البريد", "email"),
             Field("password", "كلمة المرور", "password"), Field("phone", "الهاتف", "tel"),

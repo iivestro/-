@@ -22,10 +22,15 @@ from .privacy_requests import RegistrationPolicies, DeletionRequest, PublicLegal
 
 from . import doctor_creation
 from . import compliance, doctor_talk, doctor_talk_admin, erasure_status, governance_cases
-from . import central_accounts, licenses
+from . import central_accounts, licenses, complaints, manual_credentials, provider_archive
 urlpatterns = [
+    path("portal/admin/complaints", complaints.console, name="portal-complaints"),
+    path("portal/admin/complaints/<int:pk>/image", complaints.attachment, name="complaint-image"),
+    path("portal/admin/accounts/<uuid:account_id>/office-approval", manual_credentials.approve, name="office-approval"),
+    path("v2/complaints", complaints.Complaints.as_view()),
     path("portal/admin/licenses", licenses.console, name="licenses"),
     path("portal/admin/licenses/files/<int:pk>", licenses.download, name="license-file"),
+    path("portal/admin/providers/<uuid:account_id>/archive", provider_archive.archive, name="provider-archive"),
     path("portal/admin/managers", central_accounts.identities, name="managers"),
     path("portal/admin/managers/<uuid:pk>", central_accounts.identities, name="manager"),
     path("portal/admin/talk-accounts", central_accounts.identities, {"talk": True}, name="talk-create"),

@@ -14,9 +14,12 @@ class Account(AbstractUser):
     governorate = models.CharField(max_length=80, blank=True)
     age = models.PositiveSmallIntegerField(null=True)
     session_revision = models.UUIDField(null=True, editable=False)
+    archived_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     @transaction.atomic
     def set_portal_access(self, approved):
+        if approved and self.archived_at is not None:
+            return
         if self.is_active != approved:
             self.is_active = approved
             self.session_revision = uuid.uuid4()
@@ -37,6 +40,8 @@ class Account(AbstractUser):
 
 
     class Meta(AbstractUser.Meta):
+        constraints = [models.CheckConstraint(condition=models.Q(archived_at__isnull=True) | models.Q(is_active=False),
+                                              name="native_archived_account_inactive")]
         indexes = [models.Index(models.functions.Upper("full_name"), name="native_patient_name_ci",
                                 condition=models.Q(role="patient"))]
 
@@ -180,6 +185,15 @@ class Ticket(models.Model):
     subject = models.CharField(max_length=120)
     body = models.TextField()
     reply = models.TextField(blank=True)
+
+
+class Complaint(models.Model):
+    owner = models.ForeignKey(Account, on_delete=models.CASCADE)
+    kind = models.CharField(max_length=12, choices=[("complaint", "شكوى"), ("problem", "مشكلة")])
+    body = models.TextField()
+    image = models.BinaryField(blank=True, default=b"")
+    mime = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 class Membership(models.Model):
@@ -602,6 +616,14 @@ class MedicalAccessAudit(models.Model):
 class Delegation(models.Model):
     account = models.OneToOneField(Account, primary_key=True, on_delete=models.PROTECT)
     creator = models.ForeignKey(Account, related_name="+", on_delete=models.PROTECT)
+    permissions = models.JSONField(default=list)
+
+
+class UserManagementGate(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    password_hash = models.CharField(max_length=256)
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    blocked_until = models.DateTimeField(null=True, blank=True)
 
 
 class AdministrationEvent(models.Model):

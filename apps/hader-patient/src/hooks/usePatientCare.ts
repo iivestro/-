@@ -12,7 +12,7 @@ export function usePatientCare({api,clinical,demo=false,section}:CareProps){
  if(next==='history'){const h=await api.history();if(h){const x=record(h);setA(txt(x.chronic_conditions));setB(txt(x.current_complaints))}const r=await api.records();setRows(r.items);setMore(r.more)}
  else if(next==='nursing'||next==='lab'){const p=await api.providers(),r=await api.requests();setRows(p.items.filter(x=>next==='lab'?x.kind==='lab':x.kind==='nurse_male'||x.kind==='nurse_female'));setOther(r.items.filter(x=>next==='lab'?x.provider_kind==='lab':x.provider_kind==='nurse_male'||x.provider_kind==='nurse_female'));setMore(p.more||r.more)}
  else if(next==='offers'){const d=await api.offers('doctor'),c=await api.offers('center');setRows(d.items);setOther(c.items);setMore(d.more||c.more)}
- else {const p=await api.tickets();setRows(p.items);setMore(p.more)}}
+ else {const p=await api.complaints();setRows(p.items);setMore(p.more)}}
  const select=(m:CareMode)=>void run(()=>load(m));
  useEffect(()=>{select(section)},[section]);
  return {api,clinical,demo,mode,rows,setRows,other,more,busy,message,setMessage,a,setA,b,setB,provider,setProvider,title,setTitle,cancelReasons,setCancelReasons,files,setFiles,run,load,select,attach};

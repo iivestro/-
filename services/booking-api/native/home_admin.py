@@ -29,7 +29,7 @@ class ApprovalForm(serializers.Serializer):
 class ProviderAdmin(APIView):
     def get(self, request):
         require(request, "admin")
-        rows = HomeProvider.objects.annotate(display_name=F("account__full_name"),
+        rows = HomeProvider.objects.filter(account__archived_at__isnull=True).annotate(display_name=F("account__full_name"),
             governorate=F("account__governorate"), phone=F("account__contact__phone"),
             approved=F("account__is_active"), subscription_started_at=F("account__membership__starts"),
             subscription_expires_at=F("account__membership__ends")).values("account_id", "display_name",
@@ -71,7 +71,7 @@ class ProviderAdmin(APIView):
         require(request, "admin")
         data = read(ApprovalForm, request)
         account = one(Account.objects.select_for_update(), pk=pk, role="home_service_provider",
-                      homeprovider__isnull=False)
+                      homeprovider__isnull=False, archived_at__isnull=True)
         if data["approved"] and not account.has_usable_password():
             raise serializers.ValidationError("Complete the invitation first.")
         if data["approved"] and not can_activate(account):
@@ -84,7 +84,7 @@ class Renew(APIView):
     @transaction.atomic
     def post(self, request, pk):
         require(request, "admin")
-        provider = one(HomeProvider.objects.select_for_update(), pk=pk)
+        provider = one(HomeProvider.objects.select_for_update(), pk=pk, account__archived_at__isnull=True)
         today = timezone.localdate()
         previous = Membership.objects.select_for_update().filter(pk=pk).first()
         base = max(today, previous.ends) if previous else today

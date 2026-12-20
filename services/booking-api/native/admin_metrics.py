@@ -74,10 +74,17 @@ def chart_series(days):
     for key, title in (("patients", "نمو تسجيل المراجعين"), ("bookings", "نمو الحجوزات"),
                        ("doctors", "نمو تسجيل الأطباء")):
         maximum = max(1, max(day[key] for day in days))
-        points = " ".join(f"{40 + index * 520 / max(1, len(days) - 1):.2f},"
-                          f"{154 - day[key] * 124 / maximum:.2f}" for index, day in enumerate(days))
-        charts.append({"title": title, "maximum": maximum, "points": points,
+        markers = [
+            {"x": f"{40 + index * 520 / max(1, len(days) - 1):.2f}",
+             "y": f"{154 - day[key] * 124 / maximum:.2f}",
+             "date": day["date"], "value": day[key]}
+            for index, day in enumerate(days)
+        ]
+        points = " ".join(f"{mark['x']},{mark['y']}" for mark in markers)
+        charts.append({"key": key, "title": title, "maximum": maximum, "points": points,
+                       "markers": [mark for mark in markers if mark["value"]],
                        "first": days[0]["date"], "last": days[-1]["date"],
+                       "peak": max(day[key] for day in days), "today": days[-1][key],
                        "total": sum(day[key] for day in days)})
     return charts
 

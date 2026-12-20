@@ -64,3 +64,24 @@
 .dashboard-nav a:hover,.dashboard-nav a.dashboard-current{background:white;color:#0c7779}
 .dashboard-metrics div{background:linear-gradient(145deg,#fff,#f0f8f7);border:1px solid #dcebea;border-radius:17px}
 .dashboard-metrics dd{color:#087c79;text-align:start}
+
+/* HADER Sky administration identity. */
+[data-hader-dashboard] body{background:#f0f8ff;color:#16364d}
+.dashboard-sidebar{background:linear-gradient(165deg,#0b416a,#075985 55%,#0369a1)}
+.dashboard-brand small,.dashboard-nav-heading{color:#c8e6fa}
+.dashboard-nav a{color:#eaf6ff}
+.dashboard-nav a:hover,.dashboard-nav a.dashboard-current{background:#fff;color:#075985}
+.dashboard-logout button{background:#e0f2fe;color:#075985}
+.dashboard-content{max-width:none}
+.dashboard-kicker,.dashboard-section-heading a,.dashboard-open{color:#075985}
+.dashboard-role{color:#075985;background:#e0f2fe;border-color:#c9e4f7}
+.dashboard-intro{background:linear-gradient(115deg,#075985,#0369a1 65%,#0284c7);box-shadow:0 12px 30px #07598525}
+.dashboard-intro p{color:#e0f2fe}
+.dashboard-intro a{color:#075985}
+.dashboard-metrics div{background:linear-gradient(145deg,#fff,#edf7ff);border-color:#d4e7f6;border-top:3px solid #38bdf8}
+.dashboard-metrics dd{color:#0369a1}
+.dashboard-tile{border-color:#d7e8f6;color:#16364d}
+.dashboard-tile:hover{border-color:#38bdf8;background:#f5faff}
+.dashboard-icon{background:#e0f2fe;color:#0369a1}
+.dashboard-footer{border-color:#d4e7f6}
+.menu-switch,.menu-hide{border-color:#b9e3fa}

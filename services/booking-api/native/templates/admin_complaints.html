@@ -1,0 +1,15 @@
+{% extends "admin_base.html" %}
+{% block title %}الشكاوى والمشاكل{% endblock %}
+{% block content %}
+<h1>الشكاوى والمشاكل</h1>
+{% for row in page %}
+<section class="card">
+  <h2>{{ row.get_kind_display }} · {{ row.owner.full_name|default:"المراجع" }}</h2>
+  <p>{{ row.created_at|date:"Y-m-d H:i" }}</p>
+  <p>{{ row.body|linebreaksbr }}</p>
+  {% if row.mime %}<a href="{% url 'complaint-image' row.pk %}"><img width="240" loading="lazy" alt="الصورة المرفقة بالشكوى" src="{% url 'complaint-image' row.pk %}"></a>{% endif %}
+</section>
+{% empty %}<p>لا توجد شكاوى أو مشاكل واردة.</p>{% endfor %}
+{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">السابق</a>{% endif %}
+{% if page.has_next %}<a href="?page={{ page.next_page_number }}">التالي</a>{% endif %}
+{% endblock %}

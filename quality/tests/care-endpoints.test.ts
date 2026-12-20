@@ -87,3 +87,19 @@ test('play integrity proof uses the issued request hash and a fresh session', as
   });
   await expect(checkPlayIntegrity(origin, 'com.hader.pro', 'invalid', async () => 'fixture', provider)).rejects.toThrow('Invalid Cloud project number');
 });
+
+test('patient reports use only the complaint endpoint and patient session', async () => {
+  const api = careApi(origin, accountId, ['patient']);
+  const patientSession = () => ({path:'/v2/session', response:account('patient')});
+  const report = {kind:'problem' as const, body:'fixture'};
+  const form = new FormData(); form.append('kind','complaint'); form.append('body','fixture');
+  await scenario([
+    patientSession(), {path:'/v2/complaints',response:page}, patientSession(),
+    patientSession(), {path:'/v2/complaints',method:'POST',body:report,response:{id:1}}, patientSession(),
+    patientSession(), {path:'/v2/complaints',method:'POST',response:{id:2}}, patientSession(),
+  ], async () => {
+    expect((await api.complaints()).items).toEqual(page.results);
+    await api.complaint(report);
+    await api.complaint(form);
+  });
+});

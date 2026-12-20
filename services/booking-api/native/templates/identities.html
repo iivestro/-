@@ -1,20 +1,25 @@
 {% extends "admin_base.html" %}
-{% block title %}{% if talk %}طبيب المحادثة{% else %}إدارة المديرين{% endif %}{% endblock %}
+{% block title %}{% if talk %}طبيب المحادثة{% else %}إدارة المستخدمين{% endif %}{% endblock %}
 {% block content %}
-<h1>{% if talk %}تحدث مع طبيب{% else %}إدارة المديرين{% endif %}</h1>
+<h1>{% if talk %}تحدث مع طبيب{% else %}إدارة المستخدمين{% endif %}</h1>
+{% if not talk %}<form method="post" action="{% url 'managers' %}">{% csrf_token %}<button class="secondary" name="action" value="lock">قفل إدارة المستخدمين</button></form>{% endif %}
 {% if secret %}
 <section class="card"><h2>تفعيل المصادقة الثنائية</h2><p>يظهر مفتاح تطبيق المصادقة مرة واحدة. سلّمه للمدير عبر قناة آمنة منفصلة عن كلمة المرور.</p><code dir="ltr">{{ secret }}</code></section>
-<a href="{% url 'managers' %}">عودة إلى المديرين</a>
+<a href="{% url 'managers' %}">عودة إلى المستخدمين</a>
 {% else %}
-{% if admins %}<div class="admin-table-wrap"><table><thead><tr><th>المدير</th><th>البريد</th><th>الحالة</th><th>آخر دخول</th></tr></thead><tbody>
+{% if admins %}<div class="admin-table-wrap"><table><thead><tr><th>المستخدم</th><th>البريد</th><th>الحالة</th><th>آخر دخول</th></tr></thead><tbody>
 {% for row in admins %}<tr><td><a href="{% url 'manager' row.pk %}">{{ row.full_name|default:row.username }}</a></td><td>{{ row.email }}</td><td>{{ row.is_active|yesno:"نشط,معلّق" }}</td><td>{{ row.last_login|date:"Y-m-d H:i"|default:"لم يدخل بعد" }}</td></tr>{% endfor %}
 </tbody></table></div>{% endif %}
 {% if editing %}<h2>{{ account.full_name }}</h2>{% endif %}
 {% if protected %}<p>حساب محمي من التعديل عبر هذه الصفحة.</p>{% else %}
 <form method="post" class="card">{% csrf_token %}{{ form.non_field_errors }}
 <div class="admin-form-grid">{% for field in form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</div>
-<button name="action" value="save">{% if editing %}حفظ التعديل{% elif talk %}إنشاء حساب طبيب المحادثة{% else %}إنشاء حساب المدير{% endif %}</button></form>
-{% if editing %}<form method="post">{% csrf_token %}{% if account.is_active %}<button name="action" value="disable">تعليق الحساب</button>{% else %}<button name="action" value="enable">تفعيل الحساب</button>{% endif %}</form>{% endif %}
+{% if talk and not editing %}{{ office.as_p }}{% endif %}
+<button name="action" value="save">{% if editing %}حفظ التعديل{% elif talk %}إنشاء حساب طبيب المحادثة{% else %}إنشاء حساب المستخدم{% endif %}</button></form>
+{% if editing %}<form method="post">{% csrf_token %}{% if account.is_active %}<button name="action" value="disable">تعليق الحساب</button>{% if talk %}</form><form method="post">{% csrf_token %}{{ office.as_p }}<button name="action" value="enable">تجديد الاعتماد المكتبي</button>{% endif %}{% else %}{% if talk %}{{ office.as_p }}{% endif %}<button name="action" value="enable">تفعيل الحساب</button>{% endif %}</form>{% endif %}
+{% if editing and not protected %}
+<form method="post" class="archive-form">{% csrf_token %}<label><input type="checkbox" name="confirm" value="yes" required> تأكيد حذف الحساب وإيقاف دخوله</label><button class="danger-button" name="action" value="archive">حذف الحساب</button></form>
+{% endif %}
 {% endif %}
 {% if editing and not talk %}<h2>سجل العمليات</h2>
 {% for event in events %}<p>{{ event.created|date:"Y-m-d H:i" }} · {{ event.operation }} · {{ event.status }}</p>{% empty %}لا توجد عمليات مسجلة.{% endfor %}

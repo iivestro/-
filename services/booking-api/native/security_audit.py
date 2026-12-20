@@ -73,14 +73,16 @@ def network_fingerprint(request):
 def operation_name(request, match):
     """Describe operations without recording form values or file identifiers."""
     labels = {
-        "managers": "إدارة المديرين", "manager": "حساب المدير",
+        "managers": "إدارة المستخدمين", "manager": "حساب المستخدم", "provider-archive": "حذف مقدم خدمة",
         "talk-account": "حساب طبيب المحادثة", "talk-create": "إضافة طبيب محادثة",
         "portal-doctor-talk": "تحدث مع طبيب", "portal-compliance": "الخصوصية",
         "portal-admin-bookings": "حجوزات المراجعين", "portal-admin-metrics": "التقارير",
         "portal-accounts": "الحسابات", "portal-create-doctor": "إضافة طبيب",
         "portal-account-access": "صلاحية الدخول", "portal-membership": "الاشتراكات",
         "portal-clinic-profile": "ملف العيادة", "portal-center-profile": "ملف المركز",
-        "portal-account-profile": "الملف الشخصي", "licenses": "التحقق من التراخيص",
+        "portal-account-profile": "الملف الشخصي", "licenses": "مسار التراخيص المتوقف",
+        "office-approval": "الاعتماد المكتبي", "portal-complaints": "الشكاوى والمشاكل",
+        "complaint-image": "صورة شكوى",
         "license-file": "تنزيل وثيقة ترخيص", "doctor-portrait-admin": "صور الأطباء",
         "portal-governance-cases": "المعاملات القانونية", "portal-patient-phone": "هاتف المراجع",
     }

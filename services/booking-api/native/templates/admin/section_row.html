@@ -1,10 +1,12 @@
 {% load hader_links %}
-        <section class="card">
+        <section class="card{% if row.provider_admin %} provider-card{% endif %}">
           {% if row.photo %}<div class="preview"><img src="{{ row.photo }}" alt="صورة مقدم الخدمة"></div>{% endif %}
-          <dl>{% for label, cell in row.cells %}{% if cell != None and cell != "" %}
+          <dl class="provider-facts">{% for label, cell in row.cells %}{% if cell != None and cell != "" %}
             <dt>{{ label }}</dt><dd>{{ cell }}</dd>
           {% endif %}{% endfor %}</dl>
           {% with target=row.map_url|https_target %}{% if target %}<p><a href="https://{{ target }}" rel="noreferrer">موقع العيادة على الخريطة</a></p>{% endif %}{% endwith %}
             {% if row.link %}<a href="/{{ row.link|local_path }}">{{ link_label }}</a>{% endif %}
-          {% for form in row.forms %}{% include "portal_form.html" %}{% endfor %}
+          {% if row.subscription_section %}{% include "admin/subscription.html" with subscription=row.subscription %}{% endif %}
+          <div class="provider-actions">{% for form in row.forms %}{% include "portal_form.html" %}{% endfor %}</div>
+          {% if row.archive_id %}{% include "admin/archive_form.html" with archive_id=row.archive_id %}{% endif %}
         </section>

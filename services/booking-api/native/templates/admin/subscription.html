@@ -1,0 +1,8 @@
+{% if subscription %}
+<section class="subscription-panel" aria-label="مدة الاشتراك">
+  <div class="subscription-heading"><strong>الاشتراك</strong><span class="subscription-status{% if subscription.expired %} expired{% endif %}">{{ subscription.status }}</span></div>
+  <div class="subscription-dates"><div><small>تاريخ البداية</small><time datetime="{{ subscription.starts|date:'Y-m-d' }}"><bdi>{{ subscription.starts|date:"d-m-Y" }}</bdi></time></div><div><small>تاريخ الانتهاء</small><time datetime="{{ subscription.ends|date:'Y-m-d' }}"><bdi>{{ subscription.ends|date:"d-m-Y" }}</bdi></time></div></div>
+  <div class="subscription-counter"><strong>{{ subscription.remaining }}</strong><span>يوم متبقٍ</span></div>
+  <progress value="{{ subscription.elapsed }}" max="{{ subscription.total }}" aria-label="الأيام المنقضية من مدة الاشتراك"></progress>
+</section>
+{% else %}<p class="subscription-panel">لا يوجد اشتراك مسجّل</p>{% endif %}

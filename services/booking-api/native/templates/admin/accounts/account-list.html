@@ -13,23 +13,29 @@
 {% else %}
 <div class="admin-record-grid">
   {% for account in page %}
-    <article class="card">
+    <article class="card provider-card">
+      <div class="provider-header">
       {% if account.has_doctor_photo %}
         <div class="preview"><img loading="lazy" src="{% url 'doctor-portrait' account.pk %}" alt="صورة الطبيب"></div>
       {% elif account.has_center_photo %}
         <div class="preview"><img loading="lazy" src="{% url 'center-portrait' account.pk %}" alt="صورة المركز"></div>
       {% endif %}
-      <h2>{{ account.full_name|default:account.username }}</h2>
-      <p>{{ account.portal_role_label }} · {{ account.governorate }}</p>
+      <div><h2>{{ account.full_name|default:account.username }}</h2>
+      <p>{{ account.portal_role_label }} · {{ account.governorate }}</p><span class="provider-status">{% if account.is_active %}فعّال{% elif account.has_usable_password %}موقوف{% else %}بانتظار التفعيل{% endif %}</span></div></div>
+      <p class="provider-registered">تاريخ التسجيل: <time datetime="{{ account.date_joined|date:'Y-m-d' }}"><bdi>{{ account.date_joined|date:"d-m-Y" }}</bdi></time></p>
       {% if account.clinic %}
-        <p>{{ account.clinic.specialty.name_ar|default:account.clinic.specialty_name }} {{ account.clinic.practice.name }}</p>
-        <p>{{ account.clinic.practice.address }} <bdi>{{ account.clinic.practice.phone }}</bdi></p>
-        <p>السعة اليومية للطبيب {{ account.clinic.daily_limit }}</p>
+        <dl class="provider-facts"><dt>التخصص</dt><dd>{{ account.clinic.specialty.name_ar|default:account.clinic.specialty_name|default:"—" }}</dd><dt>العيادة</dt><dd>{{ account.clinic.practice.name|default:"—" }}</dd><dt>العنوان</dt><dd>{{ account.clinic.practice.address|default:"—" }}</dd><dt>الهاتف</dt><dd><bdi>{{ account.clinic.practice.phone|default:"—" }}</bdi></dd><dt>السعة اليومية</dt><dd>{{ account.clinic.daily_limit }}</dd></dl>
       {% elif account.centerprofile %}
-        <p>{{ account.centerprofile.name }} {{ account.centerprofile.address }}</p>
+        <dl class="provider-facts"><dt>المركز الطبي</dt><dd>{{ account.centerprofile.name }}</dd><dt>العنوان</dt><dd>{{ account.centerprofile.address|default:"—" }}</dd></dl>
       {% endif %}
-      {% if account.role != "admin" and account.role != "staff" and account.role != "patient" %}<a href="{% url 'licenses' %}?provider={{ account.pk }}">توثيق الترخيص أو التفويض</a>{% endif %}
-      <p>{% if account.is_active %}فعّال{% elif account.has_usable_password %}موقوف{% else %}بانتظار التفعيل{% endif %}</p>
+      {% if account.role != "admin" and account.role != "staff" and account.role != "patient" and account.role != "talk_doctor" %}
+      <details class="provider-office"><summary>الاعتماد المكتبي</summary><form method="post" action="{% url 'office-approval' account.pk %}">{% csrf_token %}
+        <label><input type="checkbox" name="office_confirm" required> تحققت من الوثائق الأصلية في المكتب</label>
+        <label>صالح لغاية <input type="date" name="office_expires" required></label>
+        <button name="action" value="approve">اعتماد مكتبي</button>
+      </form></details>
+      {% endif %}
+      <div class="provider-actions">
       {% if account.role == "medical_center" %}
         <a href="{% url 'portal-accounts' %}?role=center_doctor&amp;center={{ account.pk }}#create-account">إضافة طبيب للمركز</a>
         <a href="{% url 'portal-center-profile' account.pk %}">تعديل بيانات المركز</a>
@@ -52,10 +58,9 @@
       {% if account.role == "patient" %}
         <a href="{% url 'portal-patient-phone' account.pk %}">عرض أو تعديل رقم الهاتف</a>
       {% endif %}
-      {% if account.may_edit_membership %}
-        {% if account.membership %}<p>تاريخ الاشتراك {{ account.membership.starts|date:"Y-m-d" }} · ينتهي الاشتراك في {{ account.membership.ends|date:"Y-m-d" }}</p>{% endif %}
-        <a href="{% url 'portal-membership' account.pk %}">تعديل الاشتراك</a>
-      {% endif %}
+      </div>
+      {% if account.may_edit_membership %}{% include "admin/subscription.html" with subscription=account.subscription %}<div class="provider-actions"><a href="{% url 'portal-membership' account.pk %}">تعديل الاشتراك</a></div>{% endif %}
+      {% if account.may_archive %}{% include "admin/archive_form.html" with archive_id=account.pk %}{% endif %}
     </article>
   {% empty %}<p>لا توجد حسابات مطابقة.</p>{% endfor %}
 

@@ -68,11 +68,11 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertEqual(dict(response.context["metrics"])["إجمالي المراجعين المسجلين"], 1)
         for path in ("/portal/admin/accounts?role=patient", "/portal/admin/accounts?role=doctor",
                      "/portal/admin/accounts?role=medical_center", "/portal/admin/accounts?role=center_doctor",
-                     "/portal/admin/managers", "/portal/admin/licenses",
+                     "/portal/admin/managers", "/portal/admin/complaints",
                      "/home-admin.html?kind=laboratory", "/home-admin.html?kind=nursing"):
             self.assertContains(response, f'href="{path}"')
         for path in ("/portal/admin/metrics", "/portal/admin/accounts", "/portal/admin/bookings",
-                     "/admin-doctor-photos.html", "/admin-representatives.html", "/home-admin.html",
+                     "/admin-representatives.html", "/home-admin.html",
                      "/portal/notifications", "/portal/support", "/portal/offers"):
             self.assertContains(response, f'href="{path}"')
         self.assertNotContains(response, "/portal/emergency")
@@ -220,7 +220,7 @@ class MobileOnlyReleaseTests(TestCase):
             return self.admin_browser.post("/", fields, secure=True, HTTP_ORIGIN="https://testserver")
         self.assertEqual(submit(form).status_code, 403)
         self.assertEqual(submit({**form, "otp": f"{totp(self.key):06d}"}).status_code, 302)
-        self.assertContains(self.admin_browser.get("/", secure=True), "إدارة صور الأطباء")
+        self.assertNotContains(self.admin_browser.get("/", secure=True), "إدارة صور الأطباء")
         self.assertEqual(self.admin_browser.get("/portal/admin/accounts", secure=True).status_code, 200)
 
     def test_admin_creates_professional_with_password_and_no_invitation(self):

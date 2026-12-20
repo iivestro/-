@@ -177,3 +177,14 @@ test('professional dashboard reloads after actions and validates quote boundarie
   await act(async () => { state().logout(); });
   expect(logout).toHaveBeenCalledTimes(1);
 });
+
+test('patient complaint list loads from the correct service and clears stale input', async () => {
+  const {care}=createPatientDemo();
+  await care.complaint({kind:'complaint',body:'synthetic report'});
+  const state=await renderHook(()=>usePatientCare({api:care,clinical:null,demo:false,section:'support'}));
+  expect(state().rows[0]?.body).toBe('synthetic report');
+  await act(async()=>{state().setB('unsent');});
+  await act(async()=>{await state().load('support');});
+  expect(state().b).toBe('');
+  await act(async()=>{expect(await state().attach('image','image',{kind:'complaint',body:'fixture'},care.complaint)).toBe(false);});
+});

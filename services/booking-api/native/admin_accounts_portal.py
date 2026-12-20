@@ -9,6 +9,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.timezone import localdate
 from .chat_images import Upload
+from .admin_permissions import navigation, scopes_for
+from .subscription_display import subscription_display
 from .medical_files import MedicalScannerUnavailable
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -40,6 +42,8 @@ EDITABLE_PROFILES = ("patient", "doctor", "center_doctor")
 def admin_template(request, template, status=200, **context):
     context["admin_shell"] = (settings.HADER_MOBILE_ADMIN_ONLY and request.user.is_authenticated
                               and request.user.role == "admin")
+    if context["admin_shell"]:
+        context["admin_nav"] = navigation(scopes_for(request.user))
     response = render(request, template, context, status=status)
     response["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
@@ -70,6 +74,7 @@ def accounts(request):
         allowed_roles = ()
     error = request.session.pop("portal_access_error", "")
     if request.method == "POST":
+        photo_error = ""
         data = payload(request, ("email", "role", "full_name", "governorate", "center"))
         if direct:
             data["password"] = request.POST.get("password", "")
@@ -79,22 +84,64 @@ def accounts(request):
         elif data.get("role") not in allowed_roles or (direct and data["password"] != request.POST.get("confirmation")):
             status = 400
         else:
-            with transaction.atomic():
-                result = api_call(request, CreateProfessional if direct else Invite, "POST", data)
-                status = result.status_code
-                if status in (200,201) and role in ("doctor","center_doctor"):
-                    Clinic.objects.filter(pk=result.data["id"]).update(specialty=None,specialty_name=specialty)
+            portrait = None
+            if request.FILES:
+                if role not in INVITABLE or set(request.FILES) != {"image"} or len(request.FILES.getlist("image")) != 1:
+                    status, photo_error = 400, "اختر صورة واحدة لمقدم الخدمة."
+                else:
+                    upload = Upload(data=request.FILES)
+                    try:
+                        if upload.is_valid():
+                            portrait = upload.validated_data["image"]
+                        else:
+                            status, photo_error = 400, "اختر صورة JPG أو PNG أو WebP صالحة لا تتجاوز 5 ميغابايت."
+                    except MedicalScannerUnavailable:
+                        status, photo_error = 503, "خدمة فحص الصور غير متاحة حالياً. حاول مجدداً."
+            if not photo_error:
+                with transaction.atomic():
+                    result = api_call(request, CreateProfessional if direct else Invite, "POST", data, forward_files=False)
+                    status = result.status_code
+                    if status in (200, 201) and role in ("doctor", "center_doctor"):
+                        clinics = Clinic.objects.select_for_update().filter(pk=result.data["id"], doctor__role=role)
+                        clinic = clinics.filter(center_id=data.get("center")).first()
+                        if clinic is None:
+                            transaction.set_rollback(True)
+                            status, photo_error = 409, "حساب الطبيب غير مرتبط بالمركز المحدد."
+                        else:
+                            clinic.specialty = None
+                            clinic.specialty_name = specialty
+                            clinic.save(update_fields=["specialty", "specialty_name"])
+                            if portrait is not None:
+                                if DoctorPortrait.objects.filter(pk=clinic.pk).exists():
+                                    transaction.set_rollback(True)
+                                    status, photo_error = 409, "للطبيب صورة موجودة. استخدم تعديل بيانات الطبيب لتغييرها."
+                                else:
+                                    mime, content = portrait
+                                    DoctorPortrait.objects.create(clinic=clinic, mime=mime, content=content)
+                                    clinic.photo_url = reverse("doctor-portrait", args=[clinic.pk]) + f"?v={uuid4().hex}"
+                                    clinic.save(update_fields=["photo_url"])
+                    if status in (200, 201) and role == "medical_center" and portrait is not None:
+                        account = Account.objects.select_for_update().get(pk=result.data["id"], role="medical_center")
+                        profile, _ = CenterProfile.objects.get_or_create(account=account, defaults={"name": account.full_name})
+                        if CenterPortrait.objects.filter(pk=profile.pk).exists():
+                            transaction.set_rollback(True)
+                            status, photo_error = 409, "للمركز صورة موجودة. استخدم تعديل بيانات المركز لتغييرها."
+                        else:
+                            mime, content = portrait
+                            CenterPortrait.objects.create(center=profile, mime=mime, content=content)
+                            profile.image_url = reverse("center-portrait", args=[profile.pk]) + f"?v={uuid4().hex}"
+                            profile.save(update_fields=["image_url"])
         if status in (200, 201):
             request.session["portal_invitation_sent"] = True
             return redirect(reverse("portal-accounts", query={"role": role}) if role else "portal-accounts")
-        error = {
+        error = photo_error or {
             400: "تحقق من بيانات الحساب وكلمة المرور والمركز المرتبط." if direct else "تحقق من بيانات الدعوة والمركز المرتبط.",
             404: "المركز المحدد غير موجود.",
             409: "يوجد حساب فعّال أو حساب بدور مختلف على هذا العنوان.",
             429: "طلبات كثيرة. حاول مجدداً بعد دقيقة.",
         }.get(status, "تعذر إنشاء الحساب." if direct else "تعذر إرسال الدعوة.")
     q = request.GET.get("q", "").strip()[:150]
-    rows = Account.objects.select_related("membership").order_by("full_name", "pk")
+    rows = Account.objects.filter(archived_at__isnull=True).select_related("membership").order_by("full_name", "pk")
     rows = rows.exclude(role="emergency_doctor").select_related("clinic__practice", "clinic__specialty", "centerprofile").annotate(
         has_doctor_photo=Exists(DoctorPortrait.objects.filter(pk=OuterRef("pk"))),
         has_center_photo=Exists(CenterPortrait.objects.filter(pk=OuterRef("pk"))),
@@ -114,6 +161,9 @@ def accounts(request):
         active = rows.filter(is_active=True, membership__starts__lte=today, membership__ends__gte=today).count()
         stats = {"active": active, "other": page.paginator.count - active}
     for account in page.object_list:
+        membership = getattr(account, "membership", None)
+        account.subscription = subscription_display(membership.starts if membership else None, membership.ends if membership else None)
+        account.may_archive = account.role in ("doctor", "center_doctor", "medical_center", "home_service_provider")
         account.portal_role_label = ROLE_LABELS[account.role]
         account.may_edit_profile = account.role in EDITABLE_PROFILES
         account.may_edit_membership = account.role not in ("admin", "patient")
@@ -122,8 +172,8 @@ def accounts(request):
                           section_title=ACCOUNT_TITLES.get(role, "إدارة الحسابات والاشتراكات"),
                           create_title=CREATE_TITLES.get(role, ""), scoped=role in ACCOUNT_TITLES,
                           roles=[(key, label) for key, label in ROLE_LABELS.items()],
-                          invited=request.session.pop("portal_invitation_sent", False), direct=direct,
-                          centers=Account.objects.filter(role="medical_center").select_related("centerprofile").order_by("full_name") if role=="center_doctor" else (), selected_center=request.GET.get("center",""), invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles], error=error)
+                          invited=request.session.pop("portal_invitation_sent", False), archive_notice=request.session.pop("provider_archive_notice", ""), direct=direct,
+                          centers=Account.objects.filter(role="medical_center", archived_at__isnull=True).select_related("centerprofile").order_by("full_name") if role=="center_doctor" else (), selected_center=request.GET.get("center",""), invite_roles=[(role, ROLE_LABELS[role]) for role in allowed_roles], error=error)
 
 
 @never_cache
@@ -164,7 +214,7 @@ def patient_phone(request, account_id):
 def account_profile(request, account_id):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
-    accounts = Account.objects.filter(role__in=EDITABLE_PROFILES)
+    accounts = Account.objects.filter(role__in=EDITABLE_PROFILES, archived_at__isnull=True)
     if request.method == "POST":
         accounts = accounts.select_for_update()
     account = get_object_or_404(accounts, pk=account_id)
@@ -194,7 +244,7 @@ def account_profile(request, account_id):
 def center_profile(request, account_id):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
-    accounts = Account.objects
+    accounts = Account.objects.filter(archived_at__isnull=True)
     if request.method == "POST":
         accounts = accounts.select_for_update()
     center = get_object_or_404(accounts, pk=account_id, role="medical_center")
@@ -249,11 +299,26 @@ def center_profile(request, account_id):
 def clinic_profile(request, account_id):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
-    clinics = Clinic.objects.select_related("doctor", "practice").filter(doctor__role__in=("doctor", "center_doctor"))
+    clinics = Clinic.objects.select_related("doctor", "practice").filter(doctor__role__in=("doctor", "center_doctor"), doctor__archived_at__isnull=True)
     if request.method == "POST":
         clinics = clinics.select_for_update(of=("self",))
     clinic = get_object_or_404(clinics, pk=account_id)
-    data = request.POST if request.method == "POST" else None
+    photo_action = request.POST.get("photo_action") if request.method == "POST" else None
+    photo_error = ""
+    photo_status = 200
+    if photo_action is not None:
+        if photo_action not in ("save", "delete"):
+            return HttpResponseForbidden()
+        from .portrait_portal import update_portrait
+        try:
+            photo_error = update_portrait(request, clinic, photo_action)
+            photo_status = 400 if photo_error else 200
+        except MedicalScannerUnavailable:
+            photo_error = "خدمة فحص الصور غير متاحة حالياً."
+            photo_status = 503
+        if not photo_error:
+            return redirect("portal-clinic-profile", account_id=account_id)
+    data = request.POST if request.method == "POST" and photo_action is None else None
     form = ClinicProfileForm(data, instance=clinic)
     practice = clinic.practice
     initial = {key: getattr(practice, key) for key in PracticeForm.base_fields} if practice else {}
@@ -261,7 +326,7 @@ def clinic_profile(request, account_id):
     if point and clinic.doctor.role == "doctor":
         initial.update(latitude=point.latitude, longitude=point.longitude)
     location = PracticeForm(data, initial=initial)
-    if request.method == "POST" and all((form.is_valid(), location.is_valid())):
+    if data is not None and all((form.is_valid(), location.is_valid())):
         if location.cleaned_data["name"]:
             if not practice or any(getattr(practice, key) != value for key, value in location.cleaned_data.items()):
                 if not practice or Clinic.objects.filter(practice=practice).exclude(pk=clinic.pk).exists():
@@ -281,8 +346,9 @@ def clinic_profile(request, account_id):
         request.session["portal_clinic_updated"] = str(account_id)
         return redirect("portal-clinic-profile", account_id=account_id)
     updated = request.session.pop("portal_clinic_updated", None) == str(account_id)
-    return admin_template(request, "admin_clinic_profile.html", status=400 if data is not None else 200,
-                          clinic=clinic, form=form, location=location, updated=updated)
+    return admin_template(request, "admin_clinic_profile.html", status=400 if data is not None else photo_status,
+                          clinic=clinic, form=form, location=location, updated=updated,
+                          photo_error=photo_error, has_photo=DoctorPortrait.objects.filter(pk=clinic.pk).exists())
 
 
 @never_cache
@@ -296,7 +362,8 @@ def access(request, account_id):
         request.session["portal_access_error"] = "حالة الحساب غير صالحة."
     elif api_call(request, AccountAccess, "PUT", {"approved":state == "yes"}, pk=account_id).status_code != 204:
         request.session["portal_access_error"] = "تعذر تعديل حالة الحساب."
-    return redirect("portal-accounts")
+    account = get_object_or_404(Account, pk=account_id, archived_at__isnull=True)
+    return redirect(reverse("portal-accounts", query={"role": account.role}))
 
 
 @never_cache
@@ -306,7 +373,7 @@ def membership(request, account_id):
     if not request.user.is_authenticated or request.user.role != "admin":
         return HttpResponseForbidden()
     account = Account.objects.select_related("membership").exclude(role__in=("admin", "patient")).filter(
-        pk=account_id).first()
+        pk=account_id, archived_at__isnull=True).first()
     if account is None:
         raise Http404
     status = 200
@@ -314,9 +381,11 @@ def membership(request, account_id):
     if request.method == "POST":
         status = api_call(request, Subscriptions, "PUT", payload(request, ("starts", "ends")), pk=account_id).status_code
         if status == 204:
-            return redirect("portal-accounts")
+            return redirect(reverse("portal-accounts", query={"role": account.role}))
         error = "تعذر حفظ الاشتراك. تحقق من تاريخ البداية والنهاية."
-    return admin_template(request, "admin_membership.html", status=status, account=account, error=error)
+    current = getattr(account, "membership", None)
+    return admin_template(request, "admin_membership.html", status=status, account=account, error=error,
+                          subscription=subscription_display(current.starts if current else None, current.ends if current else None))
 
 
 @never_cache
