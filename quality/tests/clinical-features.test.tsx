@@ -192,3 +192,18 @@ test('professional support submits a ticket only when required fields exist', as
   await press(renderer, 'إرسال طلب الدعم');
   expect((await api.tickets()).items[0]?.subject).toBe('fixture');
 });
+
+test('patient report chooses category and sends an optional image only when selected', async () => {
+  const {care:api}=createPatientDemo();
+  const setA=jest.fn(), setMessage=jest.fn(), load=jest.fn(async()=>undefined);
+  const props={mode:'support' as const,api,demo:false,rows:[{id:1,kind:'problem',body:'fixture',created_at:'2026-12-20'},{id:2,kind:'complaint',body:'fixture'}],busy:false,a:'',b:'fixture',setA,setB:jest.fn(),run,load,setMessage};
+  const renderer=await render(<PatientSupport {...props} attach={async()=>false}/>);
+  await press(renderer,'شكوى'); expect(setA).toHaveBeenCalledWith('complaint');
+  await press(renderer,'مشكلة'); expect(setA).toHaveBeenCalledWith('problem');
+  await press(renderer,'إرفاق صورة وإرسال البلاغ'); expect(load).not.toHaveBeenCalled();
+  const attach=async (_kind:string,_field:string,extra:Record<string,string>,upload:(data:FormData)=>Promise<unknown>)=>{await upload(demoForm(extra));return true};
+  await act(async()=>renderer.update(<PatientSupport {...props} attach={attach}/>));
+  await press(renderer,'إرفاق صورة وإرسال البلاغ');
+  expect((await api.complaints()).items[0]?.kind).toBe('complaint');
+  expect(setMessage).toHaveBeenCalledWith('تم إرسال البلاغ');
+});

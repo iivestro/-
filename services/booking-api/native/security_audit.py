@@ -80,7 +80,9 @@ def operation_name(request, match):
         "portal-accounts": "الحسابات", "portal-create-doctor": "إضافة طبيب",
         "portal-account-access": "صلاحية الدخول", "portal-membership": "الاشتراكات",
         "portal-clinic-profile": "ملف العيادة", "portal-center-profile": "ملف المركز",
-        "portal-account-profile": "الملف الشخصي", "licenses": "التحقق من التراخيص",
+        "portal-account-profile": "الملف الشخصي", "licenses": "مسار التراخيص المتوقف",
+        "office-approval": "الاعتماد المكتبي", "portal-complaints": "الشكاوى والمشاكل",
+        "complaint-image": "صورة شكوى",
         "license-file": "تنزيل وثيقة ترخيص", "doctor-portrait-admin": "صور الأطباء",
         "portal-governance-cases": "المعاملات القانونية", "portal-patient-phone": "هاتف المراجع",
     }

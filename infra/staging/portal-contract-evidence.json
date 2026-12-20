@@ -382,7 +382,7 @@
     "scope": "independent_html",
     "test": "services/booking-api/native/test_portrait_portal.py::test_no_script_and_portrait_lifecycle",
     "paths": [
-      "/admin-doctor-photos.html",
+      "/portal/admin/clinic-profile/{id}",
       "/doctor-portraits/{id}"
     ],
     "behaviour": "An administrator uploads, displays, replaces and removes a portrait through Django. An invalid update leaves the previous portrait intact."
@@ -459,7 +459,7 @@
     "scope": "independent_html",
     "test": "services/booking-api/native/test_portrait_portal.py::test_no_script_and_portrait_lifecycle",
     "paths": [
-      "/admin-doctor-photos.html",
+      "/portal/admin/clinic-profile/{id}",
       "/doctor-portraits/{id}"
     ],
     "behaviour": "The dynamic BUCKET is doctor-photos; the existing independent portal replaces its upload, lookup, replacement and removal through Django without the storage SDK."
