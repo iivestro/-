@@ -193,6 +193,18 @@ test('patient restores an authenticated session, uses real directory, care and q
   ],()=>service(r,'السجل الطبي'));
   expect(text(r,'المعلومات الصحية')).toBe(true);
   await tap(r,'المزيد');
+  await scenario(scoped('patient','/v2/complaints',page()),()=>service(r,'الشكاوى والمشاكل'));
+  expect(text(r,'نص البلاغ')).toBe(true);
+  await action(r,'مشكلة');
+  await input(r,'نص البلاغ','Synthetic complaint');
+  await scenario([
+    ...scoped('patient','/v2/complaints',{id:1},'POST',{kind:'problem',body:'Synthetic complaint'}),
+    ...scoped('patient','/v2/complaints',page([{id:1,kind:'problem',body:'Synthetic complaint'}])),
+  ],()=>action(r,'إرسال البلاغ'));
+  expect(text(r,'تم إرسال البلاغ')).toBe(true);
+  expect(text(r,'Synthetic complaint')).toBe(true);
+  await tap(r,'العودة إلى الرئيسية');
+  await tap(r,'المزيد');
   await scenario([sessionStep('patient'),{path:'/v2/session',method:'DELETE',response:null,status:204},{path:'/v2/session',response:anonymous}],()=>action(r,'تسجيل الخروج'));
   expect(r.root.findAllByType(PatientDashboard)).toHaveLength(0);
 });
