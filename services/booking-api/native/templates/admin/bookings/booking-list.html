@@ -1,19 +1,19 @@
   <section class="card">
     <h2>قائمة الحجوزات</h2>
     <div class="admin-table-wrap"><table>
-      <thead><tr><th>المراجع</th><th>رقم الهاتف</th><th>النوع</th><th>الطبيب</th><th>المركز أو مقدم الخدمة</th><th>تاريخ الإنشاء</th><th>الاختصاص</th><th>موعد الحجز</th><th>الحالة</th><th>الإجراء</th></tr></thead>
+      <thead><tr><th>المراجع</th><th>رقم الهاتف</th><th>النوع</th><th>اسم الطبيب</th><th>اسم المركز الطبي</th><th>اسم مقدم الخدمة المنزلية</th><th>تاريخ الإنشاء</th><th>الاختصاص</th><th>موعد الحجز</th><th>الحالة</th><th>الإجراء</th></tr></thead>
       <tbody>{% for row in rows %}
         <tr>
           <td>{{ row.patient_name|default:"المراجع" }}</td>
           <td><bdi>{{ row.patient_phone|default:"غير مسجل" }}</bdi></td>
           <td>{{ row.kind }}</td><td>{{ row.doctor_name|default:"—" }}</td>
-          <td>{% firstof row.center_name row.provider_name "—" %}</td><td>{{ row.created_at|date:"Y-m-d H:i"|default:"غير مسجّل" }}</td>
+          <td>{{ row.center_name|default:"—" }}</td><td>{{ row.provider_name|default:"—" }}</td><td>{{ row.created_at|date:"Y-m-d H:i"|default:"غير مسجّل" }}</td>
           <td>{{ row.specialty|default:"—" }}</td>
           <td>{% if row.appointment_at %}{{ row.appointment_at|date:"Y-m-d H:i" }}{% elif row.requested_date %}{{ row.requested_date|date:"Y-m-d" }}، بانتظار تحديد الساعة{% else %}بانتظار تحديد الموعد{% endif %}</td>
           <td>{{ row.status_label }}</td>
           <td>{% if row.can_cancel %}<form method="post">{% csrf_token %}<input type="hidden" name="booking_id" value="{{ row.id }}"><input type="hidden" name="kind" value="{{ row.cancel_kind }}"><label><input type="checkbox" name="confirm" required> تأكيد الإلغاء</label><button name="action" value="cancel">إلغاء الحجز</button></form>{% else %}—{% endif %}</td>
         </tr>
-      {% empty %}<tr><td colspan="10">{% if error %}تعذر تحميل الحجوزات{% else %}لا توجد حجوزات مطابقة للبحث.{% endif %}</td></tr>{% endfor %}</tbody>
+      {% empty %}<tr><td colspan="11">{% if error %}تعذر تحميل الحجوزات{% else %}لا توجد حجوزات مطابقة للبحث.{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
   </section>
 {% if first != None %}<a href="?{{ first }}">الصفحة الأولى</a>{% endif %}
