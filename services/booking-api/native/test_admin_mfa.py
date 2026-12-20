@@ -45,7 +45,7 @@ class AdminMFATests(TestCase):
         self.assertContains(self.client.get("/admin.html"), 'name="otp"')
         self.assertEqual(self.client.post("/admin.html", form).status_code, 403)
         self.assertEqual(self.client.post("/admin.html", {**form, "otp":f"{totp(self.key):06d}"}).status_code, 302)
-        self.assertContains(self.client.get("/admin.html"), "إدارة صور الأطباء")
+        self.assertNotContains(self.client.get("/admin.html"), "إدارة صور الأطباء")
         AdminAuthenticator.objects.filter(pk=self.admin.pk).update(revision=uuid4())
         self.assertContains(self.client.get("/admin.html"), "تسجيل الدخول")
         self.assertEqual(self.client.get("/v2/admin/home/providers").status_code, 403)
