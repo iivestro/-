@@ -6,7 +6,7 @@ from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core import mail
 from django.core.cache import cache
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 
 from .models import Account, CenterPortrait, CenterProfile, Clinic, Membership, Practice, Specialty
 
@@ -275,3 +275,34 @@ class AdminAccountsPortalTests(TestCase):
         self.assertEqual(account["full_name"], "New Name")
         self.assertEqual(account["governorate"], "Baghdad")
         self.assertNotIn("password", account)
+
+    @override_settings(HADER_MOBILE_ADMIN_ONLY=True)
+    def test_center_creation_accepts_optional_validated_portrait(self):
+        path = "/portal/admin/accounts?role=medical_center"
+        buffer = BytesIO()
+        Image.new("RGB", (4, 4), "blue").save(buffer, "PNG")
+        image = buffer.getvalue()
+        fields = dict(role="medical_center", full_name="New center", governorate="Najaf",
+                      email="new-center@stage.invalid", password=_FIXTURE_CREDENTIAL_4,
+                      confirmation=_FIXTURE_CREDENTIAL_4)
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(path, secure=True), 'id="new-center-image"')
+        from .medical_files import MedicalScannerUnavailable
+        with patch("native.chat_images.scan", side_effect=MedicalScannerUnavailable()):
+            response = self.post_form(path, **fields, image=SimpleUploadedFile("center.png", image, "image/png"))
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(Account.objects.filter(username=fields["email"]).exists())
+        response = self.post_form(path, **fields, image=SimpleUploadedFile("center.png", b"invalid", "image/png"))
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Account.objects.filter(username=fields["email"]).exists())
+        response = self.post_form(path, **fields, image=SimpleUploadedFile("center.png", image, "image/png"))
+        self.assertEqual(response.status_code, 302)
+        account = Account.objects.get(username=fields["email"])
+        profile = CenterProfile.objects.get(account=account)
+        self.assertEqual(profile.name, "New center")
+        self.assertTrue(profile.image_url.startswith(f"/center-portraits/{account.pk}?"))
+        self.assertEqual(bytes(CenterPortrait.objects.get(center=profile).content), image)
+        self.assertEqual(self.client.get(f"/center-portraits/{account.pk}", secure=True).content, image)
+        no_photo = dict(fields, email="center-no-photo@stage.invalid")
+        self.assertEqual(self.post_form(path, **no_photo).status_code, 302)
+        self.assertTrue(Account.objects.filter(username=no_photo["email"]).exists())
