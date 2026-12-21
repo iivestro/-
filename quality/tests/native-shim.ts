@@ -46,4 +46,8 @@ export const Animated = { Value: AnimationValue, View: primitive('AnimatedView')
 export const Easing = { inOut: (value: unknown) => value, quad: (value: number) => value };
 
 export const BackHandler = {addEventListener: (_event: string, _handler: () => boolean) => ({remove: () => undefined})};
-export const Linking = {openURL: async (_url: string) => undefined};
+export const nativeVisitMaps = {openVisit: async (_latitude:number, _longitude:number):Promise<void> => undefined};
+export function requireNativeModule<T>(name:string):T {
+  if(name!=='HaderVisitMaps') throw new Error('Unexpected native module: '+name);
+  return nativeVisitMaps as unknown as T;
+}
