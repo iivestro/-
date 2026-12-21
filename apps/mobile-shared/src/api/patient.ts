@@ -8,6 +8,8 @@ import {
 export { canCancel } from './patient-model';
 export type { Booking, Center, Doctor, NearbyDoctor, Notice, Queue } from './patient-model';
 
+export type BookingDay = {day:string;status:'available'|'closed'|'full'|'existing'};
+
 type Method = 'GET' | 'POST' | 'PUT';
 
 /** Patient requests are bound to the same session before and after each operation. */
@@ -44,6 +46,13 @@ export function patientApi(origin: string, accountId: string) {
     bookings: () => page('/v2/bookings', decodeBooking),
     notices: () => page('/v2/notifications', decodeNotice),
     queue: () => page('/v2/queue', decodeQueue),
+    bookingDays: (doctor: Doctor) => scoped('/v2/clinics/'+uuid(doctor.id)+'/schedule', (value):BookingDay[] => {
+      const data=row(value);
+      if(!Array.isArray(data.booking_days)||data.booking_days.length!==2)throw new Error('Invalid booking availability');
+      return data.booking_days.map(item=>{const d=row(item),day=string(d.day),status=d.status;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||(status!=='available'&&status!=='closed'&&status!=='full'&&status!=='existing'))throw new Error('Invalid booking day');
+        return {day,status};});
+    }),
     book: (doctor: Doctor, day: string) => scoped('/v2/bookings', (value) => uuid(row(value).id), 'POST', {
       kind: doctor.centerId ? 'center' : 'doctor',
       doctor_id: uuid(doctor.id),
