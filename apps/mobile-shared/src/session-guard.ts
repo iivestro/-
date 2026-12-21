@@ -1,5 +1,5 @@
-import {useEffect,useState} from 'react';
-import {AppState} from 'react-native';
+import {createContext,createElement,useContext,useEffect,useState,type ReactNode} from 'react';
+import {ActivityIndicator,AppState,Text,View} from 'react-native';
 import {stageSession,type Role,type SessionAccount} from './api/session';
 import {sessionDeadline,withSessionDeadline} from './session-deadline';
 export function useSessionGuard(origin:string|undefined,accountId:string|undefined,roles:readonly Role[]|undefined,onInvalid:()=>void){
@@ -67,4 +67,23 @@ export function useRestoreSession(
   return()=>{current=false};
  },[origin,key,scope,onRestored,onFailure]);
  return scope!==null&&checked!==scope;
+}
+
+// Keep an already verified dashboard mounted while the same account is revalidated.
+// Its native view is removed from layout and accessibility until verification succeeds.
+// Callers must key this boundary by account identity and unmount it on invalidation.
+const SessionVisible = createContext(true);
+export function useSessionVisible(){return useContext(SessionVisible)}
+export function SessionBoundary({verified,children}:{verified:boolean;children:ReactNode}){
+ const [opened,setOpened]=useState(verified);
+ useEffect(()=>{if(verified)setOpened(true)},[verified]);
+ const show=opened||verified;
+ return createElement(View,{style:{flex:1}},
+  createElement(SessionVisible.Provider,{value:verified},
+   createElement(View,{style:{flex:1,display:verified?'flex':'none'},pointerEvents:verified?'auto':'none',
+    accessibilityElementsHidden:!verified,importantForAccessibility:verified?'auto':'no-hide-descendants'},
+    show?children:null)),
+  !verified&&createElement(View,{style:{flex:1,padding:24,alignItems:'center',justifyContent:'center',gap:14}},
+   createElement(ActivityIndicator,{accessibilityLabel:'جارٍ التحقق من الجلسة',size:'large',color:'#087F83'}),
+   createElement(Text,{style:{textAlign:'center',color:'#07515D'}},'جاري التحقق من الجلسة...')));
 }
