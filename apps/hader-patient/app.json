@@ -24,7 +24,8 @@
           "locationFullAccuracyPermission": false,
           "locationWhenInUsePermission": "يستخدم حاضر موقعك عند طلب البحث عن أقرب طبيب أو تحديد عنوان زيارة منزلية، بعد موافقتك."
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native"
     ],
     "ios": {
       "supportsTablet": true,
