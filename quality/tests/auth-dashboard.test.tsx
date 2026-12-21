@@ -147,8 +147,11 @@ test('professional login verifies the selected role and normalized identifier', 
     { path: '/v2/session', method: 'POST', body: { identifier: 'test@example.invalid', password }, response: doctor },
     { path: '/v2/session', response: doctor },
     { path: '/v2/session', response: doctor },
+    ...scoped('doctor','/v2/clinics/managed?summary=1',page([{doctor_id:accountId,doctor__full_name:'Synthetic doctor',today_patients:4,pending_count:2,completed_today:1,consultation_fee:15000}])),
   ], async () => { await action(r, 'تسجيل الدخول'); });
   expect(r.root.findByType(ProDashboard).props.account.role).toBe('doctor');
+  expect(text(r,'مراجعو اليوم')).toBe(true);
+  expect(text(r,'15000')).toBe(true);
 });
 
 
@@ -182,8 +185,8 @@ test('patient restores an authenticated session, uses real directory, care and q
   await scenario([],()=>action(r,'استخدم موقعي للبحث'));
   expect(text(r,'لم يُمنح إذن الموقع')).toBe(true);
   await scenario(scoped('patient','/v2/catalog/doctors?q=',page([doctor])),()=>action(r,'البحث بالاسم'));
-  await action(r,'حجز موعد');
   const tomorrow = new Date(Date.now()+3*3600000+86400000).toISOString().slice(0,10);
+  await scenario(scoped('patient','/v2/clinics/'+otherId+'/schedule',{daily_limit:30,shifts:[],booking_days:[{day:new Date(Date.now()+3*3600000).toISOString().slice(0,10),status:'closed'},{day:tomorrow,status:'available'}]}),()=>action(r,'حجز موعد'));
   await scenario([
     ...scoped('patient','/v2/bookings',{id:otherId},'POST',{kind:'doctor',doctor_id:otherId,requested_date:tomorrow}),
     ...scoped('patient','/v2/bookings',page([{id:otherId,kind:'doctor',requested_date:tomorrow,status:'pending'}])),
@@ -217,7 +220,7 @@ test('patient restores an authenticated session, uses real directory, care and q
 test('professional real session loads bookings, visits, notices and verifies logout', async () => {
   globals.fixtureOrigin = origin;
   let r!: ReactTestRenderer;
-  await scenario([sessionStep('doctor'),sessionStep('doctor')],async()=>{r=await render(<ProAuth portal="doctor"/>);});
+  await scenario([sessionStep('doctor'),sessionStep('doctor'),...scoped('doctor','/v2/clinics/managed?summary=1',page())],async()=>{r=await render(<ProAuth portal="doctor"/>);});
   expect(r.root.findByType(ProDashboard)).toBeDefined();
   await scenario(scoped('doctor','/v2/bookings',page([{id:otherId,patient_name:'Synthetic',requested_date:'2026-12-10',status:'pending'},{id:accountId,patient_name:'Scheduled',requested_date:'2026-12-11',status:'confirmed'}])),()=>service(r,'الحجوزات'));
   expect(text(r,'موعد الحجز')).toBe(true);
@@ -239,7 +242,7 @@ test('professional real session loads bookings, visits, notices and verifies log
     ...scoped('doctor','/v2/notifications/80/read',{} ,'PUT'),
     ...scoped('doctor','/v2/notifications',page([{...notice,is_read:true}])),
   ],()=>action(r,'تحديد كمقروء'));
-  await tap(r,'الرئيسية');
+  await scenario(scoped('doctor','/v2/clinics/managed?summary=1',page()),()=>tap(r,'الرئيسية'));
   await tap(r,'المزيد');
   await scenario([sessionStep('doctor'),{path:'/v2/session',method:'DELETE',response:null,status:204},{path:'/v2/session',response:anonymous}],()=>action(r,'تسجيل الخروج'));
   expect(r.root.findAllByType(ProDashboard)).toHaveLength(0);
