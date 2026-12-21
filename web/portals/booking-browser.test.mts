@@ -81,7 +81,8 @@ async function main() {
       const expected=new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Baghdad"})
         .format(new Date(slot+":00+03:00"));
       await patient.locator("#bookings").getByText("مؤكد • "+expected,{exact:true}).waitFor();
-      await patient.locator("#inbox").getByText("تم تأكيد موعدك",{exact:true}).waitFor();
+      const confirmation = "تم تأكيد موعدك: "+slot.replace("T"," ")+" بتوقيت بغداد. يرجى الحضور قبل 10 دقائق.";
+      await patient.locator("#inbox").getByText(confirmation,{exact:true}).waitFor();
       if (number === 1) {
         const reminders = await patient.context().newPage();
         await reminders.goto(origin + "/visit-services.html");

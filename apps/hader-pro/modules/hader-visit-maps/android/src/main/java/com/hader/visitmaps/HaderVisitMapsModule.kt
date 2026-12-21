@@ -12,42 +12,36 @@ class HaderVisitMapsModule : Module() {
     Name("HaderVisitMaps")
 
     AsyncFunction("openVisit") { latitude: Double, longitude: Double ->
-      require(latitude.isFinite() && latitude in -90.0..90.0 &&
-        longitude.isFinite() && longitude in -180.0..180.0) { "Invalid visit coordinates" }
-      val activity = appContext.currentActivity
-        ?: throw IllegalStateException("No active visit screen")
-      check(!activity.isFinishing && !activity.isDestroyed && activity.hasWindowFocus()) {
-        "No active visit screen"
-      }
-      val destination = Uri.Builder()
-        .scheme("https")
-        .authority("www.google.com")
-        .path("/maps/search/")
-        .appendQueryParameter("api", "1")
-        .appendQueryParameter("query", "$latitude,$longitude")
-        .build()
-      activity.startActivity(Intent(Intent.ACTION_VIEW, destination).addCategory(Intent.CATEGORY_BROWSABLE))
-      Unit
+      openDestination(latitude, longitude, false)
     }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("openVisitWaze") { latitude: Double, longitude: Double ->
-      require(latitude.isFinite() && latitude in -90.0..90.0 &&
-        longitude.isFinite() && longitude in -180.0..180.0) { "Invalid visit coordinates" }
-      val activity = appContext.currentActivity
-        ?: throw IllegalStateException("No active visit screen")
-      check(!activity.isFinishing && !activity.isDestroyed && activity.hasWindowFocus()) {
-        "No active visit screen"
-      }
-      val destination = Uri.Builder()
-        .scheme("https")
-        .authority("waze.com")
-        .path("/ul")
-        .appendQueryParameter("ll", "$latitude,$longitude")
+      openDestination(latitude, longitude, true)
+    }.runOnQueue(Queues.MAIN)
+  }
+
+  private fun openDestination(latitude: Double, longitude: Double, waze: Boolean) {
+    require(latitude.isFinite() && latitude in -90.0..90.0 &&
+      longitude.isFinite() && longitude in -180.0..180.0) { "Invalid visit coordinates" }
+    val activity = appContext.currentActivity
+      ?: throw IllegalStateException("No active visit screen")
+    check(!activity.isFinishing && !activity.isDestroyed && activity.hasWindowFocus()) {
+      "No active visit screen"
+    }
+    val point = "$latitude,$longitude"
+    val builder = Uri.Builder().scheme("https")
+    val destination = if (waze) {
+      builder.authority("waze.com").path("/ul")
+        .appendQueryParameter("ll", point)
         .appendQueryParameter("navigate", "yes")
         .appendQueryParameter("utm_source", "hader")
         .build()
-      activity.startActivity(Intent(Intent.ACTION_VIEW, destination).addCategory(Intent.CATEGORY_BROWSABLE))
-      Unit
-    }.runOnQueue(Queues.MAIN)
+    } else {
+      builder.authority("www.google.com").path("/maps/search/")
+        .appendQueryParameter("api", "1")
+        .appendQueryParameter("query", point)
+        .build()
+    }
+    activity.startActivity(Intent(Intent.ACTION_VIEW, destination).addCategory(Intent.CATEGORY_BROWSABLE))
   }
 }

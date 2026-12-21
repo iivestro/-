@@ -100,7 +100,15 @@ class AdminAccountsPortalTests(TestCase):
         self.assertContains(self.client.get("/portal/centers"), "عنوان محدّث")
         rows = self.client.get("/v2/catalog/centers", {"q": draft["name"]}).json()["results"]
         self.assertEqual(rows, [{**draft, "account_id": str(self.center.pk), "address": "عنوان محدّث",
-                                 "image_url": ""}])
+                                 "image_url": "", "latitude": None, "longitude": None}])
+        self.client.force_login(self.admin)
+        self.assertEqual(self.post_form(path, **draft, latitude=91, longitude=44.3).status_code, 400)
+        self.assertEqual(self.post_form(path, **draft, latitude=32.0).status_code, 400)
+        self.assertEqual(self.post_form(path, **{**draft, "address": "عنوان محدّث"}, latitude=32.0, longitude=44.3).status_code, 302)
+        self.client.force_login(self.patient)
+        rows = self.client.get("/v2/catalog/centers", {"q": draft["name"]}).json()["results"]
+        self.assertEqual(rows, [{**draft, "account_id": str(self.center.pk), "address": "عنوان محدّث",
+                                 "image_url": "", "latitude": 32.0, "longitude": 44.3}])
         self.center.is_active = False
         self.center.save(update_fields=["is_active"])
         self.assertEqual(self.client.get("/v2/catalog/centers").json()["results"], [])

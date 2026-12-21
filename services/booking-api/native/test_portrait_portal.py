@@ -1,5 +1,6 @@
 from secrets import token_urlsafe
 from io import BytesIO
+import re
 
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -46,8 +47,18 @@ class PortraitPortalTests(TestCase):
         self.assertEqual(self.client.get(self.path, secure=True).status_code, 302)
         self.client.force_login(self.admin)
         response = self.client.get(self.selected, secure=True)
-        self.assertNotContains(response, "<script")
-        self.assertIn("script-src 'none'", response["Content-Security-Policy"])
+        # Interactive location selection uses one reviewed, same-origin compiled TypeScript module.
+        # No inline scripts, event attributes, third-party scripts, or eval are permitted.
+        html = response.content.decode()
+        scripts = re.findall(r"<script\b[^>]*>.*?</script\s*>", html, flags=re.I | re.S)
+        self.assertEqual(scripts, ['<script type="module" src="/portal-assets/location-picker.js"></script>'])
+        self.assertNotRegex(html, r"(?i)\son[a-z]+\s*=")
+        csp = response["Content-Security-Policy"]
+        self.assertIn("script-src 'self';", csp)
+        self.assertNotIn("'unsafe-eval'", csp)
+        self.assertNotIn("'unsafe-inline'", next(part for part in csp.split(";") if "script-src " in part))
+        self.assertIn("frame-ancestors 'none'", csp)
+        self.assertIn("form-action 'self'", csp)
         self.assertEqual(response["Referrer-Policy"], "same-origin")
         self.assertContains(response, "طبيب تجريبي")
         self.assertEqual(self.upload(self.image("blue")).status_code, 302)

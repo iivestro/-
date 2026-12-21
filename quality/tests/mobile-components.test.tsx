@@ -1,5 +1,6 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { Pressable } from 'react-native';
 import { PatientHome } from '../../apps/hader-patient/src/components/PatientHome';
 import { ProfessionalHome } from '../../apps/hader-pro/src/components/ProfessionalHome';
 import { PatientField, PatientStatus, ServiceCard } from '../../apps/mobile-shared/src/design';
@@ -11,13 +12,18 @@ describe('mobile home and shared components (mocked native primitives)', () => {
     const go = jest.fn();
     let renderer!: ReactTestRenderer;
     await act(async () => { renderer = create(<PatientHome account={{ full_name: 'Test patient' }} busy={false} go={go} />); });
-    const nearby = renderer.root.findAllByType(ServiceCard).find(card => card.props.title === 'أقرب طبيب إليّ');
-    expect(nearby).toBeDefined();
-    expect(nearby?.props.disabled).toBe(false);
-    await act(async () => { nearby?.props.onPress(); });
+    const nearby = () => renderer.root.findAllByType(Pressable).filter(button => button.props.accessibilityLabel === 'أقرب طبيب إليّ');
+    expect(nearby()).toHaveLength(1);
+    expect(nearby()[0]!.props.accessibilityRole).toBe('button');
+    expect(nearby()[0]!.props.disabled).toBe(false);
+    await act(async () => { nearby()[0]!.props.onPress(); });
     expect(go).toHaveBeenCalledWith('nearby');
     await act(async () => { renderer.update(<PatientHome account={{ full_name: 'Test patient' }} busy go={go} />); });
-    expect(renderer.root.findAllByType(ServiceCard).every(card => card.props.disabled === true)).toBe(true);
+    expect(nearby()).toHaveLength(1);
+    expect(nearby()[0]!.props.disabled).toBe(true);
+    const services = renderer.root.findAllByType(ServiceCard);
+    expect(services.length).toBeGreaterThan(0);
+    expect(services.every(card => card.props.disabled === true)).toBe(true);
     await act(async () => { renderer.unmount(); });
   });
 
