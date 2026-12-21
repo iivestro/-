@@ -1,3 +1,4 @@
+import {ApiError} from '@hader/mobile-shared/session';
 import {removeStagePush} from '@hader/mobile-shared/notifications';
 import {careApi,type Row} from '@hader/mobile-shared/care';
 import {pickAndUpload} from '@hader/mobile-shared/files';
@@ -20,7 +21,15 @@ export function useProDashboard({origin,account,roles,portal,onLogout,demo}:Prop
   try{if(!demo&&origin)await removeStagePush(careApi(origin,account.id,roles))}catch{/* Server-side session deletion revokes session-owned devices. */}
   try{await onLogout()}catch{setRows([]);setAttachments(null);setMessage('تعذر تأكيد تسجيل الخروج من الخادم. تحقق من الاتصال ثم أعد المحاولة.')}
  })}
- function action(fn:()=>Promise<unknown>,m:Mode){void run(async()=>{await fn();await load(m);setMessage('تم تنفيذ الطلب')})}
+ function action(fn:()=>Promise<unknown>,m:Mode){void run(async()=>{
+  try{await fn()}catch(error){
+   if(!(error instanceof ApiError)||error.status!==409)throw error;
+   await load(mode??m);
+   setMessage('تعذر تنفيذ الطلب بسبب حالة السجل الحالية. تم تحديث القائمة.');
+   return;
+  }
+  await load(m);setMessage('تم تنفيذ الطلب');
+ })}
  const kind:'center'|'doctor'=portal==='center'||account.role==='center_doctor'?'center':'doctor';
  const quotePrice = /^\d{1,10}$/.test(quote.trim()) ? Number(quote.trim()) : null;
  const validQuote = quotePrice !== null && quotePrice <= 2147483647 && a.trim() !== '';
