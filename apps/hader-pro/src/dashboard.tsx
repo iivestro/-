@@ -31,6 +31,7 @@ export function ProDashboard(props:Props){
      <AccountDeletion origin={origin} accountId={account.id} roles={roles} disabled={busy}/>
      <DeviceLockSetting/>
    </>}
+   {!!message&&<View accessibilityLiveRegion="polite"><Card><Line>{message}</Line></Card></View>}
    <Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/>
  </ScrollView>;
  return <View style={s.root}>{demo&&<View style={s.demo}><Text style={s.demoText}>معاينة محلية · بيانات وهمية فقط</Text></View>}<ScrollView key={showHours?'clinic-hours':menu?'menu':mode??'home'} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
