@@ -44,3 +44,10 @@ class AnimationValue {
 const animation = () => ({ start: (_done?: (value: { finished: boolean }) => void) => undefined, stop: () => undefined });
 export const Animated = { Value: AnimationValue, View: primitive('AnimatedView'), timing: animation, parallel: animation, sequence: animation, delay: animation };
 export const Easing = { inOut: (value: unknown) => value, quad: (value: number) => value };
+
+export const BackHandler = {addEventListener: (_event: string, _handler: () => boolean) => ({remove: () => undefined})};
+export const nativeVisitMaps = {openVisit: async (_latitude:number, _longitude:number):Promise<void> => undefined};
+export function requireNativeModule<T>(name:string):T {
+  if(name!=='HaderVisitMaps') throw new Error('Unexpected native module: '+name);
+  return nativeVisitMaps as unknown as T;
+}

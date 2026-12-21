@@ -1,5 +1,9 @@
 import { afterEach, expect, jest, test } from '@jest/globals';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import * as Location from 'expo-location';
+import {nativeVisitMaps} from './native-shim';
+import {openVisitMap} from '../../apps/hader-pro/src/features/visit-maps';
+import {careApi} from '../../apps/mobile-shared/src/api/care';
 import { PatientBookingDialog } from '../../apps/hader-patient/src/features/PatientBookingDialog';
 import { PatientSupport } from '../../apps/hader-patient/src/features/PatientSupport';
 import { MedicalOffers } from '../../apps/hader-patient/src/features/MedicalOffers';
@@ -13,7 +17,13 @@ import { ProfessionalSupport } from '../../apps/hader-pro/src/features/Professio
 import { PatientAction, ServiceCard, EmptyState, PatientStatus } from '../../apps/mobile-shared/src/design';
 import { createPatientDemo, demoForm } from '../../apps/tests/fixtures/patient-demo';
 import { createProDemo } from '../../apps/tests/fixtures/pro-demo';
-import { accountId } from './api-fixtures';
+import { accountId, origin } from './api-fixtures';
+jest.mock('expo-location', () => ({
+  requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  hasServicesEnabledAsync: jest.fn(async () => true),
+  getCurrentPositionAsync: jest.fn(async () => ({ coords: { latitude: 32.1, longitude: 44.2 } })),
+  Accuracy: { High: 4 },
+}), { virtual: true });
 
 jest.mock('@hader/mobile-shared/medical-viewer', () => ({
   MedicalViewer: () => null,
@@ -206,4 +216,71 @@ test('patient report chooses category and sends an optional image only when sele
   await press(renderer,'إرفاق صورة وإرسال البلاغ');
   expect((await api.complaints()).items[0]?.kind).toBe('complaint');
   expect(setMessage).toHaveBeenCalledWith('تم إرسال البلاغ');
+});
+
+test('each home service can send GPS instead of a written address and share only on submit',async()=>{
+ const {care:api}=createPatientDemo();
+ for(const provider of (await api.providers()).items){
+  const send=jest.spyOn(api,'requestHome');
+  const props={mode:(provider.kind==='lab'?'lab':'nursing') as 'lab'|'nursing',api,clinical:null,demo:false,
+    rows:[provider],other:[],busy:false,a:'fixture',setA:jest.fn(),b:'',setB:jest.fn(),provider:String(provider.account_id),
+    setProvider:jest.fn(),run,load:jest.fn(async()=>undefined),attach:async()=>false,setMessage:jest.fn(),
+    cancelReasons:{},setCancelReasons:jest.fn(),files:null,setFiles:jest.fn()};
+  const renderer=await render(<HomeCareRequests {...props}/>);
+  expect(button(renderer,'إرسال الطلب').props.disabled).toBe(true);
+  await press(renderer,'تحديد موقعي الحالي GPS');
+  expect(send).not.toHaveBeenCalled();
+  await press(renderer,'إرسال الطلب');
+  expect(send).toHaveBeenCalledWith(provider.account_id,'fixture','',{latitude:32.1,longitude:44.2});
+  send.mockRestore();
+ }
+});
+test('denied location keeps manual home address available',async()=>{
+ const {care:api}=createPatientDemo();
+ const provider=(await api.providers()).items[0]!;
+ const send=jest.spyOn(api,'requestHome');
+ jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({granted:false} as Awaited<ReturnType<typeof Location.requestForegroundPermissionsAsync>>);
+ const message=jest.fn();
+ const renderer=await render(<HomeCareRequests mode="nursing" api={api} clinical={null} demo={false} rows={[provider]} other={[]} busy={false}
+   a="fixture" setA={jest.fn()} b="written address" setB={jest.fn()} provider={String(provider.account_id)} setProvider={jest.fn()}
+   run={run} load={jest.fn(async()=>undefined)} attach={async()=>false} setMessage={message}
+   cancelReasons={{}} setCancelReasons={jest.fn()} files={null} setFiles={jest.fn()}/>);
+ await press(renderer,'تحديد موقعي الحالي GPS');
+ expect(message).toHaveBeenCalledWith(expect.stringContaining('لم يُمنح'));
+ await press(renderer,'إرسال الطلب');
+ expect(send).toHaveBeenCalledWith(provider.account_id,'fixture','written address',undefined);
+});
+test('professional opens only a valid active visit location after session verification',async()=>{
+ const api=createProDemo('home-provider');
+ const clinical=careApi(origin,accountId,['home_service_provider']);
+ const verify=jest.spyOn(clinical,'assertSession').mockResolvedValue(undefined);
+ const open=jest.spyOn(nativeVisitMaps,'openVisit').mockResolvedValue(undefined);
+ const row={...(await api.requests()).items[0]!,latitude:'32.100000',longitude:'44.200000',status:'confirmed'};
+ const props={mode:'home' as const,a:'',setA:jest.fn(),b:'',setB:jest.fn(),quote:'',setQuote:jest.fn(),busy:false,
+   clinical,run,setAttachments:jest.fn(),action,api,quotePrice:null,validQuote:false,attach:async()=>false,setMessage:jest.fn(),demo:false};
+ const renderer=await render(<ProfessionalHomeRequests {...props} rows={[row]}/>);
+ await press(renderer,'فتح موقع المراجع على الخريطة');
+ expect(verify).toHaveBeenCalledTimes(1);
+ expect(open).toHaveBeenCalledWith(32.1,44.2);
+ verify.mockRejectedValueOnce(new Error('Session changed'));
+ await press(renderer,'فتح موقع المراجع على الخريطة');
+ expect(open).toHaveBeenCalledTimes(1);
+ expect(props.setMessage).toHaveBeenCalledWith('تعذر فتح الموقع. تحقق من الجلسة أو استخدم عنوان الزيارة.');
+ await act(async()=>renderer.update(<ProfessionalHomeRequests {...props} rows={[{...row,latitude:null},{...row,id:999,status:'cancelled'}]}/>));
+ expect(renderer.root.findAllByType(PatientAction).some(node=>node.props.label==='فتح موقع المراجع على الخريطة')).toBe(false);
+});
+
+test('native map bridge receives only finite bounded coordinates',async()=>{
+ const open=jest.spyOn(nativeVisitMaps,'openVisit').mockResolvedValue(undefined);
+ for(const point of [
+   {latitude:NaN,longitude:44}, {latitude:91,longitude:44}, {latitude:-91,longitude:44},
+   {latitude:32,longitude:Infinity}, {latitude:32,longitude:181}, {latitude:32,longitude:-181},
+ ]){
+   await expect(openVisitMap(point)).rejects.toThrow('Invalid visit coordinates');
+ }
+ expect(open).not.toHaveBeenCalled();
+ await openVisitMap({latitude:0,longitude:0});
+ await openVisitMap({latitude:-90,longitude:180});
+ expect(open).toHaveBeenNthCalledWith(1,0,0);
+ expect(open).toHaveBeenNthCalledWith(2,-90,180);
 });

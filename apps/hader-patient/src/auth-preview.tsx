@@ -3,7 +3,7 @@ import {LegalLinks} from '@hader/mobile-shared/legal-links';
 import {styles as s} from './styles/auth-preview.styles';
 import {backendOrigin} from "@hader/mobile-shared/backend-build";
 import {useCallback,useRef,useState,type ComponentRef,type Ref} from 'react';
-import {useRestoreSession,useSessionGuard} from '@hader/mobile-shared/session-guard';
+import {useRestoreSession,useSessionGuard,SessionBoundary} from '@hader/mobile-shared/session-guard';
 import {PatientDashboard} from './dashboard';
 import {LinearGradient} from 'expo-linear-gradient';
 import {colors,MedicalIcon} from './design';
@@ -25,8 +25,8 @@ export function PatientAuthPreview({initialMode='signup'}:{initialMode?:Mode}){
  const submitting=useRef(false);
  async function submit(){Keyboard.dismiss();if(submitting.current||!origin||busy||restoring)return;submitting.current=true;setBusy(true);setMessage('');try{const api=stageSession(origin,['patient']);if(account){await api.signOut();setAccount(null);return}if(!password||(mode==='signup'?!name.trim():!phone.trim()))throw new Error('Missing credentials');if(mode==='signup'){if(!policyVersion)throw new Error('Consent required');if(!/^07[0-9]{9}$/.test(phone.trim())||!province||!/^\d{1,3}$/.test(age)||Number(age)<1||Number(age)>120||password.length<8)throw new Error('Invalid form');await api.register({full_name:name.trim(),phone:phone.trim(),age:Number(age),governorate:province,password,accept_policies:true,policy_version:policyVersion});setMode('login');setMessage('تم إنشاء حسابك. سجّل الدخول.')}else{const a=await api.login(phone,password);setAccount(a);setMessage('تم تسجيل الدخول.')}}catch{setMessage('تعذر إكمال الطلب. تحقق من البيانات واتصال الخادم.')}finally{submitting.current=false;setPassword('');setBusy(false)}}
 
- if(restoring||account&&origin&&!verified)return <View style={{flex:1,padding:24,alignItems:"center",justifyContent:"center",gap:14}}><ActivityIndicator accessibilityLabel="جارٍ التحقق من الجلسة" size="large" color={colors.teal}/><Text style={{color:colors.ink,textAlign:"center"}}>جاري التحقق من الجلسة...</Text><Text style={{color:colors.muted,textAlign:"center"}}>إذا تعذر الاتصال، ستظهر صفحة الدخول مجدداً.</Text></View>;
- if(account&&origin&&verified)return <PatientDashboard origin={origin} account={account} onLogout={async()=>{await stageSession(origin,['patient']).signOut();setAccount(null);setName('');setPhone('');setAge('');setProvince('');setMessage('');setMode('login')}}/>;
+ if(restoring)return <View style={{flex:1,padding:24,alignItems:"center",justifyContent:"center",gap:14}}><ActivityIndicator accessibilityLabel="جارٍ التحقق من الجلسة" size="large" color={colors.teal}/><Text style={{color:colors.ink,textAlign:"center"}}>جاري التحقق من الجلسة...</Text><Text style={{color:colors.muted,textAlign:"center"}}>إذا تعذر الاتصال، ستظهر صفحة الدخول مجدداً.</Text></View>;
+ if(account&&origin)return <SessionBoundary key={account.id} verified={verified}><PatientDashboard origin={origin} account={account} onLogout={async()=>{await stageSession(origin,['patient']).signOut();setAccount(null);setName('');setPhone('');setAge('');setProvince('');setMessage('');setMode('login')}}/></SessionBoundary>;
  return <ScrollView keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
  <LinearGradient colors={['#0b737e','#073b4c']} style={s.hero}><View style={{alignSelf:'flex-end',backgroundColor:'#ffffff25',borderRadius:17,padding:12}}><MedicalIcon name="doctors" color="#d1f7ec" size={30}/></View><Text style={s.heroTitle}>أهلاً بك في حاضر</Text><Text style={s.heroText}>رعايتك الطبية تبدأ من هنا</Text><Text style={s.heroText}>اكتشف الأطباء والمراكز الطبية واحجز موعدك بسهولة.</Text></LinearGradient>
  <View style={s.card}>

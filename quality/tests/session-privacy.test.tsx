@@ -1,7 +1,8 @@
 import { afterEach, expect, jest, test } from '@jest/globals';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { useRestoreSession, useSessionGuard } from '../../apps/mobile-shared/src/session-guard';
-import { AppState } from 'react-native';
+import { useRestoreSession, useSessionGuard, SessionBoundary } from '../../apps/mobile-shared/src/session-guard';
+import { AppState, Text } from 'react-native';
+import {useState} from 'react';
 import { accountId, origin, account, anonymous, otherId } from './api-fixtures';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -68,4 +69,19 @@ test('session restore verifies the backend session and fails closed on network e
   expect(third()).toBe(false);
   expect(restored).toHaveBeenLastCalledWith(null);
   expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+test('same verified dashboard keeps navigation state while hidden and cannot mount before initial verification',async()=>{
+ let renderer!:ReactTestRenderer;
+ let change:((value:string)=>void)|undefined;
+ function Screen(){const [page,setPage]=useState('home');change=setPage;return <Text>{page}</Text>}
+ const boundary=(verified:boolean)=><SessionBoundary verified={verified}><Screen/></SessionBoundary>;
+ await act(async()=>{renderer=create(boundary(false));mounted.push(renderer)});
+ expect(renderer.root.findAllByType(Screen)).toHaveLength(0);
+ await act(async()=>renderer.update(boundary(true)));
+ await act(async()=>change?.('nearby'));
+ await act(async()=>renderer.update(boundary(false)));
+ expect(renderer.root.findAll(n=>n.type===('View' as unknown)&&n.props.accessibilityElementsHidden===true&&n.props.pointerEvents==='none'&&n.props.style.display==='none')).toHaveLength(1);
+ await act(async()=>renderer.update(boundary(true)));
+ expect(renderer.root.findAllByType(Text).some(n=>n.props.children==='nearby')).toBe(true);
 });

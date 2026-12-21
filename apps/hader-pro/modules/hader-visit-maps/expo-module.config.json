@@ -1,0 +1,16 @@
+{
+  "platforms": [
+    "apple",
+    "android"
+  ],
+  "apple": {
+    "modules": [
+      "HaderVisitMapsModule"
+    ]
+  },
+  "android": {
+    "modules": [
+      "com.hader.visitmaps.HaderVisitMapsModule"
+    ]
+  }
+}

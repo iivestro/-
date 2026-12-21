@@ -37,7 +37,7 @@ export function createPatientDemo():PatientDemo{
   async uploadRecord(form){reports.unshift({id:id(next()),title:String(field(form,'title')??'تقرير تجريبي'),created_at:String(field(form,'record_date')??day()),file_name:'sample.pdf'});return {}},
   async providers(){return page(providers)},
   async requests(){return page(requests)},
-  async requestHome(provider,description,address){const p=providers.find(x=>x.account_id===provider);if(!p)throw new Error('Unknown provider');const pk=next();requests.unshift({id:pk,provider_name:p.account__full_name,provider_kind:p.kind,status:'pending',description,address,arrival:'بانتظار الموعد التجريبي',result:''});notice('طلب رعاية منزلية','أضيف طلب محلي للمعاينة فقط.');return {id:pk}},
+  async requestHome(provider,description,address,location){const p=providers.find(x=>x.account_id===provider);if(!p)throw new Error('Unknown provider');const pk=next();requests.unshift({id:pk,provider_name:p.account__full_name,provider_kind:p.kind,status:'pending',description,address,...(location??{}),arrival:'بانتظار الموعد التجريبي',result:''});notice('طلب رعاية منزلية','أضيف طلب محلي للمعاينة فقط.');return {id:pk}},
   async homeDecision(n,status,reason){const r=requests.find(x=>x.id===n);if(!r)throw new Error('Unknown request');r.status=status;if(reason!==undefined)r.cancellation_reason=reason;return null},
   async homeFiles(n){return (homeFiles.get(n)??(n===41?[{id:id(42),name:'sample-result.pdf',kind:'result'}]:[])).map(x=>({...x}))},
   async uploadHome(n){const r=homeFiles.get(n)??[];r.push({id:id(next()),name:'sample-prescription.pdf',kind:'prescription'});homeFiles.set(n,r);return {}},
