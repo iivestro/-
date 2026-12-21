@@ -3,8 +3,8 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import F, Q, Value
-from django.db.models.functions import ACos, Cos, Greatest, Least, Radians, Sin
+from django.db.models import Case, F, FloatField, Q, Value, When
+from django.db.models.functions import ACos, Coalesce, Cos, Greatest, Least, Radians, Sin
 from django.utils import timezone
 from redis import RedisError
 from rest_framework import serializers
@@ -53,8 +53,27 @@ class Nearby(APIView):
                                                longitude__range=(lon-3, lon+3))
         if request.query_params.get("kind") == "doctors":
             from .models import Clinic
-            clinics = Clinic.objects.filter(available("doctor__"), doctor__role="doctor", center__isnull=True)
-            rows = rows.filter(account__role="doctor", account_id__in=clinics.values("doctor_id"))
+            clinics = Clinic.objects.filter(available("doctor__")).filter(
+                Q(doctor__role="doctor", center__isnull=True) |
+                (Q(doctor__role="center_doctor", center__role="medical_center") & available("center__"))
+            ).annotate(
+                public_latitude=Case(When(center__isnull=True, then=F("doctor__providerlocation__latitude")),
+                                     default=F("center__providerlocation__latitude"), output_field=FloatField()),
+                public_longitude=Case(When(center__isnull=True, then=F("doctor__providerlocation__longitude")),
+                                      default=F("center__providerlocation__longitude"), output_field=FloatField()),
+                public_specialty=Coalesce("specialty__name_ar", "specialty_name"),
+            ).filter(public_latitude__range=(lat-2, lat+2), public_longitude__range=(lon-3, lon+3))
+            angle = (Sin(Radians(Value(lat)))*Sin(Radians(F("public_latitude"))) +
+                     Cos(Radians(Value(lat)))*Cos(Radians(F("public_latitude")))*Cos(Radians(F("public_longitude")-lon)))
+            clinics = clinics.annotate(distance_km=6371.0*ACos(Least(1.0, Greatest(-1.0, angle))))
+            return Response([{
+                "account_id": clinic["doctor_id"], "account__full_name": clinic["doctor__full_name"],
+                "account__role": clinic["doctor__role"], "center_id": clinic["center_id"],
+                "specialty": clinic["public_specialty"], "latitude": clinic["public_latitude"],
+                "longitude": clinic["public_longitude"], "distance_km": clinic["distance_km"],
+            } for clinic in clinics.order_by("distance_km", "doctor_id").values(
+                "doctor_id", "doctor__full_name", "doctor__role", "center_id", "public_specialty",
+                "public_latitude", "public_longitude", "distance_km")[:50]])
         angle = (Sin(Radians(Value(lat)))*Sin(Radians(F("latitude"))) +
                  Cos(Radians(Value(lat)))*Cos(Radians(F("latitude")))*Cos(Radians(F("longitude")-lon)))
         rows = rows.annotate(distance_km=6371.0*ACos(Least(1.0, Greatest(-1.0, angle))))
