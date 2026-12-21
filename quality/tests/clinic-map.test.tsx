@@ -1,0 +1,38 @@
+import {afterEach,expect,jest,test} from '@jest/globals';
+import {act,create,type ReactTestRenderer} from 'react-test-renderer';
+import {Linking} from 'react-native';
+import {PatientAction} from '../../apps/mobile-shared/src/design';
+import ClinicMap from '../../apps/hader-patient/src/components/ClinicMap';
+import type {NearbyDoctor} from '../../apps/mobile-shared/src/api/patient-model';
+
+const doctor=(id:string,name:string,latitude?:number,longitude?:number):NearbyDoctor=>({id,name,specialty:'باطنية',centerId:null,distanceKm:1,latitude,longitude});
+const mounted:ReactTestRenderer[]=[];
+afterEach(async()=>{await act(async()=>{for(const renderer of mounted.splice(0))renderer.unmount()});jest.restoreAllMocks()});
+async function render(doctors:NearbyDoctor[],onBook=jest.fn()){
+ let renderer!:ReactTestRenderer;
+ await act(async()=>{renderer=create(<ClinicMap doctors={doctors} busy={false} onBook={onBook}/>)});
+ mounted.push(renderer);return renderer;
+}
+async function press(renderer:ReactTestRenderer,label:string){
+ const action=renderer.root.findAllByType(PatientAction).find(node=>node.props.label===label);
+ expect(action).toBeDefined();await act(async()=>{action!.props.onPress()});
+}
+test('selects public map points and offers both destinations',async()=>{
+ const first=doctor('a','الأول',32,44),second=doctor('b','الثاني',33,45),third=doctor('c','الثالث',33,45);
+ const book=jest.fn(),open=jest.spyOn(Linking,'openURL').mockResolvedValue(undefined);
+ const renderer=await render([first,second,third],book);
+ const markers=renderer.root.findAll(node=>node.type==='MapLibreMarker');
+ expect(markers).toHaveLength(2);
+ await act(async()=>{markers[1]!.props.onPress()});
+ await press(renderer,'حجز موعد');expect(book).toHaveBeenCalledWith(second);
+ await press(renderer,'خرائط Google');
+ expect(open).toHaveBeenCalledWith('https://www.google.com/maps/dir/?api=1&destination=33%2C45&dir_action=navigate');
+ await press(renderer,'Waze');
+ expect(open).toHaveBeenCalledWith('https://waze.com/ul?ll=33%2C45&navigate=yes&utm_source=hader');
+ await act(async()=>{renderer.root.findAll(node=>node.type==='MapLibreMap')[0]!.props.onDidFailLoadingMap()});
+ expect(renderer.root.findAll(node=>node.type==='MapLibreMap')).toHaveLength(0);
+});
+test('does not render a map for doctors without registered coordinates',async()=>{
+ const renderer=await render([doctor('a','طبيب')]);
+ expect(renderer.toJSON()).toBeNull();
+});
