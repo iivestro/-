@@ -123,3 +123,34 @@ class AdminMFATests(TestCase):
         Session.objects.filter(session_key=key).update(expire_date=timezone.now() - timedelta(seconds=1))
         self.assertIsNone(self.client.get("/v2/session", secure=True).json()["account"])
         self.assertContains(self.client.get("/admin.html", secure=True), 'name="otp"')
+
+    @override_settings(HADER_REQUIRE_PROVIDER_CREDENTIALS=False, HADER_REQUIRE_POLICIES=False)
+    def test_native_patient_and_professional_cookie_survives_restart_but_not_logout(self):
+        doctor = Account.objects.create_user("session-doctor@hader.invalid", role="doctor",
+                                            full_name="Synthetic doctor", password=self.password)
+        for actor in (self.patient, doctor):
+            with self.subTest(role=actor.role):
+                client = Client(enforce_csrf_checks=True)
+                csrf = client.get("/v2/session", secure=True).json()["csrfToken"]
+                login_response = client.post("/v2/session",
+                    {"identifier": actor.username, "password": self.password},
+                    content_type="application/json", secure=True,
+                    HTTP_ORIGIN="https://testserver", HTTP_X_CSRFTOKEN=csrf)
+                self.assertEqual(login_response.status_code, 200)
+                cookie = login_response.cookies[settings.SESSION_COOKIE_NAME]
+                key = cookie.value
+                self.assertTrue(cookie["secure"])
+                self.assertTrue(cookie["httponly"])
+                self.assertGreater(int(cookie["max-age"]), settings.HADER_ADMIN_SESSION_AGE)
+                reopened = Client(enforce_csrf_checks=True)
+                reopened.cookies[settings.SESSION_COOKIE_NAME] = key
+                restored = reopened.get("/v2/session", secure=True).json()
+                self.assertEqual(restored["role"], actor.role)
+                self.assertEqual(restored["account"]["id"], str(actor.pk))
+                self.assertEqual(reopened.delete("/v2/session", secure=True,
+                    HTTP_ORIGIN="https://testserver", HTTP_X_CSRFTOKEN=restored["csrfToken"]).status_code, 204)
+                self.assertFalse(Session.objects.filter(session_key=key).exists())
+                self.assertIsNone(reopened.get("/v2/session", secure=True).json()["account"])
+                stale = Client()
+                stale.cookies[settings.SESSION_COOKIE_NAME] = key
+                self.assertIsNone(stale.get("/v2/session", secure=True).json()["account"])
