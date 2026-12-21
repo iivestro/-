@@ -22,7 +22,7 @@
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,
           "locationFullAccuracyPermission": false,
-          "locationWhenInUsePermission": "يستخدم حاضر موقعك عند طلب البحث عن أقرب طبيب فقط."
+          "locationWhenInUsePermission": "يستخدم حاضر موقعك عند طلب البحث عن أقرب طبيب أو تحديد عنوان زيارة منزلية، بعد موافقتك."
         }
       ]
     ],
