@@ -29,5 +29,25 @@ class HaderVisitMapsModule : Module() {
       activity.startActivity(Intent(Intent.ACTION_VIEW, destination).addCategory(Intent.CATEGORY_BROWSABLE))
       Unit
     }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("openVisitWaze") { latitude: Double, longitude: Double ->
+      require(latitude.isFinite() && latitude in -90.0..90.0 &&
+        longitude.isFinite() && longitude in -180.0..180.0) { "Invalid visit coordinates" }
+      val activity = appContext.currentActivity
+        ?: throw IllegalStateException("No active visit screen")
+      check(!activity.isFinishing && !activity.isDestroyed && activity.hasWindowFocus()) {
+        "No active visit screen"
+      }
+      val destination = Uri.Builder()
+        .scheme("https")
+        .authority("waze.com")
+        .path("/ul")
+        .appendQueryParameter("ll", "$latitude,$longitude")
+        .appendQueryParameter("navigate", "yes")
+        .appendQueryParameter("utm_source", "hader")
+        .build()
+      activity.startActivity(Intent(Intent.ACTION_VIEW, destination).addCategory(Intent.CATEGORY_BROWSABLE))
+      Unit
+    }.runOnQueue(Queues.MAIN)
   }
 }
