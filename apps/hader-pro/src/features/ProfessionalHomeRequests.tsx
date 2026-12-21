@@ -1,5 +1,5 @@
 import {appointmentTime} from './appointment-time';
-import {Linking} from 'react-native';
+import {openVisitMap} from './visit-maps';
 import {txt,num,readHomeLocation} from '@hader/mobile-shared/care';
 import {PatientAction as Action,PatientPanel as Card,PatientLine as Line,PatientField as Field,PatientStatus,ProfileRow} from '@hader/mobile-shared/design';
 import type {useProDashboard} from '../hooks/useProDashboard';
@@ -9,7 +9,7 @@ type SectionProps=Pick<ReturnType<typeof useProDashboard>, 'mode' | 'a' | 'setA'
 export function ProfessionalHomeRequests({mode,a,setA,b,setB,quote,setQuote,rows,busy,clinical,run,setAttachments,action,api,quotePrice,validQuote,attach,setMessage,demo}:SectionProps){
  return <>{mode==='home'&&<><Field label={'وقت الوصول بتوقيت بغداد\nمثال \u20662027-01-20 09:00\u2069'} value={a} onChange={setA} disabled={busy}/>
  {rows.some(r=>r.status==='pending')&&<Field label="سعر العرض بالدينار" value={quote} onChange={setQuote} maxLength={10} disabled={busy}/>}<Field label="النتيجة النصية للمختبر" value={b} onChange={setB} multiline maxLength={8000} disabled={busy}/>{rows.map(r=>{const point=readHomeLocation(r);return <Card key={txt(r.id)}><ProfileRow title={txt(r.patient_name)} icon="home"/><PatientStatus status={txt(r.status)}/><Line>{txt(r.description)}</Line><Line>{txt(r.address)} — {txt(r.contact_phone)}</Line>
- {point&&clinical&&!demo&&['pending','quoted','confirmed','accepted','en_route','arrived'].includes(txt(r.status))&&<><Line>فتح الخريطة يشارك إحداثيات الزيارة مع تطبيق الخرائط.</Line><Action label="فتح موقع المراجع على الخريطة" icon="pin" secondary disabled={busy} onPress={()=>void run(async()=>{try{await clinical.assertSession();await Linking.openURL('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(point.latitude+','+point.longitude))}catch{setMessage('تعذر فتح الموقع. تحقق من الجلسة أو استخدم عنوان الزيارة.')}})}/></>}
+ {point&&clinical&&!demo&&['pending','quoted','confirmed','accepted','en_route','arrived'].includes(txt(r.status))&&<><Line>فتح الخريطة يشارك إحداثيات الزيارة مع تطبيق الخرائط.</Line><Action label="فتح موقع المراجع على الخريطة" icon="pin" secondary disabled={busy} onPress={()=>void run(async()=>{try{await clinical.assertSession();await openVisitMap(point)}catch{setMessage('تعذر فتح الموقع. تحقق من الجلسة أو استخدم عنوان الزيارة.')}})}/></>}
  {typeof r.quoted_price==='number'&&<Line>السعر {r.quoted_price} د.ع</Line>}
  {clinical&&r.provider_kind==='lab'&&
   <Action label="مرفقات الطلب" disabled={busy} secondary onPress={()=>void run(async()=>{
