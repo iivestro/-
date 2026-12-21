@@ -29,6 +29,7 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  const chart=(patient:string)=>'/v2/clinical/patients/'+uuid(patient)+'/records';
  const clinicPath=(id:string)=>'/v2/clinics/'+uuid(id)+'/schedule';
  return {
+ clinicSummary:async()=>decodeCarePage(await call(managedPath+'?summary=1')),
  managedClinics:async(cursor?:string)=>decodeManagedClinics(await call(managedPath+(cursor?'?cursor='+encodeURIComponent(cursor):'')),base),
  clinicSchedule:async(id:string):Promise<ClinicSchedule>=>decodeClinicSchedule(await call(clinicPath(id))),
  saveClinicSchedule:(id:string,schedule:ClinicSchedule)=>call(clinicPath(id),'PUT',schedule),
