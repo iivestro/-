@@ -1,8 +1,20 @@
 import {createTransport} from './transport';
+import {validateLocation} from './patient-model';
 import {readPrivateDocument} from './private-document';
-import { decodeCarePage, decodeClinicSchedule, decodeManagedClinics, managedPath, num, record, txt, uuid, type ClinicSchedule } from './care-model';
+import { decodeCarePage, decodeClinicSchedule, decodeManagedClinics, managedPath, num, record, txt, uuid, type ClinicSchedule, type Row } from './care-model';
 export { num, record, txt, uuid } from './care-model';
 export type { Row, ClinicSchedule, ClinicShift } from './care-model';
+export type HomeLocation={latitude:number;longitude:number};
+// The backend accepts up to six decimal places. Never send a partial or invalid point.
+export function homeLocationPayload(location:HomeLocation){
+ validateLocation(location.latitude,location.longitude);
+ return {latitude:location.latitude.toFixed(6),longitude:location.longitude.toFixed(6)};
+}
+export function readHomeLocation(row:Row):HomeLocation|null{
+ const parse=(v:unknown)=>typeof v==='number'?v:typeof v==='string'&&v.trim()!==''?Number(v):NaN;
+ const latitude=parse(row.latitude),longitude=parse(row.longitude);
+ try{validateLocation(latitude,longitude);return {latitude,longitude}}catch{return null}
+}
 type HomeProgress =
   | {status: 'quoted'; arrival: string; quoted_price: number}
   | {status: 'accepted'|'rejected'|'completed'|'en_route'|'arrived'|'results_ready'; arrival?: string; result?: string};
@@ -33,7 +45,10 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  uploadHome:(id:number,data:FormData)=>call('/v2/home/requests/'+num(id)+'/files','POST',data),
  providers:()=>list('/v2/home/providers'),
  requests:()=>list('/v2/home/requests'),
- requestHome:(provider:string,description:string,address:string)=>call('/v2/home/requests','POST',{provider:uuid(provider),description,address}),
+ requestHome:(provider:string,description:string,address:string,location?:HomeLocation)=>{
+  if(!description.trim()||(!address.trim()&&!location))throw new Error('Description and visit location required');
+  return call('/v2/home/requests','POST',{provider:uuid(provider),description:description.trim(),...(address.trim()?{address:address.trim()}:{}),...(location?homeLocationPayload(location):{})});
+ },
  homeDecision:(id:number,status:'confirmed'|'cancelled',reason?:string)=>call('/v2/home/requests/'+num(id)+'/decision','POST',{status,...(reason!==undefined?{cancellation_reason:reason.trim()}:{})}),
  progress:(id:number,body:HomeProgress)=>call('/v2/home/requests/'+num(id),'PATCH',body),
  offers:(audience:'doctor'|'center')=>list('/v2/offers?audience='+audience),
