@@ -346,6 +346,61 @@ class MobileCancellationTests(TestCase):
         self.client.force_login(near)
         self.assertEqual(self.client.post(url, {"latitude": 32, "longitude": 44}, "application/json").status_code, 403)
 
+    def test_patient_booking_availability_and_scoped_clinic_summary(self):
+        from datetime import datetime, timedelta
+        from booking.contracts import BAGHDAD
+        from .models import Appointment, Clinic, Shift
+        patient = Account.objects.create_user("availability-patient")
+        another = Account.objects.create_user("availability-other")
+        doctor = Account.objects.create_user("availability-doctor", role="doctor")
+        outside = Account.objects.create_user("availability-outside", role="doctor")
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=1, consultation_fee=15000)
+        Clinic.objects.create(doctor=outside, daily_limit=5, consultation_fee=90000)
+        today = datetime.now(BAGHDAD).date()
+        tomorrow = today + timedelta(days=1)
+        Shift.objects.create(clinic=clinic, weekday=today.isoweekday() % 7, starts="00:00", ends="23:59")
+        booking = Appointment.objects.create(clinic=clinic, patient=patient, requested_date=today)
+        url = f"/v2/clinics/{clinic.pk}/schedule"
+        self.client.force_login(patient)
+        self.assertEqual(self.client.get(url).json()["booking_days"], [
+            {"day": today.isoformat(), "status": "existing"},
+            {"day": tomorrow.isoformat(), "status": "closed"},
+        ])
+        self.client.force_login(another)
+        self.assertEqual(self.client.get(url).json()["booking_days"][0]["status"], "full")
+        booking.status = "cancelled"
+        booking.save(update_fields=["status"])
+        self.assertEqual(self.client.get(url).json()["booking_days"][0]["status"], "available")
+        booking.status = "pending"
+        booking.save(update_fields=["status"])
+        self.client.force_login(doctor)
+        response = self.client.get("/v2/clinics/managed?summary=1")
+        self.assertEqual(response.status_code, 200)
+        rows = response.json()["results"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["doctor_id"], str(doctor.pk))
+        self.assertEqual(rows[0]["today_patients"], 1)
+        self.assertEqual(rows[0]["pending_count"], 1)
+        self.assertEqual(float(rows[0]["consultation_fee"]), 15000)
+
+    def test_nearby_center_physician_has_public_center_location(self):
+        from .models import Clinic, ProviderLocation
+        patient = Account.objects.create_user("map-patient")
+        center = Account.objects.create_user("map-center", role="medical_center")
+        physician = Account.objects.create_user("map-doctor", role="center_doctor", full_name="Synthetic clinician")
+        Clinic.objects.create(doctor=physician, center=center, daily_limit=5, specialty_name="الباطنية")
+        ProviderLocation.objects.create(account=center, latitude=32.01, longitude=44.02)
+        self.client.force_login(patient)
+        response = self.client.post("/v2/providers/nearby?kind=doctors",
+                                    {"latitude": 32, "longitude": 44}, "application/json")
+        self.assertEqual(response.status_code, 200)
+        item = response.json()[0]
+        self.assertEqual(item["account_id"], str(physician.pk))
+        self.assertEqual(item["center_id"], str(center.pk))
+        self.assertEqual(item["specialty"], "الباطنية")
+        self.assertEqual(item["latitude"], 32.01)
+        self.assertEqual(item["longitude"], 44.02)
+
     def test_catalog_specialty_search(self):
         from .models import Clinic
         patient = Account.objects.create_user("specialty-patient")
