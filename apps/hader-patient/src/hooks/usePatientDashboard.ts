@@ -35,7 +35,10 @@ export function usePatientDashboard({origin,account,onLogout,demo}:DashboardProp
   const reason=cancelReasons[b.id]?.trim();if(!reason)return;Keyboard.dismiss();
   Alert.alert('تأكيد إلغاء الحجز','هل تريد إلغاء موعد '+(b.provider||'الطبيب')+' بتاريخ '+b.day+'؟',[{text:'الاحتفاظ بالحجز',style:'cancel'},{text:'إلغاء الحجز',style:'destructive',onPress:()=>void run(async()=>{await api.cancel(b,reason);setCancelReasons({});await load('bookings');setMessage(demo?'أُلغي الحجز الوهمي.':'تم إلغاء الحجز بنجاح.')})}]);
  }
- function logout(){void run(async()=>{try{if(!demo&&origin)await removeStagePush(careApi(origin,account.id,['patient']))}finally{await onLogout()}})}
+ function logout(){void run(async()=>{
+  try{if(!demo&&origin)await removeStagePush(careApi(origin,account.id,['patient']))}catch{/* Server-side session deletion revokes session-owned devices. */}
+  try{await onLogout()}catch{setData(null);setDoctor(null);setMessage('تعذر تأكيد تسجيل الخروج من الخادم. تحقق من الاتصال ثم أعد المحاولة.')}
+ })}
  const directory=tab==='doctors'||tab==='centers';
  return {api,clinical,medical,cancelReasons,setCancelReasons,scroll,tab,data,query,setQuery,more,busy,message,setMessage,center,doctor,setDoctor,run,load,go,findNearby,cancelBooking,logout,directory};
 }
