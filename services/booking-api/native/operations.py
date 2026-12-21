@@ -209,7 +209,10 @@ class Queue(APIView):
         rows = Appointment.objects.filter(Q(clinic__doctor=request.user) | Q(clinic__center=request.user))
         booking = one(rows.select_for_update(of=("self",)), pk=pk, requested_date=day, status="confirmed")
         clinic = Clinic.objects.select_for_update().get(pk=booking.clinic_id)
-        if QueueEntry.objects.filter(appointment=booking).exists():
+        existing = QueueEntry.objects.filter(appointment=booking).first()
+        if existing:
+            if existing.day == day and existing.clinic_id == clinic.pk and existing.status in ("waiting", "called"):
+                return Response({"id": existing.pk, "number": existing.number}, 200)
             return Response(status=409)
         last = QueueEntry.objects.filter(clinic=clinic, day=day).aggregate(last=Max("number"))["last"] or 0
         entry = QueueEntry.objects.create(appointment=booking, clinic=clinic, day=day, number=last+1)
@@ -228,13 +231,18 @@ class Queue(APIView):
             raise ValidationError("Invalid status.")
         if state not in {"waiting": ["called", "cancelled"], "called": ["completed", "cancelled"]}.get(entry.status, []):
             return Response(status=409)
+        if state in ("called", "completed") and booking.status != "confirmed":
+            return Response(status=409)
         if state == "called":
             Clinic.objects.select_for_update().get(pk=entry.clinic_id)
-            if booking.status != "confirmed" or QueueEntry.objects.filter(
+            if QueueEntry.objects.filter(
                     clinic_id=entry.clinic_id, day=entry.day, status="called").exclude(pk=pk).exists():
                 return Response(status=409)
         entry.status = state
         entry.save(update_fields=["status"])
+        if state == "completed":
+            booking.status = "completed"
+            booking.save(update_fields=["status"])
         if state == "called":
             enqueue(Notice.objects.create(recipient_id=entry.appointment.patient_id, body="حان دورك"))
         return Response(status=204)
