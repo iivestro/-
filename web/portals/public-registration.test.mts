@@ -14,16 +14,22 @@ await test("Public registration and medical history", async () => {
     const page = await context.newPage();
     const outsideOrigins: string[] = [];
     let mapStyleRequests = 0;
+    let mapStyleUnavailable = false;
     await context.route("**/*", route => {
       const url = new URL(route.request().url());
       if (url.origin === origin) return route.continue();
       if (url.href === "https://tiles.openfreemap.org/styles/positron") {
         mapStyleRequests++;
-        // An isolated style exercises the real bundled MapLibre picker without
-        // making the integration test depend on availability of public tile servers.
+        if (mapStyleUnavailable) return route.abort();
+        // A GeoJSON source exercises the real module worker without relying on public tile service uptime.
         return route.fulfill({
-          json: {version: 8, sources: {}, layers: [
+          json: {version: 8, sources: {
+            synthetic: {type: "geojson", data: {type: "Feature", properties: {}, geometry: {
+              type: "Polygon", coordinates: [[[43, 31], [46, 31], [46, 34], [43, 34], [43, 31]]],
+            }}},
+          }, layers: [
             {id: "background", type: "background", paint: {"background-color": "#e5e7eb"}},
+            {id: "area", type: "fill", source: "synthetic", paint: {"fill-color": "#86b990"}},
           ]},
           headers: {"Access-Control-Allow-Origin": "*"},
         });
@@ -86,6 +92,7 @@ await test("Public registration and medical history", async () => {
     const longitude = page.locator('input[name="longitude"]');
     const map = page.locator("[data-location-map] .maplibregl-canvas");
     await map.waitFor({state: "visible"});
+    await page.getByText("الخريطة جاهزة.", {exact: false}).waitFor();
     await map.click();
     await page.getByText("تم تحديد الموقع. احفظ البيانات لتثبيته.").waitFor();
     const lat = Number(await latitude.inputValue());
@@ -99,6 +106,13 @@ await test("Public registration and medical history", async () => {
     await page.reload();
     assert.equal(Number(await latitude.inputValue()), lat);
     assert.equal(Number(await longitude.inputValue()), lon);
+    mapStyleUnavailable = true;
+    await page.reload();
+    await page.getByText("تعذر تحميل الخريطة.", {exact: false}).waitFor();
+    await map.click();
+    assert.equal(Number(await latitude.inputValue()), lat, "blank map must not change latitude");
+    assert.equal(Number(await longitude.inputValue()), lon, "blank map must not change longitude");
+    mapStyleUnavailable = false;
     await page.getByRole("link", {name: "إدارة حسابات المراكز"}).click();
     await page.getByRole("link", {name: "بوابة الإدارة"}).click();
     await page.getByRole("button", {name: "تسجيل الخروج"}).click();
