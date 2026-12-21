@@ -59,12 +59,13 @@ test('professional preview follows booking, queue and representative transitions
   await expect(api.decision(id, 'doctor', 'reject')).rejects.toThrow('Invalid state');
   await api.decision(id, 'doctor', 'reschedule', 'fixture');
   await api.checkin(id);
-  await expect(api.checkin(id)).rejects.toThrow('Invalid queue');
+  await api.checkin(id);
+  expect((await api.queue()).items.filter((item) => item.appointment_id === id)).toHaveLength(1);
   const queue = (await api.queue()).items.find((item) => item.appointment_id === id)!;
   await expect(api.queueStatus(Number(queue.id), 'completed')).rejects.toThrow();
   await api.queueStatus(Number(queue.id), 'called');
   await api.queueStatus(Number(queue.id), 'completed');
-  await api.decision(id, 'doctor', 'complete');
+  expect((await api.bookings()).items.find((item) => item.id === id)?.status).toBe('completed');
   await expect(api.createSlot('12:00', '11:00', 1)).rejects.toThrow();
   await api.createSlot('10:00', '11:00', 1);
   const slot = (await api.slots()).items.at(-1)!;

@@ -151,8 +151,13 @@ test('professional booking actions follow pending and confirmed state', async ()
   await act(async () => { renderer.update(<ProfessionalBookings {...props} rows={[confirmed]} />); });
   await press(renderer, 'تعديل الموعد');
   await press(renderer, 'إدخال إلى الدور');
+  const checkedIn = (await api.bookings()).items[0]!;
+  expect(checkedIn.queue_status).toBe('waiting');
+  await act(async () => { renderer.update(<ProfessionalBookings {...props} rows={[checkedIn]} />); });
+  expect(renderer.root.findAllByType(PatientAction).some((node) => node.props.label === 'إدخال إلى الدور')).toBe(false);
   await press(renderer, 'إكمال الموعد');
   expect((await api.bookings()).items[0]?.status).toBe('completed');
+  expect((await api.queue()).items.find((q) => q.appointment_id === checkedIn.id)?.status).toBe('completed');
 });
 
 test('professional home service quote, arrival, completion and result actions use matching request', async () => {

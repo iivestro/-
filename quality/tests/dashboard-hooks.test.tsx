@@ -7,6 +7,7 @@ import { createPatientDemo, demoAccount } from '../../apps/tests/fixtures/patien
 import { createProDemo } from '../../apps/tests/fixtures/pro-demo';
 import { Alert } from 'react-native';
 import { accountId } from './api-fixtures';
+import { ApiError } from '@hader/mobile-shared/session';
 
 jest.mock('@hader/mobile-shared/notifications', () => ({
   removeStagePush: jest.fn(async () => undefined),
@@ -187,4 +188,19 @@ test('patient complaint list loads from the correct service and clears stale inp
   await act(async()=>{await state().load('support');});
   expect(state().b).toBe('');
   await act(async()=>{expect(await state().attach('image','image',{kind:'complaint',body:'fixture'},care.complaint)).toBe(false);});
+});
+
+test('professional booking conflict refreshes authorized rows instead of leaving an empty screen', async () => {
+  const demo = createProDemo('doctor');
+  const state = await renderHook(() => useProDashboard({
+    account: { id: accountId, full_name: 'Synthetic', role: 'doctor' },
+    portal: 'doctor', roles: ['doctor'], demo, onLogout: async () => undefined,
+  }));
+  await act(async () => { state().go('bookings'); });
+  await act(async () => {
+    state().action(async () => { throw new ApiError(409); }, 'queue');
+  });
+  expect(state().mode).toBe('bookings');
+  expect(state().rows).toHaveLength(2);
+  expect(state().message).toContain('تم تحديث القائمة');
 });

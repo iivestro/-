@@ -25,6 +25,7 @@ class BookingData(serializers.ModelSerializer):
     patient_governorate = serializers.CharField(read_only=True)
     provider_specialty = serializers.CharField(read_only=True)
     center_name = serializers.CharField(read_only=True)
+    queue_status = serializers.CharField(read_only=True)
 
     def get_kind(self, obj):
         return "center" if obj.clinic.center_id else "doctor"
@@ -32,7 +33,7 @@ class BookingData(serializers.ModelSerializer):
         model = Appointment
         fields = ["id", "clinic_id", "patient_id", "requested_date", "appointment_at", "status",
                   "notes", "rejection_reason", "cancellation_reason", "patient_name", "provider_name", "kind", "patients_ahead",
-                  "patient_age", "patient_governorate", "provider_specialty", "center_name"]
+                  "patient_age", "patient_governorate", "provider_specialty", "center_name", "queue_status"]
 
 
 class BookingPages(CursorPagination):
@@ -91,7 +92,9 @@ class Bookings(APIView):
         else:
             raise PermissionDenied()
         pages = BookingPages()
-        rows = Appointment.objects.filter(scope).select_related("patient", "clinic__doctor")
+        rows = Appointment.objects.filter(scope).select_related("patient", "clinic__doctor").annotate(
+            queue_status=F("queueentry__status"),
+        )
         if account.role == "patient":
             rows = with_scheduled_position(rows)
         else:
@@ -187,6 +190,8 @@ class Decide(APIView):
         if item.action == "cancel":
             row.cancellation_reason = item.cancellation_reason or ""
         row.save(update_fields=["status", "appointment_at", "requested_date", "rejection_reason", "cancellation_reason"])
+        if item.action == "complete":
+            QueueEntry.objects.filter(appointment=row, status__in=["waiting", "called"]).update(status="completed")
         if item.action == "cancel":
             QueueEntry.objects.filter(appointment=row, status__in=["waiting", "called"]).update(status="cancelled")
             for uid in {row.clinic.doctor_id, row.clinic.center_id} - {None}:
