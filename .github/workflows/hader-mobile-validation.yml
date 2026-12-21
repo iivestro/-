@@ -129,6 +129,42 @@ jobs:
           assert [p["SPKI-SHA256-BASE64"] for p in ats["NSPinnedDomains"]["hader.example.invalid"]["NSPinnedLeafIdentities"]] == pins
           assert info["NSFaceIDUsageDescription"]
           PY
+  android-native-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [hader-patient, hader-pro]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: apps
+      - run: npm run security:patch
+        working-directory: apps
+      - name: Generate isolated native project and compile Android
+        working-directory: apps/${{ matrix.app }}
+        env:
+          HADER_PRODUCTION_BUILD: "1"
+          HADER_PRODUCTION_ORIGIN: https://hader.example.invalid
+          CI: "1"
+        shell: bash
+        run: |
+          export HADER_TLS_SPKI_PINS="$(node -e 'console.log([Buffer.alloc(32,1),Buffer.alloc(32,2)].map(x=>x.toString("base64")).join(","))')"
+          ../node_modules/.bin/expo prebuild --no-install --platform android
+          cd android
+          ./gradlew --no-daemon :app:assembleDebug -PreactNativeArchitectures=arm64-v8a
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          echo "Native Android compilation succeeded (isolated debug APK; no release signing or upload)."
   contracts-and-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10

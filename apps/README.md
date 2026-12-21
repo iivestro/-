@@ -27,7 +27,7 @@ HADER Patient uses the pinned MapLibre React Native package and the OpenFreeMap 
 
 ## Home visit maps
 
-HADER Pro includes the local Expo module under `hader-pro/modules/hader-visit-maps`. Its Android and iOS interfaces accept only bounded numeric coordinates, construct fixed HTTPS Google Maps or Waze destinations natively, and open it only from the active app. The patient shares a location explicitly when submitting a home visit, and the assigned professional opens it explicitly after session verification. No background tracking is added. Regenerate native projects and rebuild the signed app after changing this module; a JavaScript-only update cannot install it. CI checks autolinking and includes the module's native sources in the existing MobSF warning gate.
+HADER Patient and HADER Pro share the local Expo module under `hader-pro/modules/hader-visit-maps`. Patient points its Expo autolinking configuration at that module directory. Its Android and iOS interfaces accept only bounded numeric coordinates, construct fixed HTTPS Google Maps or Waze destinations natively, and open it only from the active app. The patient shares a location explicitly when submitting a home visit, and the assigned professional opens it explicitly after session verification. No background tracking is added. Regenerate native projects and rebuild the signed app after changing this module; a JavaScript-only update cannot install it. CI checks autolinking for both Android and iOS in both apps, includes the module's native sources in the existing MobSF warning gate, and compiles an isolated arm64 Android debug APK for each app. This compilation is not a signed release, is not distributed, and uses no owner signing credentials.
 
 ## Required security backports
 
