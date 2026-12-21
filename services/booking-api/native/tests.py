@@ -234,11 +234,56 @@ class CareIntegrationTests(TestCase):
         issued = self.call(doctor, "post", url)
         self.assertEqual(self.call(doctor, "get", "queue/candidates").json()["results"], [])
         self.assertEqual(issued.status_code, 201)
-        self.assertEqual(self.call(doctor, "post", url).status_code, 409)
+        retry = self.call(doctor, "post", url)
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(retry.json(), issued.json())
+        self.assertEqual(self.call(other_doctor, "post", url).status_code, 404)
+        self.assertEqual(self.call(self.patient, "post", url).status_code, 403)
         self.assertEqual(self.call(self.patient, "get", "queue").json()["results"][0]["number"], 1)
+        queue_url = "queue/" + str(issued.json()["id"])
+        self.assertEqual(self.call(doctor, "patch", queue_url, {"status": "completed"}).status_code, 409)
         self.assertEqual(self.call(doctor, "patch", "queue/" + str(issued.json()["id"]),
                                   {"status": "called"}).status_code, 204)
         self.assertEqual(self.call(self.patient, "get", "notifications").json()["results"][0]["body"], "حان دورك")
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "confirmed")
+        self.assertEqual(self.call(doctor, "get", "bookings").json()["results"][0]["queue_status"], "called")
+        self.assertEqual(self.call(other_doctor, "patch", queue_url, {"status": "completed"}).status_code, 404)
+        self.assertEqual(self.call(self.patient, "patch", queue_url, {"status": "completed"}).status_code, 403)
+        self.assertEqual(self.call(doctor, "patch", queue_url, {"status": "completed"}).status_code, 204)
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "completed")
+        for account in (self.patient, doctor):
+            row = self.call(account, "get", "bookings").json()["results"][0]
+            self.assertEqual(row["status"], "completed")
+            self.assertEqual(row["queue_status"], "completed")
+        self.assertEqual(self.call(self.patient, "get", "queue").json()["results"][0]["status"], "completed")
+        self.assertEqual(self.call(doctor, "patch", queue_url, {"status": "completed"}).status_code, 409)
+        self.assertEqual(self.call(doctor, "post", url).status_code, 404)
+
+    def test_center_queue_completion_and_direct_completion_stay_in_sync(self):
+        from django.utils import timezone
+        from .models import Appointment, Clinic, QueueEntry
+        center = Account.objects.create_user("queue-center", role="medical_center")
+        doctor = Account.objects.create_user("queue-center-doctor", role="center_doctor")
+        clinic = Clinic.objects.create(doctor=doctor, center=center, daily_limit=3)
+        day = timezone.localdate()
+        for number, actor in enumerate((doctor, center), 1):
+            booking = Appointment.objects.create(
+                patient=self.patient, clinic=clinic, requested_date=day,
+                status="confirmed", appointment_at=timezone.now())
+            entry = QueueEntry.objects.create(appointment=booking, clinic=clinic, day=day, number=number)
+            self.assertEqual(self.call(actor, "patch", f"queue/{entry.pk}", {"status": "called"}).status_code, 204)
+            if actor == doctor:
+                result = self.call(center, "patch", f"queue/{entry.pk}", {"status": "completed"})
+                self.assertEqual(result.status_code, 204)
+            else:
+                result = self.call(actor, "post", "bookings/decision", {
+                    "appointment_id": str(booking.pk), "kind": "center", "action": "complete"})
+                self.assertEqual(result.status_code, 200)
+            booking.refresh_from_db()
+            entry.refresh_from_db()
+            self.assertEqual((booking.status, entry.status), ("completed", "completed"))
 
 
 class ContendedBookingTests(TransactionTestCase):
