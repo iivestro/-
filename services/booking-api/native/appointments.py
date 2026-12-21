@@ -193,7 +193,11 @@ class Decide(APIView):
                 enqueue(Notice.objects.create(recipient_id=uid, body="ألغت الإدارة موعد الحجز" if account.role == "admin" else "ألغى المراجع موعد الحجز"))
             enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم إلغاء موعدك"))
         if item.action in ("confirm", "reschedule"):
-            enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم تأكيد موعدك"))
+            when = row.appointment_at.astimezone(BAGHDAD).strftime("%Y-%m-%d %H:%M")
+            enqueue(Notice.objects.create(
+                recipient_id=row.patient_id,
+                body=f"تم تأكيد موعدك: {when} بتوقيت بغداد. يرجى الحضور قبل 10 دقائق.",
+            ))
         return Response(BookingData(row).data)
 
 
