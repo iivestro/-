@@ -138,6 +138,8 @@ class MobileAdminSurfaceTests(TestCase):
         response = self.client.get(route, secure=True)
         self.assertContains(response, "اسم العيادة")
         self.assertContains(response, "صورة الطبيب")
+        self.assertContains(response, "data-location-map")
+        self.assertIn("script-src 'self'", response["Content-Security-Policy"])
         data = {"full_name": "Complete doctor", "email": "complete-doctor@surface.invalid",
                 "governorate": "Najaf", "phone": "07700000123", "password": _FIXTURE_CREDENTIAL_1,
                 "confirmation": _FIXTURE_CREDENTIAL_1, "specialty_name": specialty,
@@ -153,7 +155,7 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertContains(listing, specialty)
         self.assertContains(listing, data["clinic_name"])
         self.assertContains(listing, "اشتراكات فعالة")
-        self.assertFalse(ProviderLocation.objects.filter(pk=clinic.pk).exists())
+        self.assertTrue(ProviderLocation.objects.filter(pk=clinic.pk, latitude=32, longitude=44).exists())
         self.assertEqual(clinic.practice.phone, "")
         profile = f"/portal/admin/clinic-profile/{clinic.pk}"
         changes = {"name": "Complete clinic", "latitude": "31.99", "specialty_name": specialty,
@@ -166,6 +168,21 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertTrue(ProviderLocation.objects.filter(pk=clinic.pk, latitude=31.99, longitude=44.33).exists())
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get(route, secure=True).status_code, 403)
+
+    def test_center_map_persists_only_complete_points(self):
+        center = Account.objects.create_user("map-center@surface.invalid", role="medical_center",
+                                             full_name="Map center", password=_FIXTURE_CREDENTIAL_1)
+        self.client.force_login(self.admin)
+        route = f"/portal/admin/center-profile/{center.pk}"
+        page = self.client.get(route, secure=True)
+        self.assertContains(page, "data-location-map")
+        data = {"name": "Map center", "latitude": "32", "longitude": "44",
+                "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value}
+        response = self.client.post(route, data, secure=True, HTTP_ORIGIN="https://testserver")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(ProviderLocation.objects.filter(pk=center.pk, latitude=32, longitude=44).exists())
+        data["longitude"] = ""
+        self.assertEqual(self.client.post(route, data, secure=True, HTTP_ORIGIN="https://testserver").status_code, 400)
 
     def test_onboarding_and_health_remain_available(self):
         for path in ("/portal/register/representative", "/health", "/v2/session"):
