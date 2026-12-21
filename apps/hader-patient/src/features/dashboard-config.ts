@@ -1,11 +1,11 @@
 import {modeLabels,type CareMode} from './care-config';
 import type {PatientDemo} from '../api-contracts';
-import type {NearbyDoctor,Doctor,Center,Booking,Notice,Queue} from '@hader/mobile-shared/patient';
+import type {NearbyDoctor,NearbyCenter,Doctor,Center,Booking,Notice,Queue} from '@hader/mobile-shared/patient';
 import type {Glyph} from '@hader/mobile-shared/design';
 
 export type DirectoryTab='nearby'|'doctors'|'centers'|'bookings'|'notices'|'queue';
 export type Tab='home'|'more'|DirectoryTab|CareMode;
-export type Data={kind:'nearby';items:NearbyDoctor[]}|{kind:'doctors';items:Doctor[]}|{kind:'centers';items:Center[]}|{kind:'bookings';items:Booking[]}|{kind:'notices';items:Notice[]}|{kind:'queue';items:Queue[]};
+export type Data={kind:'nearby';items:NearbyDoctor[];centers:NearbyCenter[]}|{kind:'doctors';items:Doctor[]}|{kind:'centers';items:Center[]}|{kind:'bookings';items:Booking[]}|{kind:'notices';items:Notice[]}|{kind:'queue';items:Queue[]};
 export const labels:Record<Tab,string>={home:'الرئيسية',more:'المزيد',nearby:'أقرب طبيب إليّ',doctors:'الأطباء',centers:'المراكز الطبية',bookings:'حجوزاتي',notices:'الإشعارات',queue:'الدور الإلكتروني',...modeLabels};
 export const services: {id:Tab;description:string;icon:Glyph;urgent?:boolean}[]=[
  {id:'doctors',description:'ابحث عن طبيب واحجز موعدك',icon:'doctors'},

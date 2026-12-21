@@ -4,7 +4,7 @@ import {Alert} from 'react-native';
 import {nativeVisitMaps} from './native-shim';
 import {PatientAction} from '../../apps/mobile-shared/src/design';
 import ClinicMap from '../../apps/hader-patient/src/components/ClinicMap';
-import type {NearbyDoctor} from '../../apps/mobile-shared/src/api/patient-model';
+import type {NearbyDoctor,NearbyCenter} from '../../apps/mobile-shared/src/api/patient-model';
 
 const doctor=(id:string,name:string,latitude?:number,longitude?:number):NearbyDoctor=>({id,name,specialty:'باطنية',centerId:null,distanceKm:1,latitude,longitude});
 const mounted:ReactTestRenderer[]=[];
@@ -42,4 +42,15 @@ test('selects public map points and offers both destinations',async()=>{
 test('does not render a map for doctors without registered coordinates',async()=>{
  const renderer=await render([doctor('a','طبيب')]);
  expect(renderer.toJSON()).toBeNull();
+});
+
+test('a center with its own registered location appears on the map without any doctors',async()=>{
+ const center:NearbyCenter={id:'center',name:'مركز النجف',address:'النجف',distanceKm:2,latitude:32,longitude:44};
+ const select=jest.fn(),book=jest.fn();let renderer!:ReactTestRenderer;
+ await act(async()=>{renderer=create(<ClinicMap doctors={[]} centers={[center]} busy={false} onBook={book} onCenter={select}/>)});
+ mounted.push(renderer);
+ expect(renderer.root.findAll(node=>node.type==='MapLibreMarker')).toHaveLength(1);
+ await press(renderer,'عرض أطباء المركز');
+ expect(select).toHaveBeenCalledWith(center);
+ expect(book).not.toHaveBeenCalled();
 });

@@ -77,6 +77,12 @@ class Nearby(APIView):
         angle = (Sin(Radians(Value(lat)))*Sin(Radians(F("latitude"))) +
                  Cos(Radians(Value(lat)))*Cos(Radians(F("latitude")))*Cos(Radians(F("longitude")-lon)))
         rows = rows.annotate(distance_km=6371.0*ACos(Least(1.0, Greatest(-1.0, angle))))
+        if request.query_params.get("kind") == "centers":
+            centers = rows.filter(account__role="medical_center", account__centerprofile__isnull=False).annotate(
+                name=F("account__centerprofile__name"), address=F("account__centerprofile__address"),
+            )
+            return Response(list(centers.order_by("distance_km", "account_id").values(
+                "account_id", "name", "address", "latitude", "longitude", "distance_km")[:50]))
         return Response(list(rows.order_by("distance_km", "account_id").values(
             "account_id", "account__full_name", "account__role", "distance_km")[:50]))
 

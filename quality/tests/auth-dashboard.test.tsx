@@ -200,7 +200,11 @@ test('patient restores an authenticated session, uses real directory, care and q
     {account_id:otherId,account__role:'doctor',account__full_name:'Far doctor',distance_km:4,center_id:null,specialty:'Internal',latitude:32.04,longitude:44},
     {account_id:accountId,account__role:'center_doctor',account__full_name:'Near center doctor',distance_km:1,center_id:otherId,specialty:'Pediatrics',latitude:32.01,longitude:44},
   ];
-  await scenario(scoped('patient','/v2/providers/nearby?kind=doctors',nearby,'POST',{latitude:32,longitude:44}),()=>action(r,'استخدم موقعي للبحث'));
+  await scenario([
+    ...scoped('patient','/v2/providers/nearby?kind=doctors',nearby,'POST',{latitude:32,longitude:44}),
+    ...scoped('patient','/v2/providers/nearby?kind=centers',[{account_id:otherId,name:'Nearby center',address:'Najaf',latitude:32.01,longitude:44,distance_km:1.5}],'POST',{latitude:32,longitude:44}),
+  ],()=>action(r,'استخدم موقعي للبحث'));
+  expect(text(r,'Nearby center')).toBe(true);
   expect(text(r,'Near center doctor')).toBe(true);
   expect(text(r,'Far doctor')).toBe(true);
   expect(text(r,'1.0 كم')).toBe(true);

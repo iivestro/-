@@ -29,6 +29,7 @@ export function createPatientDemo():PatientDemo{
   async bookingDays(d:Doctor){return [day(),day(1)].map(date=>({day:date,status:[...bookingKeys.values()].includes(d.id+date)?'existing' as const:'available' as const}))},
   async book(d:Doctor,date:string){const key=d.id+date;if([...bookingKeys.values()].includes(key))throw new Error('Duplicate demo booking');const pk=id(next());bookingKeys.set(pk,key);bookings.unshift({id:pk,day:date,status:'pending',time:'',kind:d.centerId?'center':'doctor',provider:d.name});notice('طلب حجز تجريبي','تمت إضافة طلب محلي لدى '+d.name);return pk},
   async nearby(){return doctors.filter(d=>!d.centerId).map((d,i)=>({...d,distanceKm:[0.8,2.4][i]??3}))},
+  async nearbyCenters(){return [{...center,distanceKm:1.5}]},
   async cancel(b,reason){const r=bookings.find(x=>x.id===b.id);if(!r||!['pending','confirmed'].includes(r.status))throw new Error('Invalid cancellation');r.status='cancelled';r.cancellationReason=reason;bookingKeys.delete(r.id);if(r.id===id(30)){for(const q of queue){q.status='cancelled';q.ahead=0}}notice('إلغاء حجز تجريبي','تم إلغاء الموعد محلياً.');return null},
   async markRead(n:number){const row=notices.find(x=>x.id===n);if(row)row.read=true;return null}
  },care:{

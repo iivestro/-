@@ -109,6 +109,14 @@ class AdminAccountsPortalTests(TestCase):
         rows = self.client.get("/v2/catalog/centers", {"q": draft["name"]}).json()["results"]
         self.assertEqual(rows, [{**draft, "account_id": str(self.center.pk), "address": "عنوان محدّث",
                                  "image_url": "", "latitude": 32.0, "longitude": 44.3}])
+        near = self.client.post("/v2/providers/nearby?kind=centers", {"latitude": 32.0, "longitude": 44.3},
+                                content_type="application/json", secure=True,
+                                HTTP_X_CSRFTOKEN=self.client.cookies["csrftoken"].value,
+                                HTTP_ORIGIN="https://testserver")
+        self.assertEqual(near.status_code, 200)
+        self.assertEqual(len(near.json()), 1)
+        self.assertEqual(near.json()[0]["account_id"], str(self.center.pk))
+        self.assertAlmostEqual(near.json()[0]["distance_km"], 0, places=3)
         self.center.is_active = False
         self.center.save(update_fields=["is_active"])
         self.assertEqual(self.client.get("/v2/catalog/centers").json()["results"], [])

@@ -1,12 +1,12 @@
 import { createTransport } from './transport';
 import {
-  canCancel, confirmCancellation, decodeBooking, decodeCenter, decodeDoctor, decodeNearby,
+  canCancel, confirmCancellation, decodeBooking, decodeCenter, decodeDoctor, decodeNearby, decodeNearbyCenters,
   decodeNotice, decodePage, decodeQueue, integer, row, string, uuid, validateLocation,
   type Booking, type Doctor, type Row,
 } from './patient-model';
 
 export { canCancel } from './patient-model';
-export type { Booking, Center, Doctor, NearbyDoctor, Notice, Queue } from './patient-model';
+export type { Booking, Center, Doctor, NearbyDoctor, NearbyCenter, Notice, Queue } from './patient-model';
 
 export type BookingDay = {day:string;status:'available'|'closed'|'full'|'existing'};
 
@@ -62,6 +62,10 @@ export function patientApi(origin: string, accountId: string) {
     nearby: (latitude: number, longitude: number) => {
       validateLocation(latitude, longitude);
       return scoped('/v2/providers/nearby?kind=doctors', decodeNearby, 'POST', { latitude, longitude });
+    },
+    nearbyCenters: (latitude:number,longitude:number) => {
+      validateLocation(latitude,longitude);
+      return scoped('/v2/providers/nearby?kind=centers',decodeNearbyCenters,'POST',{latitude,longitude});
     },
     cancel: (booking: Booking, reason?: string) => {
       if (!canCancel(booking)) throw new Error('Booking cannot be cancelled');

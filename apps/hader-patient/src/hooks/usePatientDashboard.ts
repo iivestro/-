@@ -24,12 +24,12 @@ export function usePatientDashboard({origin,account,onLogout,demo}:DashboardProp
  function go(next:Tab){Keyboard.dismiss();setCancelReasons({});setQuery('');void run(()=>load(next))}
  function findNearby(){void run(async()=>{
   await load('nearby');
-  if(demo){setData({kind:'nearby',items:await api.nearby(0,0)});return}
+  if(demo){setData({kind:'nearby',items:await api.nearby(0,0),centers:await api.nearbyCenters(0,0)});return}
   const permission=await Location.requestForegroundPermissionsAsync();
   if(!permission.granted){setMessage('لم يُمنح إذن الموقع. يمكنك البحث عن الأطباء بالاسم.');return}
   if(!await Location.hasServicesEnabledAsync()){setMessage('فعّل خدمات الموقع في إعدادات الهاتف.');return}
   const {coords}=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced});
-  setData({kind:'nearby',items:await api.nearby(coords.latitude,coords.longitude)});
+  setData({kind:'nearby',items:await api.nearby(coords.latitude,coords.longitude),centers:await api.nearbyCenters(coords.latitude,coords.longitude)});
  })}
  function cancelBooking(b:Booking){
   const reason=cancelReasons[b.id]?.trim();if(!reason)return;Keyboard.dismiss();

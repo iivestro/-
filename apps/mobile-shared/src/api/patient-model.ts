@@ -41,7 +41,8 @@ export type Booking = {
   patientsAhead?: number;
   cancellationReason?: string;
 };
-export type NearbyDoctor = Doctor & { distanceKm: number; latitude?:number; longitude?:number };
+export type NearbyDoctor = Doctor & { distanceKm: number };
+export type NearbyCenter = Center & { distanceKm: number };
 export type Notice = { id: number; title: string; body: string; read: boolean };
 export type Queue = { id: number; provider: string; number: number; ahead: number; status: string };
 
@@ -114,17 +115,25 @@ export function validateLocation(latitude: number, longitude: number): void {
   }
 }
 
+function distance(data:Row):number {
+  if(typeof data.distance_km!=='number'||!Number.isFinite(data.distance_km)||data.distance_km<0)throw new Error('Invalid distance');
+  return data.distance_km;
+}
+
+export function decodeNearbyCenters(value:unknown):NearbyCenter[]{
+  if(!Array.isArray(value))throw new Error('Invalid nearby result');
+  return value.map(row).map(item=>({...decodeCenter(item),distanceKm:distance(item)}))
+    .sort((a,b)=>a.distanceKm-b.distanceKm);
+}
+
 export function decodeNearby(value: unknown): NearbyDoctor[] {
   if (!Array.isArray(value)) throw new Error('Invalid nearby result');
   return value.map(row).filter((item) => item.account__role === 'doctor' || item.account__role === 'center_doctor').map((item) => {
-    if (typeof item.distance_km !== 'number' || !Number.isFinite(item.distance_km) || item.distance_km < 0) {
-      throw new Error('Invalid distance');
-    }
-    const coordinates=typeof item.latitude==='number'&&typeof item.longitude==='number'?{latitude:item.latitude,longitude:item.longitude}:{};
-    if(coordinates.latitude!==undefined&&coordinates.longitude!==undefined)validateLocation(coordinates.latitude,coordinates.longitude);
+    const distanceKm=distance(item);
+    const coordinates=publicLocation(item);
     return {
       id: uuid(item.account_id), name: string(item.account__full_name),
-      specialty: optional(item.specialty), centerId: item.account__role==='center_doctor'?uuid(item.center_id):null, distanceKm: item.distance_km,...coordinates,
+      specialty: optional(item.specialty), centerId: item.account__role==='center_doctor'?uuid(item.center_id):null, distanceKm,...coordinates,
     };
   }).sort((a, b) => a.distanceKm - b.distanceKm);
 }

@@ -1,6 +1,6 @@
 import {expect,test} from '@jest/globals';
 import {clinicNavigationLinks} from '../../apps/hader-patient/src/components/ClinicNavigation';
-import {decodeDoctor,decodeCenter,decodeNearby} from '../../apps/mobile-shared/src/api/patient-model';
+import {decodeDoctor,decodeCenter,decodeNearby,decodeNearbyCenters} from '../../apps/mobile-shared/src/api/patient-model';
 
 test('routes only to fixed HTTPS map hosts and encodes the public clinic location',()=>{
  const links=clinicNavigationLinks({latitude:32,longitude:44});
@@ -26,4 +26,12 @@ test('nearby results sort by geodesic distance and retain the medical center and
  expect(result.map(item=>item.id)).toEqual([b,a]);
  expect(result[0]).toMatchObject({centerId:a,specialty:'باطنية',latitude:32,longitude:44,distanceKm:2});
  expect(()=>decodeNearby([{...base,account_id:a,account__role:'doctor',account__full_name:'invalid',distance_km:-1}])).toThrow('Invalid distance');
+});
+
+test('medical centers remain distinct from doctors and sorted by distance',()=>{
+ const a='abcdef12-3456-4abc-8def-123456789abc',b='abcdef12-3456-4abc-8def-123456789abd';
+ expect(decodeNearbyCenters([
+  {account_id:a,name:'Far',address:'Najaf',latitude:32,longitude:44,distance_km:6},
+  {account_id:b,name:'Near',address:'Najaf',latitude:32.01,longitude:44,distance_km:1},
+ ]).map(c=>c.id)).toEqual([b,a]);
 });
