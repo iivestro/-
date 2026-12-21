@@ -1,5 +1,6 @@
 {% extends "admin_base.html" %}
 {% block title %}بيانات المركز{% endblock %}
+{% block extra_head %}{% include "admin/location_map_head.html" %}{% endblock %}
 {% block content %}
   <a href="{% url 'portal-accounts' %}?role=medical_center">إدارة حسابات المراكز</a>
   <a href="{% url 'portal-accounts' %}?role=center_doctor&amp;center={{ center.pk }}#create-account">إضافة طبيب لهذا المركز</a>
@@ -8,6 +9,7 @@
   <form class="card" method="post">
     {% csrf_token %}
     {{ form.as_p }}
+    {% include "admin/location_map.html" %}
     <button type="submit">حفظ بيانات المركز</button>
   </form>
   {% if photo_ready %}
