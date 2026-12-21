@@ -156,7 +156,7 @@ def identities(request, pk=None, talk=False):
     if post and pk and action == "archive":
         if request.POST.get("confirm") != "yes":
             form.add_error(None, "أكد حذف الحساب.")
-        elif talk and DoctorTalkRoom.objects.filter(doctor=account, ended_at__isnull=True).exists():
+        elif talk and DoctorTalkRoom.objects.filter(doctor_id=account.pk, ended_at__isnull=True).exists():
             form.add_error(None, "أنه المحادثات القائمة قبل حذف الطبيب.")
         else:
             account.set_portal_access(False)
