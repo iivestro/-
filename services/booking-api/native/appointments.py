@@ -223,9 +223,19 @@ class ManagedClinics(APIView):
     def get(self, request):
         require(request, "doctor", "center_doctor", "medical_center")
         pages = ManagedClinicPages()
-        clinics = pages.paginate_queryset(
-            owned_clinics(request.user).values("doctor_id", "doctor__full_name"), request,
-        )
+        rows = owned_clinics(request.user)
+        fields = ["doctor_id", "doctor__full_name"]
+        if request.query_params.get("summary") == "1":
+            today = datetime.now(BAGHDAD).date()
+            rows = rows.annotate(
+                today_patients=Count("appointment__patient_id", distinct=True, filter=Q(
+                    appointment__requested_date=today, appointment__status__in=["pending", "confirmed", "completed"])),
+                pending_count=Count("appointment", filter=Q(appointment__status="pending")),
+                completed_today=Count("appointment", filter=Q(
+                    appointment__requested_date=today, appointment__status="completed")),
+            )
+            fields += ["consultation_fee", "today_patients", "pending_count", "completed_today"]
+        clinics = pages.paginate_queryset(rows.values(*fields), request)
         return pages.get_paginated_response(clinics)
 
 
@@ -237,8 +247,22 @@ class Schedules(APIView):
         clinic = rows.filter(owner | bookable).first()
         if not clinic:
             raise NotFound()
-        return Response({"daily_limit": clinic.daily_limit,
-                         "shifts": ShiftData(clinic.shift_set.order_by("weekday", "starts"), many=True).data})
+        data = {"daily_limit": clinic.daily_limit,
+                "shifts": ShiftData(clinic.shift_set.order_by("weekday", "starts"), many=True).data}
+        if request.user.role == "patient":
+            days = []
+            today = datetime.now(BAGHDAD).date()
+            for day in (today, today + timedelta(days=1)):
+                schedule = clinic.shift_set.filter(
+                    is_available=True, weekday=day.isoweekday() % 7,
+                ).aggregate(shifts=Count("id"), capacity=Min("daily_limit"))
+                occupied = occupancy(Appointment.objects.filter(clinic=clinic, requested_date=day), request.user.pk)
+                capacity = clinic.daily_limit if schedule["capacity"] is None else schedule["capacity"]
+                state = ("closed" if not schedule["shifts"] else "existing" if occupied["existing"]
+                         else "full" if occupied["total"] >= capacity else "available")
+                days.append({"day": day.isoformat(), "status": state})
+            data["booking_days"] = days
+        return Response(data)
 
     @transaction.atomic
     def put(self, request, pk):
