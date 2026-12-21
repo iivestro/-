@@ -1,9 +1,13 @@
+from datetime import timedelta
 from secrets import token_urlsafe
 from uuid import uuid4
 
 from cryptography.fernet import Fernet
+from django.conf import settings
+from django.contrib.sessions.models import Session
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
+from django.utils import timezone
 from django_otp.oath import totp
 
 from .admin_mfa import admin_cipher
@@ -68,3 +72,54 @@ class AdminMFATests(TestCase):
         self.assertEqual(self.login_api(self.admin, otp=otp).status_code, 403)
         self.device.refresh_from_db()
         self.assertIsNotNone(self.device.retry_after)
+
+    @override_settings(HADER_MOBILE_ADMIN_ONLY=True)
+    def test_browser_refresh_keeps_mfa_session_and_logout_revokes_cookie(self):
+        browser = Client(enforce_csrf_checks=True)
+        browser.get("/admin.html", secure=True)
+        form = {"identifier": self.admin.username, "password": self.password,
+                "otp": f"{totp(self.key):06d}", "csrfmiddlewaretoken": browser.cookies[settings.CSRF_COOKIE_NAME].value}
+        response = browser.post("/admin.html", form, secure=True, HTTP_ORIGIN="https://testserver")
+        self.assertEqual(response.status_code, 302)
+        cookie = response.cookies[settings.SESSION_COOKIE_NAME]
+        self.assertTrue(cookie["secure"])
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Lax")
+        self.assertEqual(cookie["path"], "/")
+        self.assertEqual(cookie["domain"], "")
+        self.assertGreater(int(cookie["max-age"]), 0)
+        self.assertLessEqual(int(cookie["max-age"]), settings.HADER_ADMIN_SESSION_AGE)
+        session_key = cookie.value
+        original_expiry = Session.objects.get(session_key=session_key).expire_date
+        # Simulate a restarted browser using only its persistent cookie.
+        reopened = Client(enforce_csrf_checks=True)
+        reopened.cookies[settings.SESSION_COOKIE_NAME] = session_key
+        for path in ("/", "/admin.html", "/admin.html", "/portal/admin/accounts?role=doctor"):
+            page = reopened.get(path, secure=True)
+            self.assertEqual(page.status_code, 200)
+            self.assertNotContains(page, 'name="otp"')
+            self.assertIn("no-store", page["Cache-Control"])
+        self.assertEqual(reopened.get("/v2/session", secure=True).json()["role"], "admin")
+        self.assertEqual(Session.objects.get(session_key=session_key).expire_date, original_expiry)
+        self.assertEqual(reopened.post("/", {"operation": "logout"}, secure=True,
+                                      HTTP_ORIGIN="https://testserver").status_code, 403)
+        csrf = reopened.cookies[settings.CSRF_COOKIE_NAME].value
+        signed_out = reopened.post("/", {"operation": "logout", "csrfmiddlewaretoken": csrf},
+                                   secure=True, HTTP_ORIGIN="https://testserver")
+        self.assertEqual(signed_out.status_code, 302)
+        self.assertEqual(signed_out.cookies[settings.SESSION_COOKIE_NAME]["max-age"], 0)
+        self.assertFalse(Session.objects.filter(session_key=session_key).exists())
+        self.assertContains(reopened.get("/admin.html", secure=True), 'name="otp"')
+        # Replaying the old cookie in a different tab cannot restore the account.
+        stale = Client()
+        stale.cookies[settings.SESSION_COOKIE_NAME] = session_key
+        self.assertIsNone(stale.get("/v2/session", secure=True).json()["account"])
+        self.assertContains(stale.get("/admin.html", secure=True), 'name="otp"')
+
+    def test_expired_admin_session_requires_mfa_again(self):
+        signed_in = self.login_api(self.admin, otp=f"{totp(self.key):06d}")
+        self.assertEqual(signed_in.status_code, 200)
+        key = self.client.cookies[settings.SESSION_COOKIE_NAME].value
+        Session.objects.filter(session_key=key).update(expire_date=timezone.now() - timedelta(seconds=1))
+        self.assertIsNone(self.client.get("/v2/session", secure=True).json()["account"])
+        self.assertContains(self.client.get("/admin.html", secure=True), 'name="otp"')
