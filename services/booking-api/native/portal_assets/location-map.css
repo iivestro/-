@@ -2,3 +2,15 @@
 .admin-location-map {height: 370px; width: 100%; border: 1px solid #b7d9e5; border-radius: 18px; overflow: hidden; direction: ltr; background: #e1f0f5;}
 .admin-map-picker [data-map-status] {font-weight: 700; color: #105b72;}
 @media(max-width:600px){.admin-location-map{height:310px;}}
+
+/* Keep map controls independent of the administration form button style. */
+.admin-workspace .admin-location-map .maplibregl-ctrl-group button,
+.admin-location-map .maplibregl-ctrl-group button {
+  width: 29px; height: 29px; min-height: 0; margin: 0; padding: 0;
+  border-radius: 0; background-color: white; color: #17343b;
+}
+.admin-workspace .admin-location-map .maplibregl-ctrl-group button:hover,
+.admin-location-map .maplibregl-ctrl-group button:hover {background-color: #e5eef3;}
+.admin-workspace .admin-location-map .maplibregl-ctrl-attrib-button {
+  width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0;
+}

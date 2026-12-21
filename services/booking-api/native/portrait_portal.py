@@ -48,6 +48,13 @@ def asset(request, name):
     if not path.is_file():
         raise Http404
     response = FileResponse(path.open("rb"), content_type=content_type)
+    if name == "maplibre-gl-worker.mjs":
+        # Allow only the worker module to load its shared code and public map data.
+        response["Content-Security-Policy"] = (
+            "default-src 'none'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org; "
+            "img-src 'self' data: blob: https://tiles.openfreemap.org; "
+            "base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        )
     patch_vary_headers(response, ("Cookie", "Authorization"))
     if request.COOKIES or request.headers.get("Authorization"):
         response["Cache-Control"] = "private, no-store"
