@@ -21,6 +21,7 @@ export function PatientDashboard(props:DashboardProps){
  const {origin,account,demo}=props;
  const {api,clinical,medical,cancelReasons,setCancelReasons,scroll,tab,data,query,setQuery,more,busy,message,setMessage,center,doctor,setDoctor,run,load,go,findNearby,cancelBooking,logout,directory}=usePatientDashboard(props);
  return <View style={s.root}>
+ <View style={{flex:1}} pointerEvents={doctor?'none':'auto'} accessibilityElementsHidden={!!doctor} importantForAccessibility={doctor?'no-hide-descendants':'auto'}>
  <View style={s.top}><View style={s.topBrand}><Image source={require('../assets/hader-logo.webp')} style={s.logo}/><View><Text style={s.brand}>حاضر</Text><Text style={s.topCaption}>الرعاية الصحية الرقمية</Text></View></View><Pressable accessibilityRole="button" accessibilityLabel="الإشعارات" disabled={busy} onPress={()=>go('notices')} style={s.topIcon}><MedicalIcon name="notices" size={23}/></Pressable></View>
  {demo&&<View style={s.demo}><Text style={s.demoText}>نسخة معاينة محلية • بيانات وهمية فقط</Text></View>}
  <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} showsVerticalScrollIndicator={false}>
@@ -47,6 +48,7 @@ export function PatientDashboard(props:DashboardProps){
  {data&&data.items.length===0&&<EmptyState text="لا توجد نتائج في هذه القائمة."/>}{more&&<PatientLine>تُعرض الصفحة الأولى فقط؛ استخدم البحث عند توفره.</PatientLine>}
  </ScrollView>
  <View style={s.nav}>{nav.map(t=><Pressable key={t.id} accessibilityRole="tab" accessibilityState={{selected:tab===t.id}} disabled={busy} onPress={()=>go(t.id)} style={[s.navItem,tab===t.id&&s.navSelected]}><MedicalIcon name={t.icon} size={21} color={tab===t.id?colors.teal:colors.muted}/><Text style={[s.navText,tab===t.id&&s.navTextSelected]}>{t.label}</Text></Pressable>)}</View>
+ </View>
  <PatientBookingDialog doctor={doctor} busy={busy} setDoctor={setDoctor} run={run} api={api} load={load} setMessage={setMessage} demo={!!demo}/>
  </View>
 }
