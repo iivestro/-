@@ -30,6 +30,17 @@ async function field(r: ReactTestRenderer, label: string, value: string) {
   expect(node).toBeDefined();
   await act(async () => { node.props.onChange(value); });
 }
+async function time(r: ReactTestRenderer, label: string, value: string) {
+  async function tap(name: string) {
+    const node = r.root.findAll(n => n.type === ('Pressable' as unknown) && n.props.accessibilityLabel === name)[0]!;
+    expect(node).toBeDefined();
+    expect(node.props.disabled).toBeFalsy();
+    await act(async () => { node.props.onPress(); });
+  }
+  await tap(label);
+  await tap('ساعة '+value.slice(0,2));
+  await tap('دقيقة '+value.slice(3));
+}
 async function input(r: ReactTestRenderer, label: string, value: string) {
   const node = r.root.findAll(n => n.type === ('TextInput' as unknown) && n.props.accessibilityLabel === label)[0]!;
   expect(node).toBeDefined();
@@ -58,10 +69,10 @@ test('clinic pagination deduplicates clinics and saves validated schedule edits'
   await field(r, 'السعة اليومية الافتراضية', '1001');
   await press(r, 'حفظ الدوام');
   expect(saveClinicSchedule).not.toHaveBeenCalled();
-  expect(message(r, 'أدخل السعة')).toBe(true);
+  expect(message(r, 'السعة اليومية')).toBe(true);
   await field(r, 'السعة اليومية الافتراضية', '30');
-  await field(r, 'البداية HH:mm', '09:00');
-  await field(r, 'النهاية HH:mm', '11:00');
+  await time(r, 'بداية الدوام', '09:00');
+  await time(r, 'نهاية الدوام', '11:00');
   await field(r, 'سعة هذه الفترة (اختياري)', '5');
   const toggle = r.root.findAll(n => n.type === ('Switch' as unknown))[0]!;
   await act(async () => { toggle.props.onValueChange(false); });
@@ -74,8 +85,8 @@ test('clinic pagination deduplicates clinics and saves validated schedule edits'
   await press(r, 'إضافة فترة', 1);
   await press(r, 'حفظ الدوام');
   expect(saveClinicSchedule).toHaveBeenCalledTimes(1);
-  await field(r, 'البداية HH:mm', '12:00');
-  await field(r, 'النهاية HH:mm', '13:00');
+  await time(r, 'بداية الدوام', '12:00');
+  await time(r, 'نهاية الدوام', '13:00');
   await press(r, 'حفظ الدوام');
   expect(saveClinicSchedule).toHaveBeenLastCalledWith(accountId, { daily_limit: 30, shifts: [
     { weekday: 1, starts: '12:00', ends: '13:00', is_available: true, daily_limit: null },
