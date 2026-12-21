@@ -1,4 +1,5 @@
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
+import {useSessionVisible} from './session-guard';
 import {ActivityIndicator, Alert, Modal, Platform, ScrollView, StyleSheet, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {doctorTalkApi, talkTitle, type Message, type Room, type Terms} from './api/doctor-talk';
@@ -12,10 +13,13 @@ type Props = {origin: string; accountId: string; doctor?: boolean; disabled?: bo
 
 export function DoctorTalk({origin, accountId, doctor = false, disabled}: Props) {
   const [open, setOpen] = useState(false);
+  const visible = useSessionVisible();
+  // A native dialog owns a separate window; never retain it across a session concealment.
+  useEffect(()=>{if(!visible)setOpen(false)},[visible]);
   return <>
     <ServiceCard title={talkTitle} description={doctor ? 'التوفر وطلبات المحادثة' : 'تواصل مع طبيب مرخّص'}
       icon="support" disabled={disabled} onPress={() => setOpen(true)}/>
-    {open && <TalkModal origin={origin} accountId={accountId} doctor={doctor} onClose={() => setOpen(false)}/>}
+    {open && visible && <TalkModal origin={origin} accountId={accountId} doctor={doctor} onClose={() => setOpen(false)}/>}
   </>;
 }
 
