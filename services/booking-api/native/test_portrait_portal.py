@@ -1,6 +1,6 @@
 from secrets import token_urlsafe
 from io import BytesIO
-import re
+from html.parser import HTMLParser
 
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -10,6 +10,31 @@ from PIL import Image
 from .models import Account, Clinic, DoctorPortrait
 
 _FIXTURE_CREDENTIAL_1 = "FixtureA1!" + token_urlsafe(24)
+
+
+class PortalScriptAudit(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.scripts = []
+        self.event_attributes = []
+        self.script_content = []
+        self.in_script = False
+        self.script_end_count = 0
+
+    def handle_starttag(self, tag, attrs):
+        self.event_attributes.extend(name for name, _ in attrs if name.startswith("on"))
+        if tag == "script":
+            self.scripts.append(attrs)
+            self.in_script = True
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.script_end_count += 1
+            self.in_script = False
+
+    def handle_data(self, data):
+        if self.in_script:
+            self.script_content.append(data)
 
 
 class PortraitPortalTests(TestCase):
@@ -49,10 +74,14 @@ class PortraitPortalTests(TestCase):
         response = self.client.get(self.selected, secure=True)
         # Interactive location selection uses one reviewed, same-origin compiled TypeScript module.
         # No inline scripts, event attributes, third-party scripts, or eval are permitted.
-        html = response.content.decode()
-        scripts = re.findall(r"<script\b[^>]*>.*?</script\s*>", html, flags=re.I | re.S)
-        self.assertEqual(scripts, ['<script type="module" src="/portal-assets/location-picker.js"></script>'])
-        self.assertNotRegex(html, r"(?i)\son[a-z]+\s*=")
+        audit = PortalScriptAudit()
+        audit.feed(response.content.decode())
+        audit.close()
+        self.assertEqual(audit.scripts, [[("type", "module"), ("src", "/portal-assets/location-picker.js")]])
+        self.assertEqual(audit.script_end_count, 1)
+        self.assertFalse(audit.in_script)
+        self.assertEqual(audit.script_content, [])
+        self.assertEqual(audit.event_attributes, [])
         csp = response["Content-Security-Policy"]
         self.assertIn("script-src 'self';", csp)
         self.assertNotIn("'unsafe-eval'", csp)
