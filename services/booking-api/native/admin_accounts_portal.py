@@ -49,6 +49,12 @@ def admin_template(request, template, status=200, **context):
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
     )
+    if template in ("admin_create_doctor.html", "admin_clinic_profile.html", "admin_center_profile.html"):
+        response["Content-Security-Policy"] = (
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org; "
+            "worker-src 'self' blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+        )
     response["X-Frame-Options"] = "DENY"
     response["Referrer-Policy"] = "same-origin"
     return response
@@ -132,6 +138,8 @@ def accounts(request):
                             profile.image_url = reverse("center-portrait", args=[profile.pk]) + f"?v={uuid4().hex}"
                             profile.save(update_fields=["image_url"])
         if status in (200, 201):
+            if direct and role == "medical_center":
+                return redirect("portal-center-profile", account_id=result.data["id"])
             request.session["portal_invitation_sent"] = True
             return redirect(reverse("portal-accounts", query={"role": role}) if role else "portal-accounts")
         error = photo_error or {
@@ -249,7 +257,10 @@ def center_profile(request, account_id):
         accounts = accounts.select_for_update()
     center = get_object_or_404(accounts, pk=account_id, role="medical_center")
     profile = CenterProfile.objects.filter(account=center).first()
-    initial = {key: getattr(profile, key) for key in CenterProfileForm.base_fields} if profile else {"name": center.full_name}
+    initial = {key: getattr(profile, key) for key in ("name", "city", "address", "maps_url")} if profile else {"name": center.full_name}
+    point = getattr(center, "providerlocation", None)
+    if point:
+        initial.update(latitude=point.latitude, longitude=point.longitude)
     photo_action = request.POST.get("photo_action") if request.method == "POST" else None
     form = CenterProfileForm(request.POST if request.method == "POST" and photo_action is None else None,
                              initial=initial)
@@ -281,7 +292,12 @@ def center_profile(request, account_id):
             return redirect("portal-center-profile", account_id=account_id)
     elif request.method == "POST":
         if form.is_valid():
-            CenterProfile.objects.update_or_create(account=center, defaults=form.cleaned_data)
+            values = {key: form.cleaned_data[key] for key in ("name", "city", "address", "maps_url")}
+            CenterProfile.objects.update_or_create(account=center, defaults=values)
+            if form.cleaned_data.get("latitude") is not None and form.cleaned_data.get("longitude") is not None:
+                ProviderLocation.objects.update_or_create(account=center, defaults={
+                    "latitude": form.cleaned_data["latitude"], "longitude": form.cleaned_data["longitude"],
+                })
             request.session["portal_center_updated"] = str(account_id)
             return redirect("portal-center-profile", account_id=account_id)
         status = 400

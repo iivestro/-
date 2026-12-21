@@ -5,14 +5,29 @@ import {chromium} from "playwright-core";
 
 const origin = "https://localhost:18443";
 await test("Public registration and medical history", async () => {
-  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath: process.env.CHROMIUM_PATH} : {});
+  const browser = await chromium.launch({
+    ...(process.env.CHROMIUM_PATH ? {executablePath: process.env.CHROMIUM_PATH} : {}),
+    args: ["--enable-unsafe-swiftshader"],
+  });
   try {
     const context = await browser.newContext({ignoreHTTPSErrors: true});
     const page = await context.newPage();
     const outsideOrigins: string[] = [];
+    let mapStyleRequests = 0;
     await context.route("**/*", route => {
       const url = new URL(route.request().url());
       if (url.origin === origin) return route.continue();
+      if (url.href === "https://tiles.openfreemap.org/styles/positron") {
+        mapStyleRequests++;
+        // An isolated style exercises the real bundled MapLibre picker without
+        // making the integration test depend on availability of public tile servers.
+        return route.fulfill({
+          json: {version: 8, sources: {}, layers: [
+            {id: "background", type: "background", paint: {"background-color": "#e5e7eb"}},
+          ]},
+          headers: {"Access-Control-Allow-Origin": "*"},
+        });
+      }
       outsideOrigins.push(url.origin);
       return route.abort();
     });
@@ -67,9 +82,23 @@ await test("Public registration and medical history", async () => {
     await page.getByLabel("اسم المركز في الدليل").fill("مركز تجريبي في الدليل");
     await page.getByLabel("المدينة").fill("النجف");
     await page.getByLabel("العنوان").fill("شارع تجريبي");
-    await page.getByLabel("رابط الموقع على الخريطة").fill("https://maps.example.invalid/center");
+    const latitude = page.locator('input[name="latitude"]');
+    const longitude = page.locator('input[name="longitude"]');
+    const map = page.locator("[data-location-map] .maplibregl-canvas");
+    await map.waitFor({state: "visible"});
+    await map.click();
+    await page.getByText("تم تحديد الموقع. احفظ البيانات لتثبيته.").waitFor();
+    const lat = Number(await latitude.inputValue());
+    const lon = Number(await longitude.inputValue());
+    assert.ok(lat >= 29 && lat <= 38 && lon >= 38 && lon <= 49, "selected location must be in Iraq");
+    assert.ok(mapStyleRequests > 0, "picker must request the configured map style");
     await page.getByRole("button", {name: "حفظ بيانات المركز"}).click();
     await page.getByText("تم حفظ بيانات المركز.").waitFor();
+    assert.equal(Number(await latitude.inputValue()), lat);
+    assert.equal(Number(await longitude.inputValue()), lon);
+    await page.reload();
+    assert.equal(Number(await latitude.inputValue()), lat);
+    assert.equal(Number(await longitude.inputValue()), lon);
     await page.getByRole("link", {name: "إدارة حسابات المراكز"}).click();
     await page.getByRole("link", {name: "بوابة الإدارة"}).click();
     await page.getByRole("button", {name: "تسجيل الخروج"}).click();
@@ -85,7 +114,7 @@ await test("Public registration and medical history", async () => {
     await page.getByText("شارع تجريبي", {exact: true}).waitFor();
     console.log("PASS independent admin: find and update registered patient phone; identity and medical history preserved");
     assert.deepEqual(outsideOrigins, []);
-    console.log("PASS independent HTML: register, authenticate, write/reload private history, logout, zero off-origin requests");
+    console.log("PASS independent HTML: register, authenticate, write/reload private history, select and persist center coordinates, logout; map style isolated and no other off-origin requests");
   } finally {
     await browser.close();
   }

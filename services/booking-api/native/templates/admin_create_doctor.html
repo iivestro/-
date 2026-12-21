@@ -1,5 +1,6 @@
 {% extends "admin_base.html" %}
 {% block title %}إضافة طبيب جديد{% endblock %}
+{% block extra_head %}{% include "admin/location_map_head.html" %}{% endblock %}
 {% block content %}
   <h1>إضافة طبيب جديد</h1>
   <p><a href="{% url 'portal-accounts' %}?role=doctor">إدارة الأطباء</a></p>
@@ -7,10 +8,12 @@
     {% csrf_token %}
     {{ form.non_field_errors }}
     <div class="admin-form-grid">
-      {% for field in form %}<div{% if field.name == "bio" or field.name == "photo" %} class="admin-form-wide"{% endif %}>
+      {% for field in form.visible_fields %}<div{% if field.name == "bio" or field.name == "photo" %} class="admin-form-wide"{% endif %}>
         {{ field.label_tag }}{{ field }}{{ field.errors }}
       </div>{% endfor %}
     </div>
+    {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+    {% include "admin/location_map.html" %}
     <p>الصيغ المقبولة JPG وPNG وWebP، والحد الأقصى 5 ميغابايت.</p>
     <button type="submit">إنشاء حساب الطبيب</button>
   </form>

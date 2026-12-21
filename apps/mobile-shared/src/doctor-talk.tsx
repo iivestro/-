@@ -1,7 +1,6 @@
 import {useEffect, useMemo, useState} from 'react';
 import {useSessionVisible} from './session-guard';
-import {ActivityIndicator, Alert, Modal, Platform, ScrollView, StyleSheet, TextInput, View} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {ActivityIndicator, Alert, BackHandler, StyleSheet, TextInput, View} from 'react-native';
 import {doctorTalkApi, talkTitle, type Message, type Room, type Terms} from './api/doctor-talk';
 import {colors, PatientAction, PatientLine, PatientPanel, SectionHeading, ServiceCard} from './design';
 import {DoctorTalkConsent} from './doctor-talk-consent';
@@ -14,22 +13,21 @@ type Props = {origin: string; accountId: string; doctor?: boolean; disabled?: bo
 export function DoctorTalk({origin, accountId, doctor = false, disabled}: Props) {
   const [open, setOpen] = useState(false);
   const visible = useSessionVisible();
-  // A native dialog owns a separate window; never retain it across a session concealment.
+  // Keep conversations inside the same session-protected view.
   useEffect(()=>{if(!visible)setOpen(false)},[visible]);
-  return <>
+  return open && visible ?
+    <TalkPanel origin={origin} accountId={accountId} doctor={doctor} onClose={() => setOpen(false)}/> :
     <ServiceCard title={talkTitle} description={doctor ? 'التوفر وطلبات المحادثة' : 'تواصل مع طبيب مرخّص'}
-      icon="support" disabled={disabled} onPress={() => setOpen(true)}/>
-    {open && visible && <TalkModal origin={origin} accountId={accountId} doctor={doctor} onClose={() => setOpen(false)}/>}
-  </>;
+      icon="support" disabled={disabled} onPress={() => setOpen(true)}/>;
 }
 
-function TalkModal({origin, accountId, doctor, onClose}: {
+function TalkPanel({origin, accountId, doctor, onClose}: {
   origin: string; accountId: string; doctor: boolean; onClose: () => void;
 }) {
   const api = useMemo(() => doctorTalkApi(origin, accountId, doctor), [origin, accountId, doctor]);
   const talk = useDoctorTalk(api);
   const [terms, setTerms] = useState<Terms | null>(null);
-  const {busy, status, error, run, conceal} = talk;
+  const {busy, status, error, run} = talk;
   const refresh = () => void run(async () => undefined);
 
   function accept(agreement: Terms) {
@@ -37,10 +35,8 @@ function TalkModal({origin, accountId, doctor, onClose}: {
     void run(() => doctor ? api.availability(true, agreement) : api.start(agreement));
   }
 
-  return <Modal visible animationType="slide" onRequestClose={() => terms ? setTerms(null) : onClose()}>
-    <SafeAreaView style={styles.sheet}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
+  useEffect(()=>{const back=BackHandler.addEventListener('hardwareBackPress',()=>{if(terms)setTerms(null);else onClose();return true});return ()=>back.remove()},[terms,onClose]);
+  return <PatientPanel>
         {!!error && <View accessibilityLiveRegion="polite"><PatientLine>{error}</PatientLine></View>}
         {terms && status?.enabled && !status.room ?
           <DoctorTalkConsent terms={terms} busy={busy} doctor={doctor} onAccept={accept} onReject={() => setTerms(null)}/>
@@ -68,9 +64,7 @@ function TalkModal({origin, accountId, doctor, onClose}: {
             <PatientAction label="العودة" secondary onPress={onClose}/>
           </>
         }
-      </ScrollView>
-    </SafeAreaView>
-  </Modal>;
+  </PatientPanel>;
 }
 
 function Conversation({room, doctor, talk, api}: {
@@ -123,8 +117,6 @@ function ChatMessage({api, room, message, busy, open, toggle}: {
 }
 
 const styles = StyleSheet.create({
-  sheet: {flex: 1, backgroundColor: 'white'},
-  content: {padding: 20, gap: 12},
   input: {minHeight: 72, borderWidth: 1, borderColor: colors.teal, borderRadius: 12,
     padding: 12, color: colors.ink, textAlign: 'right', writingDirection: 'rtl'},
 });

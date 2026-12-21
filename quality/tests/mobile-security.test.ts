@@ -16,10 +16,20 @@ test('release origin rejects malformed and non-HTTPS values', () => {
   }
 });
 
+test('release origin never coerces untrusted non-string configuration', () => {
+  const toString = jest.fn(() => origin);
+  expect(resolveBackendOrigin({ toString })).toBeUndefined();
+  expect(toString).not.toHaveBeenCalled();
+});
+
 test('push registration requires matching valid project identifiers', () => {
   expect(resolvePushProjectId(undefined, null, '')).toBeUndefined();
   expect(resolvePushProjectId(accountId, accountId.toUpperCase())).toBe(accountId);
   expect(resolvePushProjectId(accountId, otherId)).toBeUndefined();
+  expect(resolvePushProjectId(otherId, accountId)).toBeUndefined();
+  const toString = jest.fn(() => accountId);
+  expect(resolvePushProjectId({ toString }, accountId)).toBeUndefined();
+  expect(toString).not.toHaveBeenCalled();
   for (const value of [1, 'invalid', '00000000-0000-0000-0000-000000000000']) {
     expect(resolvePushProjectId(value)).toBeUndefined();
   }

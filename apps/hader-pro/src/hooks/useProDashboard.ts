@@ -16,7 +16,10 @@ export function useProDashboard({origin,account,roles,portal,onLogout,demo}:Prop
  async function load(m:Mode){setMode(m);setPendingOnly(false);setAttachments(null);setRows([]);setA('');setB('');setQuote('');const p=await (m==='home'?api.requests():m==='support'?api.tickets():api[m]());setRows(p.items);setMore(p.more)}
  function go(m:Mode){setShowHours(false);setMenu(false);void run(()=>load(m))}
  function home(){if(lock.current)return;setShowHours(false);setMode(null);setAttachments(null);setMenu(false);setRows([]);setA('');setB('');setQuote('');setMessage('')}
- function logout(){void run(async()=>{try{if(!demo&&origin)await removeStagePush(careApi(origin,account.id,roles))}finally{await onLogout()}})}
+ function logout(){void run(async()=>{
+  try{if(!demo&&origin)await removeStagePush(careApi(origin,account.id,roles))}catch{/* Server-side session deletion revokes session-owned devices. */}
+  try{await onLogout()}catch{setRows([]);setAttachments(null);setMessage('تعذر تأكيد تسجيل الخروج من الخادم. تحقق من الاتصال ثم أعد المحاولة.')}
+ })}
  function action(fn:()=>Promise<unknown>,m:Mode){void run(async()=>{await fn();await load(m);setMessage('تم تنفيذ الطلب')})}
  const kind:'center'|'doctor'=portal==='center'||account.role==='center_doctor'?'center':'doctor';
  const quotePrice = /^\d{1,10}$/.test(quote.trim()) ? Number(quote.trim()) : null;

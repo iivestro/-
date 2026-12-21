@@ -7,34 +7,66 @@ public final class HaderVisitMapsModule: Module {
     Name("HaderVisitMaps")
 
     AsyncFunction("openVisit") { (latitude: Double, longitude: Double, promise: Promise) in
-      guard latitude.isFinite, longitude.isFinite,
-            (-90.0...90.0).contains(latitude), (-180.0...180.0).contains(longitude) else {
-        promise.reject("ERR_VISIT_LOCATION", "Invalid visit coordinates")
-        return
-      }
-      var destination = URLComponents()
-      destination.scheme = "https"
+      self.openDestination(latitude, longitude, provider: .visit, promise: promise)
+    }
+
+    AsyncFunction("openVisitWaze") { (latitude: Double, longitude: Double, promise: Promise) in
+      self.openDestination(latitude, longitude, provider: .waze, promise: promise)
+    }
+    AsyncFunction("openClinic") { (latitude: Double, longitude: Double, promise: Promise) in
+      self.openDestination(latitude, longitude, provider: .clinic, promise: promise)
+    }
+  }
+
+  private enum Destination { case visit, clinic, waze }
+
+  private func openDestination(_ latitude: Double, _ longitude: Double, provider: Destination, promise: Promise) {
+    guard latitude.isFinite, longitude.isFinite,
+          (-90.0...90.0).contains(latitude), (-180.0...180.0).contains(longitude) else {
+      promise.reject("ERR_VISIT_LOCATION", "Invalid visit coordinates")
+      return
+    }
+    let point = "\(latitude),\(longitude)"
+    var destination = URLComponents()
+    destination.scheme = "https"
+    if provider == .waze {
+      destination.host = "waze.com"
+      destination.path = "/ul"
+      destination.queryItems = [
+        URLQueryItem(name: "ll", value: point),
+        URLQueryItem(name: "navigate", value: "yes"),
+        URLQueryItem(name: "utm_source", value: "hader")
+      ]
+    } else if provider == .clinic {
+      destination.host = "www.google.com"
+      destination.path = "/maps/dir/"
+      destination.queryItems = [
+        URLQueryItem(name: "api", value: "1"),
+        URLQueryItem(name: "destination", value: point),
+        URLQueryItem(name: "dir_action", value: "navigate")
+      ]
+    } else {
       destination.host = "www.google.com"
       destination.path = "/maps/search/"
       destination.queryItems = [
         URLQueryItem(name: "api", value: "1"),
-        URLQueryItem(name: "query", value: "\(latitude),\(longitude)")
+        URLQueryItem(name: "query", value: point)
       ]
-      guard let url = destination.url else {
-        promise.reject("ERR_VISIT_MAP", "Invalid map destination")
+    }
+    guard let url = destination.url else {
+      promise.reject("ERR_VISIT_MAP", "Invalid map destination")
+      return
+    }
+    DispatchQueue.main.async {
+      guard UIApplication.shared.applicationState == .active else {
+        promise.reject("ERR_VISIT_MAP", "No active visit screen")
         return
       }
-      DispatchQueue.main.async {
-        guard UIApplication.shared.applicationState == .active else {
-          promise.reject("ERR_VISIT_MAP", "No active visit screen")
-          return
-        }
-        UIApplication.shared.open(url, options: [:]) { success in
-          if success {
-            promise.resolve(nil)
-          } else {
-            promise.reject("ERR_VISIT_MAP", "Unable to open visit map")
-          }
+      UIApplication.shared.open(url, options: [:]) { success in
+        if success {
+          promise.resolve(nil)
+        } else {
+          promise.reject("ERR_VISIT_MAP", "Unable to open visit map")
         }
       }
     }

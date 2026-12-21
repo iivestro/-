@@ -17,6 +17,17 @@ COPY services/booking-api/native/stage_portals/*.html ./services/booking-api/nat
 RUN mkdir -p assets/js/admin assets/js/patient assets/js/doctor assets/js/medical-center assets/js/pages assets/js/api visual \
     && npm run build --prefix web/portals
 
+# Build map resources locally from pinned dependencies.
+FROM node:22-bookworm-slim AS admin-map-build
+WORKDIR /map
+COPY services/booking-api/native/map-ui/package*.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY services/booking-api/native/map-ui/picker.ts ./
+RUN npm run build && mkdir -p /map-assets \
+    && cp dist/picker.js /map-assets/location-picker.js \
+    && cp node_modules/maplibre-gl/dist/maplibre-gl.mjs node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs node_modules/maplibre-gl/dist/maplibre-gl-shared.mjs node_modules/maplibre-gl/dist/maplibre-gl.css /map-assets/ \
+    && cp node_modules/maplibre-gl/LICENSE.txt /map-assets/maplibre-license.txt
+
 FROM python:3.12-alpine3.24 AS python-runtime
 # Use the tested Alpine runtime, apply distribution security fixes and update the installer.
 RUN apk upgrade --no-cache && apk add --no-cache libstdc++ libjpeg-turbo zlib libwebp libwebpdemux libwebpmux tiff openjpeg freetype lcms2 libavif \
@@ -53,6 +64,7 @@ RUN python -m pip uninstall -y setuptools msgpack \
 COPY services/booking-api/manage.py .
 COPY services/booking-api/booking ./booking
 COPY services/booking-api/native ./native
+COPY --from=admin-map-build /map-assets/ ./native/portal_assets/
 COPY --from=portal-build /build/services/booking-api/native/stage_portals/*.js ./native/stage_portals/
 COPY index.html assets/css/index-1.css ./native/visit_assets/
 COPY home-admin.html assets/css/home-admin-1.css assets/css/home-admin-2.css ./native/visit_assets/

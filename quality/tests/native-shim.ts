@@ -17,6 +17,7 @@ export default primitive('Svg');
 export const Modal = primitive('Modal');
 export const ScrollView = primitive('ScrollView');
 export const Keyboard = { dismiss: () => undefined };
+export const Linking={openURL:async (_url:string):Promise<void>=>undefined};
 export const Alert = { alert: (..._args: unknown[]) => undefined };
 
 export const Switch = primitive('Switch');
@@ -46,7 +47,7 @@ export const Animated = { Value: AnimationValue, View: primitive('AnimatedView')
 export const Easing = { inOut: (value: unknown) => value, quad: (value: number) => value };
 
 export const BackHandler = {addEventListener: (_event: string, _handler: () => boolean) => ({remove: () => undefined})};
-export const nativeVisitMaps = {openVisit: async (_latitude:number, _longitude:number):Promise<void> => undefined};
+export const nativeVisitMaps = {openClinic: async (_latitude:number, _longitude:number):Promise<void> => undefined,openVisit: async (_latitude:number, _longitude:number):Promise<void> => undefined,openVisitWaze: async (_latitude:number, _longitude:number):Promise<void> => undefined};
 export function requireNativeModule<T>(name:string):T {
   if(name!=='HaderVisitMaps') throw new Error('Unexpected native module: '+name);
   return nativeVisitMaps as unknown as T;

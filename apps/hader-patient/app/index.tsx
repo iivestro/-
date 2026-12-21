@@ -1,4 +1,9 @@
+import {useEffect,useState} from 'react';
+import {backendOrigin} from '@hader/mobile-shared/backend-build';
+import {useRestoreSession} from '@hader/mobile-shared/session-guard';
+import type {SessionAccount} from '@hader/mobile-shared/session';
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -211,10 +216,21 @@ const HomeContent = () => {
   );
 };
 
-const Home = () => (
-  <SafeAreaView style={styles.root}>
-    <HomeContent />
-  </SafeAreaView>
-);
+const patientRoles = ['patient'] as const;
+const restoreUnavailable = () => undefined;
+
+const Home = () => {
+  const [account,setAccount] = useState<SessionAccount|null>(null);
+  const restoring = useRestoreSession(backendOrigin,patientRoles,setAccount,restoreUnavailable);
+  useEffect(()=>{
+    if(!restoring&&account)router.replace({pathname:'/portal/[id]',params:{id:'patient',mode:'login'}});
+  },[restoring,account]);
+  return <SafeAreaView style={styles.root}>
+    {restoring||account?<View style={{flex:1,alignItems:'center',justifyContent:'center',gap:12}}>
+      <ActivityIndicator accessibilityLabel="جارٍ استعادة الجلسة" size="large" color={palette.teal}/>
+      <Text style={{color:palette.ink,textAlign:'center'}}>جاري التحقق من تسجيل الدخول...</Text>
+    </View>:<HomeContent/>}
+  </SafeAreaView>;
+};
 
 export default Home;

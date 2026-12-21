@@ -68,3 +68,17 @@ test('nearby results filter non-doctors and sort by distance', async () => {
       .toEqual([2, 4]);
   });
 });
+
+test('nearby centers use the authenticated session and reject invalid coordinates before networking',async()=>{
+ await scenario([
+  session(),
+  {path:'/v2/providers/nearby?kind=centers',method:'POST',body:{latitude:32,longitude:44},response:[
+   {account_id:accountId,name:'Far center',address:'Najaf',latitude:32.04,longitude:44,distance_km:4},
+   {account_id:otherId,name:'Near center',address:'Najaf',latitude:32.01,longitude:44,distance_km:1},
+  ]},
+  session(),
+ ],async()=>{
+  expect((await patientApi(origin,accountId).nearbyCenters(32,44)).map(c=>c.id)).toEqual([otherId,accountId]);
+ });
+ await scenario([],async()=>{expect(()=>patientApi(origin,accountId).nearbyCenters(NaN,44)).toThrow('Invalid location')});
+});

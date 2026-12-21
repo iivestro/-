@@ -65,3 +65,16 @@ test('logout is not reported successful when the server retains the account', as
     await expect(stageSession(origin, ['patient']).signOut()).rejects.toThrow('Logout not verified');
   });
 });
+
+test('successful logout prevents the previous account from being restored', async () => {
+  await scenario([
+    { path: '/v2/session', response: account() },
+    { path: '/v2/session', method: 'DELETE', response: null, status: 204 },
+    { path: '/v2/session', response: anonymous },
+    { path: '/v2/session', response: anonymous },
+  ], async () => {
+    const session=stageSession(origin,['patient']);
+    await session.signOut();
+    expect(await session.restore()).toBeNull();
+  });
+});

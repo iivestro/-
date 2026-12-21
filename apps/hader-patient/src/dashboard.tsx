@@ -1,3 +1,5 @@
+import {lazy,Suspense} from 'react';
+import {ClinicNavigation} from './components/ClinicNavigation';
 import {DoctorTalk} from '@hader/mobile-shared/doctor-talk';
 import {AccountDeletion} from '@hader/mobile-shared/privacy-controls';
 import {LegalLinks} from '@hader/mobile-shared/legal-links';
@@ -17,6 +19,9 @@ import {usePatientDashboard} from './hooks/usePatientDashboard';
 import {PatientHome} from './components/PatientHome';
 import {dashboardStyles as s} from './styles/dashboard.styles';
 
+const ClinicMap=lazy(()=>import('./components/ClinicMap'));
+const distanceLabel=(km:number)=>km<1?Math.round(km*1000)+' متر تقريباً':km.toFixed(1)+' كم تقريباً';
+
 export function PatientDashboard(props:DashboardProps){
  const {origin,account,demo}=props;
  const {api,clinical,medical,cancelReasons,setCancelReasons,scroll,tab,data,query,setQuery,more,busy,message,setMessage,center,doctor,setDoctor,run,load,go,findNearby,cancelBooking,logout,directory}=usePatientDashboard(props);
@@ -25,14 +30,15 @@ export function PatientDashboard(props:DashboardProps){
  <View style={s.top}><View style={s.topBrand}><Image source={require('../assets/hader-logo.webp')} style={s.logo}/><View><Text style={s.brand}>حاضر</Text><Text style={s.topCaption}>الرعاية الصحية الرقمية</Text></View></View><Pressable accessibilityRole="button" accessibilityLabel="الإشعارات" disabled={busy} onPress={()=>go('notices')} style={s.topIcon}><MedicalIcon name="notices" size={23}/></Pressable></View>
  {demo&&<View style={s.demo}><Text style={s.demoText}>نسخة معاينة محلية • بيانات وهمية فقط</Text></View>}
  <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS==='ios'} showsVerticalScrollIndicator={false}>
- {tab==='home'&&<PatientHome account={account} busy={busy} go={go}/>} 
- {tab==='home'&&!demo&&!!origin&&<DoctorTalk origin={origin} accountId={account.id} disabled={busy}/>}
+ {tab==='home'&&<PatientHome account={account} busy={busy} go={go} talk={!demo&&!!origin?<DoctorTalk origin={origin} accountId={account.id} disabled={busy}/>:undefined}/>}
  {tab!=='home'&&<View style={s.sectionTop}><View style={{flex:1}}><SectionHeading title={labels[tab]} subtitle={directory?'اختر من القائمة أو ابحث بالاسم':undefined}/></View><Pressable accessibilityRole="button" accessibilityLabel="العودة إلى الرئيسية" onPress={()=>go('home')} disabled={busy} style={s.topIcon}><MedicalIcon name="arrow" size={22}/></Pressable></View>}
  {tab==='more'&&<><ServiceCard title="السجل الطبي" description="تقاريرك ومعلوماتك الصحية" icon="history" onPress={()=>go('history')}/><ServiceCard title="العروض" description="عروض الأطباء والمراكز" icon="offers" onPress={()=>go('offers')}/><ServiceCard title="الشكاوى والمشاكل" description="أرسل شكوى أو مشكلة للإدارة" icon="support" onPress={()=>go('support')}/>{!demo&&!!origin&&<LegalLinks origin={origin}/>}{!demo&&!!origin&&<AccountDeletion origin={origin} accountId={account.id} roles={['patient']} disabled={busy}/>}{!demo&&<DeviceLockSetting/>}<PatientAction label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
  {isCare(tab)&&<PatientCare key={tab} section={tab} api={medical} clinical={clinical} demo={!!demo}/>}
  {tab==='doctors'&&!center&&<PatientAction label="أقرب طبيب إليّ" icon="pin" secondary disabled={busy} onPress={()=>go('nearby')}/>}
- {tab==='nearby'&&<PatientPanel><ProfileRow icon="pin" title="البحث حسب الموقع" subtitle={demo?'مسافات نموذجية — لا يُستخدم موقع الهاتف.':'يُستخدم موقعك بعد موافقتك لحساب المسافة التقريبية، دون تتبع مستمر.'}/><PatientAction label={demo?'عرض أقرب الأطباء (معاينة)':'استخدم موقعي للبحث'} icon="pin" disabled={busy} onPress={findNearby}/><PatientAction label="البحث بالاسم" secondary disabled={busy} onPress={()=>go('doctors')}/><PatientLine>المسافة بخط مستقيم، وليست زمن الوصول. تظهر العيادات المستقلة المسجلة بإحداثيات فقط.</PatientLine></PatientPanel>}
- {data?.kind==='nearby'&&data.items.map(d=><PatientPanel key={d.id}><ProfileRow title={d.name} subtitle={d.distanceKm<1?Math.round(d.distanceKm*1000)+' متر تقريباً':d.distanceKm.toFixed(1)+' كم تقريباً'} icon="pin"/><PatientAction label="حجز موعد" icon="bookings" disabled={busy} onPress={()=>setDoctor(d)}/></PatientPanel>)}
+ {tab==='nearby'&&<PatientPanel><ProfileRow icon="pin" title="البحث حسب الموقع" subtitle={demo?'مسافات نموذجية — لا يُستخدم موقع الهاتف.':'يُستخدم موقعك بعد موافقتك لحساب المسافة التقريبية، دون تتبع مستمر.'}/><PatientAction label={demo?'عرض أقرب الأطباء (معاينة)':'استخدم موقعي للبحث'} icon="pin" disabled={busy} onPress={findNearby}/><PatientAction label="البحث بالاسم" secondary disabled={busy} onPress={()=>go('doctors')}/><PatientLine>المسافة بخط مستقيم، وليست زمن الوصول. تظهر عيادات الأطباء والمراكز المسجلة بموقع معتمد.</PatientLine></PatientPanel>}
+ {data?.kind==='nearby'&&!demo&&[...data.items,...data.centers].some(d=>typeof d.latitude==='number'&&typeof d.longitude==='number')&&<Suspense fallback={<ActivityIndicator color={colors.teal}/>}><ClinicMap doctors={data.items} centers={data.centers} busy={busy} onBook={setDoctor} onCenter={c=>void run(()=>load('doctors','',c.id))}/></Suspense>}
+ {data?.kind==='nearby'&&data.items.map(d=><PatientPanel key={d.id}><ProfileRow title={d.name} subtitle={(d.specialty||'التخصص غير محدد')+' — '+distanceLabel(d.distanceKm)} icon="pin"/><PatientAction label="حجز موعد" icon="bookings" disabled={busy} onPress={()=>setDoctor(d)}/>{!demo&&<ClinicNavigation point={d} disabled={busy}/>}</PatientPanel>)}
+ {data?.kind==='nearby'&&data.centers.map(c=><PatientPanel key={c.id}><ProfileRow icon="centers" title={c.name} subtitle={c.address+' — '+distanceLabel(c.distanceKm)}/><PatientAction label="عرض أطباء المركز" disabled={busy} onPress={()=>void run(()=>load('doctors','',c.id))}/>{!demo&&<ClinicNavigation point={c} disabled={busy}/>}</PatientPanel>)}
  {directory&&<View style={s.search}><MedicalIcon name="search" size={21}/><TextInput accessibilityLabel="البحث" placeholder="ابحث بالاسم أو التخصص" placeholderTextColor="#476370" style={s.input} value={query} onChangeText={setQuery} maxLength={150} editable={!busy} returnKeyType="search" onSubmitEditing={()=>void run(()=>load(tab,query.trim(),center))}/><Pressable accessibilityRole="button" accessibilityLabel="تنفيذ البحث" disabled={busy} onPress={()=>void run(()=>load(tab,query.trim(),center))} style={s.searchButton}><Text style={{color:'white',fontWeight:'700'}}>بحث</Text></Pressable></View>}
  {center&&tab==='doctors'&&<PatientAction label="العودة إلى المراكز الطبية" secondary onPress={()=>go('centers')} disabled={busy}/>}
  {tab!=='home'&&tab!=='more'&&tab!=='nearby'&&!isCare(tab)&&<PatientAction label="تحديث القائمة" secondary icon="refresh" disabled={busy} onPress={()=>void run(()=>load(tab,query.trim(),center))}/>}
@@ -45,7 +51,7 @@ export function PatientDashboard(props:DashboardProps){
  {tab==='notices'&&!demo&&!!origin&&<PatientPanel><StageNotifications origin={origin} accountId={account.id} roles={['patient']} projectId={pushProjectId} disabled={busy}/></PatientPanel>}
  <PatientNotices data={data} busy={busy} api={api} run={run} load={load}/>
  <PatientQueue data={data}/>
- {data&&data.items.length===0&&<EmptyState text="لا توجد نتائج في هذه القائمة."/>}{more&&<PatientLine>تُعرض الصفحة الأولى فقط؛ استخدم البحث عند توفره.</PatientLine>}
+ {data&&data.items.length===0&&(data.kind!=='nearby'||data.centers.length===0)&&<EmptyState text="لا توجد نتائج في هذه القائمة."/>}{more&&<PatientLine>تُعرض الصفحة الأولى فقط؛ استخدم البحث عند توفره.</PatientLine>}
  </ScrollView>
  <View style={s.nav}>{nav.map(t=><Pressable key={t.id} accessibilityRole="tab" accessibilityState={{selected:tab===t.id}} disabled={busy} onPress={()=>go(t.id)} style={[s.navItem,tab===t.id&&s.navSelected]}><MedicalIcon name={t.icon} size={21} color={tab===t.id?colors.teal:colors.muted}/><Text style={[s.navText,tab===t.id&&s.navTextSelected]}>{t.label}</Text></Pressable>)}</View>
  </View>

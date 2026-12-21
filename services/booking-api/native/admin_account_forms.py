@@ -19,13 +19,26 @@ class AccountProfileForm(forms.Form):
 
 
 class CenterProfileForm(forms.Form):
+    latitude = forms.FloatField(min_value=-90, max_value=90, required=False, widget=forms.HiddenInput)
+    longitude = forms.FloatField(min_value=-180, max_value=180, required=False, widget=forms.HiddenInput)
     name = forms.CharField(label="اسم المركز في الدليل", max_length=180)
     city = forms.CharField(label="المدينة", max_length=120, required=False)
     address = forms.CharField(label="العنوان", max_length=500, required=False, widget=forms.Textarea(attrs={"rows": 3}))
     maps_url = forms.URLField(
         label="رابط الموقع على الخريطة", max_length=2048, required=False, assume_scheme="https",
-        validators=[URLValidator(schemes=["https"])],
+        validators=[URLValidator(schemes=["https"])], widget=forms.HiddenInput,
     )
+
+    def clean(self):
+        values = super().clean()
+        if (values.get("latitude") is None) != (values.get("longitude") is None):
+            self.add_error("longitude", "حدد موقعاً صالحاً على الخريطة.")
+        elif values.get("latitude") is None and values.get("longitude") is None:
+            for key in ("latitude", "longitude"):
+                values[key] = self.initial.get(key)
+        if not values.get("maps_url"):
+            values["maps_url"] = self.initial.get("maps_url", "")
+        return values
 
 
 class ClinicProfileForm(forms.ModelForm):
@@ -46,18 +59,11 @@ class ClinicProfileForm(forms.ModelForm):
 
 
 class PracticeForm(CenterProfileForm):
-    latitude = forms.FloatField(label="خط العرض", min_value=-90, max_value=90, required=False)
-    longitude = forms.FloatField(label="خط الطول", min_value=-180, max_value=180, required=False)
     name = forms.CharField(label="اسم العيادة", max_length=180, required=False)
     phone = forms.RegexField(r"^\+?[0-9][0-9 ()-]{5,29}[0-9]$", label="رقم العيادة العام", required=False)
 
     def clean(self):
         values = super().clean()
-        if (values.get("latitude") is None) != (values.get("longitude") is None):
-            self.add_error("longitude", "أدخل الإحداثيين معاً.")
-        if values.get("latitude") is None and values.get("longitude") is None:
-            for key in ("latitude", "longitude"):
-                values[key] = self.initial.get(key)
         if any(values.get(field) for field in ("address", "city", "maps_url", "phone", "latitude", "longitude")) and not values.get("name"):
             self.add_error("name", "أدخل اسم العيادة لحفظ بياناتها.")
         return values

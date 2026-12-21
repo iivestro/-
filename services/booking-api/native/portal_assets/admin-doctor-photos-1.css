@@ -180,3 +180,19 @@ main.admin-layout{grid-template-columns:minmax(0,1fr)}
 .provider-registered{margin:0;color:#527089;font-size:.82rem}
 .admin-layout input[type=date]{appearance:none;-webkit-appearance:none;max-inline-size:100%;min-inline-size:0}
 .admin-layout input[type=date]::-webkit-date-and-time-value{text-align:start;min-height:1.4em}
+
+/* Match the mobile identity while improving legibility and spacing in the existing administration views. */
+main.admin-layout{background:#edf5fb;color:#102e46}
+.admin-layout .admin-section-nav{background:linear-gradient(150deg,#102e46,#114969 58%,#086c8e)}
+.admin-layout .admin-workspace .card{border-radius:23px;border-color:#d2e6f0;box-shadow:0 8px 28px #153b560b;padding:clamp(16px,2.4vw,28px)}
+.admin-layout .admin-workspace h1{color:#102e46;letter-spacing:-.02em}
+.admin-layout .admin-workspace :is(input:not([type=checkbox]),select,textarea){min-height:46px;border-radius:13px;border-color:#8eafc3;background:#fff}
+.admin-layout .admin-workspace :is(button,.admin-action-link){border-radius:13px;background:#006c86;min-height:46px}
+.admin-layout .admin-workspace .secondary{background:#e4f3fa;color:#07516b}
+.admin-layout .admin-workspace :is(label,th){font-weight:700}
+.admin-layout .admin-workspace .admin-table-wrap{border-color:#cfe4f2;border-radius:18px}
+.admin-layout .admin-workspace thead th{background:#deeff9;color:#102e46}
+.admin-layout .admin-workspace tbody tr:hover{background:#e9f6ff}
+.admin-section-menu nav a{border-radius:12px}
+.admin-workspace :is(input,select,textarea):focus-visible{outline:3px solid #1176a6;outline-offset:2px}
+@media(max-width:760px){.admin-layout .admin-workspace .card{padding:16px}}

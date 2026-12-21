@@ -9,8 +9,14 @@
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit"
   },
+  "expo": {
+    "autolinking": {
+      "nativeModulesDir": "../hader-pro/modules"
+    }
+  },
   "dependencies": {
     "@hader/mobile-shared": "0.1.0",
+    "@maplibre/maplibre-react-native": "11.5.2",
     "expo": "~58.1.4",
     "expo-constants": "~58.0.16",
     "expo-document-picker": "~58.0.5",
@@ -31,7 +37,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
-    "typescript": "~6.0.3",
-    "tsx": "4.23.15"
+    "tsx": "4.23.15",
+    "typescript": "~6.0.3"
   }
 }

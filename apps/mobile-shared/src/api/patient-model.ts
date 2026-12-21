@@ -28,8 +28,9 @@ export function integer(value: unknown): number {
   return value;
 }
 
-export type Doctor = { id: string; name: string; specialty: string; centerId: string | null };
-export type Center = { id: string; name: string; address: string };
+type PublicLocation={latitude?:number;longitude?:number};
+export type Doctor = { id: string; name: string; specialty: string; centerId: string | null } & PublicLocation;
+export type Center = { id: string; name: string; address: string } & PublicLocation;
 export type Booking = {
   id: string;
   day: string;
@@ -41,6 +42,7 @@ export type Booking = {
   cancellationReason?: string;
 };
 export type NearbyDoctor = Doctor & { distanceKm: number };
+export type NearbyCenter = Center & { distanceKm: number };
 export type Notice = { id: number; title: string; body: string; read: boolean };
 export type Queue = { id: number; provider: string; number: number; ahead: number; status: string };
 
@@ -57,17 +59,24 @@ export function decodePage<T>(value: unknown, decode: (item: Row) => T) {
   };
 }
 
+function publicLocation(data:Row):PublicLocation {
+ if(typeof data.latitude!=='number'||typeof data.longitude!=='number')return {};
+ validateLocation(data.latitude,data.longitude);
+ return {latitude:data.latitude,longitude:data.longitude};
+}
+
 export function decodeDoctor(data: Row): Doctor {
   return {
     id: uuid(data.doctor_id),
     name: string(data.doctor__full_name),
     specialty: optional(data.specialty__name_ar) || optional(data.specialty_name),
     centerId: data.center_id === null ? null : uuid(data.center_id),
+    ...publicLocation(data),
   };
 }
 
 export function decodeCenter(data: Row): Center {
-  return { id: uuid(data.account_id), name: string(data.name), address: optional(data.address) };
+  return { id: uuid(data.account_id), name: string(data.name), address: optional(data.address), ...publicLocation(data) };
 }
 
 export function decodeBooking(data: Row): Booking {
@@ -106,15 +115,25 @@ export function validateLocation(latitude: number, longitude: number): void {
   }
 }
 
+function distance(data:Row):number {
+  if(typeof data.distance_km!=='number'||!Number.isFinite(data.distance_km)||data.distance_km<0)throw new Error('Invalid distance');
+  return data.distance_km;
+}
+
+export function decodeNearbyCenters(value:unknown):NearbyCenter[]{
+  if(!Array.isArray(value))throw new Error('Invalid nearby result');
+  return value.map(row).map(item=>({...decodeCenter(item),distanceKm:distance(item)}))
+    .sort((a,b)=>a.distanceKm-b.distanceKm);
+}
+
 export function decodeNearby(value: unknown): NearbyDoctor[] {
   if (!Array.isArray(value)) throw new Error('Invalid nearby result');
-  return value.map(row).filter((item) => item.account__role === 'doctor').map((item) => {
-    if (typeof item.distance_km !== 'number' || !Number.isFinite(item.distance_km) || item.distance_km < 0) {
-      throw new Error('Invalid distance');
-    }
+  return value.map(row).filter((item) => item.account__role === 'doctor' || item.account__role === 'center_doctor').map((item) => {
+    const distanceKm=distance(item);
+    const coordinates=publicLocation(item);
     return {
       id: uuid(item.account_id), name: string(item.account__full_name),
-      specialty: '', centerId: null, distanceKm: item.distance_km,
+      specialty: optional(item.specialty), centerId: item.account__role==='center_doctor'?uuid(item.center_id):null, distanceKm,...coordinates,
     };
   }).sort((a, b) => a.distanceKm - b.distanceKm);
 }

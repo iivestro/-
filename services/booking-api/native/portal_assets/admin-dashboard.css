@@ -85,3 +85,21 @@
 .dashboard-icon{background:#e0f2fe;color:#0369a1}
 .dashboard-footer{border-color:#d4e7f6}
 .menu-switch,.menu-hide{border-color:#b9e3fa}
+
+/* HADER Cloud — unified navigation, readable operational indicators and adaptive layouts. */
+[data-hader-dashboard] body{background:#edf5fb;color:#102e46}
+.dashboard-sidebar{background:linear-gradient(150deg,#102e46 0%,#114969 58%,#086c8e 100%);border-inline-end:1px solid #ffffff22}
+.dashboard-brand{padding-block:5px 22px}
+.dashboard-nav a{min-height:46px;border:1px solid transparent}
+.dashboard-nav a.dashboard-current{box-shadow:inset -4px 0 #27b9dc;border-color:#d2f0fa}
+.dashboard-intro{background:linear-gradient(120deg,#102e46,#0b6287 65%,#0f90b0);border-radius:26px;padding:clamp(20px,3.5vw,34px);box-shadow:0 16px 36px #17496c24}
+.dashboard-metrics div{border:1px solid #cfe4f2;border-radius:23px;box-shadow:0 5px 20px #123b5a0b;padding:clamp(14px,2vw,24px)}
+.dashboard-metrics dd{color:#006c86;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.dashboard-tile{border-radius:23px;padding:20px;border-color:#d2e6f0;min-height:172px;box-shadow:0 6px 24px #153b560b;transition:border-color .18s,background .18s}
+.dashboard-tile:hover{border-color:#0e8db4;background:#f8fcff}
+.dashboard-icon{width:52px;height:52px;border-radius:17px;background:linear-gradient(145deg,#eefaff,#cdebf6);color:#006c86}
+.dashboard-tile-title{font-size:1.05rem;color:#102e46}
+.dashboard-description{color:#456477;line-height:1.7}
+.dashboard-group h3{color:#264c69;font-size:1.05rem}
+@media(max-width:760px){.dashboard-tile{padding:16px;min-height:142px}.dashboard-intro{border-radius:22px}.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.dashboard-tile{transition:none}}

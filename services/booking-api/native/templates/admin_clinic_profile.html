@@ -1,5 +1,6 @@
 {% extends "admin_base.html" %}
 {% block title %}بيانات الطبيب والعيادة{% endblock %}
+{% block extra_head %}{% include "admin/location_map_head.html" %}{% endblock %}
 {% block content %}
   <a href="{% url 'portal-accounts' %}">إدارة الحسابات</a>
   <h1>بيانات {{ clinic.doctor.full_name|default:"الطبيب" }}</h1>
@@ -9,6 +10,7 @@
     {{ form.as_p }}
     <h2 id="location">معلومات العيادة</h2>
     {{ location.as_p }}
+    {% if clinic.doctor.role == "doctor" %}{% include "admin/location_map.html" %}{% else %}<p>يعتمد موقع طبيب المركز على الموقع المسجل للمركز.</p>{% endif %}
     <button type="submit">حفظ البيانات</button>
   </form>
   <section class="card">

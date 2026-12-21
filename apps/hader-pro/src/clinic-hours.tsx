@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import {TimeChoice} from './features/TimeChoice';
 import {Switch, View} from 'react-native';
 import {
   EmptyState, PatientAction, PatientField, PatientLine, PatientPanel, SectionHeading, ServiceCard,
@@ -66,9 +67,9 @@ export function ClinicHours({api}: {api: Api}) {
     if (!selected) return;
     const daily = Number(limit);
     if (!/^\d+$/.test(limit) || !Number.isSafeInteger(daily) || daily < 1 || daily > 1000 ||
-        shifts.some(s => !clockTime.test(s.starts) || !clockTime.test(s.ends) ||
+        shifts.some(s => !clockTime.test(s.starts) || !clockTime.test(s.ends) || s.starts.slice(0,5)>=s.ends.slice(0,5) ||
           (s.limit !== '' && (!/^\d+$/.test(s.limit) || !Number.isSafeInteger(Number(s.limit)) || Number(s.limit) < 1)))) {
-      setBanner('أدخل السعة اليومية وأوقات الفترات بصيغة HH:mm.');
+      setBanner('اختر بداية ونهاية صحيحتين لكل فترة وأدخل السعة اليومية.');
       return;
     }
     void run(async () => {
@@ -95,8 +96,8 @@ export function ClinicHours({api}: {api: Api}) {
       {days.map((day, weekday) => <PatientPanel key={day}>
         <SectionHeading title={day}/>
         {shifts.filter(shift => shift.weekday === weekday).map(shift => <View key={shift.key} style={{gap: 8}}>
-          <PatientField label="البداية HH:mm" value={shift.starts} onChange={starts => edit(shift.key, {starts})} disabled={busy}/>
-          <PatientField label="النهاية HH:mm" value={shift.ends} onChange={ends => edit(shift.key, {ends})} disabled={busy}/>
+          <TimeChoice label="بداية الدوام" value={shift.starts} onChange={starts => edit(shift.key, {starts})} disabled={busy}/>
+          <TimeChoice label="نهاية الدوام" value={shift.ends} onChange={ends => edit(shift.key, {ends})} disabled={busy}/>
           <PatientField label="سعة هذه الفترة (اختياري)" value={shift.limit} onChange={cap => edit(shift.key, {limit: cap})} disabled={busy}/>
           <PatientLine>متاحة للحجز</PatientLine>
           <Switch accessibilityLabel="متاحة للحجز" value={shift.is_available}

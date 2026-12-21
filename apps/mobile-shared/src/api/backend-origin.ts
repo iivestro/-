@@ -3,11 +3,12 @@ export function resolveBackendOrigin(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   try {
     const candidate = new URL(value);
-    return candidate.protocol === "https:" &&
-      (value === candidate.origin || value === candidate.origin + "/")
-      ? candidate.origin
-      : undefined;
+    if (candidate.protocol === "https:" &&
+      (value === candidate.origin || value === candidate.origin + "/")) {
+      return candidate.origin;
+    }
   } catch {
-    return undefined;
+    // Invalid URLs, like non-canonical origins, are rejected below.
   }
+  return undefined;
 }

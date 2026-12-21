@@ -101,9 +101,14 @@ test('patient registration rejects incomplete data then sends only validated fie
   await tap(r, 'إنشاء الحساب');
   expect(text(r, 'تعذر إكمال')).toBe(true);
   await input(r, 'كلمة المرور', password);
+  await input(r, 'تأكيد الرمز', 'different');
   const consent = host(r, 'Pressable').find(n => n.props.accessibilityRole === 'checkbox')!;
   expect(consent.props.accessibilityState.checked).toBe(false);
   await act(async () => { consent.props.onPress(); });
+  await tap(r, 'إنشاء الحساب');
+  expect(text(r, 'الرمزان غير متطابقين')).toBe(true);
+  await input(r, 'كلمة المرور', password);
+  await input(r, 'تأكيد الرمز', password);
   await scenario([
     { path: '/v2/session', response: anonymous },
     { path: '/v2/patients', method: 'POST', status: 204, response: null, body: {
@@ -142,8 +147,11 @@ test('professional login verifies the selected role and normalized identifier', 
     { path: '/v2/session', method: 'POST', body: { identifier: 'test@example.invalid', password }, response: doctor },
     { path: '/v2/session', response: doctor },
     { path: '/v2/session', response: doctor },
+    ...scoped('doctor','/v2/clinics/managed?summary=1',page([{doctor_id:accountId,doctor__full_name:'Synthetic doctor',today_patients:4,pending_count:2,completed_today:1,consultation_fee:15000}])),
   ], async () => { await action(r, 'تسجيل الدخول'); });
   expect(r.root.findByType(ProDashboard).props.account.role).toBe('doctor');
+  expect(text(r,'مراجعو اليوم')).toBe(true);
+  expect(text(r,'15000')).toBe(true);
 });
 
 
@@ -176,9 +184,43 @@ test('patient restores an authenticated session, uses real directory, care and q
   await action(r,'أقرب طبيب إليّ');
   await scenario([],()=>action(r,'استخدم موقعي للبحث'));
   expect(text(r,'لم يُمنح إذن الموقع')).toBe(true);
+  const location = jest.requireMock<{
+    requestForegroundPermissionsAsync: jest.Mock<() => Promise<{granted:boolean}>>;
+    hasServicesEnabledAsync: jest.Mock<() => Promise<boolean>>;
+    getCurrentPositionAsync: jest.Mock<() => Promise<{coords:{latitude:number;longitude:number}}>>;
+  }>('expo-location');
+  expect(location.getCurrentPositionAsync).not.toHaveBeenCalled();
+  location.requestForegroundPermissionsAsync.mockResolvedValueOnce({granted:true});
+  await scenario([],()=>action(r,'استخدم موقعي للبحث'));
+  expect(text(r,'فعّل خدمات الموقع')).toBe(true);
+  location.requestForegroundPermissionsAsync.mockResolvedValueOnce({granted:true});
+  location.hasServicesEnabledAsync.mockResolvedValueOnce(true);
+  location.getCurrentPositionAsync.mockResolvedValueOnce({coords:{latitude:32,longitude:44}});
+  const nearby = [
+    {account_id:otherId,account__role:'doctor',account__full_name:'Far doctor',distance_km:4,center_id:null,specialty:'Internal',latitude:32.04,longitude:44},
+    {account_id:accountId,account__role:'center_doctor',account__full_name:'Near center doctor',distance_km:1,center_id:otherId,specialty:'Pediatrics',latitude:32.01,longitude:44},
+  ];
+  await scenario([
+    ...scoped('patient','/v2/providers/nearby?kind=doctors',nearby,'POST',{latitude:32,longitude:44}),
+    ...scoped('patient','/v2/providers/nearby?kind=centers',[{account_id:otherId,name:'Nearby center',address:'Najaf',latitude:32.01,longitude:44,distance_km:1.5}],'POST',{latitude:32,longitude:44}),
+  ],()=>action(r,'استخدم موقعي للبحث'));
+  expect(text(r,'Nearby center')).toBe(true);
+  expect(text(r,'Near center doctor')).toBe(true);
+  expect(text(r,'Far doctor')).toBe(true);
+  expect(text(r,'1.0 كم')).toBe(true);
+  expect(text(r,'4.0 كم')).toBe(true);
+  location.requestForegroundPermissionsAsync.mockResolvedValueOnce({granted:true});
+  location.hasServicesEnabledAsync.mockResolvedValueOnce(true);
+  location.getCurrentPositionAsync.mockResolvedValueOnce({coords:{latitude:32,longitude:44}});
+  const offline = jest.spyOn(globalThis,'fetch').mockRejectedValue(new TypeError('Network request failed'));
+  try {
+    await action(r,'استخدم موقعي للبحث');
+    expect(text(r,'تعذر إكمال الطلب')).toBe(true);
+    expect(text(r,'Far doctor')).toBe(false);
+  } finally { offline.mockRestore(); }
   await scenario(scoped('patient','/v2/catalog/doctors?q=',page([doctor])),()=>action(r,'البحث بالاسم'));
-  await action(r,'حجز موعد');
   const tomorrow = new Date(Date.now()+3*3600000+86400000).toISOString().slice(0,10);
+  await scenario(scoped('patient','/v2/clinics/'+otherId+'/schedule',{daily_limit:30,shifts:[],booking_days:[{day:new Date(Date.now()+3*3600000).toISOString().slice(0,10),status:'closed'},{day:tomorrow,status:'available'}]}),()=>action(r,'حجز موعد'));
   await scenario([
     ...scoped('patient','/v2/bookings',{id:otherId},'POST',{kind:'doctor',doctor_id:otherId,requested_date:tomorrow}),
     ...scoped('patient','/v2/bookings',page([{id:otherId,kind:'doctor',requested_date:tomorrow,status:'pending'}])),
@@ -212,7 +254,7 @@ test('patient restores an authenticated session, uses real directory, care and q
 test('professional real session loads bookings, visits, notices and verifies logout', async () => {
   globals.fixtureOrigin = origin;
   let r!: ReactTestRenderer;
-  await scenario([sessionStep('doctor'),sessionStep('doctor')],async()=>{r=await render(<ProAuth portal="doctor"/>);});
+  await scenario([sessionStep('doctor'),sessionStep('doctor'),...scoped('doctor','/v2/clinics/managed?summary=1',page())],async()=>{r=await render(<ProAuth portal="doctor"/>);});
   expect(r.root.findByType(ProDashboard)).toBeDefined();
   await scenario(scoped('doctor','/v2/bookings',page([{id:otherId,patient_name:'Synthetic',requested_date:'2026-12-10',status:'pending'},{id:accountId,patient_name:'Scheduled',requested_date:'2026-12-11',status:'confirmed'}])),()=>service(r,'الحجوزات'));
   expect(text(r,'موعد الحجز')).toBe(true);
@@ -234,7 +276,7 @@ test('professional real session loads bookings, visits, notices and verifies log
     ...scoped('doctor','/v2/notifications/80/read',{} ,'PUT'),
     ...scoped('doctor','/v2/notifications',page([{...notice,is_read:true}])),
   ],()=>action(r,'تحديد كمقروء'));
-  await tap(r,'الرئيسية');
+  await scenario(scoped('doctor','/v2/clinics/managed?summary=1',page()),()=>tap(r,'الرئيسية'));
   await tap(r,'المزيد');
   await scenario([sessionStep('doctor'),{path:'/v2/session',method:'DELETE',response:null,status:204},{path:'/v2/session',response:anonymous}],()=>action(r,'تسجيل الخروج'));
   expect(r.root.findAllByType(ProDashboard)).toHaveLength(0);

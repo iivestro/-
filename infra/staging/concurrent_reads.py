@@ -14,7 +14,7 @@ from time import perf_counter
 from uuid import UUID
 
 
-ROUTES = ("catalog/doctors", "bookings", "medical/history", "notifications", "queue")
+ROUTES = ("session", "catalog/doctors", "bookings", "medical/history", "notifications", "queue")
 SESSION = re.compile(r"[a-z0-9]{32}")
 CSRF = re.compile(r"[A-Za-z0-9]{32}")
 PNG = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8//8/AwMDEwMDAwMDAwAkBgMB/DXemwAAAABJRU5ErkJggg==")
@@ -68,6 +68,16 @@ def read_client(context, port, session, cycles, offset):
         return [request_sample(connection, "GET", route, headers, 200)[0] for route in routes * cycles]
 
 
+def valid_nearby(payload):
+    data = json.loads(payload)
+    return isinstance(data, list) and bool(data) and all(
+        isinstance(row, dict) and isinstance(row.get("distance_km"), (int, float))
+        and isinstance(row.get("latitude"), (int, float)) and isinstance(row.get("longitude"), (int, float))
+        and -90 <= row["latitude"] <= 90 and -180 <= row["longitude"] <= 180
+        for row in data
+    ) and all(a["distance_km"] <= b["distance_km"] for a, b in zip(data, data[1:]))
+
+
 def mixed_client(context, port, fixture, cycles, offset):
     session, csrf, clinic, date = fixture
     headers = {"Cookie": f"hader_native_session={session}; csrftoken={csrf}",
@@ -85,6 +95,11 @@ def mixed_client(context, port, fixture, cycles, offset):
         upload, record = request_sample(connection, "POST", "medical/records",
             {**headers, "Content-Type": f"multipart/form-data; boundary={BOUNDARY}"}, 201, ATTACHMENT)
         samples.extend((booking, history, upload))
+        for kind in ("doctors", "centers"):
+            sample, _ = request_sample(connection, "POST", f"providers/nearby?kind={kind}",
+                                       json_headers, 200, json.dumps({"latitude": 32, "longitude": 44.3}),
+                                       verify=valid_nearby)
+            samples.append(sample)
         if upload[-1]:
             try:
                 record_id = UUID(record["id"])
