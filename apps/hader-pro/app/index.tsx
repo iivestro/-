@@ -1,4 +1,9 @@
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {useEffect,useState} from 'react';
+import {backendOrigin} from '@hader/mobile-shared/backend-build';
+import {useRestoreSession} from '@hader/mobile-shared/session-guard';
+import type {SessionAccount} from '@hader/mobile-shared/session';
+import {proRoles,proPortalForRole} from '../src/portal-roles';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -88,10 +93,21 @@ const HomeContent = () => {
   );
 };
 
-const Home = () => (
-  <SafeAreaView style={styles.root}>
-    <HomeContent />
-  </SafeAreaView>
-);
+const restoreUnavailable = () => undefined;
+
+const Home = () => {
+  const [account,setAccount] = useState<SessionAccount|null>(null);
+  const restoring = useRestoreSession(backendOrigin,proRoles,setAccount,restoreUnavailable);
+  const portal = account ? proPortalForRole(account.role) : undefined;
+  useEffect(()=>{
+    if(!restoring&&portal)router.replace({pathname:'/portal/[id]',params:{id:portal}});
+  },[restoring,portal]);
+  return <SafeAreaView style={styles.root}>
+    {restoring||portal?<View style={{flex:1,alignItems:'center',justifyContent:'center',gap:12}}>
+      <ActivityIndicator accessibilityLabel="جارٍ استعادة الجلسة" size="large" color={colors.teal}/>
+      <Text style={{color:colors.ink,textAlign:'center'}}>جاري التحقق من تسجيل الدخول...</Text>
+    </View>:<HomeContent/>}
+  </SafeAreaView>;
+};
 
 export default Home;
