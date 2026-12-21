@@ -66,6 +66,11 @@ def complete_login(request, account, token=None):
         if revision is None:
             return False
     login(request, account)
+    # An absolute deadline is retained through refreshes and writes. Admin
+    # sessions are bounded more tightly; native users retain the existing 14-day
+    # window. Neither setting lets cookie possession bypass MFA or revocation.
+    lifetime = settings.HADER_ADMIN_SESSION_AGE if account.role == "admin" else settings.SESSION_COOKIE_AGE
+    request.session.set_expiry(timezone.now() + timedelta(seconds=lifetime))
     request.session.pop(SESSION_KEY, None)
     if revision:
         request.session[SESSION_KEY] = revision
