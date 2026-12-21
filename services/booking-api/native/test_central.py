@@ -12,6 +12,7 @@ from .models import (
     AdminAuthenticator,
     Clinic,
     CredentialReview,
+    DoctorTalkRoom,
     HomeProvider,
     HomeRequest,
     LicenseFile, Delegation, UserManagementGate,
@@ -100,6 +101,26 @@ class CentralTests(TestCase):
         page = self.client.get(reverse("portal-doctor-talk"))
         self.assertNotContains(page, "نسخ الإقرار")
         self.assertNotContains(page, "حالة الخدمة")
+        self.assertEqual(self.client.post(route, {"action": "archive"}).status_code, 400)
+        patient = Account.objects.create_user("talk-archive-patient", role="patient")
+        room = DoctorTalkRoom.objects.create(patient_id=patient.pk, doctor_id=doctor.pk)
+        response = self.client.post(route, {"action": "archive", "confirm": "yes"})
+        self.assertContains(response, "أنه المحادثات القائمة قبل حذف الطبيب.", status_code=400)
+        doctor.refresh_from_db()
+        self.assertTrue(doctor.is_active and doctor.doctortalkprovider.approved)
+        self.assertIsNone(doctor.archived_at)
+        room.ended_at = timezone.now()
+        room.save(update_fields=["ended_at"])
+        revision = doctor.session_revision
+        response = self.client.post(route, {"action": "archive", "confirm": "yes"})
+        self.assertRedirects(response, reverse("portal-doctor-talk"))
+        doctor.refresh_from_db()
+        self.assertFalse(doctor.is_active or doctor.doctortalkprovider.approved)
+        self.assertIsNotNone(doctor.archived_at)
+        self.assertNotEqual(doctor.session_revision, revision)
+        self.assertTrue(DoctorTalkRoom.objects.filter(pk=room.pk).exists())
+        self.assertNotContains(self.client.get(reverse("portal-doctor-talk")), doctor.full_name)
+        self.assertEqual(self.client.get(route).status_code, 404)
 
     def test_review(self):
         center = Account.objects.create_user("center", role="medical_center", is_active=False)
