@@ -169,7 +169,8 @@ class Catalog(APIView):
                 return first_specialty_page(request, pages, rows.values(*fields))
         elif kind == "centers":
             rows = CenterProfile.objects.filter(available("account__"), name__icontains=query)
-            fields = ("account_id","name","city","address","maps_url","image_url")
+            rows = rows.annotate(latitude=F("account__providerlocation__latitude"), longitude=F("account__providerlocation__longitude"))
+            fields = ("account_id","name","city","address","maps_url","image_url","latitude","longitude")
             pages.ordering = "account_id"
         elif kind == "doctors":
             rows = Clinic.objects.filter(
@@ -180,9 +181,15 @@ class Catalog(APIView):
             rows = rows.filter(Q(center__isnull=True) | available("center__"))
             if center := request.query_params.get("center"):
                 rows = rows.filter(center_id=serializers.UUIDField().run_validation(center))
+            rows = rows.annotate(
+                latitude=Case(When(center__isnull=True, then=F("doctor__providerlocation__latitude")),
+                              default=F("center__providerlocation__latitude"), output_field=FloatField()),
+                longitude=Case(When(center__isnull=True, then=F("doctor__providerlocation__longitude")),
+                               default=F("center__providerlocation__longitude"), output_field=FloatField()),
+            )
             fields = ("doctor_id","doctor__full_name","center_id","specialty__name_ar","specialty_name",
                       "practice__name","practice__address","practice__maps_url","practice__phone","qualification","photo_url",
-                      "bio","experience_years","consultation_fee")
+                      "bio","experience_years","consultation_fee","latitude","longitude")
             pages.ordering = "doctor_id"
         else:
             from rest_framework.exceptions import NotFound
