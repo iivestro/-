@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {View,Text} from 'react-native';
+import {View,Text,StyleSheet} from 'react-native';
 import {LinearGradient} from 'expo-linear-gradient';
 import {MedicalIcon,ServiceCard,SectionHeading,PatientAction as Action,PatientPanel,PatientLine,colors} from '@hader/mobile-shared/design';
 import {txt,type Row,type careApi} from '@hader/mobile-shared/care';
@@ -16,14 +16,20 @@ function ClinicSummary({api}:{api:Pick<ReturnType<typeof careApi>,'clinicSummary
   ['طلبات معلقة',txt(r.pending_count)],
   ['مواعيد مكتملة اليوم',txt(r.completed_today)],
   ['الكشفية (د.ع)',txt(r.consultation_fee)||'غير محددة'],
- ].map(([label,value])=><View key={label} style={{flexBasis:'46%',flexGrow:1,backgroundColor:colors.pale,borderRadius:16,padding:12,gap:5,minHeight:86}}><Text style={{fontSize:22,fontWeight:'900',color:colors.teal,textAlign:'right'}}>{value||'—'}</Text><Text style={{fontSize:12,color:colors.muted,textAlign:'right'}}>{label}</Text></View>)}
+ ].map(([label,value])=><View key={label} style={{flexBasis:'46%',flexGrow:1,backgroundColor:label==='طلبات معلقة'?'#fff3df':label==='الكشفية (د.ع)'?'#e4f4ef':colors.pale,borderRadius:16,padding:14,gap:5,minHeight:94}}><Text style={{fontSize:22,fontWeight:'900',color:label==='طلبات معلقة'?'#805911':colors.teal,textAlign:'right'}}>{value||'—'}</Text><Text style={{fontSize:12,color:colors.muted,textAlign:'right'}}>{label}</Text></View>)}
  </View></PatientPanel>)}
  {more&&<PatientLine>تُعرض أول 50 عيادة مرتبطة بالحساب.</PatientLine>}</>;
 }
 
-export function ProfessionalHome({account,busy,go,tabs,clinical}:{account:{full_name:string;role?:string};busy:boolean;go:(mode:Mode)=>void;tabs:Mode[];clinical?:Pick<ReturnType<typeof careApi>,'clinicSummary'>|null}){
- return <><LinearGradient colors={['#086f91','#0b4264','#102a46']} start={{x:1,y:0}} end={{x:0,y:1}} style={s.hero}><View style={s.heroIcon}><MedicalIcon name="pulse" color="#d5f7ff" size={36}/></View><Text style={s.heroKicker}>لوحة العمل</Text><Text style={s.heroTitle}>{account.full_name}</Text><Text style={s.heroText}>تابع عملك اليومي من مكان واحد.</Text></LinearGradient>
+export function ProfessionalHome({account,busy,go,tabs,clinical,openHours}:{account:{full_name:string;role?:string};busy:boolean;go:(mode:Mode)=>void;tabs:Mode[];clinical?:Pick<ReturnType<typeof careApi>,'clinicSummary'>|null;openHours?:()=>void}){
+ const tiles=(modes:Mode[])=><View style={h.grid}>{modes.filter(t=>tabs.includes(t)).map(t=><View key={t} style={h.tile}><ServiceCard title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)} tile/></View>)}</View>;
+ const clinic=tabs.some(t=>t==='bookings'||t==='queue')||!!openHours;
+ const representatives=tabs.some(t=>t==='slots'||t==='visits');
+ return <><LinearGradient colors={['#07849f','#175778','#102b47']} start={{x:1,y:0}} end={{x:0,y:1}} style={[s.hero,h.hero]}><View style={h.ring}/><View style={s.heroIcon}><MedicalIcon name="pulse" color="#d5f7ff" size={36}/></View><Text style={s.heroKicker}>حاضر برو • لوحة العمل</Text><Text style={s.heroTitle}>{account.full_name}</Text><Text style={s.heroText}>المواعيد والمهام اليومية في مكان واحد.</Text></LinearGradient>
  {clinical&&['doctor','center_doctor','medical_center'].includes(account.role??'')&&<ClinicSummary api={clinical}/>}
- <SectionHeading title="إدارة العمل"/><View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:10}}>{tabs.filter(t=>t!=='notices'&&t!=='support').map(t=><View key={t} style={{flexBasis:'46%',flexGrow:1,minWidth:132}}><ServiceCard title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)} tile/></View>)}</View>
- <View style={s.shortcuts}><View style={s.shortcut}><Action label="الإشعارات" icon="notices" secondary disabled={busy} onPress={()=>go('notices')}/></View><View style={s.shortcut}><Action label="الدعم" icon="support" secondary disabled={busy} onPress={()=>go('support')}/></View></View></>;
+ {clinic&&<><SectionHeading title="العيادة والمراجعون"/>{tiles(['bookings','queue'])}{openHours&&<ServiceCard title="الدوام وسعة الحجوزات" description="اضبط ساعات العمل والفترات المتاحة للحجز" icon="clock" disabled={busy} onPress={openHours}/>}</>}
+ {representatives&&<><SectionHeading title="تنظيم زيارات المندوبين"/>{tiles(['slots','visits'])}</>}
+ {tabs.includes('home')&&<><SectionHeading title="الخدمات المنزلية"/><ServiceCard title={names.home} description={descriptions.home} icon={icons.home} disabled={busy} onPress={()=>go('home')}/></>}
+ <SectionHeading title="المتابعة"/><View style={s.shortcuts}><View style={s.shortcut}><Action label="الإشعارات" icon="notices" secondary disabled={busy} onPress={()=>go('notices')}/></View><View style={s.shortcut}><Action label="الدعم" icon="support" secondary disabled={busy} onPress={()=>go('support')}/></View></View></>;
 }
+const h=StyleSheet.create({hero:{minHeight:166,overflow:'hidden'},ring:{position:'absolute',left:-42,bottom:-100,width:206,height:206,borderRadius:103,borderWidth:22,borderColor:'#ffffff10'},grid:{flexDirection:'row-reverse',flexWrap:'wrap',gap:10},tile:{flexBasis:'46%',flexGrow:1,minWidth:132}});
