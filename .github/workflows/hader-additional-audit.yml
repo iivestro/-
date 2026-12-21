@@ -66,8 +66,7 @@ jobs:
           assert "filterTouchesWhenObscured = true" in code or "setFilterTouchesWhenObscured(true)" in code
           PY
       - name: Verify native visit maps autolinking on Android and iOS
-        if: matrix.app == 'hader-pro'
-        working-directory: apps/hader-pro
+        working-directory: apps/${{ matrix.app }}
         run: |
           for platform in android apple; do
             ../node_modules/.bin/expo-modules-autolinking resolve --platform "$platform" --json > "$RUNNER_TEMP/maps-$platform.json"
@@ -84,10 +83,8 @@ jobs:
         run: |
           mkdir -p audit-reports
           scan_paths=(apps/${{ matrix.app }}/app apps/${{ matrix.app }}/src apps/${{ matrix.app }}/android/app/src/main apps/${{ matrix.app }}/ios apps/mobile-shared/src)
-          if [[ "${{ matrix.app }}" == "hader-pro" ]]; then
-            test -d apps/hader-pro/modules/hader-visit-maps
-            scan_paths+=(apps/hader-pro/modules)
-          fi
+          test -d apps/hader-pro/modules/hader-visit-maps
+          scan_paths+=(apps/hader-pro/modules/hader-visit-maps)
           mobsfscan "${scan_paths[@]}" --json --exit-warning -o audit-reports/mobsf.json
       - uses: actions/upload-artifact@v4
         if: always()

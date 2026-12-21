@@ -1,6 +1,6 @@
 import {expect,test} from '@jest/globals';
 import {clinicNavigationLinks} from '../../apps/hader-patient/src/components/ClinicNavigation';
-import {decodeDoctor,decodeCenter} from '../../apps/mobile-shared/src/api/patient-model';
+import {decodeDoctor,decodeCenter,decodeNearby} from '../../apps/mobile-shared/src/api/patient-model';
 
 test('routes only to fixed HTTPS map hosts and encodes the public clinic location',()=>{
  const links=clinicNavigationLinks({latitude:32,longitude:44});
@@ -13,4 +13,17 @@ test('catalog accepts registered coordinates but does not invent missing locatio
  const id='abcdef12-3456-4abc-8def-123456789abc';
  expect(decodeDoctor({doctor_id:id,doctor__full_name:'طبيب',center_id:null,latitude:32,longitude:44})).toMatchObject({latitude:32,longitude:44});
  expect(clinicNavigationLinks(decodeCenter({account_id:id,name:'مركز',latitude:null,longitude:null}))).toBeNull();
+});
+
+test('nearby results sort by geodesic distance and retain the medical center and specialty',()=>{
+ const a='abcdef12-3456-4abc-8def-123456789abc',b='abcdef12-3456-4abc-8def-123456789abd';
+ const base={latitude:32,longitude:44,specialty:'باطنية'};
+ const result=decodeNearby([
+  {...base,account_id:a,account__full_name:'بعيد',account__role:'doctor',distance_km:8},
+  {...base,account_id:b,account__full_name:'قريب',account__role:'center_doctor',center_id:a,distance_km:2},
+  {...base,account_id:b,account__full_name:'غير طبيب',account__role:'patient',distance_km:0},
+ ]);
+ expect(result.map(item=>item.id)).toEqual([b,a]);
+ expect(result[0]).toMatchObject({centerId:a,specialty:'باطنية',latitude:32,longitude:44,distanceKm:2});
+ expect(()=>decodeNearby([{...base,account_id:a,account__role:'doctor',account__full_name:'invalid',distance_km:-1}])).toThrow('Invalid distance');
 });

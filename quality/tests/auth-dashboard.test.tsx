@@ -184,6 +184,36 @@ test('patient restores an authenticated session, uses real directory, care and q
   await action(r,'أقرب طبيب إليّ');
   await scenario([],()=>action(r,'استخدم موقعي للبحث'));
   expect(text(r,'لم يُمنح إذن الموقع')).toBe(true);
+  const location = jest.requireMock<{
+    requestForegroundPermissionsAsync: jest.Mock<() => Promise<{granted:boolean}>>;
+    hasServicesEnabledAsync: jest.Mock<() => Promise<boolean>>;
+    getCurrentPositionAsync: jest.Mock<() => Promise<{coords:{latitude:number;longitude:number}}>>;
+  }>('expo-location');
+  expect(location.getCurrentPositionAsync).not.toHaveBeenCalled();
+  location.requestForegroundPermissionsAsync.mockResolvedValueOnce({granted:true});
+  await scenario([],()=>action(r,'استخدم موقعي للبحث'));
+  expect(text(r,'فعّل خدمات الموقع')).toBe(true);
+  location.requestForegroundPermissionsAsync.mockResolvedValueOnce({granted:true});
+  location.hasServicesEnabledAsync.mockResolvedValueOnce(true);
+  location.getCurrentPositionAsync.mockResolvedValueOnce({coords:{latitude:32,longitude:44}});
+  const nearby = [
+    {account_id:otherId,account__role:'doctor',account__full_name:'Far doctor',distance_km:4,center_id:null,specialty:'Internal',latitude:32.04,longitude:44},
+    {account_id:accountId,account__role:'center_doctor',account__full_name:'Near center doctor',distance_km:1,center_id:otherId,specialty:'Pediatrics',latitude:32.01,longitude:44},
+  ];
+  await scenario(scoped('patient','/v2/providers/nearby?kind=doctors',nearby,'POST',{latitude:32,longitude:44}),()=>action(r,'استخدم موقعي للبحث'));
+  expect(text(r,'Near center doctor')).toBe(true);
+  expect(text(r,'Far doctor')).toBe(true);
+  expect(text(r,'1.0 كم')).toBe(true);
+  expect(text(r,'4.0 كم')).toBe(true);
+  location.requestForegroundPermissionsAsync.mockResolvedValueOnce({granted:true});
+  location.hasServicesEnabledAsync.mockResolvedValueOnce(true);
+  location.getCurrentPositionAsync.mockResolvedValueOnce({coords:{latitude:32,longitude:44}});
+  const offline = jest.spyOn(globalThis,'fetch').mockRejectedValue(new TypeError('Network request failed'));
+  try {
+    await action(r,'استخدم موقعي للبحث');
+    expect(text(r,'تعذر إكمال الطلب')).toBe(true);
+    expect(text(r,'Far doctor')).toBe(false);
+  } finally { offline.mockRestore(); }
   await scenario(scoped('patient','/v2/catalog/doctors?q=',page([doctor])),()=>action(r,'البحث بالاسم'));
   const tomorrow = new Date(Date.now()+3*3600000+86400000).toISOString().slice(0,10);
   await scenario(scoped('patient','/v2/clinics/'+otherId+'/schedule',{daily_limit:30,shifts:[],booking_days:[{day:new Date(Date.now()+3*3600000).toISOString().slice(0,10),status:'closed'},{day:tomorrow,status:'available'}]}),()=>action(r,'حجز موعد'));

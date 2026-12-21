@@ -9,6 +9,11 @@
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit"
   },
+  "expo": {
+    "autolinking": {
+      "nativeModulesDir": "../hader-pro/modules"
+    }
+  },
   "dependencies": {
     "@hader/mobile-shared": "0.1.0",
     "@maplibre/maplibre-react-native": "11.5.2",
