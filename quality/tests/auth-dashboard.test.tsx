@@ -101,9 +101,14 @@ test('patient registration rejects incomplete data then sends only validated fie
   await tap(r, 'إنشاء الحساب');
   expect(text(r, 'تعذر إكمال')).toBe(true);
   await input(r, 'كلمة المرور', password);
+  await input(r, 'تأكيد الرمز', 'different');
   const consent = host(r, 'Pressable').find(n => n.props.accessibilityRole === 'checkbox')!;
   expect(consent.props.accessibilityState.checked).toBe(false);
   await act(async () => { consent.props.onPress(); });
+  await tap(r, 'إنشاء الحساب');
+  expect(text(r, 'الرمزان غير متطابقين')).toBe(true);
+  await input(r, 'كلمة المرور', password);
+  await input(r, 'تأكيد الرمز', password);
   await scenario([
     { path: '/v2/session', response: anonymous },
     { path: '/v2/patients', method: 'POST', status: 204, response: null, body: {
