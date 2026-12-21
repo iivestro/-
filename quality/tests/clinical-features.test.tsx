@@ -259,15 +259,15 @@ test('professional opens only a valid active visit location after session verifi
  const props={mode:'home' as const,a:'',setA:jest.fn(),b:'',setB:jest.fn(),quote:'',setQuote:jest.fn(),busy:false,
    clinical,run,setAttachments:jest.fn(),action,api,quotePrice:null,validQuote:false,attach:async()=>false,setMessage:jest.fn(),demo:false};
  const renderer=await render(<ProfessionalHomeRequests {...props} rows={[row]}/>);
- await press(renderer,'فتح موقع المراجع على الخريطة');
+ await press(renderer,'فتح موقع المراجع في خرائط Google');
  expect(verify).toHaveBeenCalledTimes(1);
  expect(open).toHaveBeenCalledWith(32.1,44.2);
  verify.mockRejectedValueOnce(new Error('Session changed'));
- await press(renderer,'فتح موقع المراجع على الخريطة');
+ await press(renderer,'فتح موقع المراجع في خرائط Google');
  expect(open).toHaveBeenCalledTimes(1);
  expect(props.setMessage).toHaveBeenCalledWith('تعذر فتح الموقع. تحقق من الجلسة أو استخدم عنوان الزيارة.');
  await act(async()=>renderer.update(<ProfessionalHomeRequests {...props} rows={[{...row,latitude:null},{...row,id:999,status:'cancelled'}]}/>));
- expect(renderer.root.findAllByType(PatientAction).some(node=>node.props.label==='فتح موقع المراجع على الخريطة')).toBe(false);
+ expect(renderer.root.findAllByType(PatientAction).some(node=>node.props.label==='فتح موقع المراجع في خرائط Google')).toBe(false);
 });
 
 test('native map bridge receives only finite bounded coordinates',async()=>{
@@ -283,4 +283,7 @@ test('native map bridge receives only finite bounded coordinates',async()=>{
  await openVisitMap({latitude:-90,longitude:180});
  expect(open).toHaveBeenNthCalledWith(1,0,0);
  expect(open).toHaveBeenNthCalledWith(2,-90,180);
+ const waze=jest.spyOn(nativeVisitMaps,'openVisitWaze').mockResolvedValue(undefined);
+ await openVisitMap({latitude:32,longitude:44},'waze');
+ expect(waze).toHaveBeenCalledWith(32,44);
 });
