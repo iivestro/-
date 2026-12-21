@@ -65,10 +65,30 @@ jobs:
           assert "FLAG_SECURE" in code and "setHideOverlayWindows(true)" in code
           assert "filterTouchesWhenObscured = true" in code or "setFilterTouchesWhenObscured(true)" in code
           PY
+      - name: Verify native visit maps autolinking on Android and iOS
+        if: matrix.app == 'hader-pro'
+        working-directory: apps/hader-pro
+        run: |
+          for platform in android apple; do
+            ../node_modules/.bin/expo-modules-autolinking resolve --platform "$platform" --json > "$RUNNER_TEMP/maps-$platform.json"
+          done
+          python - <<'PY'
+          import json, os, pathlib
+          for platform, name in [('android','com.hader.visitmaps.HaderVisitMapsModule'),('apple','HaderVisitMapsModule')]:
+              data = json.loads((pathlib.Path(os.environ['RUNNER_TEMP']) / f'maps-{platform}.json').read_text())
+              matches = [m for m in data['modules'] if name in json.dumps(m)]
+              assert len(matches) == 1, f'Visit maps module missing or ambiguous on {platform}'
+              assert matches[0]['packageName'] == 'hader-visit-maps'
+          PY
       - name: Scan actual app source, generated native configuration and shared code
         run: |
           mkdir -p audit-reports
-          mobsfscan apps/${{ matrix.app }}/app apps/${{ matrix.app }}/src apps/${{ matrix.app }}/android/app/src/main apps/${{ matrix.app }}/ios apps/mobile-shared/src --json --exit-warning -o audit-reports/mobsf.json
+          scan_paths=(apps/${{ matrix.app }}/app apps/${{ matrix.app }}/src apps/${{ matrix.app }}/android/app/src/main apps/${{ matrix.app }}/ios apps/mobile-shared/src)
+          if [[ "${{ matrix.app }}" == "hader-pro" ]]; then
+            test -d apps/hader-pro/modules/hader-visit-maps
+            scan_paths+=(apps/hader-pro/modules)
+          fi
+          mobsfscan "${scan_paths[@]}" --json --exit-warning -o audit-reports/mobsf.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
