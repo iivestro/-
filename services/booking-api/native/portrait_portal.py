@@ -21,6 +21,12 @@ ASSET_DIRECTORY = Path(__file__).with_name("portal_assets")
 ASSETS = {
     "admin-doctor-photos-1.css": (ASSET_DIRECTORY / "admin-doctor-photos-1.css", "text/css"),
     "admin-dashboard.css": (ASSET_DIRECTORY / "admin-dashboard.css", "text/css"),
+    **{name: (ASSET_DIRECTORY / name, content_type) for name, content_type in (
+        ("location-map.css", "text/css"), ("location-picker.js", "text/javascript"),
+        ("maplibre-gl.css", "text/css"), ("maplibre-gl.mjs", "text/javascript"),
+        ("maplibre-gl-worker.mjs", "text/javascript"), ("maplibre-gl-shared.mjs", "text/javascript"),
+        ("maplibre-license.txt", "text/plain"),
+    )},
     "hader-logo.webp": (ASSET_DIRECTORY / "hader-logo.webp", "image/webp"),
 }
 
@@ -39,6 +45,8 @@ def asset(request, name):
     if asset_file is None:
         raise Http404
     path, content_type = asset_file
+    if not path.is_file():
+        raise Http404
     response = FileResponse(path.open("rb"), content_type=content_type)
     patch_vary_headers(response, ("Cookie", "Authorization"))
     if request.COOKIES or request.headers.get("Authorization"):
