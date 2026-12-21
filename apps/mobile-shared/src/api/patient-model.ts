@@ -28,8 +28,9 @@ export function integer(value: unknown): number {
   return value;
 }
 
-export type Doctor = { id: string; name: string; specialty: string; centerId: string | null };
-export type Center = { id: string; name: string; address: string };
+type PublicLocation={latitude?:number;longitude?:number};
+export type Doctor = { id: string; name: string; specialty: string; centerId: string | null } & PublicLocation;
+export type Center = { id: string; name: string; address: string } & PublicLocation;
 export type Booking = {
   id: string;
   day: string;
@@ -57,17 +58,24 @@ export function decodePage<T>(value: unknown, decode: (item: Row) => T) {
   };
 }
 
+function publicLocation(data:Row):PublicLocation {
+ if(typeof data.latitude!=='number'||typeof data.longitude!=='number')return {};
+ validateLocation(data.latitude,data.longitude);
+ return {latitude:data.latitude,longitude:data.longitude};
+}
+
 export function decodeDoctor(data: Row): Doctor {
   return {
     id: uuid(data.doctor_id),
     name: string(data.doctor__full_name),
     specialty: optional(data.specialty__name_ar) || optional(data.specialty_name),
     centerId: data.center_id === null ? null : uuid(data.center_id),
+    ...publicLocation(data),
   };
 }
 
 export function decodeCenter(data: Row): Center {
-  return { id: uuid(data.account_id), name: string(data.name), address: optional(data.address) };
+  return { id: uuid(data.account_id), name: string(data.name), address: optional(data.address), ...publicLocation(data) };
 }
 
 export function decodeBooking(data: Row): Booking {
