@@ -48,8 +48,21 @@ REST_FRAMEWORK = {
                                  "native.limits.SharedUserRateThrottle"],
     "NUM_PROXIES": 1,
 }
+# All workers use the persistent PostgreSQL session table. The browser/native
+# cookie holds only an opaque key, not credentials or medical/account data.
+SESSION_ENGINE = "django.contrib.sessions.backends.db"
 SESSION_COOKIE_NAME = "hader_native_session"
-SESSION_COOKIE_SAMESITE = "Strict"
+SESSION_COOKIE_DOMAIN = None
+SESSION_COOKIE_PATH = "/"
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SECURE = True
+# Permit top-level HTTPS entry from bookmarks/external links while retaining
+# Django CSRF protection for every write and Strict CSRF cookies.
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_COOKIE_AGE = 14 * 24 * 60 * 60
+SESSION_SAVE_EVERY_REQUEST = False
+HADER_ADMIN_SESSION_AGE = 12 * 60 * 60
 CSRF_COOKIE_SAMESITE = "Strict"
 # Forms use Django-generated tokens; mobile and browser API clients use /v2/session.
 CSRF_COOKIE_HTTPONLY = True
