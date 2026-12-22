@@ -1,0 +1,168 @@
+name: HADER Android Play AAB candidates
+on:
+  push:
+    branches: [build/android-play-aab-20261222]
+    paths:
+      - '.github/workflows/hader-android-play-aab.yml'
+permissions:
+  contents: read
+concurrency:
+  group: hader-android-aab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  play-release:
+    name: Play Release / ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [hader-patient, hader-pro]
+    env:
+      CI: '1'
+      APP: ${{ matrix.app }}
+      HADER_PRODUCTION_BUILD: '1'
+      HADER_PRODUCTION_ORIGIN: 'https://hadher.duckdns.org'
+      # Public certificate SPKI hashes, recovered from both verified owner-test IPAs.
+      # These hashes are public trust anchors, not private keys or credentials.
+      HADER_TLS_SPKI_PINS: 'nikgHDmOZfW+raXylV53qCvSZko0HIrlKUmXcadpj+0=,41mnQivbO9JVbgAiF8CNlZVIjwExpf4O8QUapaDwZc8='
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install locked mobile dependencies and security patches
+        working-directory: apps
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run security:patch
+          npm run typecheck --workspace "$APP"
+          npm run test:contracts
+      - name: Generate native production configuration
+        working-directory: apps/${{ matrix.app }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ../node_modules/.bin/expo install --check
+          ../node_modules/.bin/expo prebuild --no-install --platform android
+          python3 - <<'PY'
+          import os, pathlib, re, xml.etree.ElementTree as ET
+          root = pathlib.Path("android/app/src/main")
+          ns = "{http://schemas.android.com/apk/res/android}"
+          app = ET.parse(root / "AndroidManifest.xml").getroot().find("application")
+          assert app is not None
+          assert app.get(ns + "allowBackup") == "false"
+          assert app.get(ns + "usesCleartextTraffic") == "false"
+          assert app.get(ns + "networkSecurityConfig") == "@xml/hader_network_security"
+          net = ET.parse(root / "res/xml/hader_network_security.xml").getroot()
+          assert net.findtext("domain-config/domain") == "hadher.duckdns.org"
+          assert net.find("base-config").get("cleartextTrafficPermitted") == "false"
+          assert net.find("base-config/trust-anchors/certificates").get("src") == "system"
+          assert [p.text for p in net.findall("domain-config/pin-set/pin")] == os.environ["HADER_TLS_SPKI_PINS"].split(",")
+          # Expo's generated build.gradle commonly signs Release using the debug keystore.
+          # Strip these assignments only in the generated CI project, never sign with debug keys.
+          path = pathlib.Path("android/app/build.gradle")
+          text = path.read_text()
+          text, count = re.subn(r"(?m)^[ \t]*signingConfig[ \t]+signingConfigs\.debug[ \t]*$", "", text)
+          path.write_text(text)
+          print(f"Removed {count} generated debug-signing assignments")
+          PY
+      - name: Build Android App Bundle (64-bit physical and emulator ABIs)
+        working-directory: apps/${{ matrix.app }}/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h .
+          ./gradlew :app:bundleRelease --no-daemon --max-workers=2 --console=plain -PreactNativeArchitectures=arm64-v8a,x86_64
+          test -s app/build/outputs/bundle/release/app-release.aab
+      - name: Validate App Bundle with official bundletool
+        working-directory: apps/${{ matrix.app }}/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          jar="$RUNNER_TEMP/bundletool.jar"
+          curl -fLsS --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$jar"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $jar" | sha256sum -c -
+          aab="app/build/outputs/bundle/release/app-release.aab"
+          java -jar "$jar" validate --bundle="$aab"
+          java -jar "$jar" dump manifest --bundle="$aab" --module=base > "$RUNNER_TEMP/aab-manifest.xml"
+          java -jar "$jar" dump config --bundle="$aab" > "$RUNNER_TEMP/aab-config.json"
+          grep -q PAGE_ALIGNMENT_16K "$RUNNER_TEMP/aab-config.json"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, shutil, struct, subprocess, xml.etree.ElementTree as ET, zipfile
+          env = os.environ
+          source = pathlib.Path("app/build/outputs/bundle/release/app-release.aab")
+          manifest = ET.parse(pathlib.Path(env["RUNNER_TEMP"]) / "aab-manifest.xml").getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+          expected = "com.hader.patient" if env["APP"] == "hader-patient" else "com.hader.pro"
+          assert manifest.get("package") == expected
+          sdk = manifest.find("uses-sdk")
+          target = int(sdk.get(ns + "targetSdkVersion"))
+          assert target >= 36, f"Play target SDK too low: {target}"
+          version = int(manifest.get(ns + "versionCode"))
+          assert version > 0
+          application = manifest.find("application")
+          assert application.get(ns + "debuggable", "false") == "false"
+          assert application.get(ns + "allowBackup") == "false"
+          assert application.get(ns + "usesCleartextTraffic") == "false"
+          assert application.get(ns + "networkSecurityConfig") is not None
+          with zipfile.ZipFile(source) as bundle:
+              assert bundle.testzip() is None
+              names = bundle.namelist()
+              assert not any(re.fullmatch(r"META-INF/[^/]+\.(SF|RSA|DSA|EC)", n, re.I) for n in names), "Unexpected signing certificate"
+              assert any(n.startswith("base/assets/") and n.endswith(".bundle") and bundle.getinfo(n).file_size > 0 for n in names), "Missing bundled JavaScript"
+              natives = [n for n in names if re.fullmatch(r"base/lib/[^/]+/[^/]+\.so", n)]
+              abis = sorted({n.split("/")[2] for n in natives})
+              assert abis == ["arm64-v8a", "x86_64"], abis
+              for name in natives:
+                  lib = bundle.read(name)
+                  assert lib[:6] == b"\x7fELF\x02\x01", name
+                  phoff = struct.unpack_from("<Q", lib, 32)[0]
+                  entsize, num = struct.unpack_from("<HH", lib, 54)
+                  assert entsize >= 56 and num > 0, name
+                  load_segments = 0
+                  for i in range(num):
+                      typ, flags, offset, vaddr, paddr, filesz, memsz, align = struct.unpack_from("<IIQQQQQQ", lib, phoff + i*entsize)
+                      if typ == 1:
+                          load_segments += 1
+                          assert align >= 16384 and offset % 16384 == vaddr % 16384, f"16 KB incompatible ELF: {name}, align={align}"
+                  assert load_segments > 0, name
+          output = pathlib.Path(env["GITHUB_WORKSPACE"]) / "play-artifacts" / env["APP"]
+          output.mkdir(parents=True, exist_ok=True)
+          dest = output / f'{env["APP"]}-play-release-unsigned.aab'
+          shutil.copyfile(source, dest)
+          with dest.open("rb") as f:
+              digest = hashlib.file_digest(f, "sha256").hexdigest()
+          metadata = {
+              "sourceCommit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "applicationId": expected,
+              "targetSdk": target,
+              "minSdk": int(sdk.get(ns + "minSdkVersion")),
+              "versionCode": version,
+              "versionName": manifest.get(ns + "versionName"),
+              "abis": abis,
+              "nativeLibrariesChecked": len(natives),
+              "pageAlignment": "16 KB bundle configuration and ELF LOAD segment validation passed",
+              "configuration": "Release",
+              "signing": "unsigned, requires owner upload signing",
+              "sha256": digest,
+              "sizeBytes": dest.stat().st_size,
+              "pushNotifications": "not verified; owner credentials/configuration required",
+          }
+          (output / "build-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
+          (output / "SHA256SUMS.txt").write_text(f"{digest}  {dest.name}\n")
+          shutil.copyfile(pathlib.Path(env["RUNNER_TEMP"]) / "aab-manifest.xml", output / "manifest.xml")
+          print(json.dumps(metadata, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-play-aab-${{ github.run_id }}-unsigned
+          path: play-artifacts/${{ matrix.app }}/
+          if-no-files-found: error
+          retention-days: 3
