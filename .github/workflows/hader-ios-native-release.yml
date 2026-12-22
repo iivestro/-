@@ -1,0 +1,264 @@
+name: HADER iOS native Release
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hader-ios-native-release.yml'
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: 'Verified authorized HTTPS origin (public value, no path)'
+        required: true
+        type: string
+      spki_pins:
+        description: 'Current and backup public leaf SPKI SHA-256 pins, comma-separated'
+        required: true
+        type: string
+      patient_eas_project_id:
+        description: 'Optional patient Expo project UUID; not a push signing credential'
+        required: false
+        type: string
+      pro_eas_project_id:
+        description: 'Optional Pro Expo project UUID; not a push signing credential'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hader-ios-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: apps
+      - run: npm run security:patch --prefix apps
+      - run: npm run typecheck --prefix apps
+      - run: npm run test:contracts --prefix apps
+
+  native-ios:
+    name: iOS Release / ${{ matrix.app }}
+    needs: contracts
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [hader-patient, hader-pro]
+    env:
+      CI: '1'
+      APP: ${{ matrix.app }}
+      HADER_PRODUCTION_BUILD: '1'
+      INPUT_ORIGIN: ${{ inputs.origin }}
+      INPUT_PINS: ${{ inputs.spki_pins }}
+      INPUT_PATIENT_PROJECT: ${{ inputs.patient_eas_project_id }}
+      INPUT_PRO_PROJECT: ${{ inputs.pro_eas_project_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify Xcode and CocoaPods
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          pod --version
+          python3 - <<'PY'
+          import re, subprocess
+          output = subprocess.check_output(["xcodebuild", "-version"], text=True)
+          match = re.search(r"Xcode (\d+)\.(\d+)", output)
+          if not match or tuple(map(int, match.groups())) < (26, 4):
+              raise SystemExit("Expo SDK 58 requires Xcode 26.4 or newer")
+          PY
+      - name: Select fail-closed build configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, os, urllib.parse, uuid
+          e = os.environ
+          manual = e["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+          fixture = [base64.b64encode(bytes([n]) * 32).decode() for n in (1, 2)]
+          if manual:
+              origin = e["INPUT_ORIGIN"]
+              pins = e["INPUT_PINS"].split(",")
+          else:
+              origin = "https://hader.example.invalid"
+              pins = fixture
+          u = urllib.parse.urlsplit(origin)
+          if u.scheme != "https" or not u.hostname or u.username or u.password or u.path not in ("", "/") or u.query or u.fragment or any(c.isspace() for c in origin):
+              raise SystemExit("Expected an HTTPS origin without credentials, path, query or fragment")
+          if len(set(pins)) < 2:
+              raise SystemExit("Two distinct public SPKI pins are required")
+          for pin in pins:
+              raw = base64.b64decode(pin, validate=True)
+              if len(raw) != 32 or base64.b64encode(raw).decode() != pin:
+                  raise SystemExit("Invalid SHA-256 SPKI pin")
+          if manual and (u.hostname.endswith(".invalid") or any(p in fixture for p in pins)):
+              raise SystemExit("CI fixture values are not allowed for owner device builds")
+          values = {
+              "HADER_PRODUCTION_ORIGIN": origin,
+              "HADER_TLS_SPKI_PINS": ",".join(pins),
+              "BUILD_PURPOSE": "owner-test" if manual else "verification-only",
+          }
+          if manual:
+              for name, value in (
+                  ("EXPO_PUBLIC_HADER_PATIENT_EAS_PROJECT_ID", e["INPUT_PATIENT_PROJECT"]),
+                  ("EXPO_PUBLIC_HADER_PRO_EAS_PROJECT_ID", e["INPUT_PRO_PROJECT"]),
+              ):
+                  if value:
+                      if str(uuid.UUID(value)) != value.lower():
+                          raise SystemExit("Invalid Expo project UUID")
+                      values[name] = value
+          with open(e["GITHUB_ENV"], "a") as f:
+              for key, value in values.items():
+                  f.write(f"{key}={value}\n")
+          PY
+      - name: Install locked dependencies and required security backports
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run security:patch
+        working-directory: apps
+      - name: Generate native iOS project
+        working-directory: apps/${{ matrix.app }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ../node_modules/.bin/expo install --check
+          ../node_modules/.bin/expo prebuild --no-install --platform ios
+          (cd ios && pod install)
+      - name: Compile physical-device Release without owner signing credentials
+        working-directory: apps/${{ matrix.app }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          workspace="$(find ios -maxdepth 1 -type d -name '*.xcworkspace' -print -quit)"
+          test -n "$workspace"
+          xcodebuild -list -json -workspace "$workspace" > "$RUNNER_TEMP/hader-schemes.json"
+          scheme="$(python3 - "$workspace" "$RUNNER_TEMP/hader-schemes.json" <<'PY'
+          import json, pathlib, sys
+          name = pathlib.Path(sys.argv[1]).stem
+          schemes = json.load(open(sys.argv[2]))["workspace"]["schemes"]
+          if name in schemes:
+              print(name)
+          else:
+              candidates = [s for s in schemes if not s.startswith("Pods")]
+              if len(candidates) != 1:
+                  raise SystemExit("Ambiguous application scheme: " + ", ".join(candidates))
+              print(candidates[0])
+          PY
+          )"
+          mkdir -p "$RUNNER_TEMP/hader-diagnostics"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/hader-derived" -jobs 2 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
+            ONLY_ACTIVE_ARCH=NO build 2>&1 | tee "$RUNNER_TEMP/hader-diagnostics/xcodebuild.log"
+      - name: Validate app identity, device architecture, JS and native privacy / TLS
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, pathlib, plistlib, subprocess, urllib.parse
+          e = os.environ
+          product = pathlib.Path(e["RUNNER_TEMP"]) / "hader-derived" / "Build" / "Products" / "Release-iphoneos"
+          expected = "com.hader.patient" if e["APP"] == "hader-patient" else "com.hader.pro"
+          candidates = []
+          for app in product.glob("*.app"):
+              with (app / "Info.plist").open("rb") as file:
+                  info = plistlib.load(file)
+              if info.get("CFBundleIdentifier") == expected:
+                  candidates.append((app, info))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected exactly one device app with bundle ID {expected}")
+          app, info = candidates[0]
+          binary = app / info["CFBundleExecutable"]
+          if "arm64" not in subprocess.check_output(["xcrun", "lipo", "-archs", str(binary)], text=True).split():
+              raise SystemExit("The app is not an arm64 device binary")
+          platform = subprocess.check_output(["xcrun", "vtool", "-show-build", str(binary)], text=True)
+          if not any(line.split() == ["platform", "IOS"] for line in platform.splitlines()):
+              raise SystemExit("Expected physical-device iOS, not simulator")
+          if not any(p.stat().st_size > 0 for p in app.rglob("main.jsbundle")):
+              raise SystemExit("Missing embedded Release JavaScript bundle")
+          ats = info["NSAppTransportSecurity"]
+          host = urllib.parse.urlsplit(e["HADER_PRODUCTION_ORIGIN"]).hostname
+          actual = ats["NSPinnedDomains"][host]["NSPinnedLeafIdentities"]
+          if ats.get("NSAllowsArbitraryLoads") is not False or [x["SPKI-SHA256-BASE64"] for x in actual] != e["HADER_TLS_SPKI_PINS"].split(","):
+              raise SystemExit("Native ATS or pinning configuration did not survive the build")
+          if not info.get("NSFaceIDUsageDescription"):
+              raise SystemExit("Missing biometric permission description")
+          with (app / "PrivacyInfo.xcprivacy").open("rb") as file:
+              if plistlib.load(file).get("NSPrivacyTracking") is not False:
+                  raise SystemExit("Expected app privacy manifest with tracking disabled")
+          with open(e["GITHUB_ENV"], "a") as file:
+              file.write(f"BUILT_APP={app}\n")
+          print(f"Validated physical-device arm64 Release, bundle ID {expected}, embedded JS, ATS pins and privacy manifest")
+          PY
+      - name: Package unsigned IPA and record reproducibility evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/ios-artifacts/$APP"
+          payload="$RUNNER_TEMP/hader-package/Payload"
+          mkdir -p "$out" "$payload"
+          ditto "$BUILT_APP" "$payload/$(basename "$BUILT_APP")"
+          ipa="$out/$APP-ios-$BUILD_PURPOSE-unsigned.ipa"
+          ditto -c -k --keepParent "$payload" "$ipa"
+          unzip -tq "$ipa"
+          python3 - "$ipa" "$out" <<'PY'
+          import hashlib, json, os, pathlib, plistlib, subprocess, sys
+          ipa, out = map(pathlib.Path, sys.argv[1:])
+          env = os.environ
+          with open(pathlib.Path(env["BUILT_APP"]) / "Info.plist", "rb") as file:
+              info = plistlib.load(file)
+          with ipa.open("rb") as file:
+              sha = hashlib.file_digest(file, "sha256").hexdigest()
+          metadata = {
+              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "application": env["APP"],
+              "bundleIdentifier": info["CFBundleIdentifier"],
+              "version": info.get("CFBundleShortVersionString"),
+              "buildNumber": info.get("CFBundleVersion"),
+              "xcode": subprocess.check_output(["xcodebuild", "-version"], text=True).strip(),
+              "sdk": subprocess.check_output(["xcrun", "--sdk", "iphoneos", "--show-sdk-version"], text=True).strip(),
+              "architecture": "arm64",
+              "configuration": "Release",
+              "purpose": env["BUILD_PURPOSE"],
+              "signing": "unsigned; requires owner device signing before installation",
+              "sha256": sha,
+              "sizeBytes": ipa.stat().st_size,
+          }
+          (out / "build-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
+          (out / "SHA256SUMS.txt").write_text(f"{sha}  {ipa.name}\n")
+          PY
+          printf '### %s iOS Release\n- Purpose: %s\n- Physical-device arm64, unsigned\n- No App Store or TestFlight submission\n' "$APP" "$BUILD_PURPOSE" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-ios-${{ github.run_id }}-unsigned
+          path: ios-artifacts/${{ matrix.app }}/
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ${{ matrix.app }}-ios-diagnostics-${{ github.run_id }}
+          path: ${{ runner.temp }}/hader-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 3
