@@ -21,9 +21,19 @@
       "bundleIdentifier": "com.hader.pro"
     },
     "android": {
-      "package": "com.hader.pro"
+      "package": "com.hader.pro",
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "userInterfaceStyle": "light",
-    "icon": "./assets/app-icon.png"
+    "icon": "./assets/app-icon.png",
+    "extra": {
+      "eas": {
+        "projectId": "cde1df7f-e6f9-401b-a612-0b70c86f41f5"
+      }
+    }
   }
 }

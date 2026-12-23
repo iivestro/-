@@ -32,9 +32,19 @@
       "bundleIdentifier": "com.hader.patient"
     },
     "android": {
-      "package": "com.hader.patient"
+      "package": "com.hader.patient",
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "userInterfaceStyle": "light",
-    "icon": "./assets/app-icon.png"
+    "icon": "./assets/app-icon.png",
+    "extra": {
+      "eas": {
+        "projectId": "5f26dab5-8ceb-4c7e-a5d1-a124af3e223e"
+      }
+    }
   }
 }

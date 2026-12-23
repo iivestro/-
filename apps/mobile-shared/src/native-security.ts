@@ -49,6 +49,9 @@ export const withNativeSecurity:ConfigPlugin<PinConfig|undefined>=(config,pinnin
   const property='android.enableMinifyInReleaseBuilds';
   config.modResults=config.modResults.filter(item=>item.type!=='property'||item.key!==property);
   config.modResults.push({type:'property',key:property,value:'true'});
+  const architectures='reactNativeArchitectures';
+  config.modResults=config.modResults.filter(item=>item.type!=='property'||item.key!==architectures);
+  config.modResults.push({type:'property',key:architectures,value:'armeabi-v7a,arm64-v8a,x86_64'});
   return config;
  });
  config=withAppDelegate(config,config=>{
