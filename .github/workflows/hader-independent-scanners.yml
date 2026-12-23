@@ -64,14 +64,20 @@ jobs:
 
   osv:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Scan declared dependency versions against OSV
         run: |
-          docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner:v2.7.1 scan source --format json -L /src/apps/package-lock.json -L /src/web/portals/package-lock.json -L requirements.txt:/src/services/booking-api/requirements-native.txt -L requirements.txt:/src/services/booking-api/requirements.txt > osv.json
+          audit_status=0
+          docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner:v2.7.1 scan source --format json -L /src/apps/package-lock.json -L /src/web/portals/package-lock.json -L requirements.txt:/src/services/booking-api/requirements-native.txt -L requirements.txt:/src/services/booking-api/requirements.txt > osv.json || audit_status=$?
+          if [ "$audit_status" -gt 1 ]; then exit "$audit_status"; fi
+          test -s osv.json
+          docker build --pull -f services/booking-api/Dockerfile.native -t hader-osv-verified:local .
+          docker run --rm --network none -v "$PWD/services/booking-api/security:/security:ro" --entrypoint python hader-osv-verified:local /security/test-pillow-backport.py
+          python3 services/booking-api/security/verify-osv-backport.py osv.json
       - name: Summarize report
         if: always()
         run: |
