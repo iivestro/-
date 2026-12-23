@@ -1,8 +1,8 @@
 import json
 import sys
-from pathlib import Path
 
-report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8-sig"))
+
+report = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
 dependencies = report.get("dependencies")
 
 if not isinstance(dependencies, list) or not dependencies:

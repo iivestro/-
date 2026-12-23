@@ -113,7 +113,7 @@ jobs:
           test -s audit-reports/pypi.json
           docker build --pull -f services/booking-api/Dockerfile.native -t hader-audit-verified:local .
           docker run --rm --network none -v "$PWD/services/booking-api/security:/security:ro" --entrypoint python hader-audit-verified:local /security/test-pillow-backport.py
-          python3 services/booking-api/security/verify-python-backport.py audit-reports/pypi.json
+          python3 services/booking-api/security/verify-python-backport.py < audit-reports/pypi.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

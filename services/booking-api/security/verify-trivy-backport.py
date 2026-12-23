@@ -1,8 +1,8 @@
-﻿import json
+import json
 import sys
-from pathlib import Path
 
-report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+
+report = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
 
 if report.get("SchemaVersion") != 2:
     raise SystemExit("Invalid Trivy report schema")

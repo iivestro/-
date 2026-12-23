@@ -77,7 +77,7 @@ jobs:
           test -s osv.json
           docker build --pull -f services/booking-api/Dockerfile.native -t hader-osv-verified:local .
           docker run --rm --network none -v "$PWD/services/booking-api/security:/security:ro" --entrypoint python hader-osv-verified:local /security/test-pillow-backport.py
-          python3 services/booking-api/security/verify-osv-backport.py osv.json
+          python3 services/booking-api/security/verify-osv-backport.py < osv.json
       - name: Summarize report
         if: always()
         run: |
