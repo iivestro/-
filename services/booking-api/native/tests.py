@@ -327,6 +327,7 @@ class MobileCancellationTests(TestCase):
         data = {"kind":"doctor", "appointment_id":str(booking.pk), "action":"cancel", "cancellation_reason":"fixture reason"}
         self.client.force_login(other)
         self.assertEqual(self.client.post("/v2/bookings/decision", data, "application/json").status_code, 404)
+        self.assertFalse(Notice.objects.filter(recipient__in=(patient, doctor, other)).exists())
         self.client.force_login(patient)
         response = self.client.post("/v2/bookings/decision", data, "application/json")
         self.assertEqual(response.status_code, 200)
@@ -337,9 +338,12 @@ class MobileCancellationTests(TestCase):
         self.assertEqual(response.json()["cancellation_reason"], "fixture reason")
         entry.refresh_from_db()
         self.assertEqual(entry.status, "cancelled")
-        self.assertEqual(Notice.objects.filter(recipient=doctor).count(), 1)
+        for recipient in (doctor, patient):
+            self.assertEqual(Notice.objects.filter(recipient=recipient).count(), 1)
         self.assertEqual(self.client.post("/v2/bookings/decision", data, "application/json").status_code, 409)
-        self.assertEqual(Notice.objects.filter(recipient=doctor).count(), 1)
+        for recipient in (doctor, patient):
+            self.assertEqual(Notice.objects.filter(recipient=recipient).count(), 1)
+        self.assertFalse(Notice.objects.filter(recipient=other).exists())
 
     def test_center_cancellation_releases_capacity(self):
         from django.utils.timezone import localdate

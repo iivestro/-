@@ -59,6 +59,13 @@ test('preview configuration keeps backups disabled and validates project identit
   expect(() => build({ name: '' })).toThrow('required');
 });
 
+test('Firebase configuration stays isolated to the correct Android application', () => {
+  process.env.HADER_PATIENT_GOOGLE_SERVICES_FILE = 'patient-fixture.json';
+  process.env.HADER_PRO_GOOGLE_SERVICES_FILE = 'pro-fixture.json';
+  expect(build().android?.googleServicesFile).toBe('patient-fixture.json');
+  expect(build({ slug: 'hader-pro', android: { package: 'com.hader.pro' } }).android?.googleServicesFile).toBe('pro-fixture.json');
+});
+
 test('production-only build rejects QA and requires HTTPS and backup pins', () => {
   process.env.HADER_QA_BUILD = '1';
   expect(() => build()).toThrow('retired');
@@ -114,9 +121,12 @@ test('native Android window hooks protect screenshots and reject incompatible te
 test('release minification and iOS privacy hooks are deterministic', () => {
   const { gradle, delegate, plist } = mods(pins);
   const property = 'android.enableMinifyInReleaseBuilds';
-  const input = { modResults: [{ type: 'property', key: property, value: 'false' }, { type: 'comment', value: 'fixture' }] };
+  const architectureProperty = 'reactNativeArchitectures';
+  const input = { modResults: [{ type: 'property', key: property, value: 'false' }, { type: 'property', key: architectureProperty, value: 'arm64-v8a' }, { type: 'comment', value: 'fixture' }] };
   gradle!(input);
   expect(input.modResults.filter(x => x.key === property)).toEqual([{ type: 'property', key: property, value: 'true' }]);
+  gradle!(input);
+  expect(input.modResults.filter(x => x.key === architectureProperty)).toEqual([{ type: 'property', key: architectureProperty, value: 'armeabi-v7a,arm64-v8a,x86_64' }]);
   const swift = { modResults: { language: 'swift', contents: 'return super.application(application, didFinishLaunchingWithOptions: launchOptions)' } };
   delegate!(swift);
   expect(swift.modResults.contents).toContain('HaderPrivacyShield.shared.install()');

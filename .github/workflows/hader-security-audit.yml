@@ -91,7 +91,7 @@ jobs:
 
   python-dependencies:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,7 +103,13 @@ jobs:
         run: |
           python -m venv .audit-env
           .audit-env/bin/python -m pip install pip-audit
-          .audit-env/bin/pip-audit --strict -r services/booking-api/requirements-native.txt --format json --output python-audit.json
+          audit_status=0
+          .audit-env/bin/pip-audit --strict -r services/booking-api/requirements-native.txt --format json --output python-audit.json || audit_status=$?
+          if [ "$audit_status" -gt 1 ]; then exit "$audit_status"; fi
+          test -s python-audit.json
+          docker build --pull -f services/booking-api/Dockerfile.native -t hader-audit-verified:local .
+          docker run --rm --network none -v "$PWD/services/booking-api/security:/security:ro" --entrypoint python hader-audit-verified:local /security/test-pillow-backport.py
+          python3 services/booking-api/security/verify-python-backport.py < python-audit.json
       - name: Publish advisory report
         if: always()
         uses: actions/upload-artifact@v4

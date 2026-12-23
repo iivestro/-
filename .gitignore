@@ -34,3 +34,8 @@ private-*.asc
 private-keys-v1.d/
 id_rsa
 id_ed25519
+
+# Firebase local configuration and service-account key exports
+**/google-services.json
+hadher-96e0e-*.json
+*-service-account*.json

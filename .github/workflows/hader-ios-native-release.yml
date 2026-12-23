@@ -5,23 +5,6 @@ on:
     paths:
       - '.github/workflows/hader-ios-native-release.yml'
   workflow_dispatch:
-    inputs:
-      origin:
-        description: 'Verified authorized HTTPS origin (public value, no path)'
-        required: true
-        type: string
-      spki_pins:
-        description: 'Current and backup public leaf SPKI SHA-256 pins, comma-separated'
-        required: true
-        type: string
-      patient_eas_project_id:
-        description: 'Optional patient Expo project UUID; not a push signing credential'
-        required: false
-        type: string
-      pro_eas_project_id:
-        description: 'Optional Pro Expo project UUID; not a push signing credential'
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -61,10 +44,8 @@ jobs:
       CI: '1'
       APP: ${{ matrix.app }}
       HADER_PRODUCTION_BUILD: '1'
-      INPUT_ORIGIN: ${{ inputs.origin }}
-      INPUT_PINS: ${{ inputs.spki_pins }}
-      INPUT_PATIENT_PROJECT: ${{ inputs.patient_eas_project_id }}
-      INPUT_PRO_PROJECT: ${{ inputs.pro_eas_project_id }}
+      CONFIGURED_ORIGIN: ${{ vars.HADER_PRODUCTION_ORIGIN }}
+      CONFIGURED_PINS: ${{ vars.HADER_TLS_SPKI_PINS }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,13 +73,15 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import base64, os, urllib.parse, uuid
+          import base64, os, urllib.parse
           e = os.environ
           manual = e["GITHUB_EVENT_NAME"] == "workflow_dispatch"
           fixture = [base64.b64encode(bytes([n]) * 32).decode() for n in (1, 2)]
           if manual:
-              origin = e["INPUT_ORIGIN"]
-              pins = e["INPUT_PINS"].split(",")
+              origin = e["CONFIGURED_ORIGIN"]
+              pins = e["CONFIGURED_PINS"].split(",")
+              if not origin or not e["CONFIGURED_PINS"]:
+                  raise SystemExit("Configure HADER_PRODUCTION_ORIGIN and HADER_TLS_SPKI_PINS in repository Actions variables before running an owner build")
           else:
               origin = "https://hader.example.invalid"
               pins = fixture
@@ -118,15 +101,6 @@ jobs:
               "HADER_TLS_SPKI_PINS": ",".join(pins),
               "BUILD_PURPOSE": "owner-test" if manual else "verification-only",
           }
-          if manual:
-              for name, value in (
-                  ("EXPO_PUBLIC_HADER_PATIENT_EAS_PROJECT_ID", e["INPUT_PATIENT_PROJECT"]),
-                  ("EXPO_PUBLIC_HADER_PRO_EAS_PROJECT_ID", e["INPUT_PRO_PROJECT"]),
-              ):
-                  if value:
-                      if str(uuid.UUID(value)) != value.lower():
-                          raise SystemExit("Invalid Expo project UUID")
-                      values[name] = value
           with open(e["GITHUB_ENV"], "a") as f:
               for key, value in values.items():
                   f.write(f"{key}={value}\n")

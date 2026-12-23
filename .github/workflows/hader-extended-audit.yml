@@ -130,7 +130,11 @@ jobs:
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           format: json
           output: trivy-api-image.json
-          exit-code: '1'
+          exit-code: '0'
+      - name: Enforce verified backend security policy
+        run: |
+          docker run --rm --network none -v "$PWD/services/booking-api/security:/security:ro" --entrypoint python hader-audit-api:local /security/test-pillow-backport.py
+          python3 services/booking-api/security/verify-trivy-backport.py < trivy-api-image.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

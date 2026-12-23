@@ -42,8 +42,6 @@ jobs:
           export HADER_PRODUCTION_ORIGIN=https://hader.example.invalid
           export HADER_TLS_SPKI_PINS="$(node -e 'console.log([Buffer.alloc(32,1),Buffer.alloc(32,2)].map(x=>x.toString("base64")).join(","))')"
           ../node_modules/.bin/expo config --type public --json > /tmp/hader-default.json
-          export EXPO_PUBLIC_HADER_PATIENT_EAS_PROJECT_ID=11111111-1111-4111-8111-111111111111
-          export EXPO_PUBLIC_HADER_PRO_EAS_PROJECT_ID=22222222-2222-4222-8222-222222222222
           HADER_PRODUCTION_BUILD=1 ../node_modules/.bin/expo config --type public --json > /tmp/hader-production.json
           if HADER_QA_BUILD=1 ../node_modules/.bin/expo config --type public --json >/dev/null 2>&1; then exit 1; fi
           if HADER_PRODUCTION_BUILD=1 HADER_TLS_SPKI_PINS= ../node_modules/.bin/expo config --type public --json >/dev/null 2>&1; then exit 1; fi
@@ -73,8 +71,12 @@ jobs:
           assert profiles["production"]["android"]["buildType"] == "app-bundle"
           assert profiles["production"]["environment"] == "production"
           assert profiles["production"]["env"] == {"HADER_PRODUCTION_BUILD":"1"}
-          expected = "11111111-1111-4111-8111-111111111111" if default["slug"] == "hader-patient" else "22222222-2222-4222-8222-222222222222"
+          expected = "5f26dab5-8ceb-4c7e-a5d1-a124af3e223e" if default["slug"] == "hader-patient" else "cde1df7f-e6f9-401b-a612-0b70c86f41f5"
+          assert default["extra"]["eas"]["projectId"] == expected
           assert production["extra"]["eas"]["projectId"] == expected
+          blocked = ["android.permission.SYSTEM_ALERT_WINDOW","android.permission.READ_EXTERNAL_STORAGE","android.permission.WRITE_EXTERNAL_STORAGE"]
+          assert set(blocked) <= set(production["android"]["blockedPermissions"])
+          assert set(blocked) <= set(default["android"]["blockedPermissions"])
           PY
           export EXPO_PUBLIC_HADER_PATIENT_EAS_PROJECT_ID=invalid-project
           export EXPO_PUBLIC_HADER_PRO_EAS_PROJECT_ID=invalid-project
@@ -102,7 +104,10 @@ jobs:
           root = pathlib.Path(".")
           android = root / "android/app/src/main"
           ns = "{http://schemas.android.com/apk/res/android}"
-          application = ET.parse(android / "AndroidManifest.xml").getroot().find("application")
+          manifest = ET.parse(android / "AndroidManifest.xml").getroot()
+          removed = {permission.get(ns + "name") for permission in manifest.findall("uses-permission") if permission.get("{http://schemas.android.com/tools}node") == "remove"}
+          assert {"android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"} <= removed
+          application = manifest.find("application")
           assert application is not None
           assert application.get(ns + "allowBackup") == "false"
           assert application.get(ns + "usesCleartextTraffic") == "false"
@@ -116,7 +121,9 @@ jobs:
           activity = list(android.glob("**/MainActivity.kt")) + list(android.glob("**/MainActivity.java"))
           assert len(activity) == 1 and "FLAG_SECURE" in activity[0].read_text()
           assert "HADER_DEVICE_RISK_HINT" in activity[0].read_text()
-          assert "android.enableMinifyInReleaseBuilds=true" in (root/"android/gradle.properties").read_text()
+          gradle_properties = (root/"android/gradle.properties").read_text()
+          assert "android.enableMinifyInReleaseBuilds=true" in gradle_properties
+          assert "reactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64" in gradle_properties
           delegates = list((root/"ios").glob("*/AppDelegate.swift"))
           assert len(delegates) == 1
           swift = delegates[0].read_text()
@@ -136,6 +143,7 @@ jobs:
       fail-fast: false
       matrix:
         app: [hader-patient, hader-pro]
+        abi: [armeabi-v7a, arm64-v8a, x86_64]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -160,10 +168,50 @@ jobs:
         shell: bash
         run: |
           export HADER_TLS_SPKI_PINS="$(node -e 'console.log([Buffer.alloc(32,1),Buffer.alloc(32,2)].map(x=>x.toString("base64")).join(","))')"
+          # Synthetic client registration for an isolated, non-distributable CI build.
+          fixture_dir="$(mktemp -d)"
+          fixture="$fixture_dir/google-services.json"
+          python - "$fixture" '${{ matrix.app }}' <<'PY'
+          import json, sys
+          package = "com.hader.patient" if sys.argv[2] == "hader-patient" else "com.hader.pro"
+          with open(sys.argv[1], "w") as out:
+              json.dump({
+                  "project_info": {"project_number": "123456789012", "project_id": "hader-ci-fixture"},
+                  "client": [{
+                      "client_info": {"mobilesdk_app_id": "1:123456789012:android:0000000000000000000000",
+                                      "android_client_info": {"package_name": package}},
+                      "api_key": [{"current_key": "synthetic-ci-key-not-valid"}]
+                  }],
+                  "configuration_version": "1"
+              }, out)
+          PY
+          if [ '${{ matrix.app }}' = hader-patient ]; then
+            export HADER_PATIENT_GOOGLE_SERVICES_FILE="$fixture"
+          else
+            export HADER_PRO_GOOGLE_SERVICES_FILE="$fixture"
+          fi
           ../node_modules/.bin/expo prebuild --no-install --platform android
           cd android
-          ./gradlew --no-daemon :app:assembleDebug -PreactNativeArchitectures=arm64-v8a
+          ./gradlew --no-daemon :app:assembleDebug -PreactNativeArchitectures=${{ matrix.abi }}
           test -s app/build/outputs/apk/debug/app-debug.apk
+          aapt2="$(find "${ANDROID_HOME:?Android SDK is required}/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
+          test -x "$aapt2"
+          python - '${{ matrix.abi }}' "$aapt2" <<'PY'
+          import re, subprocess, sys, zipfile
+          path = 'app/build/outputs/apk/debug/app-debug.apk'
+          with zipfile.ZipFile(path) as apk:
+              assert any(name.startswith('lib/' + sys.argv[1] + '/') and name.endswith('.so') for name in apk.namelist()), sys.argv[1]
+          resources = subprocess.check_output([sys.argv[2], 'dump', 'resources', path], text=True)
+          # Inspect the compiled resource table, not an AGP-version-specific output directory.
+          entries = re.split(r'(?m)^\s*resource\s+0x[0-9a-fA-F]+\s+', resources)
+          expected = {
+              'google_app_id': '1:123456789012:android:0000000000000000000000',
+              'gcm_defaultSenderId': '123456789012',
+          }
+          for name, value in expected.items():
+              matching = [entry for entry in entries if re.match(r'(?:[^\s:]+:)?string/' + re.escape(name) + r'(?:\s|$)', entry)]
+              assert matching and any(value in entry for entry in matching), f'Compiled Firebase resource missing or invalid: {name}'
+          PY
           echo "Native Android compilation succeeded (isolated debug APK; no release signing or upload)."
   contracts-and-audit:
     runs-on: ubuntu-latest

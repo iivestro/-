@@ -1,0 +1,29 @@
+name: HADER isolated k6
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-k6:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --prefix web/portals
+      - run: npm run build:load --prefix web/portals
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
+      - name: Exercise isolated Django staging and remove synthetic resources
+        run: bash infra/staging/k6-verify.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hader-isolated-k6-summary
+          path: infra/staging/k6-results/
+          if-no-files-found: error

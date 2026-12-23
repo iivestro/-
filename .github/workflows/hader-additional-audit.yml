@@ -94,7 +94,7 @@ jobs:
           if-no-files-found: error
   pypi-advisories:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,7 +107,13 @@ jobs:
       - name: Query PyPI advisory database for backend and admin dependencies
         run: |
           mkdir -p audit-reports
-          pip-audit --strict --require-hashes --vulnerability-service pypi -r services/booking-api/requirements-native.txt -f json -o audit-reports/pypi.json
+          audit_status=0
+          pip-audit --strict --require-hashes --vulnerability-service pypi -r services/booking-api/requirements-native.txt -f json -o audit-reports/pypi.json || audit_status=$?
+          if [ "$audit_status" -gt 1 ]; then exit "$audit_status"; fi
+          test -s audit-reports/pypi.json
+          docker build --pull -f services/booking-api/Dockerfile.native -t hader-audit-verified:local .
+          docker run --rm --network none -v "$PWD/services/booking-api/security:/security:ro" --entrypoint python hader-audit-verified:local /security/test-pillow-backport.py
+          python3 services/booking-api/security/verify-python-backport.py < audit-reports/pypi.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
