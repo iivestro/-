@@ -86,17 +86,25 @@ class Devices(APIView):
 
 
 def enqueue(notice):
-    # One indexed, transactional insert; broadcast size never determines Python memory use.
+    enqueue_many([notice])
+
+
+def enqueue_many(notices):
+    # One set-based insert for persisted notices, preserving delivery scope and deduplication.
+    ids = [notice.pk for notice in notices]
+    if not ids:
+        return
     with connection.cursor() as cursor:
         cursor.execute("""
             INSERT INTO native_delivery (device_id, notice_id, attempts, next_try, ticket)
-            SELECT d.id, %s, 0, CURRENT_TIMESTAMP, '' FROM native_device d
+            SELECT d.id, n.id, 0, CURRENT_TIMESTAMP, '' FROM native_notice n
+            JOIN native_device d ON n.recipient_id IS NULL OR d.account_id=n.recipient_id
             JOIN native_account a ON a.id=d.account_id
             JOIN django_session s ON d.session_id=s.session_key
-            WHERE a.is_active AND s.expire_date>CURRENT_TIMESTAMP AND
-                  ((%s::uuid IS NOT NULL AND d.account_id=%s) OR (%s::uuid IS NULL AND a.role=%s))
+            WHERE n.id = ANY(%s) AND a.is_active AND s.expire_date>CURRENT_TIMESTAMP AND
+                  (n.recipient_id IS NOT NULL OR a.role=n.audience)
             ON CONFLICT (device_id, notice_id) DO NOTHING
-        """, [notice.pk, notice.recipient_id, notice.recipient_id, notice.recipient_id, notice.audience])
+        """, [ids])
 
 
 def enqueue_broadcast(notice):

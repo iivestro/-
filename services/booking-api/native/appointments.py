@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD, BookingDecision, BookingRequest
 from datetime import datetime, timedelta
-from .push import enqueue
+from .push import enqueue, enqueue_many
 from .idempotency import replayable_creation
 from .models import Appointment, Clinic, Notice, QueueEntry
 from .views import PatientOnly
@@ -194,9 +194,13 @@ class Decide(APIView):
             QueueEntry.objects.filter(appointment=row, status__in=["waiting", "called"]).update(status="completed")
         if item.action == "cancel":
             QueueEntry.objects.filter(appointment=row, status__in=["waiting", "called"]).update(status="cancelled")
-            for uid in {row.clinic.doctor_id, row.clinic.center_id} - {None}:
-                enqueue(Notice.objects.create(recipient_id=uid, body="ألغت الإدارة موعد الحجز" if account.role == "admin" else "ألغى المراجع موعد الحجز"))
-            enqueue(Notice.objects.create(recipient_id=row.patient_id, body="تم إلغاء موعدك"))
+            body = ("ألغت الإدارة موعد الحجز" if account.role == "admin"
+                    else "ألغى المراجع موعد الحجز")
+            notices = [Notice(recipient_id=uid, body=body)
+                       for uid in {row.clinic.doctor_id, row.clinic.center_id} - {None}]
+            notices.append(Notice(recipient_id=row.patient_id, body="تم إلغاء موعدك"))
+            # Both notices and their deliveries remain in the booking transaction.
+            enqueue_many(Notice.objects.bulk_create(notices))
         if item.action in ("confirm", "reschedule"):
             when = row.appointment_at.astimezone(BAGHDAD).strftime("%Y-%m-%d %H:%M")
             enqueue(Notice.objects.create(

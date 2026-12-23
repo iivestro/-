@@ -10,7 +10,7 @@ from django.db import transaction
 from django.test import Client
 
 from booking.contracts import BAGHDAD
-from native.models import Account, Appointment, Clinic, Shift
+from native.models import Account, Appointment, Clinic, Notice, Shift
 
 
 TOTAL = 160
@@ -82,8 +82,18 @@ def verify():
     assert bookings.filter(status="cancelled", notes="Synthetic k6 booking").count() == TOTAL
     assert bookings.values("patient_id").distinct().count() == TOTAL
     assert Appointment.objects.count() == TOTAL + 1
+    patients = accounts.filter(role="patient").exclude(username=PREFIX + "-sentinel")
+    doctors = accounts.filter(role="doctor")
+    cancellations = Notice.objects.filter(body="تم إلغاء موعدك", recipient__in=patients)
+    provider_cancellations = Notice.objects.filter(body="ألغى المراجع موعد الحجز",
+                                                   recipient__in=doctors)
+    assert cancellations.count() == TOTAL
+    assert cancellations.values("recipient_id").distinct().count() == TOTAL
+    assert provider_cancellations.count() == TOTAL
+    assert Notice.objects.filter(body="طلب حجز جديد", recipient__in=doctors).count() == TOTAL
+    assert Notice.objects.count() == TOTAL * 3
     return {"synthetic_accounts": accounts.count(), "created_and_cancelled": TOTAL,
-            "protected_booking_unchanged": True}
+            "protected_booking_unchanged": True, "cancellation_notices_verified": TOTAL * 2}
 
 
 if os.getenv("HADER_K6_VALIDATE") == "1":
