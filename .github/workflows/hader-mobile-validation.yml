@@ -194,15 +194,23 @@ jobs:
           cd android
           ./gradlew --no-daemon :app:assembleDebug -PreactNativeArchitectures=${{ matrix.abi }}
           test -s app/build/outputs/apk/debug/app-debug.apk
-          python - '${{ matrix.abi }}' <<'PY'
-          import pathlib, sys, xml.etree.ElementTree as ET, zipfile
-          with zipfile.ZipFile('app/build/outputs/apk/debug/app-debug.apk') as apk:
+          aapt2="$(find "${ANDROID_HOME:?Android SDK is required}/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
+          test -x "$aapt2"
+          python - '${{ matrix.abi }}' "$aapt2" <<'PY'
+          import re, subprocess, sys, zipfile
+          path = 'app/build/outputs/apk/debug/app-debug.apk'
+          with zipfile.ZipFile(path) as apk:
               assert any(name.startswith('lib/' + sys.argv[1] + '/') and name.endswith('.so') for name in apk.namelist()), sys.argv[1]
-          resources = list(pathlib.Path('app/build/generated/res/google-services').rglob('values.xml'))
-          assert resources, 'Firebase resource generation failed'
-          values = {element.get('name'): element.text for path in resources for element in ET.parse(path).getroot().findall('string')}
-          assert values.get('google_app_id') == '1:123456789012:android:0000000000000000000000'
-          assert values.get('gcm_defaultSenderId') == '123456789012'
+          resources = subprocess.check_output([sys.argv[2], 'dump', 'resources', path], text=True)
+          # Inspect the compiled resource table, not an AGP-version-specific output directory.
+          entries = re.split(r'(?m)^\s*resource\s+0x[0-9a-fA-F]+\s+', resources)
+          expected = {
+              'google_app_id': '1:123456789012:android:0000000000000000000000',
+              'gcm_defaultSenderId': '123456789012',
+          }
+          for name, value in expected.items():
+              matching = [entry for entry in entries if re.match(r'(?:[^\s:]+:)?string/' + re.escape(name) + r'(?:\s|$)', entry)]
+              assert matching and any(value in entry for entry in matching), f'Compiled Firebase resource missing or invalid: {name}'
           PY
           echo "Native Android compilation succeeded (isolated debug APK; no release signing or upload)."
   contracts-and-audit:
