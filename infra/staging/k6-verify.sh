@@ -2,6 +2,7 @@
 # Only run on a disposable CI runner; never accept a remote origin or production credentials.
 set -euo pipefail
 cd "$(dirname "$0")"
+test -f ../../tests/load/isolated-k6.js || { echo "Run npm run build:load --prefix web/portals first" >&2; exit 1; }
 umask 077
 scratch="$(mktemp -d)"
 project="hader-k6-$(openssl rand -hex 6)"
@@ -67,7 +68,7 @@ export K6_NO_USAGE_REPORT=true
 k6 version
 status=0
 for count in 10 50 100; do
-  HADER_K6_VUS="$count" k6 run --summary-export="k6-results/summary-$count.json" k6-load.js || status=1
+  HADER_K6_VUS="$count" k6 run --summary-export="k6-results/summary-$count.json" ../../tests/load/isolated-k6.js || status=1
 done
 docker compose exec -T -e HADER_K6_PREFIX="$project" -e HADER_K6_VALIDATE=1 api \
   python manage.py shell -v 0 < k6_fixtures.py > k6-results/state.json || status=1
