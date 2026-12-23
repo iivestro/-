@@ -11,6 +11,15 @@ results = report.get("Results")
 if not isinstance(results, list) or not results:
     raise SystemExit("Missing scan results")
 
+if report.get("ArtifactType") != "container_image":
+    raise SystemExit("Invalid artifact type")
+
+if not any(
+    item.get("Type") == "python-pkg"
+    for item in results
+):
+    raise SystemExit("Missing Python package scan")
+
 blocked = []
 verified = []
 
