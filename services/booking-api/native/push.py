@@ -27,6 +27,30 @@ def decode(value):
     return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
 
 
+def allowed_push_host(host):
+    if not host or len(host) > 253:
+        return False
+    if host in (
+        "fcm.googleapis.com",
+        "updates.push.services.mozilla.com",
+    ):
+        return True
+    for domain in ("push.apple.com", "notify.windows.com"):
+        if host == domain:
+            return True
+        suffix = "." + domain
+        if host.endswith(suffix):
+            labels = host[:-len(suffix)].split(".")
+            return all(
+                1 <= len(label) <= 63
+                and all(c in "abcdefghijklmnopqrstuvwxyz0123456789-" for c in label)
+                and not label.startswith("-")
+                and not label.endswith("-")
+                for label in labels
+            )
+    return False
+
+
 def subscription(data):
     if "expo" in data:
         token = data["expo"]
@@ -35,10 +59,11 @@ def subscription(data):
     else:
         try:
             endpoint = data["endpoint"]
+            if not isinstance(endpoint, str) or len(endpoint) > 2048:
+                raise ValueError
             url = urlsplit(endpoint)
-            allowed = r"fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|(?:[a-z0-9-]+\.)*(?:push\.apple\.com|notify\.windows\.com)"
             if (len(endpoint) > 2048 or url.scheme != "https" or url.netloc != url.hostname
-                    or not re.fullmatch(allowed, url.hostname or "") or not url.path or url.fragment):
+                    or not allowed_push_host(url.hostname) or not url.path or url.fragment):
                 raise ValueError
             keys = {k: data["keys"][k] for k in ("auth", "p256dh")}
             if len(decode(keys["auth"])) != 16:

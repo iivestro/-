@@ -35,6 +35,9 @@ export function ProfessionalHomeRequests({mode,rows,busy,clinical,run,setAttachm
  <Action label="الاتصال بالمراجع" secondary disabled={busy} onPress={()=>void run(async()=>{
    try{
      await clinical.assertSession();
+     if (!/^07[0-9]{9}$/.test(phone)) {
+       throw new Error('رقم الهاتف غير صالح.');
+     }
      await Linking.openURL('tel:'+phone);
    }catch{setMessage('تعذر الاتصال بالمراجع.')}
  })}/>}

@@ -176,22 +176,31 @@ def representative_workspace(request):
                          scripts=("representative-actions.js",))
 
 
+ALLOWED_ASSET_PATHS = {
+    key: (static_file(key, source), mime)
+    for key, (source, mime) in
+    {**SOURCE_ASSETS, **ROOT_ASSETS}.items()
+}
+
+
 @require_safe
 def visit_asset(request, name):
     if name not in SOURCE_ASSETS:
         raise Http404
-    return asset_response(name, SOURCE_ASSETS[name])
+    return asset_response(ALLOWED_ASSET_PATHS[name])
 
 
 @require_safe
 def notification_asset(request, name):
-    return asset_response(name, ROOT_ASSETS[name])
+    if name not in ROOT_ASSETS:
+        raise Http404
+    return asset_response(ALLOWED_ASSET_PATHS[name])
 
 
-def asset_response(name, asset):
-    source, mime = asset
+def asset_response(asset):
+    path, mime = asset
     try:
-        file = static_file(name, source).open("rb")
+        file = path.open("rb")
     except FileNotFoundError as error:
         raise Http404 from error
     response = FileResponse(file, content_type=mime)
