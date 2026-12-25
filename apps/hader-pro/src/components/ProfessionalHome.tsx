@@ -26,7 +26,7 @@ export function ProfessionalHome({account,busy,go,tabs,clinical,openHours}:{acco
  const representatives=tabs.some(t=>t==='slots'||t==='visits');
  return <><View style={h.greeting}><Text style={h.greetingLabel}>حاضر برو • لوحة العمل</Text><Text style={h.greetingName}>{account.full_name}</Text><Text style={h.greetingLabel}>رعايتك، بإدارة أكثر احترافية.</Text></View>
  {clinical&&['doctor','center_doctor','medical_center'].includes(account.role??'')&&<ClinicSummary api={clinical}/>}
- {clinic&&<><SectionHeading title="العيادة والمراجعون"/>{tiles(['bookings','queue'])}{openHours&&<ServiceCard title="الدوام وسعة الحجوزات" description="اضبط ساعات العمل والفترات المتاحة للحجز" icon="clock" disabled={busy} onPress={openHours}/>}</>}
+ {clinic&&<><SectionHeading title="العيادة والمراجعون"/>{tiles(['bookings','queue'])}{openHours&&<ServiceCard title="الدوام وسعة الحجوزات" description={account.role==="medical_center"?"عرض ساعات العمل":"اضبط ساعات العمل والفترات المتاحة للحجز"} icon="clock" disabled={busy} onPress={openHours}/>}</>}
  {representatives&&<><SectionHeading title="تنظيم زيارات المندوبين"/>{tiles(['slots','visits'])}</>}
  {tabs.includes('home')&&<><SectionHeading title="الخدمات المنزلية"/><ServiceCard title={names.home} description={descriptions.home} icon={icons.home} disabled={busy} onPress={()=>go('home')}/></>}
  <SectionHeading title="المتابعة"/><View style={s.shortcuts}><View style={s.shortcut}><Action label="الإشعارات" icon="notices" secondary disabled={busy} onPress={()=>go('notices')}/></View><View style={s.shortcut}><Action label="الدعم" icon="support" secondary disabled={busy} onPress={()=>go('support')}/></View></View></>;
