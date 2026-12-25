@@ -157,11 +157,23 @@ for (const { html, sources, outputs, worker } of jobs) {
     ? { ...options, lib: ["lib.webworker.d.ts", "lib.es2022.d.ts"] }
     : options;
   const host = ts.createCompilerHost(settings);
-  const original = host.readFile;
-  host.readFile = (file) => (file === virtual ? dom : original(file));
+  const canonicalPath = (file: string): string => {
+    const normalized = path.resolve(file).replace(/\\/g, "/");
+    return ts.sys.useCaseSensitiveFileNames
+      ? normalized
+      : normalized.toLowerCase();
+  };
+  const virtualPath = canonicalPath(virtual);
+  const isVirtual = (file: string): boolean =>
+    canonicalPath(file) === virtualPath;
+  const original = host.readFile.bind(host);
+  const originalExists = host.fileExists.bind(host);
+  host.readFile = (file) => isVirtual(file) ? dom : original(file);
+  host.fileExists = (file) => isVirtual(file) || originalExists(file);
   const shared = path.join(__dirname, "shared.ts");
   const controls = path.join(__dirname, "browser/control-bindings.ts");
   const hasControls = sources.some(source => source.endsWith("-actions.ts"));
+  const normalizedSources = sources.map(source => source.replace(/\\/g, "/"));
   const program = ts.createProgram(
     worker
       ? sources
@@ -172,14 +184,14 @@ for (const { html, sources, outputs, worker } of jobs) {
           ...(html.includes("./assets/js/api/baghdad-dates.js")
             ? [path.join(__dirname, "browser/baghdad-dates.ts")]
             : []),
-          ...(sources.some((source) => /\/(visit-services|emergency|home-services|home-provider|home-admin|representatives?|admin-representatives)-inline-01\.ts$/.test(source) || /\/browser\/(offers|native-home|stage-bookings)\.ts$/.test(source))
+          ...(normalizedSources.some((source) => /\/(visit-services|emergency|home-services|home-provider|home-admin|representatives?|admin-representatives)-inline-01\.ts$/.test(source) || /\/browser\/(offers|native-home|stage-bookings)\.ts$/.test(source))
             ? [path.join(root, "src/shared/api/native-session.ts")]
             : []),
-          ...(sources.some((source) => /\/home-(services|provider)-inline-01\.ts$/.test(source))
+          ...(normalizedSources.some((source) => /\/home-(services|provider)-inline-01\.ts$/.test(source))
             ? [path.join(__dirname, "browser/native-home.ts")]
             : []),
           path.join(__dirname, "browser.d.ts"),
-          ...(outputs[0]!.includes("/js/api/")
+          ...(outputs[0]!.replace(/\\/g, "/").includes("/js/api/")
             ? []
             : [path.join(__dirname, "gateway-globals.d.ts")]),
           virtual,

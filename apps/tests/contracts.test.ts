@@ -43,7 +43,7 @@ test('wrong account blocks protected reads',async()=>scenario([session('patient'
 test('session changes after response prevent data display',async()=>scenario([session(),{path:'/v2/bookings',response:page([])},session('patient',other)],async()=>{await assert.rejects(patientApi(origin,uid).bookings())}));
 test('malformed list rejected',async()=>scenario([session(),{path:'/v2/bookings',response:{results:'bad'}}],async()=>{await assert.rejects(patientApi(origin,uid).bookings())}));
 test('medical history save uses PUT',async()=>scenario([session(),{path:'/v2/medical/history',method:'PUT',body:{chronic_conditions:'fixture',current_complaints:''},response:{data:{}}},session()],()=>careApi(origin,uid,['patient']).saveHistory('fixture','')));
-test('home request accepts manual visit address',async()=>scenario([session(),{path:'/v2/home/requests',method:'POST',body:{provider:other,description:'fixture',address:'test address'},response:{id:1},status:201},session()],()=>careApi(origin,uid,['patient']).requestHome(other,'fixture','test address')));
+test('home request accepts manual visit address',async()=>scenario([session(),{path:'/v2/home/requests',method:'POST',body:{provider:other,description:'fixture',address:'test address',contact_phone:'07000000000',selected_services:['fixture service']},response:{id:1},status:201},session()],()=>careApi(origin,uid,['patient']).requestHome(other,'fixture','test address',undefined,'07000000000',['fixture service'])));
 test('doctor confirms appointment with actual decision contract',async()=>scenario([session('doctor'),{path:'/v2/bookings/decision',method:'POST',body:{appointment_id:other,kind:'doctor',action:'confirm',appointment_at:'2026-12-03T14:00:00+03:00'},response:{}},session('doctor')],()=>careApi(origin,uid,['doctor']).decision(other,'doctor','confirm','2026-12-03T14:00:00+03:00')));
 test('representative visit and provider arrival payloads',async()=>scenario([session('representative'),{path:'/v2/representatives/visits',method:'POST',body:{slot:1},response:{id:2},status:201},session('representative'),session('home_service_provider'),{path:'/v2/home/requests/1',method:'PATCH',body:{status:'accepted',arrival:'2026-12-03T14:00:00+03:00'},response:null,status:204},session('home_service_provider')],async()=>{await careApi(origin,uid,['representative']).visit(1);await careApi(origin,uid,['home_service_provider']).progress(1,{status:'accepted',arrival:'2026-12-03T14:00:00+03:00'})}));
 test("clinic reschedule and home quote use existing Django actions", async () => {
@@ -316,12 +316,27 @@ test('only a dedicated chat account can receive the professional chat status', a
  }
 });
 
-test('home request sends consented rounded GPS without requiring an address',async()=>scenario([
- session(),{path:'/v2/home/requests',method:'POST',body:{provider:other,description:'fixture',latitude:'32.123457',longitude:'44.123457'},response:{id:1},status:201},session()
-],()=>careApi(origin,uid,['patient']).requestHome(other,'fixture','',{latitude:32.123456789,longitude:44.123456789})));
-test('invalid home GPS and missing visit location never reach the network',async()=>scenario([],async()=>{
+test('home request sends consented rounded GPS with required address',async()=>scenario([
+ session(),{path:'/v2/home/requests',method:'POST',body:{provider:other,description:'fixture',address:'test address',contact_phone:'07000000000',selected_services:['fixture service'],latitude:'32.123457',longitude:'44.123457'},response:{id:1},status:201},session()
+],()=>careApi(origin,uid,['patient']).requestHome(other,'fixture','test address',{latitude:32.123456789,longitude:44.123456789},'07000000000',['fixture service'])));
+test('invalid home GPS and missing visit address never reach the network',async()=>scenario([],async()=>{
  const api=careApi(origin,uid,['patient']);
- assert.throws(()=>api.requestHome(other,'fixture','',{latitude:91,longitude:44}));
- assert.throws(()=>api.requestHome(other,'fixture','',{latitude:32,longitude:NaN}));
- assert.throws(()=>api.requestHome(other,'fixture',''));
+ const phone='07000000000';
+ const services=['fixture service'];
+ assert.throws(()=>api.requestHome(other,'fixture','test address',{latitude:91,longitude:44},phone,services),/Invalid|latitude|location/i);
+ assert.throws(()=>api.requestHome(other,'fixture','test address',{latitude:32,longitude:NaN},phone,services),/Invalid|longitude|location/i);
+ assert.throws(()=>api.requestHome(other,'fixture','',undefined,phone,services),/Visit address required/);
+}));
+
+test('home request rejects missing or invalid contact phone',async()=>scenario([],async()=>{
+ const api=careApi(origin,uid,['patient']);
+ assert.throws(()=>api.requestHome(other,'fixture','test address',undefined,undefined,['fixture service']),/Invalid contact phone/);
+ assert.throws(()=>api.requestHome(other,'fixture','test address',undefined,'123',['fixture service']),/Invalid contact phone/);
+}));
+
+test('home request rejects missing or excessive selected services',async()=>scenario([],async()=>{
+ const api=careApi(origin,uid,['patient']);
+ const phone='07000000000';
+ assert.throws(()=>api.requestHome(other,'fixture','test address',undefined,phone,[]),/Select home services/);
+ assert.throws(()=>api.requestHome(other,'fixture','test address',undefined,phone,Array.from({length:51},(_,i)=>String(i))),/Select home services/);
 }));

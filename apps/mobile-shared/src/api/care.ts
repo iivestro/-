@@ -46,9 +46,18 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  uploadHome:(id:number,data:FormData)=>call('/v2/home/requests/'+num(id)+'/files','POST',data),
  providers:()=>list('/v2/home/providers'),
  requests:()=>list('/v2/home/requests'),
- requestHome:(provider:string,description:string,address:string,location?:HomeLocation)=>{
-  if(!description.trim()||(!address.trim()&&!location))throw new Error('Description and visit location required');
-  return call('/v2/home/requests','POST',{provider:uuid(provider),description:description.trim(),...(address.trim()?{address:address.trim()}:{}),...(location?homeLocationPayload(location):{})});
+ requestHome:(provider:string,description:string,address:string,location?:HomeLocation,contactPhone?:string,selectedServices?:string[])=>{
+  if(!address.trim())throw new Error('Visit address required');
+  if(!contactPhone||!/^07[0-9]{9}$/.test(contactPhone.trim()))throw new Error('Invalid contact phone');
+  if(!selectedServices?.length||selectedServices.length>50)throw new Error('Select home services');
+  return call('/v2/home/requests','POST',{
+    provider:uuid(provider),
+    description:description.trim(),
+    address:address.trim(),
+    contact_phone:contactPhone.trim(),
+    selected_services:selectedServices,
+    ...(location?homeLocationPayload(location):{})
+  });
  },
  homeDecision:(id:number,status:'confirmed'|'cancelled',reason?:string)=>call('/v2/home/requests/'+num(id)+'/decision','POST',{status,...(reason!==undefined?{cancellation_reason:reason.trim()}:{})}),
  progress:(id:number,body:HomeProgress)=>call('/v2/home/requests/'+num(id),'PATCH',body),

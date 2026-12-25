@@ -21,7 +21,9 @@ class HTMLPortalTests(TestCase):
         cls.clinic = Clinic.objects.create(doctor=cls.accounts["doctor"], daily_limit=5)
         Shift.objects.create(clinic=cls.clinic, weekday=cls.day.isoweekday() % 7, starts=time(0),
                              ends=time(23, 59), is_available=True)
-        cls.provider = HomeProvider.objects.create(account=cls.accounts["home_service_provider"], kind="lab")
+        cls.provider = HomeProvider.objects.create(
+            account=cls.accounts["home_service_provider"],
+            kind="lab", services=["CBC", "Glucose"])
 
     def setUp(self):
         cache.clear()
@@ -178,12 +180,34 @@ class HTMLPortalTests(TestCase):
         visit.refresh_from_db()
         self.assertEqual(visit.status, "approved")
         self.as_role("patient")
-        self.post_form("/portal/providers", 0, provider=self.provider.pk, description="Synthetic test", address="Test")
+        response = self.client.get("/portal/providers", secure=True)
+        self.assertContains(response, 'name="selected_services"')
+        self.assertContains(response, "CBC")
+        self.assertContains(response, "Glucose")
+        fields = {
+            "provider": self.provider.pk,
+            "description": "Synthetic test",
+            "address": "Test",
+            "contact_phone": "07700000001",
+        }
+        self.post_form("/portal/providers", 0, expected=400, **fields)
+        self.post_form("/portal/providers", 0, expected=400,
+                       selected_services=["unknown"], **fields)
+        self.assertFalse(HomeRequest.objects.exists())
+        self.post_form("/portal/providers", 0,
+                       selected_services=["CBC", "Glucose"], **fields)
         home = HomeRequest.objects.get()
+        self.assertEqual(home.selected_services, ["CBC", "Glucose"])
+        self.assertEqual(home.contact_phone, "07700000001")
+        self.assertEqual(home.address, "Test")
+        self.assertIsNone(home.latitude)
+        self.assertIsNone(home.longitude)
         self.as_role("home_service_provider")
-        self.post_form("/portal/home-requests", 2, record=home.pk, arrival=f"{self.day}T12:00")
+        arrival = (datetime.now(BAGHDAD) + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
+        self.post_form("/portal/home-requests", 2, record=home.pk, arrival=arrival)
         home.refresh_from_db()
         self.assertEqual(home.status, "accepted")
+        self.assertIsNone(home.quoted_price)
         notice = Notice.objects.create(recipient=self.accounts["doctor"], body="Private test notice")
         self.as_role("patient")
         self.post_form("/portal/notifications", 0, expected=404, record=notice.pk)

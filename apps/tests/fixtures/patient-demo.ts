@@ -10,7 +10,7 @@ const page=<T>(items:T[])=>({items:items.map(x=>({...x})),more:false});
 const id=(n:number)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const center:Center={id:id(10),name:'مركز حاضر التجريبي',address:'عنوان وهمي — النجف'};
 const doctors:Doctor[]=[{id:id(11),name:'طبيب تجريبي ١',specialty:'الباطنية',centerId:null},{id:id(12),name:'طبيب تجريبي ٢',specialty:'الأطفال',centerId:null},{id:id(13),name:'طبيبة تجريبية ٣',specialty:'الجلدية',centerId:center.id}];
-const providers:Row[]=[{account_id:id(20),account__full_name:'ممرض تجريبي',kind:'nurse_male',account__governorate:'النجف'},{account_id:id(21),account__full_name:'ممرضة تجريبية',kind:'nurse_female',account__governorate:'النجف'},{account_id:id(22),account__full_name:'مختبر تجريبي',kind:'lab',account__governorate:'النجف'}];
+const providers:Row[]=[{account_id:id(20),account__full_name:'ممرض تجريبي',kind:'nurse_male',services:['fixture service'],account__governorate:'النجف'},{account_id:id(21),account__full_name:'ممرضة تجريبية',kind:'nurse_female',services:['fixture service'],account__governorate:'النجف'},{account_id:id(22),account__full_name:'مختبر تجريبي',kind:'lab',services:['fixture service'],account__governorate:'النجف'}];
 export function createPatientDemo():PatientDemo{
  let serial=100;const next=()=>++serial;
  let history:Row={chronic_conditions:'',current_complaints:''};
@@ -39,7 +39,7 @@ export function createPatientDemo():PatientDemo{
   async uploadRecord(form){reports.unshift({id:id(next()),title:String(field(form,'title')??'تقرير تجريبي'),created_at:String(field(form,'record_date')??day()),file_name:'sample.pdf'});return {}},
   async providers(){return page(providers)},
   async requests(){return page(requests)},
-  async requestHome(provider,description,address,location){const p=providers.find(x=>x.account_id===provider);if(!p)throw new Error('Unknown provider');const pk=next();requests.unshift({id:pk,provider_name:p.account__full_name,provider_kind:p.kind,status:'pending',description,address,...(location??{}),arrival:'بانتظار الموعد التجريبي',result:''});notice('طلب رعاية منزلية','أضيف طلب محلي للمعاينة فقط.');return {id:pk}},
+  async requestHome(provider,description,address,location,contactPhone,selectedServices){const p=providers.find(x=>x.account_id===provider);if(!p)throw new Error('Unknown provider');const pk=next();requests.unshift({id:pk,provider_name:p.account__full_name,provider_kind:p.kind,status:'pending',description,address,contact_phone:contactPhone,selected_services:selectedServices,...(location??{}),arrival:'بانتظار الموعد التجريبي',result:''});notice('طلب رعاية منزلية','أضيف طلب محلي للمعاينة فقط.');return {id:pk}},
   async homeDecision(n,status,reason){const r=requests.find(x=>x.id===n);if(!r)throw new Error('Unknown request');r.status=status;if(reason!==undefined)r.cancellation_reason=reason;return null},
   async homeFiles(n){return (homeFiles.get(n)??(n===41?[{id:id(42),name:'sample-result.pdf',kind:'result'}]:[])).map(x=>({...x}))},
   async uploadHome(n){const r=homeFiles.get(n)??[];r.push({id:id(next()),name:'sample-prescription.pdf',kind:'prescription'});homeFiles.set(n,r);return {}},

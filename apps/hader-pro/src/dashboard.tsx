@@ -57,7 +57,7 @@ export function ProDashboard(props:Props){
  <RepresentativeVisits mode={mode} a={a} setA={setA} rows={visible} busy={busy} action={action} api={api} portal={portal}/>
 
 
- <ProfessionalHomeRequests mode={mode} a={a} setA={setA} b={b} setB={setB} quote={quote} setQuote={setQuote} rows={visible} busy={busy} clinical={clinical} run={run} setAttachments={setAttachments} action={action} api={api} quotePrice={quotePrice} validQuote={validQuote} attach={attach} setMessage={setMessage} demo={!!demo}/>
+ <ProfessionalHomeRequests mode={mode} a={a} setA={setA} b={b} setB={setB} rows={visible} busy={busy} clinical={clinical} run={run} setAttachments={setAttachments} action={action} api={api} attach={attach} setMessage={setMessage} demo={!!demo}/>
 
 
 

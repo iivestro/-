@@ -2,8 +2,19 @@
   {% csrf_token %}
   {% for key, value in form.hidden.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
   {% for field in form.fields %}
+    {% if field.kind == "checkbox-list" %}
+      <fieldset>
+        <legend>{{ field.label }}</legend>
+        {% for value, label in field.choices %}
+          <label><input type="checkbox" name="{{ field.name }}" value="{{ value }}"> {{ label }}</label>
+        {% endfor %}
+      </fieldset>
+    {% else %}
     <label>{{ field.label }}
-    {% if field.choices %}
+    {% if field.kind == "line-list" %}
+      <textarea name="{{ field.name }}" rows="6">{{ form.initial_services }}</textarea>
+      <span>سيتم استبدال قائمة الخدمات الحالية.</span>
+    {% elif field.choices %}
       <select name="{{ field.name }}">{% for value, label in field.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
     {% elif field.kind == "textarea" %}
       <textarea name="{{ field.name }}"></textarea>
@@ -11,6 +22,10 @@
       <input name="{{ field.name }}" type="{{ field.kind }}">
     {% endif %}
     </label>
+    {% if field.kind == "line-list" %}
+      <label><input type="checkbox" name="confirm_services" value="yes" required> أؤكد تحديث قائمة الخدمات</label>
+    {% endif %}
+    {% endif %}
   {% endfor %}
   <button name="operation" value="{{ form.index }}">{{ form.label }}</button>
 </form>

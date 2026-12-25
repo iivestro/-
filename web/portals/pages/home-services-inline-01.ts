@@ -5,7 +5,44 @@ const nativeHome = independent || legacyConfig?.nativeHome === true
 const db = legacyConfig && !nativeHome
   ? supabase.createClient(legacyConfig.url, legacyConfig.publishableKey) : undefined;
 const el = <K extends keyof PageElements>(id: K) => document.getElementById(id);
-let providers: DirectoryProvider[] = [];
+let providers: (DirectoryProvider & {services?: string[]})[] = [];
+const serviceBox = document.createElement("fieldset");
+const serviceTitle = document.createElement("legend");
+serviceTitle.textContent = "اختر الخدمات والتحاليل المطلوبة";
+const serviceOptions = document.createElement("div");
+serviceBox.append(serviceTitle, serviceOptions);
+serviceBox.hidden = true;
+el("provider").after(serviceBox);
+
+function selectedServices() {
+  return Array.from(serviceOptions.querySelectorAll<HTMLInputElement>("input:checked"))
+    .map(input => input.value);
+}
+
+function renderServices() {
+  if (!nativeHome) return;
+  serviceBox.hidden = false;
+  serviceOptions.replaceChildren();
+  const provider = providers.find(row => row.id === el("provider").value);
+  const services = provider?.services ?? [];
+  for (const service of services) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = service;
+    input.onchange = () => {
+      if (selectedServices().length > 50) input.checked = false;
+      el("send").disabled = selectedServices().length === 0;
+    };
+    label.append(input, document.createTextNode(service));
+    serviceOptions.append(label);
+  }
+  if (!services.length) {
+    serviceOptions.textContent = "لم تحدد الإدارة خدمات لهذا المزود بعد.";
+  }
+  el("send").disabled = true;
+}
+el("provider").onchange = renderServices;
 const mode = new URLSearchParams(location.search).get("kind") ?? "";
 const lab = mode === "laboratory";
 const nursing = ["male", "female"].includes(mode);
@@ -62,6 +99,8 @@ function normalizeIraqiPhone(value: string) {
 }
 const labels: Record<string, string> = {
   pending: "بانتظار الرد",
+  accepted: "تم قبول الطلب",
+  rejected: "مرفوض",
   quoted: "عرض سعر",
   confirmed: "مؤكد",
   en_route: "في الطريق",
@@ -83,6 +122,7 @@ function filter() {
     el("provider").append(o);
   }
   el("send").disabled = !el("provider").value;
+  if (nativeHome) renderServices();
 }
 async function documents(
   container: HTMLElement,
@@ -129,10 +169,10 @@ async function load() {
         detail.textContent = r.provider_name + (r.arrival ? " — الوصول " + new Date(r.arrival).toLocaleString("ar-IQ",{timeZone:"Asia/Baghdad"}) : "") +
           (r.quoted_price !== null ? " — " + r.quoted_price.toLocaleString("ar-IQ") + " د.ع" : "");
         card.append(detail);
-        if (typeof r.patients_ahead === "number") {
-          const position = document.createElement("p");
-          position.textContent = "دورك رقم " + (r.patients_ahead + 1) + " — قبلك " + r.patients_ahead + " مراجع.";
-          card.append(position);
+        if (Array.isArray(r.selected_services)) {
+          const services = document.createElement("p");
+          services.textContent = r.selected_services.join("، ");
+          card.append(services);
         }
         if (r.status === "quoted") {
           const b = document.createElement("button");
@@ -151,7 +191,7 @@ async function load() {
           card.append(b);
         }
         if (r.provider_kind === "lab") {
-          await documents(card,String(r.id),"prescription",r.status === "pending");
+          await documents(card,String(r.id),"prescription",["pending","quoted","confirmed","accepted"].includes(r.status));
           if (r.status === "results_ready") await documents(card,String(r.id),"result",false);
         }
         fragment.append(card);
@@ -273,7 +313,7 @@ el("send").onclick = async () => {
     contactPhone = normalizeIraqiPhone(el("contactPhone").value),
     f =
       el("kind").value === "laboratory" ? el("prescription").files?.[0] : null;
-  if (!el("provider").value || (!d && !f)) {
+  if (!el("provider").value || (!nativeHome && !d && !f)) {
     say("اختر مقدم الخدمة واكتب الطلب أو أرفق الوصفة");
     return;
   }
@@ -281,8 +321,12 @@ el("send").onclick = async () => {
     say("أدخل رقم هاتف عراقي صحيحاً يبدأ بـ 07 ويتكون من 11 رقماً");
     return;
   }
-  if (!coords && !address) {
-    say("حدد موقعك أو اكتب عنوان المنزل");
+  if (nativeHome && !selectedServices().length) {
+    say("اختر خدمة أو تحليلاً واحداً على الأقل");
+    return;
+  }
+  if ((nativeHome || !coords) && !address) {
+    say(nativeHome ? "اكتب عنوان الزيارة" : "حدد موقعك أو اكتب عنوان المنزل");
     return;
   }
   if (
@@ -298,7 +342,7 @@ el("send").onclick = async () => {
     if (nativeHome) {
       await nativeHome.verify();
       const created = await nativeHome.transport.request("/v2/home/requests","POST",{
-        provider:el("provider").value, description:d || "التحاليل حسب الوصفة المرفقة",
+        provider:el("provider").value, description:d, selected_services:selectedServices(),
         address, contact_phone:contactPhone,
         ...(coords ? {latitude:Number(coords.latitude.toFixed(6)),longitude:Number(coords.longitude.toFixed(6))} : {})
       }) as {id:number};
@@ -371,14 +415,17 @@ el("send").onclick = async () => {
   if (nativeHome) {
     try {
       await nativeHome.bind();
-      const phone = await nativeHome.transport.request("/v2/profile/phone") as {phone:string|null};
-      if (phone.phone) el("contactPhone").value = normalizeIraqiPhone(phone.phone);
+      el("contactPhone").value = "";
+      el("address").required = true;
+      const notesLabel = document.querySelector('label[for="description"]');
+      if (notesLabel) notesLabel.textContent = "ملاحظات إضافية (اختياري)";
       const rows = await nativeHome.list<NativeHomeDirectory>("/v2/home/providers");
       await nativeHome.verify();
       providers = rows.map(row => ({
         id:row.account_id, kind:row.kind === "lab" ? "laboratory" : "nurse",
         gender:row.kind === "lab" ? null : row.kind === "nurse_male" ? "male" : "female",
-        display_name:row.account__full_name, governorate:row.account__governorate
+        display_name:row.account__full_name, governorate:row.account__governorate,
+        services:Array.isArray(row.services) ? row.services.filter((value): value is string => typeof value === "string") : []
       }));
       el("booking").hidden = false;
       el("history").hidden = false;
