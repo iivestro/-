@@ -167,17 +167,27 @@ class CareIntegrationTests(TestCase):
         self.assertEqual(self.call(rep, "get", root + "visits").json()["results"][0]["entry_time"], "10:00:00")
 
     def test_home_lab_delivery(self):
+        from datetime import timedelta
+        from django.utils import timezone
         from .models import HomeProvider
         lab = Account.objects.create_user("lab", role="home_service_provider")
-        HomeProvider.objects.create(account=lab, kind="lab")
+        HomeProvider.objects.create(account=lab, kind="lab", services=["fixture test"])
         self.assertEqual(len(self.call(self.patient, "get", "home/providers").json()["results"]), 1)
         row = self.call(self.patient, "post", "home/requests", {"provider": str(lab.pk),
-                        "description": "sample", "latitude": 32, "longitude": 44})
+                        "description": "sample", "latitude": 32, "longitude": 44,
+                        "address": "Synthetic street",
+                        "contact_phone": "07700000001",
+                        "selected_services": ["fixture test"]})
         self.assertEqual(row.status_code, 201)
         url = "home/requests/" + str(row.json()["id"])
         self.assertEqual(self.call(lab, "patch", url, {"status": "accepted",
-                         "arrival": "2027-01-01T09:00:00+03:00"}).status_code, 204)
-        self.assertEqual(self.call(lab, "patch", url, {"status": "completed", "result": "fixture"}).status_code, 204)
+                         "arrival": (timezone.now() + timedelta(days=2)).isoformat()}).status_code, 204)
+        self.assertEqual(self.call(lab, "patch", url, {"status": "completed"}).status_code, 409)
+        for state in ("en_route", "arrived", "completed"):
+            self.assertEqual(self.call(lab, "patch", url, {"status": state}).status_code, 204)
+        self.assertEqual(self.call(lab, "patch", url, {"status": "results_ready"}).status_code, 400)
+        self.assertEqual(self.call(lab, "patch", url, {
+            "status": "results_ready", "result": "fixture"}).status_code, 204)
         self.assertEqual(self.call(self.patient, "get", "home/requests").json()["results"][0]["result"], "fixture")
 
     def test_retired_emergency_operations_do_not_create_messages(self):
@@ -273,12 +283,14 @@ class CareIntegrationTests(TestCase):
                 patient=self.patient, clinic=clinic, requested_date=day,
                 status="confirmed", appointment_at=timezone.now())
             entry = QueueEntry.objects.create(appointment=booking, clinic=clinic, day=day, number=number)
-            self.assertEqual(self.call(actor, "patch", f"queue/{entry.pk}", {"status": "called"}).status_code, 204)
+            self.assertEqual(self.call(center, "patch", f"queue/{entry.pk}", {"status": "called"}).status_code, 403)
+            self.assertEqual(self.call(doctor, "patch", f"queue/{entry.pk}", {"status": "called"}).status_code, 204)
             if actor == doctor:
-                result = self.call(center, "patch", f"queue/{entry.pk}", {"status": "completed"})
+                self.assertEqual(self.call(center, "patch", f"queue/{entry.pk}", {"status": "completed"}).status_code, 403)
+                result = self.call(doctor, "patch", f"queue/{entry.pk}", {"status": "completed"})
                 self.assertEqual(result.status_code, 204)
             else:
-                result = self.call(actor, "post", "bookings/decision", {
+                result = self.call(doctor, "post", "bookings/decision", {
                     "appointment_id": str(booking.pk), "kind": "center", "action": "complete"})
                 self.assertEqual(result.status_code, 200)
             booking.refresh_from_db()

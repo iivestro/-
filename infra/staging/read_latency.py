@@ -16,6 +16,11 @@ from urllib.error import HTTPError
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "services/booking-api"))
 from native.test_documents_fixture import sample_pdf
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 ORIGIN = "https://localhost:18443"
 ROUTES = ("catalog/doctors", "bookings", "medical/history", "notifications", "queue")
 
@@ -48,7 +53,16 @@ def main():
     context = ssl.create_default_context(cafile=args.ca)
     jar = load_fixture_session(args.fixture_session)
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}),
-        urllib.request.HTTPSHandler(context=context), urllib.request.HTTPCookieProcessor(jar))
+        urllib.request.HTTPSHandler(context=context), NoRedirect(),
+        urllib.request.HTTPCookieProcessor(jar))
+
+    def isolated_open(request):
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}),
+            urllib.request.HTTPSHandler(context=context),
+            NoRedirect(),
+        )
+        return opener.open(request, timeout=10)
     # All browser suites use this runner's loopback IP. Respect the existing
     # throttle while checking the existing fixture; never retry timed reads.
     def setup_request(request):
@@ -78,7 +92,7 @@ def main():
     def measure(route):
         request = urllib.request.Request(ORIGIN + "/v2/" + route, headers=headers)
         start = time.perf_counter()
-        with urllib.request.urlopen(request, context=context, timeout=10) as response:
+        with isolated_open(request) as response:
             json.load(response)
         return route, (time.perf_counter() - start) * 1000
 
@@ -110,7 +124,7 @@ def main():
             headers={**mutation_headers, "Content-Type": mime})
         start = time.perf_counter()
         try:
-            with urllib.request.urlopen(request, context=context, timeout=10) as response:
+            with isolated_open(request) as response:
                 value = json.load(response)
                 ok = (response.status == 201 and value.get("file_size") == len(pdf)) if kind == "upload" else (
                     response.status == 200 and value["data"]["current_complaints"] == "synthetic")

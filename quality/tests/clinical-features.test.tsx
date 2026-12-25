@@ -48,6 +48,21 @@ async function press(renderer: ReactTestRenderer, label: string) {
   expect(item.props.disabled).toBeFalsy();
   await act(async () => { item.props.onPress(); });
 }
+async function fillField(renderer: ReactTestRenderer, label: string, value: string) {
+  const field = renderer.root.findAll(node =>
+    typeof node.type === 'string' &&
+    node.type === 'TextInput' &&
+    node.props.accessibilityLabel === label
+  )[0];
+  expect(field).toBeDefined();
+  await act(async () => { field!.props.onChangeText(value); });
+}
+
+async function fillHomeRequest(renderer: ReactTestRenderer) {
+  await fillField(renderer, 'رقم هاتف التواصل', '07000000000');
+  await press(renderer, 'fixture service');
+}
+
 afterEach(async () => {
   await act(async () => { for (const renderer of mounted.splice(0)) renderer.unmount(); });
   jest.restoreAllMocks();
@@ -129,9 +144,13 @@ test('home care selection and lab files call only the selected provider and visi
   await press(renderer, 'اختيار مقدم الخدمة');
   expect(setProvider).toHaveBeenCalledWith(provider.account_id);
   await act(async () => { renderer.update(<HomeCareRequests {...props} provider={String(provider.account_id)} />); });
+  expect(button(renderer, 'إرسال الطلب').props.disabled).toBe(true);
+  await fillHomeRequest(renderer);
   await press(renderer, 'إرسال الطلب');
   const request = (await api.requests()).items[0]!;
   expect(request.status).toBe('pending');
+  expect(request.contact_phone).toBe('07000000000');
+  expect(request.selected_services).toEqual(['fixture service']);
   expect(load).toHaveBeenCalledWith('lab');
   await act(async () => { renderer.update(<HomeCareRequests {...props} provider="" other={[request]} />); });
   await press(renderer, 'عرض قائمة الملفات');
@@ -160,23 +179,31 @@ test('professional booking actions follow pending and confirmed state', async ()
   expect((await api.queue()).items.find((q) => q.appointment_id === checkedIn.id)?.status).toBe('completed');
 });
 
-test('professional home service quote, arrival, completion and result actions use matching request', async () => {
+test('professional home service acceptance, arrival, completion and result actions use matching request', async () => {
   const api = createProDemo('home-provider');
   const row = (await api.requests()).items[0]!;
   const props = { mode: 'home' as const, a: 'fixture', setA: jest.fn(), b: 'fixture', setB: jest.fn(),
     quote: '1000', setQuote: jest.fn(), busy: false, clinical: null, run, setAttachments: jest.fn(),
     action, api, quotePrice: 1000, validQuote: true, attach: async () => true, setMessage: jest.fn(), demo: true };
   const renderer = await render(<ProfessionalHomeRequests {...props} rows={[row]} />);
-  await press(renderer, 'إرسال عرض السعر');
-  expect((await api.requests()).items[0]?.quoted_price).toBe(1000);
+  expect(button(renderer, 'قبول الطلب').props.disabled).toBe(true);
+  const arrival = new Date(Date.now()+86400000+3*3600000).toISOString().slice(0,10)+' 10:00';
+  await fillField(renderer, 'موعد الزيارة بتوقيت بغداد (YYYY-MM-DD HH:mm)', arrival);
+  await press(renderer, 'قبول الطلب');
+  expect((await api.requests()).items[0]?.status).toBe('accepted');
+  expect((await api.requests()).items[0]?.arrival).toBe(arrival.replace(' ','T')+':00+03:00');
+  expect((await api.requests()).items[0]?.quoted_price).toBeUndefined();
   for (const [status, label, expected] of [
-    ['confirmed', 'في الطريق', 'en_route'],
-    ['en_route', 'تم الوصول', 'arrived'],
+    ['accepted', 'في الطريق', 'en_route'],
+    ['en_route', 'بدء الخدمة', 'arrived'],
     ['arrived', 'إكمال الخدمة', 'completed'],
     ['completed', 'نشر النتيجة', 'results_ready'],
   ] as const) {
     await act(async () => { renderer.update(<ProfessionalHomeRequests {...props} rows={[{ ...row, status }]} />); });
     expect(renderer.root.findByType(PatientStatus).props.status).toBe(status);
+    if(status==='completed') {
+      await fillField(renderer, 'النتيجة النصية للمختبر', 'synthetic result');
+    }
     await press(renderer, label);
     expect((await api.requests()).items[0]?.status).toBe(expected);
   }
@@ -223,7 +250,7 @@ test('patient report chooses category and sends an optional image only when sele
   expect(setMessage).toHaveBeenCalledWith('تم إرسال البلاغ');
 });
 
-test('each home service can send GPS instead of a written address and share only on submit',async()=>{
+test('each home service requires a written address and shares optional GPS only on submit',async()=>{
  const {care:api}=createPatientDemo();
  for(const provider of (await api.providers()).items){
   const send=jest.spyOn(api,'requestHome');
@@ -235,8 +262,11 @@ test('each home service can send GPS instead of a written address and share only
   expect(button(renderer,'إرسال الطلب').props.disabled).toBe(true);
   await press(renderer,'تحديد موقعي الحالي GPS');
   expect(send).not.toHaveBeenCalled();
+  await fillHomeRequest(renderer);
+  expect(button(renderer,'إرسال الطلب').props.disabled).toBe(true);
+  await act(async()=>renderer.update(<HomeCareRequests {...props} b="written address"/>));
   await press(renderer,'إرسال الطلب');
-  expect(send).toHaveBeenCalledWith(provider.account_id,'fixture','',{latitude:32.1,longitude:44.2});
+  expect(send).toHaveBeenCalledWith(provider.account_id,'fixture','written address',{latitude:32.1,longitude:44.2},'07000000000',['fixture service']);
   send.mockRestore();
  }
 });
@@ -252,8 +282,9 @@ test('denied location keeps manual home address available',async()=>{
    cancelReasons={{}} setCancelReasons={jest.fn()} files={null} setFiles={jest.fn()}/>);
  await press(renderer,'تحديد موقعي الحالي GPS');
  expect(message).toHaveBeenCalledWith(expect.stringContaining('لم يُمنح'));
+ await fillHomeRequest(renderer);
  await press(renderer,'إرسال الطلب');
- expect(send).toHaveBeenCalledWith(provider.account_id,'fixture','written address',undefined);
+ expect(send).toHaveBeenCalledWith(provider.account_id,'fixture','written address',undefined,'07000000000',['fixture service']);
 });
 test('professional opens only a valid active visit location after session verification',async()=>{
  const api=createProDemo('home-provider');

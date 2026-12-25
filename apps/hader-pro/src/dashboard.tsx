@@ -13,7 +13,7 @@ import {DeviceLockSetting} from '@hader/mobile-shared/device-lock';
 import {StageNotifications} from '@hader/mobile-shared/notifications';
 import {pushProjectId} from '@hader/mobile-shared/backend-build';
 import {ScrollView,View,Text,Pressable,ActivityIndicator} from 'react-native';
-import {PatientAction as Action,PatientPanel as Card,PatientLine as Line,SectionHeading,ServiceCard,MedicalIcon,EmptyState,colors,type Glyph} from '@hader/mobile-shared/design';
+import {PatientAction as Action,PatientPanel as Card,PatientLine as Line,SectionHeading,ServiceCard,MedicalIcon,EmptyState,ProfileRow,colors,type Glyph} from '@hader/mobile-shared/design';
 import {ClinicHours} from './clinic-hours';
 import {names,icons,descriptions,type Props} from './features/dashboard-config';
 import {useProDashboard} from './hooks/useProDashboard';
@@ -35,10 +35,10 @@ export function ProDashboard(props:Props){
    <Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/>
  </ScrollView>;
  return <View style={s.root}>{demo&&<View style={s.demo}><Text style={s.demoText}>معاينة محلية · بيانات وهمية فقط</Text></View>}<ScrollView key={showHours?'clinic-hours':menu?'menu':mode??'home'} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
- {showHours&&clinical&&<ClinicHours api={clinical}/>}
+ {showHours&&clinical&&<ClinicHours api={clinical} readOnly={account.role==='medical_center'}/>}
  {!showHours&&!mode&&!menu&&<ProfessionalHome account={account} busy={busy} go={go} tabs={tabs} clinical={clinical} openHours={clinical&&(portal==='doctor'||portal==='center')?()=>{setAttachments(null);setMenu(false);setShowHours(true)}:undefined}/>} 
- {!showHours&&menu&&<><SectionHeading title="المزيد"/>
- {clinical&&(portal==='doctor'||portal==='center')&&<ServiceCard title="الدوام وسعة الحجوزات" description="تعديل الفترات الأسبوعية" icon="clock"
+ {!showHours&&menu&&<><SectionHeading title="حسابي"/><Card><ProfileRow title={account.full_name} subtitle="حساب مقدم الخدمة"/></Card><SectionHeading title="إدارة الحساب والخدمات"/>
+ {clinical&&(portal==='doctor'||portal==='center')&&<ServiceCard title="الدوام وسعة الحجوزات" description={account.role==="medical_center"?"عرض الدوام":"تعديل الفترات الأسبوعية"} icon="clock"
    disabled={busy} onPress={()=>{setAttachments(null);setMenu(false);setShowHours(true)}}/>}{tabs.map(t=><ServiceCard key={t} title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)}/>)}{!demo&&!!origin&&<LegalLinks origin={origin}/>}{!demo&&!!origin&&<AccountDeletion origin={origin} accountId={account.id} roles={roles} disabled={busy}/>}{!demo&&<DeviceLockSetting/>}<Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
  {!showHours&&mode&&!menu&&<><SectionHeading title={names[mode]} subtitle={descriptions[mode]}/><Action label="تحديث القائمة" secondary icon="refresh" disabled={busy} onPress={()=>go(mode)}/>{!busy&&rows.length===0&&mode!=='support'&&<EmptyState text="لا توجد عناصر في القائمة الحالية."/>}
 
@@ -52,12 +52,12 @@ export function ProDashboard(props:Props){
 
 
 
- <ProfessionalQueue mode={mode} rows={rows} busy={busy} action={action} api={api}/>
+ <ProfessionalQueue readOnly={!['doctor','center_doctor'].includes(account.role??'')} mode={mode} rows={rows} busy={busy} action={action} api={api}/>
  <RepresentativeSlots mode={mode} a={a} setA={setA} b={b} setB={setB} rows={rows} busy={busy} action={action} api={api} portal={portal}/>
  <RepresentativeVisits mode={mode} a={a} setA={setA} rows={visible} busy={busy} action={action} api={api} portal={portal}/>
 
 
- <ProfessionalHomeRequests mode={mode} a={a} setA={setA} b={b} setB={setB} quote={quote} setQuote={setQuote} rows={visible} busy={busy} clinical={clinical} run={run} setAttachments={setAttachments} action={action} api={api} quotePrice={quotePrice} validQuote={validQuote} attach={attach} setMessage={setMessage} demo={!!demo}/>
+ <ProfessionalHomeRequests mode={mode} a={a} setA={setA} b={b} setB={setB} rows={visible} busy={busy} clinical={clinical} run={run} setAttachments={setAttachments} action={action} api={api} attach={attach} setMessage={setMessage} demo={!!demo}/>
 
 
 

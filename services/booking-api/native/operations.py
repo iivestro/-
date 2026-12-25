@@ -204,7 +204,7 @@ class Queue(APIView):
 
     @transaction.atomic
     def post(self, request, pk):
-        require(request, "doctor", "center_doctor", "medical_center")
+        require(request, "doctor", "center_doctor")
         day = datetime.now(BAGHDAD).date()
         rows = Appointment.objects.filter(Q(clinic__doctor=request.user) | Q(clinic__center=request.user))
         booking = one(rows.select_for_update(of=("self",)), pk=pk, requested_date=day, status="confirmed")
@@ -220,7 +220,7 @@ class Queue(APIView):
 
     @transaction.atomic
     def patch(self, request, pk):
-        require(request, "doctor", "center_doctor", "medical_center")
+        require(request, "doctor", "center_doctor")
         rows = QueueEntry.objects.filter(Q(clinic__doctor=request.user) | Q(clinic__center=request.user))
         # Use the same appointment -> queue lock order as cancellation. Re-read after locking.
         candidate = one(rows, pk=pk, day=datetime.now(BAGHDAD).date())

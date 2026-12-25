@@ -226,15 +226,16 @@ test('patient restores an authenticated session, uses real directory, care and q
     ...scoped('patient','/v2/bookings',page([{id:otherId,kind:'doctor',requested_date:tomorrow,status:'pending'}])),
   ],()=>service(r,'غداً'));
   expect(text(r,'تم إرسال طلب الحجز')).toBe(true);
-  await scenario(scoped('patient','/v2/queue',page([{id:1,number:3,ahead:2,status:'waiting'}])),()=>tap(r,'الدور'));
+  await tap(r,'الرئيسية');
+  await scenario(scoped('patient','/v2/queue',page([{id:1,number:3,ahead:2,status:'waiting'}])),()=>action(r,'الدور الإلكتروني'));
   expect(text(r,'رقم دورك')).toBe(true);
-  await tap(r,'المزيد');
+  await tap(r,'حسابي');
   await scenario([
     ...scoped('patient','/v2/medical/history',{data:{chronic_conditions:'',current_complaints:''}}),
     ...scoped('patient','/v2/medical/records',page()),
   ],()=>service(r,'السجل الطبي'));
   expect(text(r,'المعلومات الصحية')).toBe(true);
-  await tap(r,'المزيد');
+  await tap(r,'حسابي');
   await scenario(scoped('patient','/v2/complaints',page()),()=>service(r,'الشكاوى والمشاكل'));
   expect(text(r,'نص البلاغ')).toBe(true);
   await action(r,'مشكلة');
@@ -246,7 +247,7 @@ test('patient restores an authenticated session, uses real directory, care and q
   expect(text(r,'تم إرسال البلاغ')).toBe(true);
   expect(text(r,'Synthetic complaint')).toBe(true);
   await tap(r,'العودة إلى الرئيسية');
-  await tap(r,'المزيد');
+  await tap(r,'حسابي');
   await scenario([sessionStep('patient'),{path:'/v2/session',method:'DELETE',response:null,status:204},{path:'/v2/session',response:anonymous}],()=>action(r,'تسجيل الخروج'));
   expect(r.root.findAllByType(PatientDashboard)).toHaveLength(0);
 });

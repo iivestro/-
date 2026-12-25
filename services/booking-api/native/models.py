@@ -138,6 +138,7 @@ class RepVisit(models.Model):
 
 
 class HomeProvider(models.Model):
+    services = models.JSONField(default=list, blank=True)
     legacy_id = models.UUIDField(null=True, unique=True)
     account = models.OneToOneField(Account, primary_key=True, on_delete=models.PROTECT)
     kind = models.CharField(max_length=16, choices=[(v, v) for v in ("lab", "nurse_male", "nurse_female")])
@@ -147,6 +148,7 @@ ACTIVE_HOME_QUEUE_STATES = ("confirmed", "en_route", "arrived")
 
 
 class HomeRequest(models.Model):
+    selected_services = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(null=True, auto_now_add=True, db_index=True)
     legacy_id = models.UUIDField(null=True, unique=True)
     patient = models.ForeignKey(Account, on_delete=models.PROTECT)

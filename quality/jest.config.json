@@ -20,6 +20,7 @@
   "moduleNameMapper": {
     "^react$": "<rootDir>/quality/node_modules/react",
     "^react/(.*)$": "<rootDir>/quality/node_modules/react/$1",
+    "^expo-modules-core$": "<rootDir>/quality/tests/native-shim.ts",
     "^expo$": "<rootDir>/quality/tests/native-shim.ts",
     "^react-native$": "<rootDir>/quality/tests/native-shim.ts",
     "^expo-linear-gradient$": "<rootDir>/quality/tests/native-shim.ts",

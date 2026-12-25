@@ -41,7 +41,7 @@ class HomeFiles(APIView):
 
     @staticmethod
     def can_upload(visit, role):
-        statuses = ("pending", "quoted", "confirmed") if role == "patient" else ("completed",)
+        statuses = ("pending", "quoted", "confirmed", "accepted") if role == "patient" else ("completed",)
         return visit.provider.kind == "lab" and visit.status in statuses
 
     @transaction.atomic

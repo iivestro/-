@@ -4,7 +4,7 @@ from django.forms import formset_factory
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 
 from .appointments import Schedules, owned_clinics
@@ -35,6 +35,7 @@ WeeklyShifts = formset_factory(WeeklyShiftForm, extra=1, can_delete=True, max_nu
 
 
 @never_cache
+@ensure_csrf_cookie
 @csrf_protect
 @require_http_methods(["GET", "POST"])
 def schedule(request, clinic_id=None):
@@ -53,6 +54,11 @@ def schedule(request, clinic_id=None):
     state = api_call(request, Schedules, "GET", pk=clinic.pk)
     if state.status_code != 200:
         return screen(request, state.status_code, template="clinic_schedule.html", unavailable=True)
+
+    if account.role == "medical_center":
+        if request.method == "POST":
+            return HttpResponseForbidden()
+        return screen(request, template="clinic_schedule.html", clinic=clinic, read_only=True, schedule_data=state.data)
 
     data = request.POST if request.method == "POST" else None
     booking = BookingLimitForm(data, initial={"daily_limit": state.data["daily_limit"]})
