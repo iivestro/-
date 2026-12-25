@@ -7,6 +7,12 @@
     <p role="alert">تعذر تحميل جدول المواعيد.</p>
   {% elif clinic %}
     <h2>{{ clinic.doctor.full_name }}</h2>
+    {% if read_only %}
+      <p>جدول المواعيد للعرض فقط. السعة اليومية: {{ schedule_data.daily_limit }}</p>
+      {% for shift in schedule_data.shifts %}
+        <p>{{ shift.weekday }} — {{ shift.starts }} — {{ shift.ends }}{% if not shift.is_available %} (غير متاح){% endif %}</p>
+      {% empty %}<p>لا توجد فترات.</p>{% endfor %}
+    {% else %}
     <p>الأوقات بتوقيت بغداد. أضف فترة أخرى بعد حفظ الجدول إذا احتجت إليها.</p>
     {% if saved %}<p class="msg" role="status">حُفظ جدول المواعيد.</p>{% endif %}
     {% if failed %}<p class="msg err" role="alert">تعذر حفظ الجدول. تحقق من الحقول وترتيب الأوقات وعدم تداخلها.</p>{% endif %}
@@ -30,6 +36,7 @@
       {% endfor %}
       <button type="submit">حفظ جدول المواعيد</button>
     </form>
+    {% endif %}
   {% else %}
     <ul class="card">
       {% for item in clinics %}

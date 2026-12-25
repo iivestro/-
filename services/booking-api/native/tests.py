@@ -273,12 +273,14 @@ class CareIntegrationTests(TestCase):
                 patient=self.patient, clinic=clinic, requested_date=day,
                 status="confirmed", appointment_at=timezone.now())
             entry = QueueEntry.objects.create(appointment=booking, clinic=clinic, day=day, number=number)
-            self.assertEqual(self.call(actor, "patch", f"queue/{entry.pk}", {"status": "called"}).status_code, 204)
+            self.assertEqual(self.call(center, "patch", f"queue/{entry.pk}", {"status": "called"}).status_code, 403)
+            self.assertEqual(self.call(doctor, "patch", f"queue/{entry.pk}", {"status": "called"}).status_code, 204)
             if actor == doctor:
-                result = self.call(center, "patch", f"queue/{entry.pk}", {"status": "completed"})
+                self.assertEqual(self.call(center, "patch", f"queue/{entry.pk}", {"status": "completed"}).status_code, 403)
+                result = self.call(doctor, "patch", f"queue/{entry.pk}", {"status": "completed"})
                 self.assertEqual(result.status_code, 204)
             else:
-                result = self.call(actor, "post", "bookings/decision", {
+                result = self.call(doctor, "post", "bookings/decision", {
                     "appointment_id": str(booking.pk), "kind": "center", "action": "complete"})
                 self.assertEqual(result.status_code, 200)
             booking.refresh_from_db()
