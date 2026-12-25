@@ -15,18 +15,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { layout, MedicalIcon } from '../src/design';
+import {colors} from '@hader/mobile-shared/design';
 import brandSource from '../assets/hader-logo.webp';
 import heroArtwork from '../assets/hader-care.webp';
 
-const palette = {
-  bg: '#F3F8F8',
-  ink: '#103C48',
-  teal: '#006B72',
-  hero: '#064A57',
-  muted: '#365b65',
-  mint: '#E0F3F0',
-  white: '#FFFFFF',
-} as const;
+const palette = {...colors, hero: colors.pale, mint: colors.pale} as const;
 type AuthMode = 'signup' | 'login';
 
 const actions = [
@@ -67,7 +60,7 @@ const styles = StyleSheet.create({
   logo: layout.logo,
   brandName: { fontSize: 27, fontWeight: '800', color: palette.ink, textAlign: 'right' },
   caption: { fontSize: 12, color: palette.muted, flexShrink: 1, textAlign: 'left' },
-  hero: { backgroundColor: palette.hero, borderRadius: 24, overflow: 'hidden', paddingBottom: 12 },
+  hero: { backgroundColor: palette.hero, borderRadius: 28, overflow: 'hidden', paddingBottom: 12, borderWidth: 1, borderColor: colors.border },
   heroCopy: { paddingHorizontal: 20, paddingTop: 13, paddingBottom: 12, gap: 3 },
   accent: {
     width: 22,
@@ -77,8 +70,8 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
     marginBottom: 3,
   },
-  heroTitle: { fontSize: 24, fontWeight: '800', color: palette.white, textAlign: 'right' },
-  heroText: { fontSize: 13, color: '#BCEAE5', lineHeight: 21, textAlign: 'right', marginTop: 5 },
+  heroTitle: { fontSize: 24, fontWeight: '800', color: palette.ink, textAlign: 'right' },
+  heroText: { fontSize: 13, color: palette.muted, lineHeight: 21, textAlign: 'right', marginTop: 5 },
   heroImageFrame: {
     alignItems: 'center',
     overflow: 'hidden',
@@ -96,22 +89,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: palette.teal,
+    borderColor: colors.border,
     borderRadius: 20,
-    backgroundColor: palette.teal,
+    backgroundColor: palette.white,
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
   icon: {
     width: 48,
     height: 48,
     borderRadius: 16,
-    backgroundColor: '#147a7d',
+    backgroundColor: colors.pale,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionCopy: { flex: 1, gap: 5 },
-  actionTitle: { color: palette.white, fontWeight: '800', fontSize: 19, textAlign: 'right' },
-  actionDescription: { color: '#D7F5F0', fontSize: 14, lineHeight: 22, textAlign: 'right' },
+  actionTitle: { color: palette.ink, fontWeight: '800', fontSize: 19, textAlign: 'right' },
+  actionDescription: { color: palette.muted, fontSize: 14, lineHeight: 22, textAlign: 'right' },
   info: {
     marginTop: 6,
     backgroundColor: palette.mint,
@@ -141,13 +134,12 @@ const AuthCard = ({ action }: { action: (typeof actions)[number] }) => {
       style={({ pressed }) => [styles.action, pressed && styles.pressed]}
     >
       <View style={styles.icon}>
-        <MedicalIcon path={action.path} color={palette.white} />
+        <MedicalIcon path={action.path} color={palette.teal} />
       </View>
       <View style={styles.actionCopy}>
         <Text style={styles.actionTitle}>{action.title}</Text>
         <Text style={styles.actionDescription}>{action.description}</Text>
       </View>
-      <MedicalIcon name="arrow" size={21} color={palette.white} />
     </Pressable>
   );
 };
