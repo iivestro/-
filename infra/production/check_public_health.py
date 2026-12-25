@@ -2,6 +2,7 @@
 
 import json
 import os
+import ssl
 import time
 from contextlib import closing
 from http.client import HTTPSConnection, HTTPException
@@ -40,7 +41,7 @@ def check(origin):
         status = 0
         passed = False
         try:
-            with closing(HTTPSConnection(host.hostname, port=host.port, timeout=8)) as conn:
+            with closing(HTTPSConnection(host.hostname, port=host.port, timeout=8, context=ssl.create_default_context())) as conn:
                 conn.request("GET", path, headers={"Accept": "application/json"})
                 response = conn.getresponse()
                 status = response.status

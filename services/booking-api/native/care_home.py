@@ -60,7 +60,12 @@ class Home(APIView):
             "description", "selected_services", "latitude", "longitude", "status", "arrival", "result",
             "quoted_price", "contact_phone", "address", "cancellation_reason",
         )
-        return listing(request, rows, *columns)
+        response = listing(request, rows, *columns)
+        if request.user.role == "patient":
+            for item in response.data.get("results", []):
+                if item.get("status") != "results_ready":
+                    item["result"] = ""
+        return response
 
     @transaction.atomic
     def post(self, request):
@@ -99,6 +104,8 @@ class Home(APIView):
             row.arrival = data["arrival"]
         elif "arrival" in data:
             raise ValidationError("Arrival is only assigned on acceptance.")
+        if "result" in data and next_state != "results_ready":
+            raise ValidationError("Results can only be submitted on publication.")
         if next_state == "results_ready" and row.provider.kind != "lab":
             raise ValidationError("Lab provider required.")
         if next_state == "results_ready":

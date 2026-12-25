@@ -15,7 +15,11 @@ export function ProfessionalHomeRequests({mode,rows,busy,clinical,run,setAttachm
  function validArrival(value:string){
    try{
      const time=appointmentTime(value);
-     return Number.isFinite(Date.parse(time))&&Date.parse(time)>Date.now();
+     const match=/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):00\+03:00$/.exec(time);
+     if(!match)return false;
+     const timestamp=Date.parse(time);
+     if(!Number.isFinite(timestamp)||timestamp<=Date.now())return false;
+     return new Date(timestamp+10800000).toISOString().slice(0,16)===match[1]+'T'+match[2];
    }catch{return false}
  }
 
