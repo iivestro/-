@@ -36,6 +36,7 @@ async function main() {
     await patient.page.goto(origin+"/home-services.html?kind=laboratory", {waitUntil:"domcontentloaded"});
     await patient.page.locator("#provider option").filter({hasText:"Synthetic Home Lab"}).waitFor({state:"attached"});
     await patient.page.locator("#provider").selectOption({label:"Synthetic Home Lab — Najaf"});
+    await patient.page.getByRole("checkbox",{name:"Synthetic lab service",exact:true}).check();
     await patient.page.locator("#description").fill("Synthetic lab visit");
     await patient.page.locator("#contactPhone").fill("07700000181");
     await patient.page.locator("#address").fill("Synthetic test address");
@@ -90,6 +91,7 @@ async function main() {
     await patient.page.locator("#provider option").filter({hasText:"Synthetic Home Nurse"}).waitFor({state:"attached"});
     assert.equal(await patient.page.locator("#provider option").filter({hasText:"Synthetic Home Lab"}).count(),0);
     await patient.page.locator("#provider").selectOption({label:"Synthetic Home Nurse — Najaf"});
+    await patient.page.getByRole("checkbox",{name:"Synthetic nursing service",exact:true}).check();
     await patient.page.locator("#description").fill("Synthetic nursing visit");
     await patient.page.locator("#contactPhone").fill("07700000181");
     await patient.page.locator("#address").fill("Synthetic nursing test address");
