@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Linking} from 'react-native';
+import {dialPatient} from './patient-dialer';
 import {appointmentTime} from './appointment-time';
 import {openVisitMap} from './visit-maps';
 import {txt,num,readHomeLocation} from '@hader/mobile-shared/care';
@@ -38,7 +38,7 @@ export function ProfessionalHomeRequests({mode,rows,busy,clinical,run,setAttachm
      if (!/^07[0-9]{9}$/.test(phone)) {
        throw new Error('رقم الهاتف غير صالح.');
      }
-     await Linking.openURL('tel:'+phone);
+     await dialPatient(phone);
    }catch{setMessage('تعذر الاتصال بالمراجع.')}
  })}/>}
  {point&&clinical&&!demo&&['pending','quoted','confirmed','accepted','en_route','arrived'].includes(txt(r.status))&&<><Line>فتح الخريطة يشارك إحداثيات الزيارة مع تطبيق الخرائط.</Line><Action label="فتح موقع المراجع في خرائط Google" icon="pin" secondary disabled={busy} onPress={()=>void run(async()=>{try{await clinical.assertSession();await openVisitMap(point)}catch{setMessage('تعذر فتح الموقع. تحقق من الجلسة أو استخدم عنوان الزيارة.')}})}/><Action label="فتح موقع المراجع في Waze" icon="pin" secondary disabled={busy} onPress={()=>void run(async()=>{try{await clinical.assertSession();await openVisitMap(point,'waze')}catch{setMessage('تعذر فتح الموقع. تحقق من الجلسة أو استخدم عنوان الزيارة.')}})}/></>}

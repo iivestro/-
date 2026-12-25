@@ -11,6 +11,20 @@ class HaderVisitMapsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("HaderVisitMaps")
 
+    AsyncFunction("dialPatient") { phone: String ->
+      require(Regex("07[0-9]{9}").matches(phone)) {
+        "Invalid patient phone"
+      }
+      val activity = appContext.currentActivity
+        ?: throw IllegalStateException("No active visit screen")
+      check(!activity.isFinishing && !activity.isDestroyed && activity.hasWindowFocus()) {
+        "No active visit screen"
+      }
+      val destination = Uri.fromParts("tel", phone, null)
+      activity.startActivity(Intent(Intent.ACTION_DIAL, destination))
+    }.runOnQueue(Queues.MAIN)
+
+
     AsyncFunction("openVisit") { latitude: Double, longitude: Double ->
       openDestination(latitude, longitude, "visit")
     }.runOnQueue(Queues.MAIN)

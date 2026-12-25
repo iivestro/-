@@ -6,6 +6,41 @@ public final class HaderVisitMapsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("HaderVisitMaps")
 
+    AsyncFunction("dialPatient") { (phone: String, promise: Promise) in
+      let digits = Array(phone.utf8)
+      guard digits.count == 11,
+            digits[0] == 48, digits[1] == 55,
+            digits.allSatisfy({ $0 >= 48 && $0 <= 57 }) else {
+        promise.reject("ERR_PHONE", "Invalid patient phone")
+        return
+      }
+
+      var destination = URLComponents()
+      destination.scheme = "tel"
+      destination.path = phone
+
+      guard let url = destination.url else {
+        promise.reject("ERR_PHONE", "Invalid phone destination")
+        return
+      }
+
+      DispatchQueue.main.async {
+        guard UIApplication.shared.applicationState == .active else {
+          promise.reject("ERR_PHONE", "No active visit screen")
+          return
+        }
+
+        UIApplication.shared.open(url, options: [:]) { success in
+          if success {
+            promise.resolve(nil)
+          } else {
+            promise.reject("ERR_PHONE", "Unable to open phone dialer")
+          }
+        }
+      }
+    }
+
+
     AsyncFunction("openVisit") { (latitude: Double, longitude: Double, promise: Promise) in
       self.openDestination(latitude, longitude, provider: .visit, promise: promise)
     }
