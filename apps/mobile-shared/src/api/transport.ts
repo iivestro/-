@@ -46,6 +46,7 @@ async function decodeResponse<T>(
   response: Response,
   url: URL,
   decode: (value: unknown) => T,
+  signal: AbortSignal,
 ): Promise<T> {
   if (response.redirected || (response.url && response.url !== url.toString())) {
     throw new Error('Unexpected response URL');
@@ -59,6 +60,7 @@ async function decodeResponse<T>(
     throw new Error('Invalid response size');
   }
   const raw = await response.text();
+  if (signal.aborted) throw new Error('Request timed out');
   if (raw.length > maxJsonBytes) throw new Error('Invalid response size');
   const contentType = (response.headers.get('content-type') ?? '')
     .split(';')[0]
@@ -83,8 +85,16 @@ export function createTransport(origin: string) {
     const multipart = options.body instanceof FormData;
     const body = multipart ? (options.body as FormData) : JSON.stringify(options.body);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), multipart ? 60000 : 15000);
-    try {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('Request timed out'));
+        controller.abort();
+      }, multipart ? 60000 : 15000);
+    });
+    // Some native network implementations may ignore abort. Bound the entire
+    // operation (including response decoding) without ever retrying a write.
+    const operation = async () => {
       const response = await fetch(url.toString(), {
         method,
         credentials: 'include',
@@ -98,9 +108,13 @@ export function createTransport(origin: string) {
         ...(body === undefined ? {} : { body }),
         signal: controller.signal,
       });
-      return await decodeResponse(response, url, decode);
+      if (controller.signal.aborted) throw new Error('Request timed out');
+      return await decodeResponse(response, url, decode, controller.signal);
+    };
+    try {
+      return await Promise.race([operation(), deadline]);
     } finally {
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
     }
   };
 }

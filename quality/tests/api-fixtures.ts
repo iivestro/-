@@ -20,12 +20,16 @@ type Step = {
 };
 
 /** Deterministic isolated HTTP contract; unexpected requests fail the test. */
-export async function scenario<T>(steps: Step[], run: () => Promise<T>): Promise<T> {
+export async function scenario<T>(steps: Step[], run: () => Promise<T>, unordered = false): Promise<T> {
   const fetch = jest.spyOn(globalThis, 'fetch');
-  let index = 0;
+  const remaining = [...steps];
   fetch.mockImplementation(async (input, init) => {
-    const step = steps[index++];
-    if (!step) throw new Error('Unexpected request');
+    const index = unordered ? remaining.findIndex(step =>
+      String(input) === origin + step.path &&
+      init?.method === (step.method ?? 'GET')
+    ) : 0;
+    if (index < 0 || !remaining[index]) throw new Error('Unexpected request');
+    const step = remaining.splice(index, 1)[0];
     expect(String(input)).toBe(origin + step.path);
     expect(init?.method).toBe(step.method ?? 'GET');
     expect(init?.credentials).toBe('include');
@@ -41,7 +45,7 @@ export async function scenario<T>(steps: Step[], run: () => Promise<T>): Promise
   });
   try {
     const result = await run();
-    expect(index).toBe(steps.length);
+    expect(remaining).toHaveLength(0);
     return result;
   } finally {
     fetch.mockRestore();
