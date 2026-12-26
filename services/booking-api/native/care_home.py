@@ -1,13 +1,17 @@
 """Home service providers, requests, progress, and patient decisions."""
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
-from django.db.models import F
+from django.db.models import Case, Count, F, IntegerField, OuterRef, Q, Subquery, Value, When
+from django.db.models.functions import Coalesce, TruncDate
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from booking.contracts import BAGHDAD
 from .care_common import Pages, listing, one, read, require
-from .models import Account, HomeProvider, HomeRequest, Notice
+from .models import Account, ACTIVE_HOME_QUEUE_STATES, HomeProvider, HomeRequest, Notice
 from .push import enqueue
 
 
@@ -60,11 +64,30 @@ class Home(APIView):
             "description", "selected_services", "latitude", "longitude", "status", "arrival", "result",
             "quoted_price", "contact_phone", "address", "cancellation_reason",
         )
-        response = listing(request, rows, *columns)
-        if request.user.role == "patient":
-            for item in response.data.get("results", []):
-                if item.get("status") != "results_ready":
-                    item["result"] = ""
+        if request.user.role != "patient":
+            return listing(request, rows, *columns)
+
+        # Count only positions within the same provider and Baghdad service date.
+        # The one-day lower bound keeps the index scan within nearby appointments.
+        ahead = HomeRequest.objects.alias(arrival_day=TruncDate("arrival", tzinfo=BAGHDAD)).filter(
+            provider_id=OuterRef("provider_id"), status__in=ACTIVE_HOME_QUEUE_STATES,
+            arrival__gt=OuterRef("oldest_arrival"),
+            arrival__lte=OuterRef("arrival"),
+            arrival_day=OuterRef("service_day"),
+        ).filter(Q(arrival__lt=OuterRef("arrival")) | Q(arrival=OuterRef("arrival"), pk__lt=OuterRef("pk")))
+        count_ahead = ahead.order_by().values("provider_id").annotate(total=Count("pk")).values("total")
+        rows = rows.alias(
+            service_day=TruncDate("arrival", tzinfo=BAGHDAD),
+            oldest_arrival=F("arrival") - timedelta(days=1),
+        ).annotate(patients_ahead=Case(
+            When(status__in=ACTIVE_HOME_QUEUE_STATES, arrival__isnull=False,
+                 then=Coalesce(Subquery(count_ahead), Value(0))),
+            output_field=IntegerField(),
+        ))
+        response = listing(request, rows, *columns, "patients_ahead")
+        for item in response.data.get("results", []):
+            if item.get("status") != "results_ready":
+                item["result"] = ""
         return response
 
     @transaction.atomic

@@ -169,6 +169,11 @@ async function load() {
         detail.textContent = r.provider_name + (r.arrival ? " — الوصول " + new Date(r.arrival).toLocaleString("ar-IQ",{timeZone:"Asia/Baghdad"}) : "") +
           (r.quoted_price !== null ? " — " + r.quoted_price.toLocaleString("ar-IQ") + " د.ع" : "");
         card.append(detail);
+        if (typeof r.patients_ahead === "number") {
+          const position = document.createElement("p");
+          position.textContent = "دورك رقم " + (r.patients_ahead + 1) + " — قبلك " + r.patients_ahead + " مراجع.";
+          card.append(position);
+        }
         if (Array.isArray(r.selected_services)) {
           const services = document.createElement("p");
           services.textContent = r.selected_services.join("، ");

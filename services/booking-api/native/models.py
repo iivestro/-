@@ -144,7 +144,7 @@ class HomeProvider(models.Model):
     kind = models.CharField(max_length=16, choices=[(v, v) for v in ("lab", "nurse_male", "nurse_female")])
 
 
-ACTIVE_HOME_QUEUE_STATES = ("confirmed", "en_route", "arrived")
+ACTIVE_HOME_QUEUE_STATES = ("accepted", "confirmed", "en_route", "arrived")
 
 
 class HomeRequest(models.Model):

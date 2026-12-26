@@ -64,7 +64,7 @@ async function main() {
     await labCard.getByRole("button",{name:"الانطلاق",exact:true}).waitFor();
     await patient.page.locator("#refresh").click();
     await patient.context.clearPermissions();
-    await patientCard.getByText("مؤكد",{exact:false}).waitFor();
+    await patientCard.getByText("تم قبول الطلب",{exact:false}).waitFor();
     await patientCard.getByText("دورك رقم 2 — قبلك 1 مراجع.",{exact:true}).waitFor();
     assert.equal(await patient.page.getByText("Private preceding appointment").count(),0);
     await lab.page.locator("#refresh").click();
@@ -115,7 +115,7 @@ async function main() {
     await nurseCard.getByRole("button",{name:"قبول الطلب",exact:true}).click();
     await nurseCard.getByRole("button",{name:"الانطلاق",exact:true}).waitFor();
     await patient.page.locator("#refresh").click();
-    await nursingPatientCard.getByText("مؤكد",{exact:false}).waitFor();
+    await nursingPatientCard.getByText("تم قبول الطلب",{exact:false}).waitFor();
     await nursingPatientCard.getByText("دورك رقم 1 — قبلك 0 مراجع.",{exact:true}).waitFor();
     await nurse.page.locator("#refresh").click();
     for (const label of ["الانطلاق","تم الوصول","إكمال الزيارة"])
