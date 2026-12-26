@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {parallelReads} from '../hader-patient/src/hooks/parallel-read';
 import {createTransport} from '../mobile-shared/src/api/transport';
+import {patientApi} from '../mobile-shared/src/api/patient';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -89,5 +90,54 @@ test('transport deadline covers a stalled response body and never retries writes
   } finally {
     globalThis.fetch = original;
     t.mock.timers.reset();
+  }
+});
+
+test('parallel nearby lookups keep coordinates in POST bodies and reverify both sessions', async () => {
+  const origin = 'https://stage.invalid';
+  const uid = '11111111-1111-4111-8111-111111111111';
+  const other = '22222222-2222-4222-8222-222222222222';
+  const json = (data: unknown) => new Response(JSON.stringify(data), {
+    headers: {'Content-Type': 'application/json'},
+  });
+  const original = globalThis.fetch;
+  for (const changed of [false, true]) {
+    let sessionReads = 0;
+    const started: string[] = [];
+    const both = deferred<void>(), release = deferred<void>();
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input));
+      assert.equal(url.origin, origin);
+      assert.equal(init?.credentials, 'include');
+      if (url.pathname === '/v2/session') {
+        sessionReads++;
+        return json({role: 'patient', account: {id: changed && sessionReads > 2 ? other : uid}, csrfToken: 'fixture'});
+      }
+      assert.equal(url.pathname, '/v2/providers/nearby');
+      assert.equal(init?.method, 'POST');
+      assert.ok(new Headers(init.headers).get('X-CSRFToken'));
+      assert.deepEqual(JSON.parse(String(init.body)), {latitude: 32, longitude: 44});
+      assert.equal([...url.searchParams.keys()].join(','), 'kind');
+      started.push(url.searchParams.get('kind') ?? '');
+      if (started.length === 2) both.resolve();
+      await release.promise;
+      return json([]);
+    };
+    try {
+      const api = patientApi(origin, uid);
+      const result = parallelReads(() => api.nearby(32,44), () => api.nearbyCenters(32,44));
+      const check = changed ? assert.rejects(result, /Session changed/) : result.then(value => {
+        assert.deepEqual(value, [[],[]]);
+      });
+      await both.promise;
+      assert.deepEqual(started.sort(), ['centers','doctors']);
+      assert.equal(sessionReads, 2);
+      release.resolve();
+      await check;
+      assert.equal(sessionReads, 4);
+    } finally {
+      release.resolve();
+      globalThis.fetch = original;
+    }
   }
 });
