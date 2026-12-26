@@ -8,17 +8,17 @@ import {pickAndUpload} from './files';
 import {MedicalViewer} from './medical-viewer';
 import {useDoctorTalk} from './use-doctor-talk';
 
-type Props = {origin: string; accountId: string; doctor?: boolean; disabled?: boolean};
+type Props = {origin: string; accountId: string; doctor?: boolean; disabled?: boolean; initialOpen?: boolean};
 
-export function DoctorTalk({origin, accountId, doctor = false, disabled}: Props) {
-  const [open, setOpen] = useState(false);
+export function DoctorTalk({origin, accountId, doctor = false, disabled, initialOpen = false}: Props) {
+  const [open, setOpen] = useState(initialOpen);
   const visible = useSessionVisible();
   // Keep conversations inside the same session-protected view.
   useEffect(()=>{if(!visible)setOpen(false)},[visible]);
   return open && visible ?
     <TalkPanel origin={origin} accountId={accountId} doctor={doctor} onClose={() => setOpen(false)}/> :
     <ServiceCard title={talkTitle} description={doctor ? 'التوفر وطلبات المحادثة' : 'تواصل مع طبيب مرخّص'}
-      icon="support" disabled={disabled} onPress={() => setOpen(true)}/>;
+      icon="chat" disabled={disabled} onPress={() => setOpen(true)}/>;
 }
 
 function TalkPanel({origin, accountId, doctor, onClose}: {

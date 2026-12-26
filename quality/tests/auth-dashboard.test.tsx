@@ -174,6 +174,9 @@ test('patient restores an authenticated session, uses real directory, care and q
     r = await render(<PatientAuthPreview initialMode="login" />);
   });
   expect(r.root.findByType(PatientDashboard)).toBeDefined();
+  await scenario([],()=>service(r,'اطلب إسعاف الآن'));
+  expect(text(r,'الخدمة غير متاحة حالياً')).toBe(true);
+  await scenario([],()=>action(r,'العودة إلى الرئيسية'));
   const doctor = {doctor_id:otherId,doctor__full_name:'Synthetic doctor',specialty_name:'Internal',center_id:null};
   await scenario(scoped('patient','/v2/catalog/doctors?q=',page([doctor])), () => service(r,'الأطباء'));
   expect(text(r,'Synthetic doctor')).toBe(true);
@@ -266,13 +269,13 @@ test('professional real session loads bookings, visits, notices and verifies log
   await action(r,'عرض كل الحالات');
   expect(text(r,'Scheduled')).toBe(true);
   await tap(r,'المزيد');
-  await scenario(scoped('doctor','/v2/representatives/slots',page([{id:74,starts:'10:00',ends:'13:00'}])),()=>service(r,'أوقات استقبال المندوبين'));
+  await scenario(scoped('doctor','/v2/representatives/slots',page([{id:74,starts:'10:00',ends:'13:00'}])),()=>service(r,'أوقات المندوبين'));
   expect(text(r,'بداية الاستقبال')).toBe(true);
   await tap(r,'المزيد');
-  await scenario(scoped('doctor','/v2/representatives/visits',page([{id:75,status:'pending',representative_name:'Synthetic'}])),()=>service(r,'زيارات المندوبين'));
+  await scenario(scoped('doctor','/v2/representatives/visits',page([{id:75,status:'pending',representative_name:'Synthetic'}])),()=>service(r,'حجوزات المندوبين'));
   expect(text(r,'وقت دخول المندوب')).toBe(true);
   const notice={id:80,title:'Synthetic',body:'Fixture',is_read:false};
-  await scenario(scoped('doctor','/v2/notifications',page([notice])),()=>tap(r,'التنبيهات'));
+  await scenario(scoped('doctor','/v2/notifications',page([notice])),()=>tap(r,'الإشعارات'));
   await scenario([
     ...scoped('doctor','/v2/notifications/80/read',{} ,'PUT'),
     ...scoped('doctor','/v2/notifications',page([{...notice,is_read:true}])),
