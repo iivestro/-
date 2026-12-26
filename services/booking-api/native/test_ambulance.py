@@ -1,9 +1,12 @@
+from datetime import timedelta
 from django.core.cache import cache
 from django.test import TestCase, override_settings
-from .models import Account, AmbulanceRequest, HospitalProfile, Notice
+from django.utils import timezone
+from .tasks import clear_expired_ambulance_requests
+from .models import Account, AmbulanceRequest, HospitalProfile, Notice, Delegation
 
 
-@override_settings(HADER_MOBILE_ADMIN_ONLY=True)
+@override_settings(HADER_MOBILE_ADMIN_ONLY=True, HADER_ADMIN_MFA_REQUIRED=False)
 class AmbulanceTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -51,3 +54,58 @@ class AmbulanceTests(TestCase):
         self.assertEqual(self.client.get("/portal/admin/hospitals").status_code, 200)
         self.assertEqual(self.client.post("/portal/admin/hospitals", {
             "action": "approve", "hospital": str(self.hospital.pk)}).status_code, 403)
+
+    def test_list_only_same_governorate_and_approved(self):
+        self.client.force_login(self.patient)
+        response = self.client.get("/v2/ambulance/hospitals")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row["account_id"] for row in response.json()], [str(self.outside.pk)])
+        self.assertNotIn("ambulance_phone", response.json()[0])
+        self.outside.governorate = "Other"
+        self.outside.save(update_fields=["governorate"])
+        self.assertEqual(self.client.get("/v2/ambulance/hospitals").json(), [])
+        self.client.force_login(self.operator)
+        self.assertEqual(self.client.get("/v2/ambulance/hospitals").status_code, 403)
+
+    def test_admin_creates_approves_and_suspends_hospital(self):
+        admin = Account.objects.create_user("fixture-hospital-admin", role="admin")
+        self.client.force_login(admin)
+        route="/portal/admin/hospitals"
+        data={"action":"create", "name":"Fixture hospital", "email":"dispatch@fixture.invalid",
+              "password":"Synthetic-hospital-test-90", "governorate":"Najaf", "phone":"07000000002"}
+        self.assertEqual(self.client.post(route, {**data,"phone":"invalid"}).status_code, 200)
+        self.assertEqual(self.client.post(route, data).status_code, 302)
+        self.assertEqual(self.client.post(route, data).status_code, 200)
+        hospital = HospitalProfile.objects.get(account__email=data["email"])
+        self.assertFalse(hospital.approved)
+        self.assertFalse(hospital.account.is_active)
+        self.assertEqual(self.client.post(route, {"action":"approve","hospital":hospital.pk,
+                                                  "verified":"yes"}).status_code,302)
+        hospital.refresh_from_db()
+        self.assertTrue(hospital.approved)
+        self.assertTrue(hospital.account.is_active)
+        self.assertEqual(self.client.post(route, {"action":"suspend","hospital":hospital.pk}).status_code,302)
+        hospital.refresh_from_db()
+        self.assertFalse(hospital.approved)
+        self.assertFalse(hospital.account.is_active)
+        self.assertEqual(self.client.post(route, {"action":"unknown"}).status_code,403)
+
+    def test_delegated_admin_requires_hospital_scope(self):
+        owner = Account.objects.create_user("fixture-owner", role="admin")
+        delegated = Account.objects.create_user("fixture-delegated", role="admin")
+        delegation = Delegation.objects.create(account=delegated, creator=owner, permissions=["home"])
+        self.client.force_login(delegated)
+        self.assertEqual(self.client.get("/portal/admin/hospitals").status_code,403)
+        delegation.permissions=["hospital"]
+        delegation.save(update_fields=["permissions"])
+        self.assertEqual(self.client.get("/portal/admin/hospitals").status_code,200)
+
+    def test_expired_requests_removed_only_after_retention_period(self):
+        row = AmbulanceRequest.objects.create(hospital=self.hospital, patient=self.patient,
+            name="Fixture", latitude=32, longitude=44)
+        fresh = AmbulanceRequest.objects.create(hospital=self.hospital, patient=self.patient,
+            name="Fixture", latitude=32, longitude=44)
+        AmbulanceRequest.objects.filter(pk=row.pk).update(created_at=timezone.now()-timedelta(hours=25))
+        clear_expired_ambulance_requests.run()
+        self.assertFalse(AmbulanceRequest.objects.filter(pk=row.pk).exists())
+        self.assertTrue(AmbulanceRequest.objects.filter(pk=fresh.pk).exists())

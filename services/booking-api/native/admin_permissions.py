@@ -31,7 +31,7 @@ NAMES = {
     "portal-original-home-admin": "home", "portal-original-notifications": "notifications",
 }
 TARGET_NAMES = {
-    "portal-hospitals": "hospital","portal-account-profile", "portal-account-access", "portal-membership",
+    "portal-account-profile", "portal-account-access", "portal-membership",
                 "office-approval", "provider-archive"}
 API = {
     "v2/admin/bookings": "bookings", "v2/bookings/decision": "bookings",
@@ -50,7 +50,7 @@ API = {
 TARGET_API = {"v2/admin/accounts/<uuid:pk>/access", "v2/admin/subscriptions/<uuid:pk>",
               "v2/admin/profiles/<uuid:pk>/phone"}
 PUBLIC_NAMES = {
-    "portal-hospitals": "hospital","portal-start", "portal-index", "portal-login", "portrait-asset",
+    "portal-start", "portal-index", "portal-login", "portrait-asset",
                 "legal-privacy", "legal-terms", "legal-support", "visit-asset"}
 PUBLIC_ROUTES = {"admin.html", "v2/session", "health", "ready", "openapi.json"}
 

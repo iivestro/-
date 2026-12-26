@@ -68,7 +68,7 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertEqual(dict(response.context["metrics"])["إجمالي المراجعين المسجلين"], 1)
         for path in ("/portal/admin/accounts?role=patient", "/portal/admin/accounts?role=doctor",
                      "/portal/admin/accounts?role=medical_center", "/portal/admin/accounts?role=center_doctor",
-                     "/portal/admin/managers", "/portal/admin/complaints",
+                     "/portal/admin/managers", "/portal/admin/complaints", "/portal/admin/hospitals",
                      "/home-admin.html?kind=laboratory", "/home-admin.html?kind=nursing"):
             self.assertContains(response, f'href="{path}"')
         for path in ("/portal/admin/metrics", "/portal/admin/accounts", "/portal/admin/bookings",
