@@ -10,15 +10,16 @@ SCOPES = (
     ("home", "التمريض والمختبرات"), ("bookings", "الحجوزات والإلغاء"),
     ("representatives", "المندوبون"), ("talk", "أطباء المحادثة"),
     ("metrics", "المؤشرات"), ("notifications", "التنبيهات"), ("offers", "العروض"),
-    ("support", "الدعم الفني"), ("complaints", "الشكاوى"), ("privacy", "الخصوصية"),
+    ("support", "الدعم الفني"), ("complaints", "الشكاوى"), ("privacy", "الخصوصية"), ("hospital", "إدارة المستشفى"),
 )
 KEYS = frozenset(key for key, _ in SCOPES)
 ROLE_SCOPE = {"patient": "patients", "doctor": "providers", "center_doctor": "providers",
               "medical_center": "providers", "home_service_provider": "home",
-              "representative": "representatives", "talk_doctor": "talk"}
+              "representative": "representatives", "talk_doctor": "talk", "hospital": "hospital"}
 SECTION = {"rep-admin": "representatives", "home-admin": "home", "notifications": "notifications",
            "offers": "offers", "support": "support"}
 NAMES = {
+    "portal-hospitals": "hospital",
     "portal-admin-bookings": "bookings", "portal-admin-metrics": "metrics",
     "portal-create-doctor": "providers", "portal-center-profile": "providers",
     "portal-clinic-profile": "providers", "portal-patient-phone": "patients",
@@ -29,7 +30,8 @@ NAMES = {
     "portal-original-representative-admin": "representatives",
     "portal-original-home-admin": "home", "portal-original-notifications": "notifications",
 }
-TARGET_NAMES = {"portal-account-profile", "portal-account-access", "portal-membership",
+TARGET_NAMES = {
+    "portal-hospitals": "hospital","portal-account-profile", "portal-account-access", "portal-membership",
                 "office-approval", "provider-archive"}
 API = {
     "v2/admin/bookings": "bookings", "v2/bookings/decision": "bookings",
@@ -47,7 +49,8 @@ API = {
 }
 TARGET_API = {"v2/admin/accounts/<uuid:pk>/access", "v2/admin/subscriptions/<uuid:pk>",
               "v2/admin/profiles/<uuid:pk>/phone"}
-PUBLIC_NAMES = {"portal-start", "portal-index", "portal-login", "portrait-asset",
+PUBLIC_NAMES = {
+    "portal-hospitals": "hospital","portal-start", "portal-index", "portal-login", "portrait-asset",
                 "legal-privacy", "legal-terms", "legal-support", "visit-asset"}
 PUBLIC_ROUTES = {"admin.html", "v2/session", "health", "ready", "openapi.json"}
 
@@ -132,6 +135,7 @@ def navigation(scopes):
         ("إدارة المختبرات", home + "?kind=laboratory"),
         ("إدارة التمريض", home + "?kind=nursing"),
         ("تحدث مع طبيب", reverse("portal-doctor-talk")),
+        ("إدارة المستشفى", reverse("portal-hospitals")),
         ("لوحة المؤشرات الرئيسية", reverse("portal-admin-metrics")),
         ("الحسابات والاشتراكات", accounts),
         ("الخصوصية", reverse("portal-compliance")),

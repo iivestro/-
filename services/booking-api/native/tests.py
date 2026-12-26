@@ -426,6 +426,7 @@ class MobileCancellationTests(TestCase):
         self.assertEqual(self.client.get(url).json()["booking_days"], [
             {"day": today.isoformat(), "status": "existing"},
             {"day": tomorrow.isoformat(), "status": "closed"},
+            {"day": (today + timedelta(days=2)).isoformat(), "status": "closed"},
         ])
         self.client.force_login(another)
         self.assertEqual(self.client.get(url).json()["booking_days"][0]["status"], "full")

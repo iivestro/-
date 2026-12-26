@@ -13,7 +13,7 @@ async function selectCenterDoctor(doctor: DirectoryCenterDoctor) {
   msg.className = "muted";
   msg.textContent = "جاري تحميل أيام الدوام...";
   const label = document.createElement("label");
-  label.textContent = "يوم المراجعة (اليوم أو غداً)";
+  label.textContent = "يوم المراجعة (اليوم أو غداً أو بعد غد)";
   const date = document.createElement("select");
   date.id = "appointmentDate";
   setPatientDayOptions(date);
@@ -41,18 +41,9 @@ async function selectCenterDoctor(doctor: DirectoryCenterDoctor) {
     return;
   }
   patientState.selectedSchedules = data || [];
-  if (
-    !patientState.selectedSchedules.some(
-      (s) =>
-        Number(s.day_of_week) === new Date(date.value + "T12:00:00").getDay(),
-    ) &&
-    patientState.selectedSchedules.some(
-      (s) =>
-        Number(s.day_of_week) ===
-        new Date(baghdadDateOffset(1) + "T12:00:00").getDay(),
-    )
-  )
-    date.value = baghdadDateOffset(1);
+  const firstWorkingDay = [0, 1, 2].map(offset=>baghdadDateOffset(offset)).find(day =>
+    patientState.selectedSchedules.some(s => Number(s.day_of_week) === new Date(day + "T12:00:00").getDay()));
+  if (firstWorkingDay) date.value = firstWorkingDay;
   if (!patientState.selectedSchedules.length) {
     msg.textContent = "لم يحدد الطبيب أيام دوام متاحة حالياً.";
     button.disabled = true;

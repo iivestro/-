@@ -26,7 +26,7 @@ export function createPatientDemo():PatientDemo{
   async doctors(q='',centerId?:string){return page(doctors.filter(d=>(!centerId||d.centerId===centerId)&&(!q||[d.name,d.specialty].some(v=>v.includes(q)))))},
   async centers(q=''){return page([center].filter(c=>!q||c.name.includes(q)||c.address.includes(q)))},
   async bookings(){return page(bookings)},async notices(){return page(notices)},async queue(){return page(queue)},
-  async bookingDays(d:Doctor){return [day(),day(1)].map(date=>({day:date,status:[...bookingKeys.values()].includes(d.id+date)?'existing' as const:'available' as const}))},
+  async bookingDays(d:Doctor){return [day(),day(1),day(2)].map(date=>({day:date,status:[...bookingKeys.values()].includes(d.id+date)?'existing' as const:'available' as const}))},
   async book(d:Doctor,date:string){const key=d.id+date;if([...bookingKeys.values()].includes(key))throw new Error('Duplicate demo booking');const pk=id(next());bookingKeys.set(pk,key);bookings.unshift({id:pk,day:date,status:'pending',time:'',kind:d.centerId?'center':'doctor',provider:d.name});notice('طلب حجز تجريبي','تمت إضافة طلب محلي لدى '+d.name);return pk},
   async nearby(){return doctors.filter(d=>!d.centerId).map((d,i)=>({...d,distanceKm:[0.8,2.4][i]??3}))},
   async nearbyCenters(){return [{...center,distanceKm:1.5}]},

@@ -80,7 +80,7 @@ export function ClinicHours({api,readOnly=false}: {api: Api;readOnly?:boolean}) 
   }
 
   return <>
-    <SectionHeading title="الدوام وسعة الحجوزات" subtitle={selected?.name || 'اختر العيادة'}/>
+    <SectionHeading title="الدوام الأسبوعي" subtitle={selected?.name || 'اختر العيادة'}/>
     {!!banner && <PatientLine>{banner}</PatientLine>}
     {!selected ? <>
       {!busy && !clinics.length && <EmptyState text="لا توجد عيادات مدارة لهذا الحساب."/>}
@@ -94,7 +94,8 @@ export function ClinicHours({api,readOnly=false}: {api: Api;readOnly?:boolean}) 
         <PatientField label="السعة اليومية الافتراضية" value={limit} onChange={setLimit} maxLength={4} disabled={busy||readOnly}/>
       </PatientPanel>
       {days.map((day, weekday) => <PatientPanel key={day}>
-        <SectionHeading title={day}/>
+        <SectionHeading title={day} subtitle={shifts.some(shift=>shift.weekday===weekday&&shift.is_available)?'يوم عمل':'مغلق / عطلة'}/>
+        {!readOnly&&shifts.some(shift=>shift.weekday===weekday)&&<PatientAction secondary label={shifts.some(shift=>shift.weekday===weekday&&shift.is_available)?'تعطيل اليوم بالكامل':'إعادة فتح اليوم'} disabled={busy} onPress={()=>setShifts(previous=>{const enabled=previous.some(row=>row.weekday===weekday&&row.is_available);return previous.map(row=>row.weekday===weekday?{...row,is_available:!enabled}:row)})}/>}
         {shifts.filter(shift => shift.weekday === weekday).map(shift => <View key={shift.key} style={{gap: 8}}>
           <TimeChoice label="بداية الدوام" value={shift.starts} onChange={starts => edit(shift.key, {starts})} disabled={busy||readOnly}/>
           <TimeChoice label="نهاية الدوام" value={shift.ends} onChange={ends => edit(shift.key, {ends})} disabled={busy||readOnly}/>

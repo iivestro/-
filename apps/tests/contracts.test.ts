@@ -340,3 +340,16 @@ test('home request rejects missing or excessive selected services',async()=>scen
  assert.throws(()=>api.requestHome(other,'fixture','test address',undefined,phone,[]),/Select home services/);
  assert.throws(()=>api.requestHome(other,'fixture','test address',undefined,phone,Array.from({length:51},(_,i)=>String(i))),/Select home services/);
 }));
+
+import {ambulanceApi} from '../mobile-shared/src/api/ambulance';
+test('ambulance request shares location only through a verified patient session', async()=>{
+ await scenario([session(),{path:'/v2/ambulance/requests',method:'POST',body:{hospital:other,name:'Fixture',latitude:'32.123457',longitude:'44.000000',consent:true},response:{id:other,phone:'07000000000'},status:201},session()],async()=>{
+  const row=await ambulanceApi(origin,uid,'patient').send(other,'Fixture',32.1234567,44);
+  assert.equal(row.phone,'07000000000');
+ });
+});
+test('hospital request list never exposes a response after a changed session',async()=>{
+ await scenario([session('hospital'),{path:'/v2/ambulance/requests',response:[{id:other,name:'Fixture',latitude:'32',longitude:'44',status:'pending',created_at:'2026-12-26'}]},session('hospital',other)],async()=>{
+  await assert.rejects(ambulanceApi(origin,uid,'hospital').requests(),/Session changed/);
+ });
+});

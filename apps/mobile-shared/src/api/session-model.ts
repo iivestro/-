@@ -5,7 +5,8 @@ export type Role =
   | 'talk_doctor'
   | 'medical_center'
   | 'representative'
-  | 'home_service_provider';
+  | 'home_service_provider'
+  | 'hospital';
 
 export type SessionAccount = { id: string; full_name: string; role: Role };
 
