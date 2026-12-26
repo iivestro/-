@@ -155,6 +155,32 @@ test('professional login verifies the selected role and normalized identifier', 
 });
 
 
+test('unified professional login rejects malformed email locally and opens the verified role', async () => {
+  globals.fixtureOrigin = origin;
+  let r!: ReactTestRenderer;
+  await scenario([{ path: '/v2/session', response: anonymous }], async () => {
+    r = await render(<ProAuth portal="auto" />);
+  });
+  const password = 'Synthetic-' + accountId;
+  await input(r, 'كلمة المرور', password);
+  for (const bad of ['a@b', 'a@@b.co', 'a@' + 'x'.repeat(20000)]) {
+    await input(r, 'البريد الإلكتروني', bad);
+    await scenario([], () => action(r, 'تسجيل الدخول'));
+    expect(text(r, 'أدخل بريداً إلكترونياً صحيحاً.')).toBe(true);
+  }
+  await input(r, 'البريد الإلكتروني', ' TEST@example.invalid ');
+  const doctor = account('doctor');
+  await scenario([
+    { path: '/v2/session', response: anonymous },
+    { path: '/v2/session', response: anonymous },
+    { path: '/v2/session', method: 'POST', body: {identifier: 'test@example.invalid', password}, response: doctor },
+    { path: '/v2/session', response: doctor },
+    { path: '/v2/session', response: doctor },
+    ...scoped('doctor','/v2/clinics/managed?summary=1',page()),
+  ], () => action(r, 'تسجيل الدخول'));
+  expect(r.root.findByType(ProDashboard).props.portal).toBe('doctor');
+});
+
 // Exercise the real authenticated adapters rather than the retired preview sign-in.
 const sessionStep = (role: string) => ({ path: '/v2/session', response: account(role) });
 function scoped(role: string, path: string, response: unknown, method = 'GET', body?: unknown) {
