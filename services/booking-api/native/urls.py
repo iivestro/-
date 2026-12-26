@@ -23,7 +23,12 @@ from .privacy_requests import RegistrationPolicies, DeletionRequest, PublicLegal
 from . import doctor_creation
 from . import compliance, doctor_talk, doctor_talk_admin, erasure_status, governance_cases
 from . import central_accounts, licenses, complaints, manual_credentials, provider_archive
+from . import ambulance
 urlpatterns = [
+    path("portal/admin/hospitals", ambulance.console, name="portal-hospitals"),
+    path("v2/ambulance/hospitals", ambulance.Hospitals.as_view()),
+    path("v2/ambulance/requests", ambulance.Requests.as_view()),
+    path("v2/ambulance/requests/<uuid:pk>/decision", ambulance.Decision.as_view()),
     path("portal/admin/complaints", complaints.console, name="portal-complaints"),
     path("portal/admin/complaints/<int:pk>/image", complaints.attachment, name="complaint-image"),
     path("portal/admin/accounts/<uuid:account_id>/office-approval", manual_credentials.approve, name="office-approval"),

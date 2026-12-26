@@ -318,6 +318,8 @@ def render_portal_section(request, feature, item, role, context):
             429: "طلبات كثيرة. حاول بعد دقيقة.",
         }
         context["error"] = errors.get(status, "تعذر تنفيذ العملية.")
+        if item == "home-admin" and status == 409:
+            context["error"] = "تعذر الاعتماد أو التعديل. تحقق من صلاحية الترخيص المهني وحالة الحساب."
     response = api_call(request, feature.view, "GET", **dict(feature.kwargs))
     if response.status_code >= 400:
         return screen(

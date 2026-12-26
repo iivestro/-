@@ -1,3 +1,4 @@
+import {HospitalRequests} from './features/HospitalRequests';
 import {DoctorTalk} from '@hader/mobile-shared/doctor-talk';
 import {AccountDeletion} from '@hader/mobile-shared/privacy-controls';
 import {LegalLinks} from '@hader/mobile-shared/legal-links';
@@ -23,10 +24,11 @@ import {dashboardStyles as s} from './styles/dashboard.styles';
 export function ProDashboard(props:Props){
  const {origin,account,roles,portal,demo}=props;
  const {clinical,api,attach,menu,setMenu,showHours,setShowHours,attachments,setAttachments,mode,setMode,rows,setRows,more,busy,message,setMessage,a,setA,b,setB,quote,setQuote,tabs,run,load,go,home,logout,action,kind,quotePrice,validQuote,primary,pendingOnly,canFilter,visible,togglePending}=useProDashboard(props);
+ if(account.role==='hospital'&&origin&&!demo)return <HospitalRequests origin={origin} account={account} logout={logout}/>;
  if(account.role==='talk_doctor') return <ScrollView contentContainerStyle={s.content}>
    <SectionHeading title="تحدث مع طبيب" subtitle={account.full_name}/>
    {!!origin&&!demo&&<>
-     <DoctorTalk origin={origin} accountId={account.id} doctor disabled={busy}/>
+     <DoctorTalk origin={origin} accountId={account.id} doctor disabled={busy} initialOpen/>
      <LegalLinks origin={origin}/>
      <AccountDeletion origin={origin} accountId={account.id} roles={roles} disabled={busy}/>
      <DeviceLockSetting/>

@@ -96,11 +96,12 @@ class DomainContractTests(SimpleTestCase):
         request = BookingRequest.parse({**self.data, "notes":"  note  "}, self.now)
         self.assertEqual(request.notes, "note")
         self.assertEqual(request.day.isoformat(), "2026-12-02")
+        self.assertEqual(BookingRequest.parse({**self.data, "requested_date":"2026-12-03"}, self.now).day.isoformat(), "2026-12-03")
 
     def test_invalid_inputs(self):
         from .contracts import BookingRequest
         for change in ({"notes":False},{"notes":0},{"notes":[]},{"notes":{}},{"kind":"unknown"},
-                       {"center_id":CENTER},{"requested_date":"20261202"},{"requested_date":"2026-12-03"},
+                       {"center_id":CENTER},{"requested_date":"20261202"},{"requested_date":"2026-12-04"},
                        {"doctor_id":"invalid"},{"patient_id":UID}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 BookingRequest.parse({**self.data, **change}, self.now)

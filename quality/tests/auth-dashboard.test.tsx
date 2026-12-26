@@ -174,8 +174,8 @@ test('patient restores an authenticated session, uses real directory, care and q
     r = await render(<PatientAuthPreview initialMode="login" />);
   });
   expect(r.root.findByType(PatientDashboard)).toBeDefined();
-  await scenario([],()=>service(r,'اطلب إسعاف الآن'));
-  expect(text(r,'الخدمة غير متاحة حالياً')).toBe(true);
+  await scenario([sessionStep('patient'),{path:'/v2/ambulance/hospitals',response:[]},sessionStep('patient')],()=>service(r,'اطلب إسعاف الآن'));
+  expect(text(r,'لا توجد جهة إسعاف معتمدة ومتاحة في محافظتك حالياً.')).toBe(true);
   await scenario([],()=>action(r,'العودة إلى الرئيسية'));
   const doctor = {doctor_id:otherId,doctor__full_name:'Synthetic doctor',specialty_name:'Internal',center_id:null};
   await scenario(scoped('patient','/v2/catalog/doctors?q=',page([doctor])), () => service(r,'الأطباء'));
@@ -223,7 +223,7 @@ test('patient restores an authenticated session, uses real directory, care and q
   } finally { offline.mockRestore(); }
   await scenario(scoped('patient','/v2/catalog/doctors?q=',page([doctor])),()=>action(r,'البحث بالاسم'));
   const tomorrow = new Date(Date.now()+3*3600000+86400000).toISOString().slice(0,10);
-  await scenario(scoped('patient','/v2/clinics/'+otherId+'/schedule',{daily_limit:30,shifts:[],booking_days:[{day:new Date(Date.now()+3*3600000).toISOString().slice(0,10),status:'closed'},{day:tomorrow,status:'available'}]}),()=>action(r,'حجز موعد'));
+  await scenario(scoped('patient','/v2/clinics/'+otherId+'/schedule',{daily_limit:30,shifts:[],booking_days:[{day:new Date(Date.now()+3*3600000).toISOString().slice(0,10),status:'closed'},{day:tomorrow,status:'available'},{day:new Date(Date.now()+3*3600000+2*86400000).toISOString().slice(0,10),status:'closed'}]}),()=>action(r,'حجز موعد'));
   await scenario([
     ...scoped('patient','/v2/bookings',{id:otherId},'POST',{kind:'doctor',doctor_id:otherId,requested_date:tomorrow}),
     ...scoped('patient','/v2/bookings',page([{id:otherId,kind:'doctor',requested_date:tomorrow,status:'pending'}])),

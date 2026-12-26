@@ -50,7 +50,7 @@ class BookingRequest:
         if raw != day.isoformat():
             raise ValueError("invalid date")
         today = (now or datetime.now(BAGHDAD)).astimezone(BAGHDAD).date()
-        if day not in (today, today + timedelta(days=1)):
+        if not today <= day <= today + timedelta(days=2):
             raise ValueError("invalid day")
         return cls(cast(Kind, kind), doctor, center, day, optional_text(data.get("notes")))
 

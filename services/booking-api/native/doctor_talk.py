@@ -20,9 +20,10 @@ from .http import ObjectParser
 from .limits import SharedUserRateThrottle
 from .models import (
     Account, DoctorTalkConsent, DoctorTalkEvent, DoctorTalkMessage, DoctorTalkPolicy,
-    DoctorTalkProvider, DoctorTalkRoom, DoctorTalkTerms,
+    DoctorTalkProvider, DoctorTalkRoom, DoctorTalkTerms, Notice,
 )
 from .provider_credentials import reviewed_accounts
+from .push import enqueue
 
 
 DOCTOR_ROLES = ("talk_doctor",)
@@ -168,10 +169,16 @@ def own_rooms(user):
     return eligible_rooms().filter(**{f"{role_for(user)}_id": user.pk})
 
 
-def room_payload(room):
+def room_payload(room, professional=False):
     if room is None:
         return None
-    return {"id": str(room.pk), "started": room.started_at is not None}
+    payload = {"id": str(room.pk), "started": room.started_at is not None}
+    if professional:
+        patient = Account.objects.filter(pk=room.patient_id, role="patient").first()
+        if patient:
+            payload["patient_name"] = patient.full_name
+            payload["patient_age"] = patient.age
+    return payload
 
 
 class TalkView(APIView):
@@ -200,7 +207,7 @@ class Status(TalkView):
             available = available_doctors(latest_terms("doctor")).exists()
         room = own_rooms(user).first()
         show_terms = provider.terms_id != terms.pk if provider else available and room is None
-        return Response({"enabled": True, "available": available, "room": room_payload(room),
+        return Response({"enabled": True, "available": available, "room": room_payload(room, professional),
                          "terms": offered_terms(user, terms) if show_terms else None})
 
 
@@ -229,6 +236,11 @@ class Availability(TalkView):
         return Response(status=204)
 
 
+class PatientDetails(serializers.Serializer):
+    name = serializers.CharField(min_length=2, max_length=150)
+    age = serializers.IntegerField(min_value=0, max_value=125)
+
+
 class Start(TalkView):
     @transaction.atomic
     def post(self, request):
@@ -237,6 +249,10 @@ class Start(TalkView):
         user = request.user
         terms = latest_terms("patient")
         verify_acceptance(request, terms)
+        if "name" in request.data or "age" in request.data:
+            details = read(PatientDetails, request)
+            if details["name"] != user.full_name.strip() or details["age"] != user.age:
+                raise serializers.ValidationError("أدخل اسمك وعمرك المسجلين في حسابك.")
         if own_rooms(user).exists():
             raise Conflict("لديك طلب محادثة قائم.")
         provider = available_doctors(latest_terms("doctor")).first()
@@ -253,6 +269,8 @@ class Start(TalkView):
             patient_id=user.pk, doctor_id=provider.doctor_id, doctor_revision=provider.account_revision)
         DoctorTalkConsent.objects.create(terms=terms, actor_id=user.pk, room=room)
         audit(user, "requested", room.pk)
+        enqueue(Notice.objects.create(recipient_id=provider.doctor_id, title="طلب محادثة جديد",
+                                      body="افتح حاضر برو للاطلاع على الطلب."))
         return Response(room_payload(room), status=201)
 
 

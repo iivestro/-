@@ -52,7 +52,6 @@
       "action/home_service_book_location",
       "from/home-service-documents",
       "from/home_service_requests",
-      "rpc/home_service_accept",
       "rpc/home_service_book_location",
       "action/home_service_provider_requests_v2",
       "action/home_service_progress",
@@ -68,7 +67,7 @@
       "/v2/home/requests/{id}",
       "/v2/home/requests/{id}/files"
     ],
-    "behaviour": "Django serves the original home-care pages. The patient books with GPS and accepts the quote. The assigned provider lists the request, marks the visit complete and publishes a private result whose downloaded bytes match."
+    "behaviour": "Django serves the original home-care pages. The patient books with GPS and selects catalog services; the assigned provider accepts with a future appointment, without a price quote, completes the visit and publishes a private result whose downloaded bytes match."
   },
   {
     "contracts": [
@@ -286,19 +285,15 @@
   },
   {
     "contracts": [
-      "action/home_service_accept_saved",
-      "rpc/home_service_accept_saved",
-      "from/home_service_locations",
-      "action/home_service_patient_queue_positions",
-      "rpc/home_service_patient_queue_positions"
+      "from/home_service_locations"
     ],
     "scope": "original_browser",
     "test": "web/portals/home-browser.test.mts",
     "paths": [
       "/v2/home/requests",
-      "/v2/home/requests/{id}/decision"
+      "/v2/home/requests/{id}"
     ],
-    "behaviour": "After granting GPS for booking, the patient accepts using saved coordinates with permission cleared. The patient sees their own position behind a same-provider visit, never sees the other patient's request, and loses the position after completion. The address-only nursing and separate provider queue also work."
+    "behaviour": "The patient grants GPS for booking, clears permission, and sees the scheduled appointment without a quote or queue position. The patient never sees the other patient’s request. Address-only nursing and separate provider access are exercised."
   },
   {
     "contracts": [

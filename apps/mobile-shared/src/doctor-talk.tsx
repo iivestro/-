@@ -2,7 +2,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {useSessionVisible} from './session-guard';
 import {ActivityIndicator, Alert, BackHandler, StyleSheet, TextInput, View} from 'react-native';
 import {doctorTalkApi, talkTitle, type Message, type Room, type Terms} from './api/doctor-talk';
-import {colors, PatientAction, PatientLine, PatientPanel, SectionHeading, ServiceCard} from './design';
+import {colors, PatientAction, PatientField, PatientLine, PatientPanel, SectionHeading, ServiceCard} from './design';
 import {DoctorTalkConsent} from './doctor-talk-consent';
 import {pickAndUpload} from './files';
 import {MedicalViewer} from './medical-viewer';
@@ -27,12 +27,14 @@ function TalkPanel({origin, accountId, doctor, onClose}: {
   const api = useMemo(() => doctorTalkApi(origin, accountId, doctor), [origin, accountId, doctor]);
   const talk = useDoctorTalk(api);
   const [terms, setTerms] = useState<Terms | null>(null);
+  const [name,setName]=useState(''),[age,setAge]=useState('');
+  const validDetails=name.trim().length>=2&&/^\d{1,3}$/.test(age)&&Number(age)<=125;
   const {busy, status, error, run} = talk;
   const refresh = () => void run(async () => undefined);
 
   function accept(agreement: Terms) {
     setTerms(null);
-    void run(() => doctor ? api.availability(true, agreement) : api.start(agreement));
+    void run(() => doctor ? api.availability(true, agreement) : api.start(agreement,{name:name.trim(),age:Number(age)}));
   }
 
   useEffect(()=>{const back=BackHandler.addEventListener('hardwareBackPress',()=>{if(terms)setTerms(null);else onClose();return true});return ()=>back.remove()},[terms,onClose]);
@@ -55,7 +57,9 @@ function TalkPanel({origin, accountId, doctor, onClose}: {
             </>}
             {status?.enabled && !doctor && !status.room && <>
               <PatientLine>{status.available ? 'طبيب متاح' : 'لا يوجد طبيب متاح حالياً.'}</PatientLine>
-              <PatientAction label="بدء محادثة" disabled={busy || !status.available || !status.terms}
+              <PatientField label="اسم المراجع المسجل في الحساب" value={name} onChange={setName} maxLength={150} disabled={busy}/>
+              <PatientField label="العمر المسجل في الحساب" value={age} onChange={setAge} maxLength={3} disabled={busy}/>
+              <PatientAction label="بدء محادثة" disabled={busy || !status.available || !status.terms || !validDetails}
                 onPress={() => setTerms(status.terms)}/>
             </>}
             {status?.room && <Conversation key={talk.roomEpoch} room={status.room} doctor={doctor}
@@ -78,6 +82,7 @@ function Conversation({room, doctor, talk, api}: {
     {text: 'إنهاء المحادثة', style: 'destructive', onPress: () => void run(() => api.action(room.id, 'close'), conceal)},
   ]);
   return <>
+    {doctor&&room.patientName&&<PatientLine>{room.patientName} — العمر: {room.patientAge??'غير محدد'}</PatientLine>}
     {room.started ? <>
       {page?.items.map(message => <ChatMessage key={message.id} api={api} room={room} message={message} busy={busy} open={image === message.id}
         toggle={() => setImage(image === message.id ? undefined : message.id)}/>)}

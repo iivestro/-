@@ -166,7 +166,7 @@ class Decide(APIView):
             stamp = datetime.fromisoformat(item.appointment_at)
             local = stamp.astimezone(BAGHDAD)
             today = datetime.now(BAGHDAD).date()
-            if local.date() != row.requested_date or local.date() not in (today, today + timedelta(days=1)):
+            if local.date() != row.requested_date or not today <= local.date() <= today + timedelta(days=2):
                 return Response({"detail": "Time outside clinic hours."}, status.HTTP_409_CONFLICT)
             clinic = Clinic.objects.select_for_update().get(pk=row.clinic_id)
             shifts = clinic.shift_set.filter(is_available=True, weekday=local.isoweekday() % 7)
@@ -258,7 +258,7 @@ class Schedules(APIView):
         if request.user.role == "patient":
             days = []
             today = datetime.now(BAGHDAD).date()
-            for day in (today, today + timedelta(days=1)):
+            for day in (today, today + timedelta(days=1), today + timedelta(days=2)):
                 schedule = clinic.shift_set.filter(
                     is_available=True, weekday=day.isoweekday() % 7,
                 ).aggregate(shifts=Count("id"), capacity=Min("daily_limit"))

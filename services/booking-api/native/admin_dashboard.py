@@ -15,6 +15,7 @@ DESCRIPTIONS = {
     "offers": "نشر العروض الطبية وإدارتها",
     "rep-admin": "مراجعة واعتماد حسابات المندوبين",
     "home-admin": "إدارة حسابات المختبرات والتمريض",
+    "hospital": "اعتماد حسابات المستشفيات وخدمات الإسعاف",
     "services": "الاطلاع على خدمات حاضر",
     "bookings": "متابعة المواعيد وحالات الحجوزات",
     "metrics": "الاطلاع على الإحصائيات والنشاط اليومي",
@@ -59,6 +60,7 @@ def overview(request, context):
             entry("rep-admin", menu.pop("rep-admin", "إدارة المندوبين"), reverse("portal-original-representative-admin")),
             entry("home-admin", "إدارة المختبرات الطبية", home + "?kind=laboratory"),
             entry("home-admin", "إدارة التمريض", home + "?kind=nursing"),
+            entry("hospital", "إدارة المستشفى", reverse("portal-hospitals")),
             entry("home-admin", menu.pop("home-admin", "إدارة مقدمي الخدمات المنزلية"), home),
         ]),
         ("إدارة النظام", [

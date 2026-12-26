@@ -122,7 +122,7 @@ async function load() {
         say("تم حفظ حالة الاعتماد");
       } catch (error) {
         c.checked = p.approved;
-        say(portalErrorMessage(error));
+        say("تعذر الاعتماد. تحقق من اعتماد الترخيص المهني الساري في إدارة الحسابات. " + portalErrorMessage(error));
       } finally { b.disabled = false; }
     };
     const renewal = document.createElement("div");

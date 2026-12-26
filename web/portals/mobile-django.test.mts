@@ -116,12 +116,22 @@ await test("Patient and pro mobile session transport", async () => {
           await clinical.saveClinicSchedule(clinic.id, previous);
           const booking = (await clinical.bookings()).items.find(row => row.patient_id === patientId);
           assert.ok(booking);
-          const tomorrow = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Baghdad",
-            year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date(Date.now() + 86400000));
-          const arrival = tomorrow + "T14:00:00+03:00";
+          // The patient selects the booking day; clinicians reschedule its time.
+          // Derive a different future hour/minute from the actual fixture, even across midnight.
+          assert.equal(booking.status, "confirmed");
+          const original = Date.parse(String(booking.appointment_at));
+          const baghdadDay = (stamp: number) => new Date(stamp + 3*3600000).toISOString().slice(0,10);
+          assert.ok(Number.isFinite(original));
+          assert.equal(baghdadDay(original), booking.requested_date);
+          const plusFive = original + 5*60000;
+          const next = baghdadDay(plusFive) === booking.requested_date ? plusFive : original - 5*60000;
+          assert.ok(next > Date.now());
+          assert.equal(baghdadDay(next), booking.requested_date);
+          const arrival = new Date(next).toISOString();
           await clinical.decision(String(booking.id), "doctor", "reschedule", arrival);
           const moved = (await clinical.bookings()).items.find(row => row.id === booking.id);
           assert.equal(moved?.status, "confirmed");
+          assert.equal(moved?.requested_date, booking.requested_date);
           assert.equal(new Date(String(moved?.appointment_at)).toISOString(), new Date(arrival).toISOString());
           console.log("PASS HADER Pro booking reschedule through authenticated HTTPS transport");
           console.log("PASS HADER Pro schedules: list owned clinics, save booking capacity, reload unchanged periods");

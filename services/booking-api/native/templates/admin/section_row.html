@@ -8,5 +8,6 @@
             {% if row.link %}<a href="/{{ row.link|local_path }}">{{ link_label }}</a>{% endif %}
           {% if row.subscription_section %}{% include "admin/subscription.html" with subscription=row.subscription %}{% endif %}
           <div class="provider-actions">{% for form in row.forms %}{% include "portal_form.html" %}{% endfor %}</div>
+          {% if row.provider_admin %}<p><a href="{% url 'portal-accounts' %}?role=home_service_provider">التحقق من الاعتماد المهني في إدارة الحسابات</a></p>{% endif %}
           {% if row.archive_id %}{% include "admin/archive_form.html" with archive_id=row.archive_id %}{% endif %}
         </section>

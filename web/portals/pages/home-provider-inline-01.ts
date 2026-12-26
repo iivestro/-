@@ -9,6 +9,8 @@ const say = (t: string) => (el("notice").textContent = t);
 let provider: { kind: string } | null = null;
 const labels: Record<string, string> = {
   pending: "جديد",
+  accepted: "تم قبول الطلب",
+  rejected: "مرفوض",
   quoted: "بانتظار قبول المراجع",
   confirmed: "مؤكد",
   en_route: "في الطريق",

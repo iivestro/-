@@ -13,7 +13,7 @@ async function selectDoctor(doctor: DirectoryDoctor, name: string) {
   scheduleMessage.className = "muted";
   scheduleMessage.textContent = "جاري تحميل دوام الطبيب...";
   const dateLabel = document.createElement("label");
-  dateLabel.textContent = "يوم المراجعة (اليوم أو غداً)";
+  dateLabel.textContent = "يوم المراجعة (اليوم أو غداً أو بعد غد)";
   const dateInput = document.createElement("select");
   dateInput.id = "appointmentDate";
   setPatientDayOptions(dateInput);
@@ -56,19 +56,9 @@ async function selectDoctor(doctor: DirectoryDoctor, name: string) {
   const activeSchedules = patientState.selectedSchedules.filter(
     (s) => s.is_available === true,
   );
-  if (
-    !activeSchedules.some(
-      (s) =>
-        Number(s.day_of_week) ===
-        new Date(dateInput.value + "T12:00:00").getDay(),
-    ) &&
-    activeSchedules.some(
-      (s) =>
-        Number(s.day_of_week) ===
-        new Date(baghdadDateOffset(1) + "T12:00:00").getDay(),
-    )
-  )
-    dateInput.value = baghdadDateOffset(1);
+  const firstWorkingDay = [0, 1, 2].map(offset=>baghdadDateOffset(offset)).find(day =>
+    activeSchedules.some(s => Number(s.day_of_week) === new Date(day + "T12:00:00").getDay()));
+  if (firstWorkingDay) dateInput.value = firstWorkingDay;
   if (!patientState.selectedSchedules.length) {
     scheduleMessage.textContent =
       "لم يحدد الطبيب ساعات دوام منشورة بعد. يمكنك إرسال طلب، وسيحدد الطبيب موعد الحضور عند الموافقة.";
