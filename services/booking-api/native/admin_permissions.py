@@ -119,33 +119,43 @@ class AdminDelegationBoundary:
         return HttpResponseForbidden()
 
 
-def navigation(scopes):
+def navigation(scopes, request=None):
     from django.urls import reverse
+    from .admin_icons import icon
     accounts = reverse("portal-accounts")
     home = reverse("portal-section", args=["home-admin"])
     links = [
-        ("الرئيسية", reverse("portal-start")),
-        ("إدارة المراجعين", accounts + "?role=patient"),
-        ("إدارة الحجوزات", reverse("portal-admin-bookings")),
-        ("إضافة طبيب", reverse("portal-create-doctor")),
-        ("إدارة الأطباء", accounts + "?role=doctor"),
-        ("إدارة المندوبين", reverse("portal-section", args=["rep-admin"])),
-        ("إدارة المراكز الطبية", accounts + "?role=medical_center"),
-        ("إدارة أطباء المراكز", accounts + "?role=center_doctor"),
-        ("إدارة المختبرات", home + "?kind=laboratory"),
-        ("إدارة التمريض", home + "?kind=nursing"),
-        ("تحدث مع طبيب", reverse("portal-doctor-talk")),
-        ("إدارة المستشفى", reverse("portal-hospitals")),
-        ("لوحة المؤشرات الرئيسية", reverse("portal-admin-metrics")),
-        ("الحسابات والاشتراكات", accounts),
-        ("الخصوصية", reverse("portal-compliance")),
-        ("إدارة المستخدمين", reverse("managers")),
-        ("التنبيهات", reverse("portal-section", args=["notifications"])),
-        ("العروض", reverse("portal-section", args=["offers"])),
-        ("الشكاوى والمشاكل", reverse("portal-complaints")),
-        ("الدعم الفني", reverse("portal-section", args=["support"])),
+        ("overview", "الرئيسية", reverse("portal-start")),
+        ("patients", "إدارة المراجعين", accounts + "?role=patient"),
+        ("bookings", "إدارة الحجوزات", reverse("portal-admin-bookings")),
+        ("add_doctor", "إضافة طبيب", reverse("portal-create-doctor")),
+        ("doctors", "إدارة الأطباء", accounts + "?role=doctor"),
+        ("rep-admin", "إدارة المندوبين", reverse("portal-section", args=["rep-admin"])),
+        ("centers", "إدارة المراكز الطبية", accounts + "?role=medical_center"),
+        ("center_doctors", "إدارة أطباء المراكز", accounts + "?role=center_doctor"),
+        ("lab", "إدارة المختبرات", home + "?kind=laboratory"),
+        ("nursing", "إدارة التمريض", home + "?kind=nursing"),
+        ("talk", "تحدث مع طبيب", reverse("portal-doctor-talk")),
+        ("hospital", "إدارة المستشفى", reverse("portal-hospitals")),
+        ("metrics", "لوحة المؤشرات الرئيسية", reverse("portal-admin-metrics")),
+        ("accounts", "الحسابات والاشتراكات", accounts),
+        ("privacy", "الخصوصية", reverse("portal-compliance")),
+        ("managers", "إدارة المستخدمين", reverse("managers")),
+        ("notifications", "التنبيهات", reverse("portal-section", args=["notifications"])),
+        ("offers", "العروض", reverse("portal-section", args=["offers"])),
+        ("complaints", "الشكاوى والمشاكل", reverse("portal-complaints")),
+        ("support", "الدعم الفني", reverse("portal-section", args=["support"])),
     ]
     # Render only local paths; the template supplies the leading slash.
-    return [(label, url[1:]) for label, url in links
-            if url.startswith("/") and not url.startswith("//") and "\\" not in url
-            and allowed_url(scopes, url)]
+    results = []
+    for key, label, url in links:
+        if not url.startswith("/") or url.startswith("//") or chr(92) in url or not allowed_url(scopes, url):
+            continue
+        parts = urlsplit(url)
+        query = parse_qs(parts.query)
+        active = bool(request and request.path == parts.path and
+                      all(request.GET.getlist(name) == values for name, values in query.items()))
+        if request and key == "accounts" and request.GET.get("role"):
+            active = False
+        results.append({"label": label, "path": url[1:], "icon": icon(key), "key": key, "active": active})
+    return results

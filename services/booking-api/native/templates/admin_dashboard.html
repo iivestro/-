@@ -2,18 +2,22 @@
 {% load hader_links %}
 {% block html_attributes %}data-hader-engine="django" data-hader-dashboard="true" {% endblock %}
 {% block full_title %}بوابة الإدارة | حاضر{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-dashboard.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-dashboard.css' %}?v=aura-245">{% endblock %}
 {% block content %}
 <div class="dashboard-shell">
   {% include "admin/dashboard/sidebar.html" %}
   <div class="dashboard-content">
     <header class="dashboard-header">
-      <div><p class="dashboard-kicker">بوابة الإدارة</p><h1>لوحة المؤشرات الرئيسية</h1></div>
-      <a class="dashboard-role" href="{% url 'portal-start' %}">تحديث البيانات</a>
-      {% if show_privacy %}<a class="dashboard-role" href="{% url 'portal-compliance' %}">الخصوصية</a>{% endif %}
+      <div><p class="dashboard-kicker">الإدارة المركزية</p><h1>لوحة الإدارة</h1></div>
+      <div class="dashboard-header-actions">
+        <a class="dashboard-role" href="{% url 'portal-start' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a8 8 0 1 0 1 7M20 3v5h-5"/></svg>تحديث البيانات</a>
+        {% if show_notifications %}<a class="dashboard-role" href="{% url 'portal-section' 'notifications' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>الإشعارات</a>{% endif %}
+        {% if show_privacy %}<a class="dashboard-role" href="{% url 'portal-compliance' %}">الخصوصية</a>{% endif %}
+      </div>
     </header>
     <section class="dashboard-intro" aria-labelledby="welcome">
-      <div><h2 id="welcome">أهلاً بك في حاضر</h2><p>تابع نشاط التطبيقات وأدر الحسابات والحجوزات والخدمات الطبية من مكان واحد.</p></div>
+      <div><h2 id="welcome">أهلاً بك في حاضر</h2><p>تابع نشاط الحجوزات والحسابات والخدمات الطبية.</p></div>
+      <svg class="dashboard-pulse" viewBox="0 0 200 80" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M0 40h48l12-16 11 33 20-48 17 65 16-34h76"/></svg>
       {% if show_metrics %}<a href="{% url 'portal-admin-metrics' %}">عرض التقارير</a>{% endif %}
     </section>
     {% if show_metrics %}{% include "admin/dashboard/metrics.html" %}

@@ -64,7 +64,11 @@ class MobileAdminSurfaceTests(TestCase):
         self.assertTemplateUsed(response, "admin_dashboard.html")
         self.assertContains(response, 'aria-label="أقسام البوابة"')
         self.assertContains(response, 'data-hader-dashboard="true"')
-        self.assertContains(response, "/portal-assets/admin-dashboard.css")
+        self.assertContains(response, "/portal-assets/admin-dashboard.css?v=aura-245")
+        self.assertContains(response, 'data-section="hospital"')
+        self.assertContains(response, "المراكز الطبية النشطة")
+        links = {link["key"]: link for _, group in response.context["groups"] for link in group}
+        self.assertNotEqual(links["doctors"]["icon"], links["hospital"]["icon"])
         self.assertEqual(dict(response.context["metrics"])["إجمالي المراجعين المسجلين"], 1)
         for path in ("/portal/admin/accounts?role=patient", "/portal/admin/accounts?role=doctor",
                      "/portal/admin/accounts?role=medical_center", "/portal/admin/accounts?role=center_doctor",
@@ -111,6 +115,7 @@ class MobileAdminSurfaceTests(TestCase):
         doctors = self.client.get("/portal/admin/accounts?role=doctor", secure=True)
         self.assertContains(doctors, "<h1>إدارة الأطباء</h1>", html=True)
         self.assertContains(doctors, doctor.full_name)
+        self.assertContains(doctors, 'data-section="doctors" aria-current="page"')
         self.assertNotContains(doctors, 'name="center"')
         self.assertNotContains(doctors, "Patient")
         for category, label, present, absent in (

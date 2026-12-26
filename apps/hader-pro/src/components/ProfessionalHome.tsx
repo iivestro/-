@@ -1,3 +1,4 @@
+import {LinearGradient} from 'expo-linear-gradient';
 import {useEffect,useState} from 'react';
 import {View,Text,StyleSheet} from 'react-native';
 import {ServiceCard,SectionHeading,PatientAction as Action,PatientPanel,PatientLine,colors} from '@hader/mobile-shared/design';
@@ -24,7 +25,7 @@ export function ProfessionalHome({account,busy,go,tabs,clinical,openHours}:{acco
  const tiles=(modes:Mode[])=><View style={h.grid}>{modes.filter(t=>tabs.includes(t)).map(t=><View key={t} style={h.tile}><ServiceCard title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)} tile/></View>)}</View>;
  const clinic=tabs.some(t=>t==='bookings'||t==='queue')||!!openHours;
  const representatives=tabs.some(t=>t==='slots'||t==='visits');
- return <><View style={h.greeting}><Text style={h.greetingLabel}>حاضر برو • لوحة العمل</Text><Text style={h.greetingName}>{account.full_name}</Text><Text style={h.greetingLabel}>رعايتك، بإدارة أكثر احترافية.</Text></View>
+ return <><LinearGradient colors={[colors.navy,colors.teal]} style={h.greeting}><Text style={h.greetingLabel}>حاضر برو • لوحة العمل</Text><Text style={h.greetingName}>{account.full_name}</Text><Text style={h.greetingLabel}>رعايتك، بإدارة أكثر احترافية.</Text></LinearGradient>
  {clinical&&account.role==='medical_center'&&<CenterOverview api={clinical}/>}
  {clinical&&['doctor','center_doctor'].includes(account.role??'')&&<ClinicSummary api={clinical}/>}
  {clinic&&<><SectionHeading title="العيادة والمراجعون"/>{tiles(['bookings','queue'])}{openHours&&<ServiceCard title="الدوام وسعة الحجوزات" description={account.role==="medical_center"?"عرض ساعات العمل":"اضبط ساعات العمل والفترات المتاحة للحجز"} icon="clock" disabled={busy} onPress={openHours}/>}</>}
@@ -32,4 +33,4 @@ export function ProfessionalHome({account,busy,go,tabs,clinical,openHours}:{acco
  {tabs.includes('home')&&<><SectionHeading title="الخدمات المنزلية"/><ServiceCard title={names.home} description={descriptions.home} icon={icons.home} disabled={busy} onPress={()=>go('home')}/></>}
  <SectionHeading title="الدعم"/><ServiceCard title="الدعم" description="التواصل مع الدعم" icon="support" disabled={busy} onPress={()=>go('support')}/></>;
 }
-const h=StyleSheet.create({greeting:{gap:8,padding:24,backgroundColor:colors.pale,borderRadius:26,borderWidth:1,borderColor:colors.border},greetingLabel:{fontSize:15,color:colors.muted,textAlign:"right"},greetingName:{fontSize:28,fontWeight:"800",color:colors.ink,textAlign:"right"},grid:{flexDirection:'row-reverse',flexWrap:'wrap',gap:12},tile:{flexBasis:'46%',flexGrow:1,minWidth:132}});
+const h=StyleSheet.create({greeting:{gap:8,padding:24,backgroundColor:colors.pale,borderRadius:26,borderWidth:1,borderColor:colors.border},greetingLabel:{fontSize:15,color:'#D7F2EF',textAlign:"right"},greetingName:{fontSize:28,fontWeight:"800",color:colors.white,textAlign:"right"},grid:{flexDirection:'row-reverse',flexWrap:'wrap',gap:12},tile:{flexBasis:'46%',flexGrow:1,minWidth:132}});

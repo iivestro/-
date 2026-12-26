@@ -1,105 +1,64 @@
-/* Administration home only; the existing forms and other portals are unchanged. */
-[data-hader-dashboard] body{background:#f3f7f8;color:#163e4c}
+/* HADER Aura Signature. Server-rendered, no scripts and no remote assets. */
+[data-hader-dashboard] body{background:#edf4f6;color:#153a45}
 [data-hader-dashboard] main{width:100%;margin:0;max-width:none}
 .dashboard-shell{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
-.dashboard-sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;padding:24px 16px;background:#0b3d4b;color:#e8f5f5}
-.dashboard-brand{display:flex;align-items:center;gap:12px;padding:4px 10px 26px;color:inherit;text-decoration:none}
-.dashboard-brand img{background:#fff;border-radius:13px;padding:5px;object-fit:contain;flex-shrink:0}
-.dashboard-brand strong{display:block;font-size:24px;line-height:1.25}
-.dashboard-brand small{display:block;color:#b5d8dc;font-size:12px}
-.dashboard-nav{display:flex;flex-direction:column;gap:5px}
-.dashboard-nav a{display:flex;align-items:center;gap:10px;padding:12px 11px;color:#d8ecee;text-decoration:none;border-radius:10px;font-size:13px;font-weight:bold}
-.dashboard-nav svg{flex-shrink:0}
-.dashboard-nav a:hover,.dashboard-nav a.dashboard-current{color:#fff;background:#215967}
+.dashboard-sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;padding:22px 15px;background:#fff;border-inline-end:1px solid #dbe8eb}
+.dashboard-brand{display:flex;align-items:center;gap:12px;padding:4px 10px 20px;color:#145767;text-decoration:none;border-bottom:1px solid #e1ecee;margin-bottom:10px}
+.dashboard-brand img{background:#e5f3f1;border-radius:14px;padding:4px;object-fit:contain;flex-shrink:0}
+.dashboard-brand strong{display:block;font-size:25px;line-height:1.3}
+.dashboard-brand small{display:block;color:#517780;font-size:12px}
+.dashboard-nav{display:flex;flex-direction:column;gap:3px}
+.dashboard-nav a{display:flex;align-items:center;gap:11px;padding:10px 11px;min-height:46px;color:#395e6a;text-decoration:none;border-radius:10px;font-size:13px;font-weight:700;border-inline-start:3px solid transparent}
+.dashboard-nav svg{color:#417d89;flex-shrink:0}
+.dashboard-nav a:hover,.dashboard-nav a.dashboard-current{background:#e3f3f1;color:#126b68;border-inline-start-color:#168b87}
+.dashboard-nav a[data-section=hospital] svg{color:#b33a42}
+.dashboard-nav-heading{color:#536f79;font-size:11px;font-weight:700;padding:15px 11px 4px}
 .dashboard-logout{margin-top:auto;padding-top:20px}
-.dashboard-logout button{background:#e0f2f1;color:#0b3d4b}
-.dashboard-content{width:100%;max-width:1600px;padding:32px clamp(18px,3vw,48px);margin-inline:auto;min-width:0}
-.dashboard-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
-.dashboard-header h1{font-size:clamp(24px,3vw,32px);margin:0;line-height:1.35}
-.dashboard-kicker{font-size:12px;font-weight:bold;color:#35717a;margin-bottom:5px}
-.dashboard-role{font-size:12px;font-weight:bold;color:#155e63;background:#e0f0ef;border:1px solid #cfe5e3;padding:8px 12px;border-radius:24px}
-.dashboard-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px;background:#0d4b59;color:#fff;border-radius:20px;margin-bottom:30px}
-.dashboard-intro h2{margin:0 0 5px;font-size:25px}
-.dashboard-intro p{margin:0;color:#d8ecee;font-size:14px}
-.dashboard-intro a{flex-shrink:0;background:#fff;color:#0d4b59;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:bold;text-decoration:none}
-.dashboard-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 15px}
+.dashboard-logout button{background:#e8f2f4;color:#245969;display:flex;gap:9px;align-items:center;justify-content:center}
+.dashboard-logout svg,.dashboard-role svg{width:18px;height:18px;flex:none}
+.dashboard-content{width:100%;max-width:1700px;padding:30px clamp(18px,3vw,48px);margin-inline:auto;min-width:0}
+.dashboard-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:23px}
+.dashboard-header h1{font-size:clamp(23px,3vw,32px);margin:0;line-height:1.35;letter-spacing:-.025em}
+.dashboard-kicker{font-size:12px;font-weight:700;color:#547d87;margin-bottom:5px}
+.dashboard-header-actions{display:flex;gap:8px;flex-wrap:wrap}
+.dashboard-role{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#246c78;background:#fff;border:1px solid #dae8eb;padding:9px 12px;min-height:44px;border-radius:12px;text-decoration:none}
+.dashboard-role:hover{background:#e1f3f2}
+.dashboard-intro{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:157px;padding:clamp(20px,3vw,34px);background:linear-gradient(120deg,#123f4c,#146d74 70%,#168b87);color:#fff;border-radius:23px;margin-bottom:26px;box-shadow:0 12px 30px #123f4c19}
+.dashboard-intro::before{content:"";position:absolute;z-index:-1;inline-size:300px;block-size:300px;border:1px solid #ffffff26;border-radius:50%;inset-inline-end:-45px;bottom:-150px;box-shadow:0 0 0 27px #ffffff09,0 0 0 53px #ffffff06}
+.dashboard-intro h2{margin:0 0 7px;font-size:clamp(22px,3vw,29px)}
+.dashboard-intro p{margin:0;color:#e2f2f3;font-size:14px;line-height:1.8}
+.dashboard-pulse{position:absolute;inset-inline-end:18px;bottom:10px;width:min(29%,190px);height:auto;color:#d4f5f1;opacity:.22;z-index:-1}
+.dashboard-intro a{flex-shrink:0;background:#fff;color:#145967;padding:11px 16px;min-height:44px;border-radius:12px;font-size:13px;font-weight:700;text-decoration:none}
+.dashboard-section-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 0 13px}
 .dashboard-section-heading h2{font-size:19px;margin:0}
-.dashboard-section-heading a{font-size:13px;font-weight:bold;color:#176e73}
-.dashboard-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 30px}
-.dashboard-metrics div{background:#fff;border:1px solid #dbe7e9;border-radius:15px;padding:18px;border-top:3px solid #268a88;min-width:0}
-.dashboard-metrics dt{font-size:13px;font-weight:bold;color:#46646d}
-.dashboard-metrics dd{margin:10px 0 0;font-size:clamp(24px,3vw,36px);font-weight:bold;line-height:1.2;overflow-wrap:anywhere}
-.dashboard-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
-.dashboard-tile{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;min-height:180px;padding:19px;background:#fff;border:1px solid #dce8e9;border-radius:16px;box-shadow:0 4px 14px #17343b08;color:#163e4c;text-decoration:none}
-.dashboard-tile:hover{border-color:#398b8d;background:#fbfefe}
-.dashboard-icon{display:grid;place-items:center;width:45px;height:45px;background:#e3f2f1;border-radius:12px;color:#176e73}
-.dashboard-tile-title{font-size:16px;font-weight:bold}
-.dashboard-description{font-size:13px;color:#526b75}
-.dashboard-open{margin-top:auto;padding-top:9px;color:#176e73;font-size:12px;font-weight:bold;display:flex;gap:8px;align-items:center}
-.dashboard-shell a:focus-visible,.dashboard-shell button:focus-visible{outline:3px solid #dd952d;outline-offset:3px}
-.dashboard-unavailable{padding:16px;background:#fff;border:1px solid #dce8e9;border-radius:12px;margin-bottom:30px;color:#365661}
-.dashboard-footer{margin-top:30px;padding-top:16px;border-top:1px solid #dce8e9;color:#526b75;font-size:12px}
-@media(max-width:1100px){.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.dashboard-shell{grid-template-columns:minmax(0,1fr)}.dashboard-sidebar{position:static;height:auto;padding:16px}.dashboard-brand{padding-bottom:12px}.dashboard-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.dashboard-nav a{font-size:12px;padding:10px 7px}.dashboard-logout{padding-top:10px}.dashboard-content{padding:20px 14px}.dashboard-intro{flex-direction:column;align-items:flex-start;padding:20px}.dashboard-grid,.dashboard-metrics{gap:10px}.dashboard-tile{padding:14px;min-height:160px}.dashboard-section-heading{flex-wrap:wrap}}
-@media(max-width:380px){.dashboard-grid{grid-template-columns:minmax(0,1fr)}.dashboard-header{flex-wrap:wrap}}
-
-/* Organized administration groups, preserving the existing secured destinations. */
-.dashboard-nav-heading{color:#a7c9cd;font-size:11px;font-weight:bold;padding:14px 11px 3px}
-.dashboard-group{margin:0 0 26px}
-.dashboard-group h3{font-size:15px;margin:0 0 12px;color:#365661}
-.dashboard-tile{min-height:148px}
-.dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media(max-width:1100px){.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.dashboard-nav-heading{grid-column:1/-1;padding:8px 7px 0}.dashboard-group{margin-bottom:20px}}
-@media(max-width:380px){.dashboard-grid{grid-template-columns:minmax(0,1fr)}}
-.dashboard-role{font-size:14px;min-height:44px;display:flex;align-items:center}
-.dashboard-header{flex-wrap:wrap}
-.dashboard-metrics dd{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.dashboard-brand img{background:white}
-@media(max-width:760px){.dashboard-logout button{margin-top:0}.dashboard-nav a{min-height:46px}.dashboard-nav{display:none}.dashboard-nav:target{display:grid}.dashboard-grid{grid-template-columns:1fr}}
-.menu-switch,.menu-hide{display:none;padding:12px;color:white;border:1px solid #78bdbd;border-radius:12px}
-@media(max-width:760px){.menu-switch,.dashboard-nav:target+.menu-hide{display:block}.dashboard-header h1{font-size:21px}.dashboard-intro{padding:18px}.dashboard-nav a{font-size:14px}}
-.dashboard-sidebar{background:linear-gradient(165deg,#102f46,#125d70 70%,#0e777b)}
-.dashboard-nav a{background:#ffffff14}
-.dashboard-nav a:hover,.dashboard-nav a.dashboard-current{background:white;color:#0c7779}
-.dashboard-metrics div{background:linear-gradient(145deg,#fff,#f0f8f7);border:1px solid #dcebea;border-radius:17px}
-.dashboard-metrics dd{color:#087c79;text-align:start}
-
-/* HADER Sky administration identity. */
-[data-hader-dashboard] body{background:#f0f8ff;color:#16364d}
-.dashboard-sidebar{background:linear-gradient(165deg,#0b416a,#075985 55%,#0369a1)}
-.dashboard-brand small,.dashboard-nav-heading{color:#c8e6fa}
-.dashboard-nav a{color:#eaf6ff}
-.dashboard-nav a:hover,.dashboard-nav a.dashboard-current{background:#fff;color:#075985}
-.dashboard-logout button{background:#e0f2fe;color:#075985}
-.dashboard-content{max-width:none}
-.dashboard-kicker,.dashboard-section-heading a,.dashboard-open{color:#075985}
-.dashboard-role{color:#075985;background:#e0f2fe;border-color:#c9e4f7}
-.dashboard-intro{background:linear-gradient(115deg,#075985,#0369a1 65%,#0284c7);box-shadow:0 12px 30px #07598525}
-.dashboard-intro p{color:#e0f2fe}
-.dashboard-intro a{color:#075985}
-.dashboard-metrics div{background:linear-gradient(145deg,#fff,#edf7ff);border-color:#d4e7f6;border-top:3px solid #38bdf8}
-.dashboard-metrics dd{color:#0369a1}
-.dashboard-tile{border-color:#d7e8f6;color:#16364d}
-.dashboard-tile:hover{border-color:#38bdf8;background:#f5faff}
-.dashboard-icon{background:#e0f2fe;color:#0369a1}
-.dashboard-footer{border-color:#d4e7f6}
-.menu-switch,.menu-hide{border-color:#b9e3fa}
-
-/* HADER Cloud — unified navigation, readable operational indicators and adaptive layouts. */
-[data-hader-dashboard] body{background:#edf5fb;color:#102e46}
-.dashboard-sidebar{background:linear-gradient(150deg,#102e46 0%,#114969 58%,#086c8e 100%);border-inline-end:1px solid #ffffff22}
-.dashboard-brand{padding-block:5px 22px}
-.dashboard-nav a{min-height:46px;border:1px solid transparent}
-.dashboard-nav a.dashboard-current{box-shadow:inset -4px 0 #27b9dc;border-color:#d2f0fa}
-.dashboard-intro{background:linear-gradient(120deg,#102e46,#0b6287 65%,#0f90b0);border-radius:26px;padding:clamp(20px,3.5vw,34px);box-shadow:0 16px 36px #17496c24}
-.dashboard-metrics div{border:1px solid #cfe4f2;border-radius:23px;box-shadow:0 5px 20px #123b5a0b;padding:clamp(14px,2vw,24px)}
-.dashboard-metrics dd{color:#006c86;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
-.dashboard-tile{border-radius:23px;padding:20px;border-color:#d2e6f0;min-height:172px;box-shadow:0 6px 24px #153b560b;transition:border-color .18s,background .18s}
-.dashboard-tile:hover{border-color:#0e8db4;background:#f8fcff}
-.dashboard-icon{width:52px;height:52px;border-radius:17px;background:linear-gradient(145deg,#eefaff,#cdebf6);color:#006c86}
-.dashboard-tile-title{font-size:1.05rem;color:#102e46}
-.dashboard-description{color:#456477;line-height:1.7}
-.dashboard-group h3{color:#264c69;font-size:1.05rem}
-@media(max-width:760px){.dashboard-tile{padding:16px;min-height:142px}.dashboard-intro{border-radius:22px}.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){.dashboard-tile{transition:none}}
+.dashboard-section-heading a{font-size:13px;font-weight:700;color:#176e73}
+.dashboard-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:0 0 21px}
+.dashboard-metrics .dashboard-metric{display:grid;grid-template-columns:46px minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;align-items:center;background:#fff;border:1px solid #dce9eb;border-radius:16px;padding:15px;min-width:0;box-shadow:0 5px 16px #123f4c08}
+.dashboard-metric-icon{grid-row:1/3;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:#e1f1ef;color:#147b74}
+.dashboard-metric-icon svg{width:25px;height:25px}
+[data-metric=bookings] .dashboard-metric-icon{background:#e3f1fa;color:#2476a3}
+[data-metric=doctors] .dashboard-metric-icon{background:#eceaf9;color:#6754a3}
+[data-metric=centers] .dashboard-metric-icon{background:#f7efdf;color:#926923}
+.dashboard-metrics dt{font-size:12px;line-height:1.5;font-weight:700;color:#526f79;grid-column:2}
+.dashboard-metrics dd{grid-column:2;margin:4px 0 0;text-align:start;font-size:clamp(24px,2.8vw,33px);font-weight:800;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.dashboard-content .admin-charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));margin-block:15px 26px}
+.dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.dashboard-group{margin:0 0 24px}
+.dashboard-group h3{font-size:15px;margin:0 0 10px;color:#526f79}
+.dashboard-tile{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;min-height:144px;padding:16px;background:#fff;border:1px solid #deeaeb;border-radius:15px;box-shadow:0 4px 14px #17343b08;color:#153a45;text-decoration:none;transition:background .16s,border-color .16s,transform .16s}
+.dashboard-tile:hover{border-color:#398b8d;background:#f5fbfa;transform:translateY(-2px)}
+.dashboard-icon{display:grid;place-items:center;width:46px;height:46px;background:#e4f3f1;border-radius:13px;color:#197b79}
+.dashboard-tile[data-section=lab] .dashboard-icon,.dashboard-tile[data-section=metrics] .dashboard-icon{background:#e4f1fa;color:#276e98}
+.dashboard-tile[data-section=rep-admin] .dashboard-icon,.dashboard-tile[data-section=offers] .dashboard-icon{background:#ece9f7;color:#6754a3}
+.dashboard-tile[data-section=hospital]{border-color:#eed3d3}
+.dashboard-tile[data-section=hospital] .dashboard-icon{background:#fae8e8;color:#b33a42}
+.dashboard-tile-title{font-size:16px;font-weight:700}
+.dashboard-description{font-size:12px;color:#526f79;line-height:1.7}
+.dashboard-unavailable{padding:16px;background:#fff;border:1px solid #dce8e9;border-radius:12px;margin-bottom:21px;color:#365661}
+.dashboard-shell a:focus-visible,.dashboard-shell button:focus-visible{outline:3px solid #9a6818;outline-offset:3px}
+.dashboard-footer{margin-top:30px;padding-top:16px;border-top:1px solid #dce8e9;color:#526f79;font-size:12px}
+.menu-switch,.menu-hide{display:none}
+@media(max-width:1100px){.dashboard-shell{grid-template-columns:225px minmax(0,1fr)}.dashboard-sidebar{padding-inline:10px}.dashboard-content{padding:22px 18px}}
+@media(max-width:760px){.dashboard-shell{grid-template-columns:minmax(0,1fr)}.dashboard-sidebar{position:static;height:auto;padding:12px 14px}.dashboard-brand{padding-bottom:10px}.dashboard-nav{display:flex;flex-direction:row;overflow-x:auto;gap:4px;padding-block:3px}.dashboard-nav-heading{display:none}.dashboard-nav a{flex:none;white-space:nowrap;font-size:12px;padding:9px}.dashboard-logout{margin-top:4px;padding:0}.dashboard-logout button{margin:0;width:auto;font-size:12px;padding:7px 12px}.dashboard-content{padding:17px 13px}.dashboard-header{gap:9px}.dashboard-header-actions{gap:6px}.dashboard-role{font-size:12px}.dashboard-intro{min-height:140px;padding:20px;flex-wrap:wrap}.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dashboard-metrics .dashboard-metric{grid-template-columns:34px minmax(0,1fr);padding:11px;column-gap:8px}.dashboard-metric-icon{width:34px;height:34px;border-radius:9px}.dashboard-metric-icon svg{width:21px;height:21px}.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dashboard-tile{padding:12px;min-height:130px}}
+@media(max-width:360px){.dashboard-metrics .dashboard-metric{grid-template-columns:1fr;row-gap:4px}.dashboard-metric-icon{grid-row:auto}.dashboard-metrics dt,.dashboard-metrics dd{grid-column:1}.dashboard-grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.dashboard-tile{transition:none}.dashboard-tile:hover{transform:none}}

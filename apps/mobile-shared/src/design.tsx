@@ -2,7 +2,7 @@ import {Pressable,StyleSheet,Text,View,TextInput} from 'react-native';
 import type {ReactNode} from 'react';
 import {LinearGradient} from 'expo-linear-gradient';
 import Svg,{Path} from 'react-native-svg';
-export const colors={ink:'#173F43',muted:'#45666A',navy:'#285F64',teal:'#286F74',bg:'#F5FCFC',border:'#B1E8E3',pale:'#E0F6F4',white:'#ffffff',accent:'#43BDB8',brand:'#37868C'} as const;
+export const colors={ink:'#153A45',muted:'#45646C',navy:'#123F4C',teal:'#116B70',bg:'#EDF4F6',border:'#D5E5E8',pale:'#E4F3F1',white:'#ffffff',accent:'#43BDB8',brand:'#37868C'} as const;
 export const layout={radius:24,space:16,touch:54,logo:{width:52,height:52,borderRadius:16,backgroundColor:colors.white}} as const;
 export const glyphs={
  ambulance:'M2 8h12v10H2zM14 11h4l4 4v3h-8M5 18a2 2 0 1 0 4 0M16 18a2 2 0 1 0 4 0M8 10v6M5 13h6M8 8V4h4v4',
@@ -14,7 +14,7 @@ export const glyphs={
  lock:'M5 10h14v11H5zM8 10V6a4 4 0 0 1 8 0v4M12 14v3',
  send:'M3 3l18 9-18 9 4-9zM7 12h14',
  close:'M6 6l12 12M18 6L6 18',
- doctors:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2M12 16v5M9.5 18.5h5',
+ doctors:'M4 3v6a6 6 0 0 0 12 0V3M3 3h3M14 3h3M10 15v1a5 5 0 0 0 10 0v-1M20 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
  centers:'M3 21h18M5 21V5h14v16M9 21v-4h6v4M12 7v6M9 10h6',
  home:'M3 10l9-7 9 7M5 9v12h14V9M12 11v7M8.5 14.5h7',
  bookings:'M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M7 2v4M17 2v4M3 10h18M8 15l3 3 5-5',
@@ -41,8 +41,9 @@ export function MedicalIcon({name,path,size=26,color=colors.teal}:{name?:Glyph;p
  return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none"><Path d={path??glyphs[name??'pulse']} stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"/></Svg>
 }
 export function ServiceCard({title,description,icon,path,onPress,disabled=false,urgent=false,tile=false}:{title:string;description:string;icon?:Glyph;path?:string;onPress:()=>void;disabled?:boolean;urgent?:boolean;tile?:boolean}){
- const tint=urgent?'#9c3039':colors.teal;
- return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={description||undefined} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>[s.card,tile&&s.tile,urgent&&s.urgentCard,pressed&&s.pressed,disabled&&{opacity:.55}]}><LinearGradient colors={urgent?['#fff3f2','#f9dedd']:[colors.bg,colors.pale]} style={[s.icon,tile&&s.tileIcon]}><MedicalIcon name={icon} path={path} color={tint}/></LinearGradient><View style={[s.copy,tile&&s.tileCopy]}><Text style={[s.title,tile&&s.tileTitle,urgent&&{color:'#9c3039'}]}>{title}</Text>{description&&!tile?<Text style={s.description}>{description}</Text>:null}</View></Pressable>
+ const iconTone:readonly [string,string]=icon==='lab'?['#F0E8FA','#6B4692']:icon==='nurse'||icon==='home'?['#E6F2EE','#246B56']:icon==='bookings'||icon==='repClock'?['#E6F0FB','#245C94']:icon==='representative'||icon==='offers'?['#FFF1DE','#855A21']:icon==='chat'?['#E5EDF9','#3D598B']:[colors.pale,colors.teal];
+ const tint=urgent?'#9c3039':iconTone[1];
+ return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={description||undefined} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>[s.card,tile&&s.tile,urgent&&s.urgentCard,pressed&&s.pressed,disabled&&{opacity:.55}]}><LinearGradient colors={urgent?['#fff3f2','#f9dedd']:[colors.white,iconTone[0]]} style={[s.icon,tile&&s.tileIcon]}><MedicalIcon name={icon} path={path} color={tint}/></LinearGradient><View style={[s.copy,tile&&s.tileCopy]}><Text style={[s.title,tile&&s.tileTitle,urgent&&{color:'#9c3039'}]}>{title}</Text>{description&&!tile?<Text style={s.description}>{description}</Text>:null}</View></Pressable>
 }
 export function SectionHeading({title,subtitle,icon}:{title:string;subtitle?:string;icon?:Glyph}){return <View style={s.headingWrap}>{icon?<MedicalIcon name={icon} size={22}/>:<View style={s.accent}/>}<View style={{flex:1}}><Text accessibilityRole="header" style={s.heading}>{title}</Text>{subtitle&&<Text style={s.subheading}>{subtitle}</Text>}</View></View>}
 const s=StyleSheet.create({card:{minHeight:86,flexDirection:'row-reverse',alignItems:'center',gap:layout.space,padding:layout.space,backgroundColor:colors.white,borderRadius:layout.radius,borderWidth:1,borderColor:colors.border,shadowColor:colors.ink,shadowOffset:{width:0,height:2},shadowOpacity:.04,shadowRadius:6,elevation:1},tile:{minHeight:116,flexDirection:'column',alignItems:'center',justifyContent:'center',gap:8,padding:10,borderRadius:19},tileIcon:{alignSelf:'center',width:44,height:44,borderRadius:14},tileCopy:{flex:0},tileTitle:{fontSize:14,textAlign:'center',lineHeight:20},urgentCard:{borderColor:'#eac8c8',backgroundColor:'#fffafa'},pressed:{opacity:.82,transform:[{scale:.985}]},icon:{width:48,height:48,borderRadius:16,alignItems:'center',justifyContent:'center'},copy:{flex:1,gap:4},title:{fontSize:18,fontWeight:'800',color:colors.ink,textAlign:'right'},description:{fontSize:14,color:colors.muted,textAlign:'right',lineHeight:21},headingWrap:{flexDirection:'row-reverse',alignItems:'center',gap:9,marginTop:14,marginBottom:7},accent:{width:4,height:28,borderRadius:3,backgroundColor:colors.accent},heading:{fontSize:20,fontWeight:'800',textAlign:'right',color:colors.ink},subheading:{fontSize:14,textAlign:'right',color:colors.muted,marginTop:3,lineHeight:19}});
