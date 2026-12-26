@@ -61,6 +61,7 @@ async function main() {
     await labCard.getByLabel("تاريخ الزيارة").fill(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(Date.now()+86400000)));
     await labCard.getByLabel("وقت الزيارة").fill("12:00");
     await labCard.getByRole("button",{name:"قبول الطلب",exact:true}).click();
+    await labCard.getByRole("button",{name:"الانطلاق",exact:true}).waitFor();
     await patient.page.locator("#refresh").click();
     await patient.context.clearPermissions();
     await patientCard.getByText("مؤكد",{exact:false}).waitFor();
@@ -112,6 +113,7 @@ async function main() {
     await nurseCard.getByLabel("تاريخ الزيارة").fill(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(Date.now()+86400000)));
     await nurseCard.getByLabel("وقت الزيارة").fill("12:00");
     await nurseCard.getByRole("button",{name:"قبول الطلب",exact:true}).click();
+    await nurseCard.getByRole("button",{name:"الانطلاق",exact:true}).waitFor();
     await patient.page.locator("#refresh").click();
     await nursingPatientCard.getByText("مؤكد",{exact:false}).waitFor();
     await nursingPatientCard.getByText("دورك رقم 1 — قبلك 0 مراجع.",{exact:true}).waitFor();
