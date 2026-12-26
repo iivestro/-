@@ -12,15 +12,26 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
 from .limits import SharedAnonRateThrottle
-from .models import Account, ErasureReceipt, PrivacyFollowup, Ticket, VerifiedErasure
+from .models import Account, ErasureReceipt, Notice, PrivacyFollowup, Ticket, VerifiedErasure
+from .admin_permissions import permitted, scopes_for
 
 
 ELIGIBLE = {"talk_doctor", "patient", "doctor", "center_doctor", "medical_center", "representative",
-            "home_service_provider"}
+            "home_service_provider", "hospital"}
 
 
 def fingerprint(value):
     return sha256(value.encode()).hexdigest()
+
+
+def notify_privacy_admins(number, title, detail):
+    """Send a private inbox notice only to active admins authorized for privacy."""
+    recipients = (account for account in Account.objects.filter(role="admin", is_active=True)
+                  if permitted(scopes_for(account), "privacy"))
+    Notice.objects.bulk_create([
+        Notice(recipient=account, title=title, body=f"طلب رقم {number} · {detail}")
+        for account in recipients
+    ])
 
 
 def register_locked(account):
@@ -31,6 +42,7 @@ def register_locked(account):
             body="تم التحقق من كلمة المرور. راجع قرار الاحتفاظ قبل التنفيذ وأبلغ صاحب الطلب.",
         )
         verified = VerifiedErasure.objects.create(account=account, ticket=ticket)
+        notify_privacy_admins(ticket.pk, "طلب حذف حساب جديد", "ورد طلب موثّق؛ افتح قسم الخصوصية لمراجعة الحساب.")
     number = verified.ticket_id
     code = salted_hmac("hader.erasure", f"{account.pk}:{number}:{verified.verified_at.timestamp()}",
                        algorithm="sha256").hexdigest()[:32]

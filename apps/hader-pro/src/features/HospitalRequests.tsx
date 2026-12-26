@@ -5,6 +5,7 @@ import {PatientAction,PatientPanel,PatientLine,ProfileRow,SectionHeading} from '
 import {StageNotifications} from '@hader/mobile-shared/notifications';
 import {pushProjectId} from '@hader/mobile-shared/backend-build';
 import {openVisitMap} from './visit-maps';
+import {AccountDeletion} from '@hader/mobile-shared/privacy-controls';
 export function HospitalRequests({origin,account,logout}:{origin:string;account:{id:string;full_name:string};logout:()=>void}){
  const api=useMemo(()=>ambulanceApi(origin,account.id,'hospital'),[origin,account.id]);
  const [rows,setRows]=useState<Rescue[]>([]),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -24,6 +25,7 @@ export function HospitalRequests({origin,account,logout}:{origin:string;account:
  <PatientAction label="Waze" icon="pin" secondary disabled={busy} onPress={()=>void run(async()=>{await api.check();await openVisitMap(row,'waze')})}/>
  <PatientAction label={row.status==='pending'?'تأكيد استلام الطلب':'إغلاق الطلب'} disabled={busy} onPress={()=>void run(async()=>{await api.decision(row.id,row.status==='pending'?'acknowledged':'completed');setRows(await api.requests())})}/>
  </PatientPanel>)}
+ <AccountDeletion origin={origin} accountId={account.id} roles={['hospital']} disabled={busy}/>
  <PatientAction label="تسجيل الخروج" secondary disabled={busy} onPress={logout}/>
  </ScrollView>
 }

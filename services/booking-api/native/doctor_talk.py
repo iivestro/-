@@ -14,7 +14,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .care_common import one, read, require
+from .care_common import lock_active_patient, one, read, require
 from .chat_images import Upload
 from .http import ObjectParser
 from .limits import SharedUserRateThrottle
@@ -245,6 +245,7 @@ class Start(TalkView):
     @transaction.atomic
     def post(self, request):
         require(request, "patient")
+        lock_active_patient(request)
         enabled(request, lock=True)
         user = request.user
         terms = latest_terms("patient")

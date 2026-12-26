@@ -14,6 +14,7 @@ from .models import Appointment, Clinic, Notice, QueueEntry
 from .views import PatientOnly
 from .directory import available
 from .care import require
+from .care_common import lock_active_patient
 
 
 class BookingData(serializers.ModelSerializer):
@@ -109,6 +110,7 @@ class Bookings(APIView):
     def post(self, request):
         if not PatientOnly().has_permission(request, self):
             raise PermissionDenied()
+        lock_active_patient(request)
         return self.create(request)
 
     @replayable_creation("booking")

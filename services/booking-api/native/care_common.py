@@ -9,6 +9,15 @@ def require(request, *roles):
         raise PermissionDenied()
 
 
+def lock_active_patient(request):
+    """Serialize new care requests with administrative patient account closure."""
+    from .models import Account
+
+    if not Account.objects.select_for_update().filter(
+            pk=request.user.pk, role="patient", is_active=True, archived_at__isnull=True).first():
+        raise PermissionDenied()
+
+
 def read(form, request):
     serializer = form(data=request.data)
     serializer.is_valid(raise_exception=True)

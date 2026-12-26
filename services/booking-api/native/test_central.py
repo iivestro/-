@@ -236,6 +236,32 @@ class CentralTests(TestCase):
         doctor.refresh_from_db()
         self.assertFalse(doctor.is_active)
 
+    def test_archive_patient_requires_confirmation_and_closed_care(self):
+        from .models import Appointment
+        doctor = Account.objects.create_user("patient-archive-doctor", role="doctor")
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=3)
+        patient = Account.objects.create_user("patient-archive-fixture", full_name="Archive Patient")
+        route = reverse("provider-archive", args=[patient.pk])
+        appointment = Appointment.objects.create(clinic=clinic, patient=patient, requested_date=timezone.localdate())
+        self.assertContains(self.client.get("/portal/admin/accounts?role=patient"), "حذف المراجع")
+        self.assertEqual(self.client.post(route, {"confirm": "yes"}).status_code, 302)
+        patient.refresh_from_db()
+        self.assertTrue(patient.is_active)
+        appointment.status = "completed"
+        appointment.save(update_fields=["status"])
+        self.assertEqual(self.client.post(route, {}).status_code, 302)
+        patient.refresh_from_db()
+        self.assertTrue(patient.is_active)
+        self.assertEqual(self.client.post(route, {"confirm": "yes"}).status_code, 302)
+        patient.refresh_from_db()
+        self.assertFalse(patient.is_active)
+        self.assertIsNotNone(patient.archived_at)
+        self.assertTrue(Appointment.objects.filter(pk=appointment.pk).exists())
+        self.assertNotContains(self.client.get("/portal/admin/accounts?role=patient"), "Archive Patient")
+        patient.set_portal_access(True)
+        patient.refresh_from_db()
+        self.assertFalse(patient.is_active)
+
     def test_user_management_archive_and_lock(self):
         self.assertEqual(self.client.post(reverse("managers"), {"action": "unlock", "gate_code": self.gate_code}).status_code, 302)
         self.assertContains(self.client.post(reverse("managers"), self.data), "تفعيل المصادقة الثنائية")

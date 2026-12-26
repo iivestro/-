@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .models import Account, RegistrationConsent, RegistrationPolicySnapshot, Ticket
+from .models import Account, Delegation, Notice, RegistrationConsent, RegistrationPolicySnapshot, Ticket
 
 
 class PrivacyRequestsTests(TestCase):
@@ -58,6 +58,23 @@ class PrivacyRequestsTests(TestCase):
         self.assertEqual(VerifiedErasure.objects.get().ticket_id, response.json()["id"])
         self.assertEqual(self.client.post(route, data, format="json").status_code, 202)
         self.assertEqual(self.client.post(route, data, format="json").status_code, 429)
+
+    def test_professional_deletion_notifies_only_privacy_admins_once(self):
+        owner = Account.objects.create_user("privacy-owner", role="admin")
+        delegated = Account.objects.create_user("privacy-delegate", role="admin")
+        other = Account.objects.create_user("other-delegate", role="admin")
+        Delegation.objects.create(account=delegated, creator=owner, permissions=["privacy"])
+        Delegation.objects.create(account=other, creator=owner, permissions=["bookings"])
+        account = Account.objects.create_user("hospital-erasure", role="hospital", password=self.password)
+        self.client.force_authenticate(user=account)
+        data = {"password": self.password, "confirm": True}
+        for _ in range(2):
+            response = self.client.post("/v2/account/deletion-request", data, format="json")
+            self.assertEqual(response.status_code, 202)
+        self.assertEqual(set(Notice.objects.filter(title="طلب حذف حساب جديد").values_list("recipient_id", flat=True)),
+                         {owner.pk, delegated.pk})
+        self.assertEqual(Notice.objects.filter(title="طلب حذف حساب جديد").count(), 2)
+        self.assertTrue(VerifiedErasure.objects.filter(account=account).exists())
 
     @override_settings(HADER_REQUIRE_POLICIES=True, HADER_MIN_SIGNUP_AGE=0)
     def test_release_requires_approved_age_and_rejects_underage(self):
@@ -134,3 +151,11 @@ class ErasureTests(TestCase):
         self.assertEqual(client.delete_object.call_args.kwargs["Key"], key)
         self.assertIsNotNone(ErasureReceipt.objects.get().completed_at)
         self.assertEqual(ErasureReceipt.objects.get().pending_keys, [])
+
+    def test_completed_erasure_notifies_admin_once(self):
+        owner = Account.objects.create_user("erasure-admin", role="admin")
+        VerifiedErasure.objects.create(account=self.account, ticket=self.ticket)
+        self.resolve()
+        self.resolve()
+        self.assertFalse(Account.objects.filter(pk=self.account.pk).exists())
+        self.assertEqual(Notice.objects.filter(recipient=owner, title="اكتمل حذف حساب").count(), 1)

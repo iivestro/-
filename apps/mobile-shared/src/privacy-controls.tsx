@@ -47,11 +47,11 @@ export function AccountDeletion({origin,accountId,roles,disabled=false}:{origin:
     pending.current=true;
     setBusy(true);setMessage('');
     try{
-      const knownRoles:readonly Role[]=['patient','talk_doctor','doctor','center_doctor','medical_center','representative','home_service_provider'];
+      const knownRoles:readonly Role[]=['patient','talk_doctor','doctor','center_doctor','medical_center','representative','home_service_provider','hospital'];
       const permitted=knownRoles.filter(role=>roles.includes(role));
       if(!permitted.length)throw new Error('Invalid role');
       setReceipt(await stageSession(origin,permitted).requestDeletion(accountId,password));
-      setOpen(false);setMessage('تم تسجيل طلب الحذف الموثّق. لم يُحذف الحساب بعد. احتفظ برمز المتابعة سراً واستخدم صفحة الحذف حتى بعد خروجك.');
+      setOpen(false);setMessage('تم تسجيل طلب الحذف الموثّق وإشعار الإدارة. لم يُحذف الحساب بعد. احتفظ برمز المتابعة سراً واستخدم صفحة الحذف حتى بعد خروجك.');
     }catch{setMessage('تعذر تسجيل الطلب. تحقق من كلمة المرور والاتصال.')}
     finally{pending.current=false;setPassword('');setBusy(false)}
   }

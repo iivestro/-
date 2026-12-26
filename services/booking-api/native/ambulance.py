@@ -14,7 +14,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from .admin_accounts_portal import admin_template
-from .care_common import one, read, require
+from .care_common import lock_active_patient, one, read, require
 from .models import Account, AmbulanceRequest, HospitalProfile, Notice
 from .push import enqueue
 
@@ -61,7 +61,7 @@ class Requests(APIView):
     def post(self, request):
         require(request, "patient")
         data = read(RequestForm, request)
-        Account.objects.select_for_update().get(pk=request.user.pk)
+        lock_active_patient(request)
         hospital = one(available().select_for_update(), pk=data["hospital"],
                        account__governorate=request.user.governorate)
         row = recent().filter(patient=request.user, hospital=hospital, status__in=("pending", "acknowledged")).first()

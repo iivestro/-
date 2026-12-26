@@ -11,6 +11,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
 from .admin_accounts_portal import admin_template
+from .portal_features import ROLE_LABELS
 from .models import (
     ErasureReceipt,
     PrivacyFollowup,
@@ -57,6 +58,8 @@ def console(request):
     for case in page:
         case.result = receipts.get(case.pk)
         verified = requesters.get(case.pk)
-        case.requester = verified.account.full_name if verified and verified.account.role == "patient" else ""
+        case.requester = verified.account.full_name if verified else ""
+        case.requester_is_patient = bool(verified and verified.account.role == "patient")
+        case.requester_role = ROLE_LABELS.get(verified.account.role, "بوابة المستشفى") if verified else ""
         case.requested_at = verified.verified_at if verified else None
     return admin_template(request, "compliance.html", status=status, cases=page, failed=status==400)
