@@ -50,7 +50,9 @@ await test("Home services and representative administration", async () => {
     await page.reload();
     await approved.waitFor();
     assert.equal(await approved.isChecked(), true);
-    assert.doesNotMatch(await card.locator("p").innerText(), /غير محدد/);
+    const subscription = card.getByText(/^تاريخ الاشتراك: .+ — تاريخ انتهاء الاشتراك: .+$/);
+    await subscription.waitFor();
+    assert.doesNotMatch(await subscription.innerText(), /غير محدد/);
     assert.deepEqual(errors, []);
     console.log("PASS original home admin: create, list, approve, renew, reload");
 
