@@ -8,20 +8,30 @@ import {isCare,type Tab,type Data,type DashboardProps} from '../features/dashboa
 
 export function usePatientDashboard({origin,account,onLogout,demo}:DashboardProps){
  const api=useMemo(()=>demo?demo.patient:patientApi(origin!,account.id),[demo,origin,account.id]);
- const clinical=useMemo(()=>origin?careApi(origin,account.id,['patient']):null,[origin,account.id]);const medical=demo?demo.care:clinical!;const lock=useRef(false);
+ const clinical=useMemo(()=>origin?careApi(origin,account.id,['patient']):null,[origin,account.id]);const medical=demo?demo.care:clinical!;const lock=useRef(false),readVersion=useRef(0),readingRef=useRef(false);
+ const [reading,setReading]=useState(false);
  const [cancelReasons,setCancelReasons]=useState<Record<string,string>>({});
  const scroll=useRef<ComponentRef<typeof ScrollView>>(null);
- const [tab,setTab]=useState<Tab>('home'),[data,setData]=useState<Data|null>(null),[query,setQuery]=useState(''),[more,setMore]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[center,setCenter]=useState<string|undefined>(),[doctor,setDoctor]=useState<Doctor|null>(null);
- async function run(action:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await action()}catch{setData(null);setDoctor(null);setMessage('تعذر إكمال الطلب. حدّث القائمة قبل إعادة أي حجز.')}finally{lock.current=false;setBusy(false)}}
- async function load(next:Tab,search='',centerId?:string){setTab(next);setData(null);setDoctor(null);setMore(false);setCenter(centerId);scroll.current?.scrollTo({y:0,animated:false});
+ const [tab,setTab]=useState<Tab>('home'),[data,setData]=useState<Data|null>(null),[query,setQuery]=useState(''),[more,setMore]=useState(false),[writing,setBusy]=useState(false),[message,setMessage]=useState(''),[center,setCenter]=useState<string|undefined>(),[doctor,setDoctor]=useState<Doctor|null>(null);
+ async function run(action:()=>Promise<void>){if(lock.current||readingRef.current)return;lock.current=true;setBusy(true);setMessage('');try{await action()}catch{setData(null);setDoctor(null);setMessage('تعذر إكمال الطلب. حدّث القائمة قبل إعادة أي حجز.')}finally{lock.current=false;setBusy(false)}}
+ async function load(next:Tab,search='',centerId?:string){const version=++readVersion.current;setTab(next);setData(null);setDoctor(null);setMore(false);setCenter(centerId);scroll.current?.scrollTo({y:0,animated:false});
  if(next==='home'||next==='more'||next==='talk'||next==='ambulance'||isCare(next))return;
  if(next==='nearby')return;
- if(next==='doctors'){const p=await api.doctors(search,centerId);setData({kind:next,items:p.items});setMore(p.more)}
- else if(next==='centers'){const p=await api.centers(search);setData({kind:next,items:p.items});setMore(p.more)}
- else if(next==='bookings'){const p=await api.bookings();setData({kind:next,items:p.items});setMore(p.more)}
- else if(next==='notices'){const p=await api.notices();setData({kind:next,items:p.items});setMore(p.more)}
- else if(next==='queue'){const p=await api.queue();setData({kind:next,items:p.items});setMore(p.more)}}
- function go(next:Tab){Keyboard.dismiss();setCancelReasons({});setQuery('');void run(()=>load(next))}
+ if(next==='doctors'){const p=await api.doctors(search,centerId);if(version!==readVersion.current)return;setData({kind:next,items:p.items});setMore(p.more)}
+ else if(next==='centers'){const p=await api.centers(search);if(version!==readVersion.current)return;setData({kind:next,items:p.items});setMore(p.more)}
+ else if(next==='bookings'){const p=await api.bookings();if(version!==readVersion.current)return;setData({kind:next,items:p.items});setMore(p.more)}
+ else if(next==='notices'){const p=await api.notices();if(version!==readVersion.current)return;setData({kind:next,items:p.items});setMore(p.more)}
+ else if(next==='queue'){const p=await api.queue();if(version!==readVersion.current)return;setData({kind:next,items:p.items});setMore(p.more)}}
+ function go(next:Tab){
+  if(lock.current)return;
+  if(readingRef.current&&next===tab)return;
+  Keyboard.dismiss();setCancelReasons({});setQuery('');setMessage('');
+  readingRef.current=true;setReading(true);
+  const pending=load(next),version=readVersion.current;
+  void pending.catch(()=>{if(version===readVersion.current){setData(null);setMessage('تعذر إكمال الطلب. حدّث القائمة قبل إعادة أي حجز.')}}).finally(()=>{
+   if(version===readVersion.current){readingRef.current=false;setReading(false)}
+  });
+ }
  function findNearby(){void run(async()=>{
   await load('nearby');
   if(demo){setData({kind:'nearby',items:await api.nearby(0,0),centers:await api.nearbyCenters(0,0)});return}
@@ -40,5 +50,6 @@ export function usePatientDashboard({origin,account,onLogout,demo}:DashboardProp
   try{await onLogout()}catch{setData(null);setDoctor(null);setMessage('تعذر تأكيد تسجيل الخروج من الخادم. تحقق من الاتصال ثم أعد المحاولة.')}
  })}
  const directory=tab==='doctors'||tab==='centers';
- return {api,clinical,medical,cancelReasons,setCancelReasons,scroll,tab,data,query,setQuery,more,busy,message,setMessage,center,doctor,setDoctor,run,load,go,findNearby,cancelBooking,logout,directory};
+ const busy=writing||reading;
+ return {writing,api,clinical,medical,cancelReasons,setCancelReasons,scroll,tab,data,query,setQuery,more,busy,message,setMessage,center,doctor,setDoctor,run,load,go,findNearby,cancelBooking,logout,directory};
 }
