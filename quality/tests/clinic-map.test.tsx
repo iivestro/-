@@ -50,7 +50,7 @@ test('a center with its own registered location appears on the map without any d
  await act(async()=>{renderer=create(<ClinicMap doctors={[]} centers={[center]} busy={false} onBook={book} onCenter={select}/>)});
  mounted.push(renderer);
  expect(renderer.root.findAll(node=>node.type==='MapLibreMarker')).toHaveLength(1);
- await press(renderer,'عرض أطباء المركز');
+ await press(renderer,'حجز موعد');
  expect(select).toHaveBeenCalledWith(center);
  expect(book).not.toHaveBeenCalled();
 });

@@ -32,7 +32,7 @@ describe('mobile home and shared components (mocked native primitives)', () => {
     let renderer!: ReactTestRenderer;
     await act(async () => { renderer = create(<ProfessionalHome account={{ full_name: 'Test professional' }} busy={false} go={go} tabs={['bookings', 'queue', 'notices', 'support']} />); });
     const cards = renderer.root.findAllByType(ServiceCard);
-    expect(cards.map(card => card.props.title)).toEqual(['الحجوزات', 'الدور الإلكتروني']);
+    expect(cards.map(card => card.props.title)).toEqual(['الحجوزات', 'الدور الإلكتروني', 'الدعم']);
     await act(async () => { cards[0]?.props.onPress(); });
     expect(go).toHaveBeenCalledWith('bookings');
     await act(async () => { renderer.unmount(); });
