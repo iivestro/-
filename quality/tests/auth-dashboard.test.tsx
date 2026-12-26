@@ -285,3 +285,22 @@ test('professional real session loads bookings, visits, notices and verifies log
   await scenario([sessionStep('doctor'),{path:'/v2/session',method:'DELETE',response:null,status:204},{path:'/v2/session',response:anonymous}],()=>action(r,'تسجيل الخروج'));
   expect(r.root.findAllByType(ProDashboard)).toHaveLength(0);
 });
+
+test('patient reads professional details before booking against the two-day server',async()=>{
+ const onLogout=jest.fn(async()=>undefined);
+ const r=await render(<PatientDashboard origin={origin} account={{id:accountId,full_name:'Fixture patient'}} onLogout={onLogout}/>);
+ const doctor={doctor_id:otherId,doctor__full_name:'Fixture doctor',center_id:null,specialty_name:'Internal medicine',qualification:'MD fixture',bio:'Fixture biography',consultation_fee:'15000.00'};
+ await scenario(scoped('patient','/v2/catalog/doctors?q=',page([doctor])),()=>service(r,'الأطباء'));
+ const today=new Date(Date.now()+3*3600000).toISOString().slice(0,10);
+ const tomorrow=new Date(Date.now()+3*3600000+86400000).toISOString().slice(0,10);
+ await scenario(scoped('patient','/v2/clinics/'+otherId+'/schedule',{daily_limit:20,shifts:[],booking_days:[
+  {day:today,status:'available'},{day:tomorrow,status:'closed'}]}),()=>action(r,'حجز موعد'));
+ expect(text(r,'معلومات الطبيب')).toBe(true);
+ expect(text(r,'MD fixture')).toBe(true);
+ expect(text(r,'Fixture biography')).toBe(true);
+ expect(text(r,'15000.00')).toBe(true);
+ expect(text(r,'الحجز لليوم الثالث غير متاح')).toBe(true);
+ await scenario([...scoped('patient','/v2/bookings',{id:otherId},'POST',{kind:'doctor',doctor_id:otherId,requested_date:today}),
+  ...scoped('patient','/v2/bookings',page([{id:otherId,kind:'doctor',requested_date:today,status:'pending'}]))],()=>service(r,'اليوم'));
+ expect(text(r,'تم إرسال طلب الحجز')).toBe(true);
+});

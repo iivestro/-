@@ -9,6 +9,7 @@ from . import representative_registration
 from .push import Devices
 from .account_access import AccountAccess
 from .appointments import Bookings, Decide, ManagedClinics, Schedules
+from .professional_overview import ProfessionalProfile, CenterOverview
 from django.urls import path
 from .http import health, ready
 from . import admin_accounts_portal, admin_bookings, care, clinical_portal, operations, portal_pages, portal_registration, portrait_portal
@@ -120,6 +121,8 @@ urlpatterns = [
     path("v2/bookings/reminders", directory.Reminders.as_view()),
     path("v2/notifications/devices", Devices.as_view()),
     path("v2/clinics/managed", ManagedClinics.as_view()),
+    path("v2/clinics/profile", ProfessionalProfile.as_view()),
+    path("v2/clinics/center-overview", CenterOverview.as_view()),
     path("v2/clinics/<uuid:pk>/schedule", Schedules.as_view()),
     path("v2/bookings", Bookings.as_view()),
     path("v2/bookings/decision", Decide.as_view()),

@@ -62,6 +62,8 @@ class Nearby(APIView):
                 public_longitude=Case(When(center__isnull=True, then=F("doctor__providerlocation__longitude")),
                                       default=F("center__providerlocation__longitude"), output_field=FloatField()),
                 public_specialty=Coalesce("specialty__name_ar", "specialty_name"),
+                center_name=Coalesce("center__centerprofile__name", "center__full_name"),
+                center_address=F("center__centerprofile__address"),
             ).filter(public_latitude__range=(lat-2, lat+2), public_longitude__range=(lon-3, lon+3))
             angle = (Sin(Radians(Value(lat)))*Sin(Radians(F("public_latitude"))) +
                      Cos(Radians(Value(lat)))*Cos(Radians(F("public_latitude")))*Cos(Radians(F("public_longitude")-lon)))
@@ -70,10 +72,13 @@ class Nearby(APIView):
                 "account_id": clinic["doctor_id"], "account__full_name": clinic["doctor__full_name"],
                 "account__role": clinic["doctor__role"], "center_id": clinic["center_id"],
                 "specialty": clinic["public_specialty"], "latitude": clinic["public_latitude"],
+                **{field: clinic[field] for field in ("qualification", "bio", "experience_years",
+                    "consultation_fee", "practice__name", "practice__address", "center_name", "center_address")},
                 "longitude": clinic["public_longitude"], "distance_km": clinic["distance_km"],
             } for clinic in clinics.order_by("distance_km", "doctor_id").values(
                 "doctor_id", "doctor__full_name", "doctor__role", "center_id", "public_specialty",
-                "public_latitude", "public_longitude", "distance_km")[:50]])
+                "public_latitude", "public_longitude", "distance_km", "qualification", "bio",
+                "experience_years", "consultation_fee", "practice__name", "practice__address", "center_name", "center_address")[:50]])
         angle = (Sin(Radians(Value(lat)))*Sin(Radians(F("latitude"))) +
                  Cos(Radians(Value(lat)))*Cos(Radians(F("latitude")))*Cos(Radians(F("longitude")-lon)))
         rows = rows.annotate(distance_km=6371.0*ACos(Least(1.0, Greatest(-1.0, angle))))
@@ -188,6 +193,8 @@ class Catalog(APIView):
             if center := request.query_params.get("center"):
                 rows = rows.filter(center_id=serializers.UUIDField().run_validation(center))
             rows = rows.annotate(
+                center_name=Coalesce("center__centerprofile__name", "center__full_name"),
+                center_address=F("center__centerprofile__address"),
                 latitude=Case(When(center__isnull=True, then=F("doctor__providerlocation__latitude")),
                               default=F("center__providerlocation__latitude"), output_field=FloatField()),
                 longitude=Case(When(center__isnull=True, then=F("doctor__providerlocation__longitude")),
@@ -195,7 +202,7 @@ class Catalog(APIView):
             )
             fields = ("doctor_id","doctor__full_name","center_id","specialty__name_ar","specialty_name",
                       "practice__name","practice__address","practice__maps_url","practice__phone","qualification","photo_url",
-                      "bio","experience_years","consultation_fee","latitude","longitude")
+                      "bio","experience_years","consultation_fee","latitude","longitude","center_name","center_address")
             pages.ordering = "doctor_id"
         else:
             from rest_framework.exceptions import NotFound

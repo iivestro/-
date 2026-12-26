@@ -1,7 +1,7 @@
 import {createTransport} from './transport';
 import {validateLocation} from './patient-model';
 import {readPrivateDocument} from './private-document';
-import { decodeCarePage, decodeClinicSchedule, decodeManagedClinics, managedPath, num, record, txt, uuid, type ClinicSchedule, type Row } from './care-model';
+import { decodeCarePage, decodeClinicSchedule, decodeManagedClinics, decodeCenterOverview, managedPath, num, record, txt, uuid, type ClinicSchedule, type Row } from './care-model';
 export { num, record, txt, uuid } from './care-model';
 export type { Row, ClinicSchedule, ClinicShift } from './care-model';
 export type HomeLocation={latitude:number;longitude:number};
@@ -29,6 +29,8 @@ export function careApi(origin:string,accountId:string,roles:readonly string[]){
  const chart=(patient:string)=>'/v2/clinical/patients/'+uuid(patient)+'/records';
  const clinicPath=(id:string)=>'/v2/clinics/'+uuid(id)+'/schedule';
  return {
+ professionalProfile:async()=>record(await call('/v2/clinics/profile')),
+ centerOverview:async(cursor?:string)=>decodeCenterOverview(await call('/v2/clinics/center-overview'+(cursor?'?cursor='+encodeURIComponent(cursor):'')),base),
  clinicSummary:async()=>decodeCarePage(await call(managedPath+'?summary=1')),
  managedClinics:async(cursor?:string)=>decodeManagedClinics(await call(managedPath+(cursor?'?cursor='+encodeURIComponent(cursor):'')),base),
  clinicSchedule:async(id:string):Promise<ClinicSchedule>=>decodeClinicSchedule(await call(clinicPath(id))),

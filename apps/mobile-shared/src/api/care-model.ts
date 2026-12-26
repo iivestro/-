@@ -80,3 +80,20 @@ export function decodeCarePage(value: unknown) {
   if (!Array.isArray(page.results)) throw new Error('Invalid page');
   return { items: page.results.map(record), more: !!page.next };
 }
+
+export function decodeCenterOverview(value:unknown,base:URL) {
+  const data=record(value), totals=record(data.totals);
+  const count=(v:unknown):number=>{
+    if(typeof v!=='number'||!Number.isSafeInteger(v)||v<0)throw new Error('Invalid count');
+    return v;
+  };
+  if(!Array.isArray(data.results)||data.results.length>50)throw new Error('Invalid doctors');
+  const next=typeof data.next==='string'?new URL(data.next,base):null;
+  if(next&&(next.origin!==base.origin||next.pathname!=='/v2/clinics/center-overview'))throw new Error('Invalid page');
+  return {profile:record(data.profile),totals:{doctors:count(totals.doctors),bookings:count(totals.bookings),
+    today:count(totals.today_bookings),pending:count(totals.pending),confirmed:count(totals.confirmed)},
+    doctors:data.results.map(value=>{const d=record(value);return {id:uuid(d.id),name:txt(d.name),specialty:txt(d.specialty),
+      bookings:count(d.bookings),today:count(d.today_bookings),pending:count(d.pending),confirmed:count(d.confirmed),
+      schedule:decodeClinicSchedule(d)};}),
+    nextCursor:next?.searchParams.get('cursor')??null};
+}
