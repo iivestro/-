@@ -13,7 +13,7 @@ type DraftShift = Omit<ClinicShift, 'daily_limit'> & {key: number; limit: string
 const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/;
 
-export function ClinicHours({api}: {api: Api}) {
+export function ClinicHours({api,readOnly=false}: {api: Api;readOnly?:boolean}) {
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [selected, setSelected] = useState<Clinic | null>(null);
@@ -64,7 +64,7 @@ export function ClinicHours({api}: {api: Api}) {
   }
 
   function save() {
-    if (!selected) return;
+    if (!selected || readOnly) return;
     const daily = Number(limit);
     if (!/^\d+$/.test(limit) || !Number.isSafeInteger(daily) || daily < 1 || daily > 1000 ||
         shifts.some(s => !clockTime.test(s.starts) || !clockTime.test(s.ends) || s.starts.slice(0,5)>=s.ends.slice(0,5) ||
@@ -91,26 +91,26 @@ export function ClinicHours({api}: {api: Api}) {
     </> : <>
       <PatientAction secondary label="العودة إلى العيادات" disabled={busy} onPress={() => {setSelected(null);setBanner('');}}/>
       <PatientPanel>
-        <PatientField label="السعة اليومية الافتراضية" value={limit} onChange={setLimit} maxLength={4} disabled={busy}/>
+        <PatientField label="السعة اليومية الافتراضية" value={limit} onChange={setLimit} maxLength={4} disabled={busy||readOnly}/>
       </PatientPanel>
       {days.map((day, weekday) => <PatientPanel key={day}>
         <SectionHeading title={day}/>
         {shifts.filter(shift => shift.weekday === weekday).map(shift => <View key={shift.key} style={{gap: 8}}>
-          <TimeChoice label="بداية الدوام" value={shift.starts} onChange={starts => edit(shift.key, {starts})} disabled={busy}/>
-          <TimeChoice label="نهاية الدوام" value={shift.ends} onChange={ends => edit(shift.key, {ends})} disabled={busy}/>
-          <PatientField label="سعة هذه الفترة (اختياري)" value={shift.limit} onChange={cap => edit(shift.key, {limit: cap})} disabled={busy}/>
+          <TimeChoice label="بداية الدوام" value={shift.starts} onChange={starts => edit(shift.key, {starts})} disabled={busy||readOnly}/>
+          <TimeChoice label="نهاية الدوام" value={shift.ends} onChange={ends => edit(shift.key, {ends})} disabled={busy||readOnly}/>
+          <PatientField label="سعة هذه الفترة (اختياري)" value={shift.limit} onChange={cap => edit(shift.key, {limit: cap})} disabled={busy||readOnly}/>
           <PatientLine>متاحة للحجز</PatientLine>
           <Switch accessibilityLabel="متاحة للحجز" value={shift.is_available}
-            disabled={busy} onValueChange={is_available => edit(shift.key, {is_available})}/>
-          <PatientAction secondary label="حذف الفترة" disabled={busy}
-            onPress={() => setShifts(previous => previous.filter(row => row.key !== shift.key))}/>
+            disabled={busy||readOnly} onValueChange={is_available => edit(shift.key, {is_available})}/>
+          {!readOnly&&<PatientAction secondary label="حذف الفترة" disabled={busy}
+            onPress={() => setShifts(previous => previous.filter(row => row.key !== shift.key))}/>}
         </View>)}
-        <PatientAction secondary label="إضافة فترة" disabled={busy || shifts.length >= 70} onPress={() => {
+        {!readOnly&&<PatientAction secondary label="إضافة فترة" disabled={busy || shifts.length >= 70} onPress={() => {
           const key = sequence.current++;
           setShifts(previous => [...previous, {key, weekday, starts: '', ends: '', limit: '', is_available: true}]);
-        }}/>
+        }}/>}
       </PatientPanel>)}
-      <PatientAction label="حفظ الدوام" disabled={busy} onPress={save}/>
+      {!readOnly&&<PatientAction label="حفظ الدوام" disabled={busy} onPress={save}/>}
     </>}
   </>;
 }

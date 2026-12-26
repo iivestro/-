@@ -143,7 +143,29 @@ function selectDoctor(id: string) {
   setMsg("panelMsg", "");
 }
 
-$("photoFile").addEventListener("change", () => {
+
+  async function safeRasterPreview(file: File): Promise<string> {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)
+        || file.size > 5242880) {
+      throw new Error("الصورة غير صالحة.");
+    }
+    const bitmap = await createImageBitmap(file);
+    try {
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("تعذرت معاينة الصورة.");
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/png");
+    } finally {
+      bitmap.close();
+    }
+  }
+
+
+$("photoFile").addEventListener("change", async () => {
   const f = $("photoFile").files?.[0];
 
   if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -167,8 +189,14 @@ $("photoFile").addEventListener("change", () => {
     return;
   }
 
-  previewUrl = URL.createObjectURL(f);
-  $("preview").src = previewUrl;
+  try {
+    const preview = await safeRasterPreview(f);
+    if ($("photoFile").files?.[0] !== f) return;
+    $("preview").src = preview;
+  } catch {
+    $("photoFile").value = "";
+    setMsg("panelMsg", "الصورة غير صالحة.", true);
+  }
 });
 
 function oldObjectPath(url: string | null) {

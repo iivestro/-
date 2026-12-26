@@ -157,6 +157,14 @@ async function documents(
     }
     card.append(contact);
 
+    if (nativeHome && r.quoted_price === null && r.arrival_time) {
+      const appointment = document.createElement("p");
+      appointment.textContent =
+        "موعد الزيارة: " + (r.arrival_date ?? "") +
+        " — " + String(r.arrival_time).slice(0, 5);
+      card.append(appointment);
+    }
+
     if (r.quoted_price !== null) {
       const offer = document.createElement("p");
       const time = r.arrival_time ? String(r.arrival_time).slice(0, 5) : "";
@@ -173,7 +181,75 @@ async function documents(
       card.append(offer);
     }
 
-    if (r.status === "pending") {
+    if (nativeHome && r.status === "pending") {
+      const form = document.createElement("form");
+
+      const dayLabel = document.createElement("label");
+      dayLabel.textContent = "تاريخ الزيارة";
+
+      const day = document.createElement("input");
+      day.type = "date";
+      day.min = baghdadDateOffset(0);
+      day.required = true;
+      day.setAttribute("aria-label", "تاريخ الزيارة");
+
+      const timeLabel = document.createElement("label");
+      timeLabel.textContent = "وقت الزيارة بتوقيت بغداد";
+
+      const time = document.createElement("input");
+      time.type = "time";
+      time.required = true;
+      time.setAttribute("aria-label", "وقت الزيارة");
+
+      const accept = document.createElement("button");
+      accept.type = "submit";
+      accept.textContent = "قبول الطلب";
+
+      const reject = document.createElement("button");
+      reject.type = "button";
+      reject.textContent = "رفض الطلب";
+
+      form.append(dayLabel, day, timeLabel, time, accept, reject);
+
+      form.onsubmit = async event => {
+        event.preventDefault();
+
+        const arrival = Date.parse(day.value + "T" + time.value + ":00+03:00");
+
+        if (!Number.isFinite(arrival) || arrival <= Date.now()) {
+          say("اختر موعد زيارة في المستقبل.");
+          return;
+        }
+
+        accept.disabled = true;
+        reject.disabled = true;
+
+        try {
+          await action(r.id, "accepted", null, time.value, day.value);
+        } finally {
+          accept.disabled = false;
+          reject.disabled = false;
+        }
+      };
+
+      reject.onclick = async () => {
+        if (!confirm("هل تريد رفض هذا الطلب؟")) return;
+
+        accept.disabled = true;
+        reject.disabled = true;
+
+        try {
+          await action(r.id, "rejected");
+        } finally {
+          accept.disabled = false;
+          reject.disabled = false;
+        }
+      };
+
+      card.append(form);
+    }
+
+    if (!nativeHome && r.status === "pending") {
       const form = document.createElement("form");
       const price = document.createElement("input");
       price.type = "number";
@@ -225,6 +301,7 @@ async function documents(
 
     const next = (
       {
+        accepted: ["en_route", "الانطلاق"],
         confirmed: ["en_route", "الانطلاق"],
         en_route: ["arrived", "تم الوصول"],
         arrived: ["completed", "إكمال الزيارة"],

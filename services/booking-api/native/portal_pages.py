@@ -124,8 +124,22 @@ def action_for(action, idx, role, row=None):
             hidden["slot"] = row["id"]
         elif action.view is care.Home and action.method == "POST":
             hidden["provider"] = row["account_id"]
-    return {"index": idx, "label": action.label, "fields": action.fields, "hidden": hidden,
-            "has_file": any(field.kind == "file" for field in action.fields)}
+    fields = action.fields
+    if row is not None and action.view is care.Home and action.method == "POST":
+        services = row.get("services") or []
+        if not services:
+            return None
+        fields = tuple(
+            replace(field, choices=tuple((name, name) for name in services))
+            if field.kind == "checkbox-list" else field
+            for field in fields
+        )
+    initial_services = ""
+    if row is not None and any(field.kind == "line-list" for field in fields):
+        initial_services = "\n".join(row.get("services") or [])
+    return {"index": idx, "label": action.label, "fields": fields, "hidden": hidden,
+            "initial_services": initial_services,
+            "has_file": any(field.kind == "file" for field in fields)}
 
 
 def submit(request, feature):
@@ -143,6 +157,18 @@ def submit(request, feature):
             params["pk"] = record_id(request.POST["record"], uuid=uuid)
         payload = dict(action.values)
         for field in action.fields:
+            if field.kind == "checkbox-list":
+                payload[field.name] = request.POST.getlist(field.name)
+                continue
+            if field.kind == "line-list":
+                if field.name not in request.POST or request.POST.get("confirm_services") != "yes":
+                    return 400
+                payload[field.name] = [
+                    line.strip()
+                    for line in request.POST.get(field.name, "").splitlines()
+                    if line.strip()
+                ]
+                continue
             value = request.POST.get(field.name, "")
             if value or feature.view is views.PatientHistory:
                 if field.kind == "datetime-local":
@@ -237,7 +263,11 @@ def render_section_row(feature, item, role, row):
     forms = visible_forms(feature.row_actions, role, row, len(feature.actions))
     photo = section_row_portrait(item, row)
     map_url = row_map_url(item, row)
-    cells = [(label, row.get(key)) for key, label in feature.columns]
+    cells = [
+        (label, "، ".join(row.get(key) or [])
+         if key in ("services", "selected_services") else row.get(key))
+        for key, label in feature.columns
+    ]
     if item == "home-admin":
         cells = [(label, ("فعّال" if value else "موقوف") if label == "الحالة" else value) for label, value in cells]
     if item == "rep-admin":

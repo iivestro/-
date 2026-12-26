@@ -37,7 +37,7 @@ test('care write routes use scoped payloads for history, home services, support 
   const api = careApi(origin, accountId, ['doctor']);
   await scenario([
     ...write('/v2/medical/history', 'PUT', { chronic_conditions: 'a', current_complaints: 'b' }),
-    ...write('/v2/home/requests', 'POST', { provider: otherId, description: 'a', address: 'b' }),
+    ...write('/v2/home/requests', 'POST', { provider: otherId, description: 'a', address: 'b', contact_phone: '07000000000', selected_services: ['fixture service'] }),
     ...write('/v2/home/requests/1/decision', 'POST', { status: 'confirmed' }),
     ...write('/v2/home/requests/1', 'PATCH', { status: 'arrived' }),
     ...write('/v2/support', 'POST', { subject: 'a', body: 'b' }),
@@ -51,7 +51,7 @@ test('care write routes use scoped payloads for history, home services, support 
     ...write('/v2/notifications/devices', 'DELETE', { expo: 'fixture' }),
   ], async () => {
     await api.saveHistory('a', 'b');
-    await api.requestHome(otherId, 'a', 'b');
+    await api.requestHome(otherId, 'a', 'b', undefined, '07000000000', ['fixture service']);
     await api.homeDecision(1, 'confirmed');
     await api.progress(1, { status: 'arrived' });
     await api.ticket('a', 'b');

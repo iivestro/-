@@ -68,6 +68,10 @@ class SchedulePortalTests(TestCase):
     def test_center_schedule_is_saved_and_limited_to_available_catalog(self):
         path = f"/v2/clinics/{self.center_clinic.pk}/schedule"
         self.browser.force_login(self.center)
+        self.assertEqual(self.browser.get(f"/portal/clinic-schedules/{self.center_clinic.pk}", secure=True).status_code, 200)
+        self.assertIn("csrftoken", self.browser.cookies)
+        self.assertEqual(self.browser.post(f"/portal/clinic-schedules/{self.center_clinic.pk}", {}, secure=True, HTTP_ORIGIN="https://testserver", HTTP_X_CSRFTOKEN=self.browser.cookies["csrftoken"].value).status_code, 403)
+        self.browser.force_login(self.center_doctor)
         saved = self.save(self.center_clinic, **{"form-INITIAL_FORMS": "0"})
         self.assertEqual(saved.status_code, 302)
         self.assertContains(self.browser.get(saved.url), "حُفظ جدول المواعيد")

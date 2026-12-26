@@ -148,8 +148,6 @@ class Decide(APIView):
             scope = Q(patient=account)
         elif item.action != "cancel" and account.role in ("doctor", "center_doctor"):
             scope = Q(clinic__doctor=account)
-        elif item.action != "cancel" and account.role == "medical_center":
-            scope = Q(clinic__center=account)
         else:
             raise PermissionDenied()
         row = Appointment.objects.select_for_update(of=("self",)).filter(scope, pk=item.appointment_id,
@@ -168,7 +166,7 @@ class Decide(APIView):
             stamp = datetime.fromisoformat(item.appointment_at)
             local = stamp.astimezone(BAGHDAD)
             today = datetime.now(BAGHDAD).date()
-            if local.date() not in (today, today + timedelta(days=1)):
+            if local.date() != row.requested_date or local.date() not in (today, today + timedelta(days=1)):
                 return Response({"detail": "Time outside clinic hours."}, status.HTTP_409_CONFLICT)
             clinic = Clinic.objects.select_for_update().get(pk=row.clinic_id)
             shifts = clinic.shift_set.filter(is_available=True, weekday=local.isoweekday() % 7)
@@ -183,7 +181,6 @@ class Decide(APIView):
             capacity = clinic.daily_limit if schedule["capacity"] is None else schedule["capacity"]
             if occupied["total"] >= capacity or occupied["existing"]:
                 return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
-            row.requested_date = local.date()
             row.appointment_at = stamp
         row.status = target
         row.rejection_reason = item.rejection_reason
@@ -279,8 +276,7 @@ class Schedules(APIView):
         clinic = Clinic.objects.select_for_update().filter(pk=pk).first()
         if not clinic:
             raise NotFound()
-        if not ((request.user.pk == clinic.doctor_id and request.user.role in ("doctor", "center_doctor"))
-                or (request.user.pk == clinic.center_id and request.user.role == "medical_center")):
+        if not (request.user.pk == clinic.doctor_id and request.user.role in ("doctor", "center_doctor")):
             raise PermissionDenied()
         data = request.data
         if not isinstance(data, dict) or not isinstance(data.get("shifts"), list) or len(data["shifts"]) > 70:

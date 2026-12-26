@@ -29,6 +29,7 @@
     "branding.test.ts",
     "welcome.test.ts",
     "../mobile-shared/src/welcome-plan.ts",
-    "architecture.test.ts"
+    "architecture.test.ts",
+    "performance.test.ts"
   ]
 }

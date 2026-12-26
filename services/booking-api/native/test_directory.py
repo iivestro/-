@@ -60,7 +60,7 @@ class PortalCompatibilityTests(TestCase):
         period = Membership.objects.get(account=representative)
         self.assertEqual((period.starts, period.ends), (today, today + timedelta(days=60)))
 
-    def test_home_queue_counts_only_active_same_provider_and_baghdad_day(self):
+    def test_home_requests_preserve_legacy_decisions_and_scoped_queue_counts(self):
         from datetime import datetime, time
         from booking.contracts import BAGHDAD
 
@@ -75,6 +75,7 @@ class PortalCompatibilityTests(TestCase):
             (arrival - timedelta(minutes=10), "completed", provider),
             (arrival - timedelta(minutes=10), "arrived", alternate),
             (arrival - timedelta(minutes=5), "en_route", provider),
+            (arrival - timedelta(minutes=2), "accepted", provider),
             (arrival, "confirmed", provider),
         ):
             HomeRequest.objects.create(patient=other, provider=assigned, arrival=when,
@@ -86,14 +87,21 @@ class PortalCompatibilityTests(TestCase):
         self.assertEqual(self.call(self.patient, "post", url, {"status": "confirmed"}).status_code, 204)
         self.assertEqual(self.call(self.patient, "post", url, {"status": "confirmed"}).status_code, 409)
         rows = self.call(self.patient, "get", "home/requests").json()["results"]
-        self.assertEqual([(row["id"], row["patients_ahead"]) for row in rows], [(mine.pk, 2)])
+        self.assertEqual([row["id"] for row in rows], [mine.pk])
+        self.assertEqual(rows[0]["patients_ahead"], 3)
+        self.assertEqual(rows[0]["status"], "confirmed")
+        self.assertNotIn("Private details", str(rows))
+        provider_rows = self.call(self.lab, "get", "home/requests").json()["results"]
+        self.assertTrue(provider_rows)
+        self.assertTrue(all("patients_ahead" not in row for row in provider_rows))
         mine.refresh_from_db()
         self.assertEqual((mine.latitude, mine.longitude), (32, 44))
         self.assertEqual(self.call(self.patient, "post", url, {"status": "cancelled"}).status_code, 204)
         rows = self.call(self.patient, "get", "home/requests").json()["results"]
         self.assertIsNone(rows[0]["patients_ahead"])
+        self.assertEqual(rows[0]["status"], "cancelled")
 
-    def test_home_gps_only_requests_are_scoped_to_the_assigned_provider(self):
+    def test_home_gps_requests_require_address_and_are_provider_scoped(self):
         from decimal import Decimal
 
         target = "home/requests"
@@ -102,9 +110,17 @@ class PortalCompatibilityTests(TestCase):
         other_patient = Account.objects.create_user("unrelated-home-patient")
         for kind in ("lab", "nurse_male", "nurse_female"):
             account = Account.objects.create_user("gps-" + kind, role="home_service_provider")
-            HomeProvider.objects.create(account=account, kind=kind)
+            HomeProvider.objects.create(account=account, kind=kind, services=["fixture service"])
             payload = {"provider": str(account.pk), "description": "Synthetic GPS visit",
-                       "latitude": "32.123457", "longitude": "44.123457"}
+                       "latitude": "32.123457", "longitude": "44.123457",
+                       "address": "Synthetic street",
+                       "contact_phone": "07700000001",
+                       "selected_services": ["fixture service"]}
+            for field in ("address", "contact_phone", "selected_services"):
+                incomplete = {k: v for k, v in payload.items() if k != field}
+                self.assertEqual(self.call(self.patient, "post", target, incomplete).status_code, 400)
+            self.assertEqual(self.call(self.patient, "post", target, {
+                **payload, "selected_services": ["unknown service"]}).status_code, 400)
             created = self.call(self.patient, "post", target, payload)
             self.assertEqual(created.status_code, 201)
             visit = created.json()["id"]
@@ -112,6 +128,9 @@ class PortalCompatibilityTests(TestCase):
             self.assertEqual((row.latitude, row.longitude), (Decimal("32.123457"), Decimal("44.123457")))
             assigned = self.call(account, "get", target).json()["results"]
             self.assertEqual([item["id"] for item in assigned], [visit])
+            self.assertEqual(assigned[0]["selected_services"], ["fixture service"])
+            self.assertEqual(assigned[0]["contact_phone"], "07700000001")
+            self.assertEqual(assigned[0]["address"], "Synthetic street")
             self.assertEqual(Decimal(str(assigned[0]["latitude"])), row.latitude)
             self.assertEqual(Decimal(str(assigned[0]["longitude"])), row.longitude)
             self.assertEqual(self.call(outsider, "get", target).json()["results"], [])
@@ -120,24 +139,47 @@ class PortalCompatibilityTests(TestCase):
             partial = {key: value for key, value in payload.items() if key != "longitude"}
             self.assertEqual(self.call(self.patient, "post", target, partial).status_code, 400)
 
-    def test_home_quote_accept_arrive_publish(self):
+    def test_home_accept_arrive_publish_without_quote(self):
         provider = HomeProvider.objects.create(account=self.lab,kind="lab")
         row = HomeRequest.objects.create(patient=self.patient,provider=provider,description="fixture",latitude=32,longitude=44)
         path = "home/requests/"+str(row.pk)
-        self.assertEqual(self.call(self.lab,"patch",path,{"status":"quoted","quoted_price":5,
-                                  "arrival":timezone.now().isoformat()}).status_code,204)
-        self.assertEqual(self.call(self.patient,"post",path+"/decision",{"status":"confirmed"}).status_code,204)
+        arrival = (timezone.now() + timedelta(days=2)).isoformat()
+        self.assertEqual(self.call(self.lab,"patch",path,{
+            "status":"quoted","quoted_price":5,"arrival":arrival}).status_code,400)
+        self.assertEqual(self.call(self.lab,"patch",path,{
+            "status":"accepted"}).status_code,400)
+        self.assertEqual(self.call(self.lab,"patch",path,{
+            "status":"accepted","arrival":timezone.now().isoformat()}).status_code,400)
+        self.assertEqual(self.call(self.lab,"patch",path,{
+            "status":"accepted","arrival":arrival,"quoted_price":5}).status_code,400)
+        self.assertEqual(self.call(self.patient,"patch",path,{
+            "status":"accepted","arrival":arrival}).status_code,403)
+        self.assertEqual(self.call(self.lab,"patch",path,{
+            "status":"accepted","arrival":arrival}).status_code,204)
+        row.refresh_from_db()
+        self.assertEqual(row.status, "accepted")
+        self.assertIsNone(row.quoted_price)
+        self.assertEqual(self.call(self.patient, "get", "home/requests").json()["results"][0]["patients_ahead"], 0)
+        self.assertEqual(self.call(self.lab,"patch",path,{
+            "status":"completed"}).status_code,409)
         for state in ["en_route","arrived","completed","results_ready"]:
-            self.assertEqual(self.call(self.lab,"patch",path,{"status":state,"result":"fixture"}).status_code,204)
-        self.assertEqual(self.call(self.patient,"get","home/requests").json()["results"][0]["result"],"fixture")
+            payload = {"status": state}
+            if state == "results_ready":
+                payload["result"] = "fixture"
+            self.assertEqual(self.call(self.lab,"patch",path,payload).status_code,204)
+        result = self.call(self.patient, "get", "home/requests").json()["results"][0]
+        self.assertEqual(result["result"], "fixture")
+        self.assertIsNone(result["patients_ahead"])
 
     def test_lab_files_publish_and_patient_isolation(self):
         from django.conf import settings
         from django.core.files.uploadedfile import SimpleUploadedFile
         from .views import storage
-        HomeProvider.objects.create(account=self.lab, kind="lab")
+        HomeProvider.objects.create(account=self.lab, kind="lab", services=["fixture test"])
         made = self.call(self.patient,"post","home/requests",{"provider":str(self.lab.pk),"description":"Lab sample",
-                                                           "address":"Test street"})
+                                                           "address":"Test street",
+                                                           "contact_phone":"07700000001",
+                                                           "selected_services":["fixture test"]})
         self.assertEqual(made.status_code,201)
         row = HomeRequest.objects.get(pk=made.json()["id"])
         path = f"/v2/home/requests/{row.pk}/files"

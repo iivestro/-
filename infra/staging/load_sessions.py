@@ -1,5 +1,7 @@
 """Issue local synthetic sessions for the isolated read benchmark."""
 import os
+import sys
+import csv
 from datetime import time, timedelta
 
 from django.conf import settings
@@ -35,6 +37,13 @@ if mixed:
         ProviderLocation.objects.create(account=center, latitude=32 + index * 0.001, longitude=44.31)
     appointment_day = localdate() + timedelta(days=1)
 
+# Stdout is a machine-readable fixture stream, not a diagnostic log.
+# Consumers must redirect it to a private temporary file.
+if sys.stdout.isatty():
+    raise RuntimeError("Redirect fixture output to a private file.")
+
+writer = csv.writer(sys.stdout, delimiter=" ", lineterminator="\n")
+
 for index, account in enumerate(users.iterator()):
     browser = Client()
     browser.force_login(account)
@@ -43,6 +52,6 @@ for index, account in enumerate(users.iterator()):
         response = browser.get("/v2/session", secure=True, HTTP_HOST="localhost")
         if response.status_code != 200 or response.json()["role"] != "patient":
             raise RuntimeError("Could not initialize a synthetic write session.")
-        print(session, browser.cookies["csrftoken"].value, clinics[index % len(clinics)], appointment_day)
+        writer.writerow((session, browser.cookies["csrftoken"].value, clinics[index % len(clinics)], appointment_day))
     else:
-        print(session)
+        writer.writerow((session,))

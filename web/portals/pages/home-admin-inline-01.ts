@@ -9,6 +9,7 @@ const say = (t: string) => (el("notice").textContent = t);
 interface ProviderCard {
   id: string; display_name: string; governorate: string; phone: string | null; approved: boolean;
   subscription_started_at: string | null; subscription_expires_at: string | null;
+  services?: string[];
 }
 const providerRoute = "/v2/admin/home/providers";
 const requestedKind = new URLSearchParams(location.search).get("kind");
@@ -56,6 +57,55 @@ async function load() {
     b.type = "submit";
     b.textContent = "حفظ حالة الاعتماد";
     f.append(h, a, b);
+
+    if (nativeAdmin) {
+      const serviceLabel = document.createElement("label");
+      serviceLabel.textContent = "الخدمات والتحاليل المتاحة";
+
+      const serviceInput = document.createElement("textarea");
+      serviceInput.rows = 5;
+      serviceInput.maxLength = 18100;
+      serviceInput.placeholder = "اكتب اسم كل خدمة أو تحليل في سطر مستقل";
+      serviceInput.value = (p.services ?? []).join("\n");
+      serviceLabel.append(serviceInput);
+
+      const serviceHelp = document.createElement("p");
+      serviceHelp.textContent = "يمكن للمراجع اختيار الخدمات التي تحددها هنا فقط.";
+
+      const saveServices = document.createElement("button");
+      saveServices.type = "button";
+      saveServices.textContent = "حفظ الخدمات والتحاليل";
+
+      saveServices.onclick = async () => {
+        const services = Array.from(new Set(
+          serviceInput.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean)
+        ));
+
+        if (services.length > 100 || services.some(value => value.length > 180)) {
+          say("الحد الأقصى 100 خدمة، و180 حرفاً لكل خدمة.");
+          return;
+        }
+
+        if (!services.length && !confirm("هل تريد إزالة جميع الخدمات المتاحة لهذا المزود؟")) return;
+
+        saveServices.disabled = true;
+        serviceInput.disabled = true;
+
+        try {
+          await nativeAdmin.request(providerRoute + "/" + p.id, "PATCH", {services});
+          p.services = services;
+          serviceInput.value = services.join("\n");
+          say("تم حفظ الخدمات والتحاليل بنجاح.");
+        } catch (error) {
+          say(portalErrorMessage(error));
+        } finally {
+          saveServices.disabled = false;
+          serviceInput.disabled = false;
+        }
+      };
+
+      f.append(serviceLabel, serviceHelp, saveServices);
+    }
     f.onsubmit = async (e) => {
       e.preventDefault();
       b.disabled = true;

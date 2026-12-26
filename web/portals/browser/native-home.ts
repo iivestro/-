@@ -2,11 +2,13 @@ type NativeHomeRole = "patient" | "home_service_provider";
 type NativeHomeAccount = {id:string; full_name:string; provider?:{kind:string}|null};
 type NativeHomeSession = {csrfToken:string; role:string|null; account:NativeHomeAccount|null};
 type NativeHomeRow = {
+  selected_services?: string[];
   id:number; patient_name:string; provider_name:string; provider_kind:string; description:string;
   status:string; latitude:string|null; longitude:string|null; arrival:string|null;
   quoted_price:number|null; contact_phone:string; address:string; patients_ahead?:number|null;
 };
-type NativeHomeDirectory = {account_id:string; kind:string; account__full_name:string; account__governorate:string};
+type NativeHomeDirectory = {
+  services?: string[];account_id:string; kind:string; account__full_name:string; account__governorate:string};
 type NativeHomeFile = {id:string; kind:string; name:string};
 class HaderNativeHome {
   readonly transport = new HaderNativeTransport(location.origin);

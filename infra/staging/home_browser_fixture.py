@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from booking.contracts import BAGHDAD
 from native.models import Account, HomeProvider, HomeRequest
@@ -9,9 +9,10 @@ for email, role, password, name in (
 ):
     account = Account.objects.create_user(email, role=role, password=password, full_name=name, governorate="Najaf")
     if role == "home_service_provider":
-        HomeProvider.objects.create(account=account, kind="lab" if email.startswith("lab-") else "nurse_male")
+        HomeProvider.objects.create(account=account, kind="lab" if email.startswith("lab-") else "nurse_male",
+                                    services=["Synthetic lab service" if email.startswith("lab-") else "Synthetic nursing service"])
 
 other = Account.objects.create_user("home-queue-other", full_name="Other synthetic patient")
 lab = HomeProvider.objects.get(account__username="lab-home@staging.invalid")
 HomeRequest.objects.create(patient=other, provider=lab, description="Private preceding appointment",
-                           status="confirmed", arrival=datetime.combine(datetime.now(BAGHDAD).date(), time(11), BAGHDAD))
+                           status="confirmed", arrival=datetime.combine((datetime.now(BAGHDAD) + timedelta(days=1)).date(), time(11), BAGHDAD))

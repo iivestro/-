@@ -27,7 +27,9 @@ const styles = StyleSheet.create({
   caption: { fontSize: 13, color: colors.muted, flexShrink: 1 },
   hero: {
     borderRadius: 26,
-    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 20,
     minHeight: 112,
     gap: 7,
     overflow: 'hidden',
@@ -41,11 +43,11 @@ const styles = StyleSheet.create({
     height: 230,
     borderRadius: 115,
     borderWidth: 24,
-    borderColor: '#ffffff15',
+    borderColor: colors.border,
   },
   mark: { alignSelf: 'flex-end', padding: 10, borderRadius: 16, backgroundColor: '#ffffff1d' },
-  heroTitle: { fontSize: 25, fontWeight: '900', color: 'white', textAlign: 'right' },
-  heroText: { fontSize: 15, lineHeight: 24, color: '#dff7f2', textAlign: 'right' },
+  heroTitle: { fontSize: 25, fontWeight: '900', color: colors.ink, textAlign: 'right' },
+  heroText: { fontSize: 15, lineHeight: 24, color: colors.muted, textAlign: 'right' },
   footer: { fontSize: 13, textAlign: 'center', color: colors.muted, padding: 15 },
 });
 
@@ -61,7 +63,7 @@ const HomeHeader = () => (
 
 const HomeHero = () => (
   <LinearGradient
-    colors={['#0b737e', '#075063', '#073b4c']}
+    colors={[colors.pale, colors.bg]}
     start={{ x: 1, y: 0 }}
     end={{ x: 0, y: 1 }}
     style={styles.hero}

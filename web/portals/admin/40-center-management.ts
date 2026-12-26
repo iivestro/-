@@ -342,6 +342,27 @@
   let selectedCenterDoctorPhoto: File | null = null,
     centerDoctorPhotoPreviewUrl: string | null = null;
   const centerDoctorPhotoPlaceholder = el("mcDoctorPhotoPreview").src;
+
+  async function safeRasterPreview(file: File): Promise<string> {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)
+        || file.size > 5242880) {
+      throw new Error("الصورة غير صالحة.");
+    }
+    const bitmap = await createImageBitmap(file);
+    try {
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("تعذرت معاينة الصورة.");
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/png");
+    } finally {
+      bitmap.close();
+    }
+  }
+
   function resetCenterDoctorPhoto() {
     selectedCenterDoctorPhoto = null;
     if (centerDoctorPhotoPreviewUrl) {
@@ -352,7 +373,7 @@
     el("mcDoctorPhotoPreview").src = centerDoctorPhotoPlaceholder;
     el("mcDoctorPhotoInfo").textContent = "ستظهر معاينة الصورة المختارة هنا.";
   }
-  el("mcDoctorPhoto").addEventListener("change", (event) => {
+  el("mcDoctorPhoto").addEventListener("change", async (event) => {
     if (!(event.target instanceof HTMLInputElement)) return;
     const file = event.target.files?.[0] || null;
     selectedCenterDoctorPhoto = null;
@@ -378,8 +399,14 @@
       return;
     }
     selectedCenterDoctorPhoto = file;
-    centerDoctorPhotoPreviewUrl = URL.createObjectURL(file);
-    el("mcDoctorPhotoPreview").src = centerDoctorPhotoPreviewUrl;
+    try {
+      const preview = await safeRasterPreview(file);
+      if (selectedCenterDoctorPhoto !== file) return;
+      el("mcDoctorPhotoPreview").src = preview;
+    } catch {
+      resetCenterDoctorPhoto();
+      return;
+    }
     el("mcDoctorPhotoInfo").textContent =
       file.name + " — " + (file.size / 1024 / 1024).toFixed(2) + " MB";
   });
@@ -1410,7 +1437,7 @@
     }
   });
 
-  el("mcImageFile").addEventListener("change", (event) => {
+  el("mcImageFile").addEventListener("change", async (event) => {
     if (!(event.target instanceof HTMLInputElement)) return;
     const file = event.target.files?.[0];
     if (!file) return;
@@ -1427,7 +1454,14 @@
       return;
     }
 
-    el("mcImagePreview").src = URL.createObjectURL(file);
+    try {
+      const preview = await safeRasterPreview(file);
+      if (el("mcImageFile").files?.[0] !== file) return;
+      el("mcImagePreview").src = preview;
+    } catch {
+      message("mcImageError", "الصورة غير صالحة.");
+      return;
+    }
     el("mcImageInfo").textContent = file.name;
     message("mcImageError", "");
   });

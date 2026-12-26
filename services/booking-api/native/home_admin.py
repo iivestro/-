@@ -13,7 +13,23 @@ from .provider_credentials import can_activate
 from .models import Account, Contact, HomeProvider, Membership
 
 
+class ServiceList(serializers.ListField):
+    def __init__(self, **kwargs):
+        super().__init__(
+            child=serializers.CharField(max_length=180),
+            max_length=100,
+            **kwargs,
+        )
+
+    def to_internal_value(self, data):
+        values = super().to_internal_value(data)
+        if len(values) != len(set(values)):
+            raise serializers.ValidationError("Duplicate services.")
+        return values
+
+
 class ProviderForm(serializers.Serializer):
+    services = ServiceList(required=False, default=list)
     display_name = serializers.CharField(min_length=2, max_length=150)
     email = serializers.EmailField(max_length=150)
     password = serializers.CharField(min_length=10, max_length=128, trim_whitespace=False)
@@ -23,7 +39,13 @@ class ProviderForm(serializers.Serializer):
 
 
 class ApprovalForm(serializers.Serializer):
-    approved = serializers.BooleanField()
+    approved = serializers.BooleanField(required=False)
+    services = ServiceList(required=False)
+
+    def validate(self, data):
+        if not data:
+            raise serializers.ValidationError("No changes supplied.")
+        return data
 
 
 class ProviderAdmin(APIView):
@@ -33,7 +55,7 @@ class ProviderAdmin(APIView):
             governorate=F("account__governorate"), phone=F("account__contact__phone"),
             approved=F("account__is_active"), subscription_started_at=F("account__membership__starts"),
             subscription_expires_at=F("account__membership__ends")).values("account_id", "display_name",
-            "governorate", "phone", "approved", "subscription_started_at", "subscription_expires_at")
+            "governorate", "phone", "approved", "subscription_started_at", "subscription_expires_at", "services")
         kind = request.query_params.get("kind")
         if kind == "laboratory":
             rows = rows.filter(kind="lab")
@@ -60,7 +82,7 @@ class ProviderAdmin(APIView):
         try:
             with transaction.atomic():
                 account.save(force_insert=True)
-                HomeProvider.objects.create(account=account, kind=kind)
+                HomeProvider.objects.create(account=account, kind=kind, services=data["services"])
                 Contact.objects.create(account=account, phone="0" + data["phone"][-10:])
         except IntegrityError:
             return Response(status=409)
@@ -72,11 +94,14 @@ class ProviderAdmin(APIView):
         data = read(ApprovalForm, request)
         account = one(Account.objects.select_for_update(), pk=pk, role="home_service_provider",
                       homeprovider__isnull=False, archived_at__isnull=True)
-        if data["approved"] and not account.has_usable_password():
-            raise serializers.ValidationError("Complete the invitation first.")
-        if data["approved"] and not can_activate(account):
-            return Response(status=409)
-        account.set_portal_access(data["approved"])
+        if "approved" in data:
+            if data["approved"] and not account.has_usable_password():
+                raise serializers.ValidationError("Complete the invitation first.")
+            if data["approved"] and not can_activate(account):
+                return Response(status=409)
+            account.set_portal_access(data["approved"])
+        if "services" in data:
+            HomeProvider.objects.filter(pk=pk).update(services=data["services"])
         return Response(status=204)
 
 
