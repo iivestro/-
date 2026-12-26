@@ -57,6 +57,19 @@ def _is_public_go_checksum(item, match, source):
     )
 
 
+def _is_historical_hospital_fixture(item, match, source):
+    # The exact disposable hospital TestCase credential was never a deployed secret.
+    # All other findings (including similar passwords at other locations) fail closed.
+    return (
+        item.get("Commit") == "af104e5529109c0e626a3466f3f8ea9e38ec26b9"
+        and item.get("File") == "services/booking-api/native/test_ambulance.py"
+        and item.get("StartLine") == item.get("EndLine") == 75
+        and match == 'password":"' + 'REDACTED"'
+        and hashlib.sha256(source.strip().encode("utf-8")).hexdigest()
+        == "52169aa4550859a2e76caf327d0bd9ed83bf413a4c658098481640ffb6c9c670"
+    )
+
+
 def _matched_value(match, source):
     prefix, suffix = match.split("REDACTED")
     if not prefix:
@@ -108,6 +121,8 @@ def classification(item, source):
         return "public_curve_type"
     if _is_public_go_checksum(item, match, source):
         return "public_go_checksum"
+    if _is_historical_hospital_fixture(item, match, source):
+        return "historical_test_only"
     value = _matched_value(match, source)
     if value is None:
         return "review"

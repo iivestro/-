@@ -26,6 +26,26 @@ async function main() {
       });
       return {context,page,errors,offOrigin};
     }
+    const visitDay = new Date(Date.now()+3*3600000+5*86400000).toISOString().slice(0,10);
+    async function acceptVisit(card: import("playwright-core").Locator, page: import("playwright-core").Page) {
+      assert.equal(await card.getByLabel("السعر بالدينار").count(),0);
+      await card.getByLabel("تاريخ الزيارة").fill(visitDay);
+      await card.getByLabel("وقت الزيارة").fill("12:00");
+      await card.getByRole("button",{name:"قبول الطلب",exact:true}).click();
+      await card.getByText("تم قبول الطلب",{exact:false}).waitFor();
+      await card.getByText("موعد الزيارة: "+visitDay+" — 12:00",{exact:true}).waitFor();
+      assert.equal(await page.getByRole("button",{name:"إرسال العرض",exact:true}).count(),0);
+    }
+    async function assertScheduled(context: import("playwright-core").BrowserContext, description: string) {
+      const response = await context.request.get(origin+"/v2/home/requests");
+      assert.equal(response.status(),200);
+      const {results} = await response.json() as {results: {description:string,status:string,arrival:string,quoted_price:number|null}[]};
+      const row = results.find(r=>r.description===description);
+      assert.ok(row);
+      assert.equal(row.status,"accepted");
+      assert.equal(new Date(row.arrival).toISOString(),new Date(visitDay+"T12:00:00+03:00").toISOString());
+      assert.equal(row.quoted_price,null);
+    }
     const patient = await open(true);
     const {csrfToken} = await (await patient.context.request.get(origin + "/v2/session")).json() as {csrfToken: string};
     const login = await patient.context.request.post(origin + "/v2/session", {
@@ -57,17 +77,14 @@ async function main() {
     const mapLink = await labCard.getByRole("link",{name:"فتح موقع الزيارة على الخريطة"}).getAttribute("href");
     assert.equal(new URL(mapLink ?? "").searchParams.get("query"), "32.02,44.34");
     await labCard.getByRole("button",{name:"عرض الوصفة",exact:true}).waitFor();
-    await labCard.getByLabel("السعر بالدينار").fill("1000");
-    await labCard.getByLabel("وقت الوصول").fill("12:00");
-    await labCard.getByRole("button",{name:"إرسال العرض",exact:true}).click();
-    await labCard.getByText("بانتظار قبول المراجع",{exact:false}).waitFor();
+    await acceptVisit(labCard,lab.page);
     await patient.context.clearPermissions();
     await patient.page.locator("#refresh").click();
-    patient.page.once("dialog",dialog=>dialog.accept());
-    await patientCard.getByRole("button",{name:"قبول العرض",exact:true}).click();
-    await patientCard.getByText("مؤكد",{exact:false}).waitFor();
-    await patientCard.getByText("دورك رقم 2 — قبلك 1 مراجع.",{exact:true}).waitFor();
+    await patientCard.getByText("تم قبول الطلب",{exact:false}).waitFor();
+    assert.equal(await patientCard.getByRole("button",{name:"قبول العرض",exact:true}).count(),0);
+    assert.equal(await patientCard.getByText("دورك رقم",{exact:false}).count(),0);
     assert.equal(await patient.page.getByText("Private preceding appointment").count(),0);
+    await assertScheduled(patient.context,"Synthetic lab visit");
     await lab.page.locator("#refresh").click();
     for (const label of ["الانطلاق","تم الوصول","إكمال الزيارة"])
       await labCard.getByRole("button",{name:label,exact:true}).click();
@@ -110,15 +127,12 @@ async function main() {
     const nurseCard = nurse.page.locator("#requests article").filter({hasText:"Synthetic nursing visit"});
     await nurseCard.getByText("Synthetic nursing test address",{exact:false}).waitFor();
     assert.equal(await nurse.page.locator("#requests article").filter({hasText:"Synthetic lab visit"}).count(),0);
-    await nurseCard.getByLabel("السعر بالدينار").fill("1000");
-    await nurseCard.getByLabel("وقت الوصول").fill("12:00");
-    await nurseCard.getByRole("button",{name:"إرسال العرض",exact:true}).click();
-    await nurseCard.getByText("بانتظار قبول المراجع",{exact:false}).waitFor();
+    await acceptVisit(nurseCard,nurse.page);
     await patient.page.locator("#refresh").click();
-    patient.page.once("dialog",dialog=>dialog.accept());
-    await nursingPatientCard.getByRole("button",{name:"قبول العرض",exact:true}).click();
-    await nursingPatientCard.getByText("مؤكد",{exact:false}).waitFor();
-    await nursingPatientCard.getByText("دورك رقم 1 — قبلك 0 مراجع.",{exact:true}).waitFor();
+    await nursingPatientCard.getByText("تم قبول الطلب",{exact:false}).waitFor();
+    assert.equal(await nursingPatientCard.getByRole("button",{name:"قبول العرض",exact:true}).count(),0);
+    assert.equal(await nursingPatientCard.getByText("دورك رقم",{exact:false}).count(),0);
+    await assertScheduled(patient.context,"Synthetic nursing visit");
     await nurse.page.locator("#refresh").click();
     for (const label of ["الانطلاق","تم الوصول","إكمال الزيارة"])
       await nurseCard.getByRole("button",{name:label,exact:true}).click();

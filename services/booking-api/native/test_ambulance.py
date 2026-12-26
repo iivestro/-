@@ -1,3 +1,4 @@
+from secrets import token_urlsafe
 from datetime import timedelta
 from django.core.cache import cache
 from django.test import TestCase, override_settings
@@ -72,7 +73,7 @@ class AmbulanceTests(TestCase):
         self.client.force_login(admin)
         route="/portal/admin/hospitals"
         data={"action":"create", "name":"Fixture hospital", "email":"dispatch@fixture.invalid",
-              "password":"Synthetic-hospital-test-90", "governorate":"Najaf", "phone":"07000000002"}
+              "password":"FixtureA1!" + token_urlsafe(24), "governorate":"Najaf", "phone":"07000000002"}
         self.assertEqual(self.client.post(route, {**data,"phone":"invalid"}).status_code, 200)
         self.assertEqual(self.client.post(route, data).status_code, 302)
         self.assertEqual(self.client.post(route, data).status_code, 200)
