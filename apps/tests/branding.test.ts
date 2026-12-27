@@ -46,11 +46,16 @@ test("both launch animations render the approved emblem instead of a separate tr
 });
 
 
-test("patient welcome artwork uses bounded explicit native dimensions without intrinsic aspect ratio",()=>{
+test("patient welcome restores the approved Aura Light emblem and distinct auth actions",()=>{
  const home=read("apps/hader-patient/app/index.tsx").toString("utf8");
- assert.match(home, /Math\.min\(230,\s*Math\.max\(120,\s*Math\.round\(imageWidth\s*\*\s*0\.58\)\)\)/);
- assert.match(home, /style=\{\{\s*width:\s*imageWidth,\s*height:\s*imageHeight\s*\}\}\s+resizeMode="contain"/);
- assert.doesNotMatch(home, /resolveAssetSource|aspectRatio:\s*heroAspectRatio/);
+ assert.match(home, /logo:\s*\{\s*width:\s*146,\s*height:\s*146\s*\}/);
+ assert.match(home, /<Image source=\{brandSource\} style=\{styles.logo\} resizeMode="contain"/);
+ assert.match(home, /اللي تحتاجه، حاضر يمّك/);
+ assert.match(home, /accessibilityLabel="تسجيل الدخول"\s+onPress=\{\(\)=>openAuth\('login'\)\}/);
+ assert.match(home, /accessibilityLabel="إنشاء حساب جديد"\s+onPress=\{\(\)=>openAuth\('signup'\)\}/);
+ assert.match(home, /router\.push\(\{pathname:'\/portal\/\[id\]', params:\{id:'patient',mode\}\}\)/);
+ assert.match(home, /useRestoreSession\(backendOrigin,patientRoles,setAccount,restoreUnavailable\)/);
+ assert.doesNotMatch(home, /hader-care\.webp|heroArtwork|resolveAssetSource|aspectRatio:\s*heroAspectRatio/);
 });
 
 import {parsePins} from '../mobile-shared/src/pinning-config';
