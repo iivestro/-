@@ -2,7 +2,7 @@ from secrets import token_urlsafe
 from datetime import datetime, time, timedelta
 
 from django.core.cache import cache
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 
 from booking.contracts import BAGHDAD
 from .models import Account, Appointment, CenterProfile, Clinic, Contact, HomeProvider, HomeRequest, Notice, NoticeRead, RepSlot, RepVisit, Shift
@@ -252,3 +252,78 @@ class HTMLPortalTests(TestCase):
         self.client.logout()
         self.assertNotContains(self.client.get(path, secure=True), "07700000181")
         self.assertEqual(self.client.get("/v2/profile/phone", secure=True).status_code, 403)
+
+
+@override_settings(HADER_MOBILE_ADMIN_ONLY=True, HADER_REQUIRE_PROVIDER_CREDENTIALS=True,
+                   HADER_ADMIN_MFA_REQUIRED=False)
+class OfficeApprovalSectionTests(TestCase):
+    def setUp(self):
+        from .models import RepresentativeProfile
+
+        cache.clear()
+        self.admin = Account.objects.create_user("office-admin", role="admin")
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.force_login(self.admin)
+        self.rep = Account.objects.create_user("office-representative", role="representative",
+                                               password=_FIXTURE_CREDENTIAL_1, is_active=False)
+        RepresentativeProfile.objects.create(account=self.rep, status="pending", employer_type="company",
+                                             employer_name="Synthetic employer")
+        self.providers = {}
+        for kind in ("lab", "nurse_male", "nurse_female"):
+            account = Account.objects.create_user("office-" + kind, role="home_service_provider",
+                                                  password=_FIXTURE_CREDENTIAL_1, is_active=False)
+            HomeProvider.objects.create(account=account, kind=kind)
+            self.providers[kind] = account
+
+    def post_form(self, path, data):
+        csrf = self.client.cookies["csrftoken"].value
+        return self.client.post(path, {**data, "csrfmiddlewaretoken": csrf}, secure=True,
+                                HTTP_ORIGIN="https://testserver")
+
+    def check_workflow(self, account, section, action):
+        from django.utils import timezone
+        from .models import CredentialReview
+
+        page = self.client.get(section, secure=True)
+        office = f"/portal/admin/accounts/{account.pk}/office-approval"
+        self.assertContains(page, office)
+        self.assertContains(page, "لم يُسجّل اعتماد مكتبي")
+        blocked = self.post_form(section, action)
+        self.assertEqual(blocked.status_code, 409)
+        self.assertContains(blocked, "الاعتماد المكتبي", status_code=409)
+        account.refresh_from_db()
+        self.assertFalse(account.is_active)
+
+        today = timezone.localdate()
+        form = {"return_to_section": "yes", "office_expires": (today + timedelta(days=30)).isoformat()}
+        self.assertRedirects(self.post_form(office, form), section, fetch_redirect_response=False)
+        self.assertContains(self.client.get(section, secure=True), "أكد المراجعة المكتبية")
+        self.assertFalse(CredentialReview.objects.filter(provider=account).exists())
+        expired = {**form, "office_confirm": "on", "office_expires": (today - timedelta(days=1)).isoformat()}
+        self.assertRedirects(self.post_form(office, expired), section, fetch_redirect_response=False)
+        self.assertFalse(CredentialReview.objects.filter(provider=account).exists())
+
+        self.assertRedirects(self.post_form(office, {**form, "office_confirm": "on"}), section,
+                             fetch_redirect_response=False)
+        self.assertContains(self.client.get(section, secure=True), "الاعتماد ساري الصلاحية")
+        account.refresh_from_db()
+        self.assertFalse(account.is_active)
+        self.assertRedirects(self.post_form(section, action), section, fetch_redirect_response=False)
+        account.refresh_from_db()
+        self.assertTrue(account.is_active)
+        review = CredentialReview.objects.get(provider=account)
+        self.assertEqual(review.reviewer, self.admin)
+
+    def test_representative_office_approval_before_activation(self):
+        from .models import RepresentativeProfile
+
+        self.check_workflow(self.rep, "/portal/rep-admin",
+                            {"operation": 0, "record": self.rep.pk, "status": "approved"})
+        self.assertEqual(RepresentativeProfile.objects.get(account=self.rep).status, "approved")
+
+    def test_lab_and_nurses_office_approval_before_activation(self):
+        for kind, account in self.providers.items():
+            with self.subTest(kind=kind):
+                category = "laboratory" if kind == "lab" else "nursing"
+                self.check_workflow(account, "/portal/home-admin?kind=" + category,
+                                    {"operation": 1, "record": account.pk})

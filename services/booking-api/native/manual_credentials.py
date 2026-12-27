@@ -42,9 +42,27 @@ def approve(request, account_id):
         return HttpResponseForbidden()
     provider = get_object_or_404(Account.objects.select_for_update(), pk=account_id, role__in=PROVIDERS, archived_at__isnull=True)
     form = OfficeApprovalForm(request.POST)
-    if not form.is_valid():
-        request.session["portal_access_error"] = "أكد المراجعة المكتبية وأدخل تاريخ صلاحية سارياً."
-    else:
+    valid = form.is_valid()
+    if valid:
         record_review(provider, request.user, form.cleaned_data["office_expires"])
         request.admin_activity = "اعتماد مكتبي"
+    error = "أكد المراجعة المكتبية وأدخل تاريخ صلاحية سارياً."
+    if request.POST.get("return_to_section") == "yes":
+        section = None
+        query = None
+        if provider.role == "representative":
+            section = "rep-admin"
+        elif provider.role == "home_service_provider":
+            section = "home-admin"
+            kind = getattr(getattr(provider, "homeprovider", None), "kind", None)
+            if kind:
+                query = {"kind": "laboratory" if kind == "lab" else "nursing"}
+        if section:
+            request.session["office_approval_feedback"] = {
+                "section": section, "level": "notice" if valid else "error",
+                "message": "تم حفظ الاعتماد المكتبي. يمكنك الآن متابعة تفعيل الحساب." if valid else error,
+            }
+            return redirect(reverse("portal-section", args=[section], query=query))
+    if not valid:
+        request.session["portal_access_error"] = error
     return redirect(reverse("portal-accounts", query={"role": provider.role}))
