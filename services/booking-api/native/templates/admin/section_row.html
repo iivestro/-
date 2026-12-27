@@ -7,7 +7,21 @@
           {% with target=row.map_url|https_target %}{% if target %}<p><a href="https://{{ target }}" rel="noreferrer">موقع العيادة على الخريطة</a></p>{% endif %}{% endwith %}
             {% if row.link %}<a href="/{{ row.link|local_path }}">{{ link_label }}</a>{% endif %}
           {% if row.subscription_section %}{% include "admin/subscription.html" with subscription=row.subscription %}{% endif %}
+          {% if row.credential %}
+          <div class="provider-office">
+            <p><strong>الاعتماد المكتبي:</strong> {{ row.credential.label }}{% if row.credential.expires %} — <bdi>{{ row.credential.expires|date:"Y-m-d" }}</bdi>{% endif %}</p>
+            {% if not row.credential.password_ready %}<p>لم يكتمل إعداد كلمة مرور الحساب.</p>{% endif %}
+            <details><summary>تسجيل أو تجديد الاعتماد المكتبي</summary>
+              <form method="post" action="{% url 'office-approval' row.credential.account_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="return_to_section" value="yes">
+                <label><input type="checkbox" name="office_confirm" required> تحققت من الوثائق الأصلية في المكتب</label>
+                <label>صالح لغاية <input type="date" name="office_expires" required></label>
+                <button type="submit">حفظ الاعتماد المكتبي</button>
+              </form>
+            </details>
+          </div>
+          {% endif %}
           <div class="provider-actions">{% for form in row.forms %}{% include "portal_form.html" %}{% endfor %}</div>
-          {% if row.provider_admin %}<p><a href="{% url 'portal-accounts' %}?role=home_service_provider">التحقق من الاعتماد المهني في إدارة الحسابات</a></p>{% endif %}
           {% if row.archive_id %}{% include "admin/archive_form.html" with archive_id=row.archive_id %}{% endif %}
         </section>
