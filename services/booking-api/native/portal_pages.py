@@ -6,6 +6,8 @@ from uuid import UUID
 
 from django.conf import settings
 from django.contrib.auth import authenticate, logout
+from django.db.models import F
+from django.utils import timezone
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.test.client import RequestFactory
@@ -20,6 +22,7 @@ from .admin_mfa import complete_login
 from .admin_permissions import navigation, scopes_for
 from .subscription_display import subscription_display
 from .permissions import CurrentMembership
+from .provider_credentials import reviewed_accounts
 from .portal_features import CLINICIANS, FEATURES, ROLE_LABELS
 from .portrait_portal import AdminLoginThrottle
 from .views import identifier
@@ -258,7 +261,34 @@ def visible_forms(actions, role, row=None, index_offset=0):
     ]
 
 
-def render_section_row(feature, item, role, row):
+def credential_cards(item, role, rows):
+    """Fetch the latest review for the visible administrative page in one query."""
+    if role != "admin" or item not in ("rep-admin", "home-admin"):
+        return {}
+    provider_role = "representative" if item == "rep-admin" else "home_service_provider"
+    accounts = reviewed_accounts().filter(
+        pk__in=[row["account_id"] for row in rows], role=provider_role, archived_at__isnull=True,
+    ).annotate(review_expiry=F("credential_expires"), review_verified=F("credential_verified"))
+    today = timezone.localdate()
+    cards = {}
+    for account in accounts:
+        expiry = account.review_expiry
+        if expiry is None:
+            label = "لم يُسجّل اعتماد مكتبي"
+        elif not account.review_verified:
+            label = "الاعتماد غير موثّق"
+        elif expiry < today:
+            label = "الاعتماد منتهي الصلاحية"
+        else:
+            label = "الاعتماد ساري الصلاحية"
+        cards[str(account.pk)] = {
+            "account_id": account.pk, "label": label, "expires": expiry,
+            "password_ready": account.has_usable_password(),
+        }
+    return cards
+
+
+def render_section_row(feature, item, role, row, credentials=None):
     link = section_row_link(item, role, row)
     forms = visible_forms(feature.row_actions, role, row, len(feature.actions))
     photo = section_row_portrait(item, row)
@@ -279,6 +309,7 @@ def render_section_row(feature, item, role, row):
         cells = [(label, value) for label, value in cells if label not in ("انتهاء الاشتراك", "تاريخ الاشتراك", "بداية الاشتراك")]
     return {
         "provider_admin": item == "home-admin",
+        "credential": (credentials or {}).get(str(row.get("account_id"))),
         "subscription_section": item in ("home-admin", "rep-admin"),
         "archive_id": row.get("account_id") if item == "home-admin" else None,
         "subscription": subscription,
@@ -305,6 +336,11 @@ def pagination_links(request, response):
 
 def render_portal_section(request, feature, item, role, context):
     status = 200
+    if item in ("rep-admin", "home-admin"):
+        feedback = request.session.get("office_approval_feedback", {})
+        if feedback.get("section") == item:
+            request.session.pop("office_approval_feedback", None)
+            context.update({feedback["level"]: feedback["message"]})
     if request.method == "POST":
         status = submit(request, feature)
         if 200 <= status < 300:
@@ -319,16 +355,20 @@ def render_portal_section(request, feature, item, role, context):
         }
         context["error"] = errors.get(status, "تعذر تنفيذ العملية.")
         if item == "home-admin" and status == 409:
-            context["error"] = "تعذر الاعتماد أو التعديل. تحقق من صلاحية الترخيص المهني وحالة الحساب."
+            context["error"] = "تعذر الاعتماد أو التعديل. راجع حالة الحساب والاعتماد المكتبي الظاهر أدناه."
+        if item == "rep-admin" and status == 409 and request.POST.get("status") == "approved":
+            context["error"] = "تعذر قبول المندوب. راجع الاعتماد المكتبي وصلاحيته واكتمال تفعيل الحساب."
     response = api_call(request, feature.view, "GET", **dict(feature.kwargs))
     if response.status_code >= 400:
         return screen(
             request, response.status_code, error="تعذر عرض البيانات.",
             **{key: value for key, value in context.items() if key != "error"},
         )
+    raw_rows = section_data(feature, response)
+    credentials = credential_cards(item, role, raw_rows)
     rows = [
-        render_section_row(feature, item, role, row)
-        for row in section_data(feature, response)
+        render_section_row(feature, item, role, row, credentials)
+        for row in raw_rows
     ]
     pages = pagination_links(request, response)
     if item == "rep-admin":
