@@ -232,7 +232,7 @@ test('patient restores an authenticated session, uses real directory, care and q
   await scenario([
     ...scoped('patient','/v2/providers/nearby?kind=doctors',nearby,'POST',{latitude:32,longitude:44}),
     ...scoped('patient','/v2/providers/nearby?kind=centers',[{account_id:otherId,name:'Nearby center',address:'Najaf',latitude:32.01,longitude:44,distance_km:1.5}],'POST',{latitude:32,longitude:44}),
-  ],()=>action(r,'استخدم موقعي للبحث'));
+  ],()=>action(r,'استخدم موقعي للبحث'), true);
   expect(text(r,'Nearby center')).toBe(true);
   expect(text(r,'Near center doctor')).toBe(true);
   expect(text(r,'Far doctor')).toBe(true);
@@ -262,7 +262,7 @@ test('patient restores an authenticated session, uses real directory, care and q
   await scenario([
     ...scoped('patient','/v2/medical/history',{data:{chronic_conditions:'',current_complaints:''}}),
     ...scoped('patient','/v2/medical/records',page()),
-  ],()=>service(r,'السجل الطبي'));
+  ],()=>service(r,'السجل الطبي'), true);
   expect(text(r,'المعلومات الصحية')).toBe(true);
   await tap(r,'حسابي');
   await scenario(scoped('patient','/v2/complaints',page()),()=>service(r,'الشكاوى والمشاكل'));

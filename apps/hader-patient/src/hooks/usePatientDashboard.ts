@@ -4,6 +4,7 @@ import {useMemo,useRef,useState,type ComponentRef} from 'react';
 import * as Location from 'expo-location';
 import {ScrollView,Alert,Keyboard} from 'react-native';
 import {patientApi,type Doctor,type Booking} from '@hader/mobile-shared/patient';
+import {parallelReads} from './parallel-read';
 import {isCare,type Tab,type Data,type DashboardProps} from '../features/dashboard-config';
 
 export function usePatientDashboard({origin,account,onLogout,demo}:DashboardProps){
@@ -34,12 +35,15 @@ export function usePatientDashboard({origin,account,onLogout,demo}:DashboardProp
  }
  function findNearby(){void run(async()=>{
   await load('nearby');
-  if(demo){setData({kind:'nearby',items:await api.nearby(0,0),centers:await api.nearbyCenters(0,0)});return}
+  if(demo){const [items,centers]=await parallelReads(()=>api.nearby(0,0),()=>api.nearbyCenters(0,0));setData({kind:'nearby',items,centers});return}
   const permission=await Location.requestForegroundPermissionsAsync();
   if(!permission.granted){setMessage('لم يُمنح إذن الموقع. يمكنك البحث عن الأطباء بالاسم.');return}
   if(!await Location.hasServicesEnabledAsync()){setMessage('فعّل خدمات الموقع في إعدادات الهاتف.');return}
   const {coords}=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced});
-  setData({kind:'nearby',items:await api.nearby(coords.latitude,coords.longitude),centers:await api.nearbyCenters(coords.latitude,coords.longitude)});
+  // Both POST endpoints are read-only location searches; POST keeps coordinates out of URLs.
+  // Each retains its own before/after session checks; never use this for booking mutations.
+  const [items,centers]=await parallelReads(()=>api.nearby(coords.latitude,coords.longitude),()=>api.nearbyCenters(coords.latitude,coords.longitude));
+  setData({kind:'nearby',items,centers});
  })}
  function cancelBooking(b:Booking){
   const reason=cancelReasons[b.id]?.trim();if(!reason)return;Keyboard.dismiss();

@@ -59,6 +59,12 @@ async function load() {
     f.append(h, a, b);
 
     if (nativeAdmin) {
+      if (independentHomeAdmin) {
+        const verifyLink = document.createElement("a");
+        verifyLink.href = "/portal/admin/accounts?role=home_service_provider";
+        verifyLink.textContent = "مراجعة الترخيص والاعتماد المكتبي";
+        f.append(verifyLink);
+      }
       const serviceLabel = document.createElement("label");
       serviceLabel.textContent = "الخدمات والتحاليل المتاحة";
 

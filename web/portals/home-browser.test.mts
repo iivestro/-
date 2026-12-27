@@ -82,7 +82,7 @@ async function main() {
     await patient.page.locator("#refresh").click();
     await patientCard.getByText("تم قبول الطلب",{exact:false}).waitFor();
     assert.equal(await patientCard.getByRole("button",{name:"قبول العرض",exact:true}).count(),0);
-    assert.equal(await patientCard.getByText("دورك رقم",{exact:false}).count(),0);
+    await patientCard.getByText("دورك رقم 2 — قبلك 1 مراجع.",{exact:true}).waitFor();
     assert.equal(await patient.page.getByText("Private preceding appointment").count(),0);
     await assertScheduled(patient.context,"Synthetic lab visit");
     await lab.page.locator("#refresh").click();
@@ -131,7 +131,7 @@ async function main() {
     await patient.page.locator("#refresh").click();
     await nursingPatientCard.getByText("تم قبول الطلب",{exact:false}).waitFor();
     assert.equal(await nursingPatientCard.getByRole("button",{name:"قبول العرض",exact:true}).count(),0);
-    assert.equal(await nursingPatientCard.getByText("دورك رقم",{exact:false}).count(),0);
+    await nursingPatientCard.getByText("دورك رقم 1 — قبلك 0 مراجع.",{exact:true}).waitFor();
     await assertScheduled(patient.context,"Synthetic nursing visit");
     await nurse.page.locator("#refresh").click();
     for (const label of ["الانطلاق","تم الوصول","إكمال الزيارة"])

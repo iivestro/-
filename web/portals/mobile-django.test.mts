@@ -114,20 +114,24 @@ await test("Patient and pro mobile session transport", async () => {
           assert.equal(reloaded.daily_limit, newLimit);
           assert.deepEqual(reloaded.shifts, previous.shifts);
           await clinical.saveClinicSchedule(clinic.id, previous);
-          const booking = (await clinical.bookings()).items.find(row => row.patient_id === patientId);
+          const booking = (await clinical.bookings()).items.find(row =>
+            row.patient_id === patientId && row.status === "confirmed");
           assert.ok(booking);
-          // The patient selects the booking day; clinicians reschedule its time.
-          // Derive a different future hour/minute from the actual fixture, even across midnight.
-          assert.equal(booking.status, "confirmed");
-          const original = Date.parse(String(booking.appointment_at));
-          const baghdadDay = (stamp: number) => new Date(stamp + 3*3600000).toISOString().slice(0,10);
-          assert.ok(Number.isFinite(original));
-          assert.equal(baghdadDay(original), booking.requested_date);
-          const plusFive = original + 5*60000;
-          const next = baghdadDay(plusFive) === booking.requested_date ? plusFive : original - 5*60000;
-          assert.ok(next > Date.now());
-          assert.equal(baghdadDay(next), booking.requested_date);
-          const arrival = new Date(next).toISOString();
+          // A reschedule changes the time on the patient's requested day. The
+          // fixture starts 30 minutes ahead, so either offset remains future,
+          // including when the Baghdad calendar rolls over at midnight.
+          const dayFormat = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Baghdad",
+            year:"numeric", month:"2-digit", day:"2-digit"});
+          const previousArrival = new Date(String(booking.appointment_at));
+          assert.equal(dayFormat.format(previousArrival), booking.requested_date);
+          const offset = 5 * 60 * 1000;
+          const later = new Date(previousArrival.getTime() + offset);
+          const nextArrival = dayFormat.format(later) === booking.requested_date
+            ? later : new Date(previousArrival.getTime() - offset);
+          assert.equal(dayFormat.format(nextArrival), booking.requested_date);
+          assert.ok(nextArrival.getTime() > Date.now());
+          assert.notEqual(nextArrival.getTime(), previousArrival.getTime());
+          const arrival = nextArrival.toISOString();
           await clinical.decision(String(booking.id), "doctor", "reschedule", arrival);
           const moved = (await clinical.bookings()).items.find(row => row.id === booking.id);
           assert.equal(moved?.status, "confirmed");

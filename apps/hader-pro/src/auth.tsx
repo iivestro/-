@@ -6,7 +6,7 @@ import {ProDashboard} from './dashboard';
 import {ProOnboarding} from './onboarding';
 import brandSource from '../assets/hader-logo.webp';
 import {colors,MedicalIcon,PatientAction,PatientPanel,PatientLine,SectionHeading} from '@hader/mobile-shared/design';
-import {useCallback,useRef,useState,type ComponentRef} from 'react';
+import {useCallback,useMemo,useRef,useState,type ComponentRef} from 'react';
 import {useRestoreSession,useSessionGuard,SessionBoundary} from '@hader/mobile-shared/session-guard';
 import {View,Image,Text,TextInput,ScrollView,ActivityIndicator, Keyboard,Platform} from 'react-native';
 import {stageSession,type Role} from '@hader/mobile-shared/session';
@@ -17,7 +17,9 @@ export function ProAuth({portal}:{portal:string}){
  const roles=portal==='auto'?proRoles:Object.hasOwn(roleMap,portal)?roleMap[portal as keyof typeof roleMap]:undefined;
  const [identifier,setIdentifier]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[account,setAccount]=useState<{id:string;full_name:string;role:string}|null>(null),[message,setMessage]=useState('');
  const invalidate=useCallback(()=>{setAccount(null);setPassword('');setMessage('انتهت الجلسة أو تعذر التحقق منها. سجل الدخول مجدداً.')},[]);
- const activeRoles=account&&roles?.some(r=>r===account.role)?[account.role as Role]:undefined;
+ const accountRole=account?.role;
+ // Keep the API client identity stable across auth rerenders; never widen its role.
+ const activeRoles=useMemo(()=>accountRole&&roles?.some(r=>r===accountRole)?[accountRole as Role]:undefined,[accountRole,roles]);
  const verified=useSessionGuard(origin,account?.id,activeRoles,invalidate);
  const restoring=useRestoreSession(origin,roles,setAccount,invalidate);
  const submitting=useRef(false);

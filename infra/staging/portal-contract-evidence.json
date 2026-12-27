@@ -285,7 +285,8 @@
   },
   {
     "contracts": [
-      "from/home_service_locations"
+      "action/home_service_patient_queue_positions",
+      "rpc/home_service_patient_queue_positions"
     ],
     "scope": "original_browser",
     "test": "web/portals/home-browser.test.mts",
@@ -293,7 +294,22 @@
       "/v2/home/requests",
       "/v2/home/requests/{id}"
     ],
-    "behaviour": "The patient grants GPS for booking, clears permission, and sees the scheduled appointment without a quote or queue position. The patient never sees the other patient’s request. Address-only nursing and separate provider access are exercised."
+    "behaviour": "The provider accepts a request with a future visit time without an offer. With location permission cleared, the patient sees only their own position behind a same-provider visit, never sees the other patient's request, and loses the position after completion. The address-only nursing and separate provider queue also work."
+  },
+  {
+    "contracts": [
+      "rpc/home_service_accept",
+      "action/home_service_accept_saved",
+      "rpc/home_service_accept_saved",
+      "from/home_service_locations"
+    ],
+    "scope": "independent_api",
+    "test": "services/booking-api/native/test_directory.py::test_home_requests_preserve_legacy_decisions_and_scoped_queue_counts",
+    "paths": [
+      "/v2/home/requests",
+      "/v2/home/requests/{id}/decision"
+    ],
+    "behaviour": "Preserve legacy quoted requests: the authenticated owner confirms using saved coordinates, another patient is denied, a repeat confirmation conflicts, and cancellation removes the queue position."
   },
   {
     "contracts": [
