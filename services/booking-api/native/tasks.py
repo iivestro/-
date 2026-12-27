@@ -52,3 +52,16 @@ def remind_appointments():
             )
             if created:
                 enqueue(notice)
+
+
+@shared_task(name="native.tasks.clear_expired_ambulance_requests", ignore_result=True)
+def clear_expired_ambulance_requests():
+    from datetime import timedelta
+    from django.utils import timezone
+    from .models import AmbulanceRequest
+    expired = AmbulanceRequest.objects.filter(created_at__lt=timezone.now()-timedelta(hours=24))
+    for _ in range(10):
+        ids = list(expired.order_by("created_at", "pk").values_list("pk", flat=True)[:1000])
+        if not ids:
+            break
+        expired.filter(pk__in=ids).delete()

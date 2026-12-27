@@ -24,7 +24,7 @@ function baghdadDayLabel(value: string | null) {
     ? "اليوم"
     : date === baghdadDateOffset(1)
       ? "غداً"
-      : date || "غير محدد";
+      : date === baghdadDateOffset(2) ? "بعد غد" : date || "غير محدد";
 }
 function haderAppointmentDayTime(
   appointmentAt: string | null,

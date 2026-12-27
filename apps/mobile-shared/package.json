@@ -19,7 +19,8 @@
     "./email-validation": "./src/api/email-validation.ts",
     "./legal-links": "./src/legal-links.tsx",
     "./privacy-controls": "./src/privacy-controls.tsx",
-    "./doctor-talk": "./src/doctor-talk.tsx"
+    "./doctor-talk": "./src/doctor-talk.tsx",
+    "./ambulance": "./src/api/ambulance.ts"
   },
   "peerDependencies": {
     "expo": "~58.1.5",

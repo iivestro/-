@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block full_title %}{% block title %}{% endblock %} | حاضر{% endblock %}</title>
 {% block extra_head %}{% endblock %}
-<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}">
+<link rel="stylesheet" href="{% url 'portrait-asset' 'admin-doctor-photos-1.css' %}?v=aura-245">
 </head>
 <body><main{% if admin_shell %} class="admin-layout"{% endif %}>
 {% if admin_shell %}{% include "admin/section_nav.html" %}<div class="admin-workspace">{% endif %}

@@ -48,10 +48,12 @@ export function patientApi(origin: string, accountId: string) {
     queue: () => page('/v2/queue', decodeQueue),
     bookingDays: (doctor: Doctor) => scoped('/v2/clinics/'+uuid(doctor.id)+'/schedule', (value):BookingDay[] => {
       const data=row(value);
-      if(!Array.isArray(data.booking_days)||data.booking_days.length!==2)throw new Error('Invalid booking availability');
-      return data.booking_days.map(item=>{const d=row(item),day=string(d.day),status=d.status;
+      if(!Array.isArray(data.booking_days)||![2,3].includes(data.booking_days.length))throw new Error('Invalid booking availability');
+      const days=data.booking_days.map<BookingDay>(item=>{const d=row(item),day=string(d.day),status=d.status;
         if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||(status!=='available'&&status!=='closed'&&status!=='full'&&status!=='existing'))throw new Error('Invalid booking day');
         return {day,status};});
+      if(new Set(days.map(d=>d.day)).size!==days.length)throw new Error('Duplicate booking days');
+      return days;
     }),
     book: (doctor: Doctor, day: string) => scoped('/v2/bookings', (value) => uuid(row(value).id), 'POST', {
       kind: doctor.centerId ? 'center' : 'doctor',

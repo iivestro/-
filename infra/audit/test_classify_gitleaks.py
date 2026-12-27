@@ -103,5 +103,27 @@ class HistoricalGoChecksumTests(unittest.TestCase):
                 self.assertEqual(classification({**item, field: value}, source), "review")
 
 
+class HistoricalHospitalFixtureTests(unittest.TestCase):
+    def test_only_exact_reviewed_fixture_is_classified(self):
+        item = {
+            "RuleID": "generic-api-key", "Secret": "REDACTED",
+            "Match": 'password":"' + 'REDACTED"',
+            "Commit": "af104e5529109c0e626a3466f3f8ea9e38ec26b9",
+            "File": "services/booking-api/native/test_ambulance.py",
+            "StartLine": 75, "EndLine": 75,
+        }
+        source = ('"password":"' + "Synthetic-hospital-" + 'test-90", '
+                  '"governorate":"Najaf", "phone":"07000000002"}')
+        self.assertEqual(classification(item, source), "historical_test_only")
+        self.assertEqual(classification(item, source + "x"), "review")
+        for field, value in (
+            ("Commit", "a" * 40), ("File", "other.py"), ("StartLine", 74),
+            ("EndLine", 76), ("RuleID", "other"), ("Secret", "unknown"),
+            ("Match", "other:REDACTED"),
+        ):
+            with self.subTest(field=field):
+                self.assertEqual(classification({**item, field: value}, source), "review")
+
+
 if __name__ == "__main__":
     unittest.main()

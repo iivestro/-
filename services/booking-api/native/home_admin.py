@@ -98,7 +98,7 @@ class ProviderAdmin(APIView):
             if data["approved"] and not account.has_usable_password():
                 raise serializers.ValidationError("Complete the invitation first.")
             if data["approved"] and not can_activate(account):
-                return Response(status=409)
+                return Response({"detail": "يجب اعتماد الترخيص المهني الساري من إدارة الحسابات أولاً."}, status=409)
             account.set_portal_access(data["approved"])
         if "services" in data:
             HomeProvider.objects.filter(pk=pk).update(services=data["services"])

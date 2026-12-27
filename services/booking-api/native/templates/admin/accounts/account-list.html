@@ -6,7 +6,7 @@
     <tbody>{% for account in page %}<tr>
       <td>{{ account.full_name|default:"—" }}</td><td><a href="{% url 'portal-patient-phone' account.pk %}">عرض أو تعديل رقم الهاتف</a></td>
       <td>{{ account.governorate|default:"—" }}</td><td>{% if account.is_active %}فعّال{% else %}موقوف{% endif %}</td>
-      <td>{{ account.date_joined|date:"Y-m-d" }}</td><td><a href="{% url 'portal-account-profile' account.pk %}">تعديل الملف الشخصي</a></td>
+      <td>{{ account.date_joined|date:"Y-m-d" }}</td><td><a href="{% url 'portal-account-profile' account.pk %}">تعديل الملف الشخصي</a>{% if account.may_archive %}{% include "admin/archive_form.html" with archive_id=account.pk patient_archive=True %}{% endif %}</td>
     </tr>{% empty %}<tr><td colspan="6">لا توجد حسابات مطابقة.</td></tr>{% endfor %}</tbody>
   </table></div>
 </section>

@@ -10,7 +10,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from booking.contracts import BAGHDAD
-from .care_common import Pages, listing, one, read, require
+from .care_common import Pages, listing, lock_active_patient, one, read, require
 from .models import Account, ACTIVE_HOME_QUEUE_STATES, HomeProvider, HomeRequest, Notice
 from .push import enqueue
 
@@ -93,6 +93,7 @@ class Home(APIView):
     @transaction.atomic
     def post(self, request):
         require(request, "patient")
+        lock_active_patient(request)
         data = read(HomeForm, request)
         from .directory import available
         provider_id = data.pop("provider")

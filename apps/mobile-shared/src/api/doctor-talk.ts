@@ -8,7 +8,7 @@ const route = '/v2/talk-to-doctor';
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
 export type Terms = {title: string; text: string; version: string; proof: string};
-export type Room = {id: string; started: boolean};
+export type Room = {id: string; started: boolean; patientName?:string; patientAge?:number|null};
 export type TalkStatus = {enabled: boolean; available: boolean; room: Room | null; terms: Terms | null};
 export type Message = {id: string; sender: 'patient' | 'doctor'; text: string; mime: string; at: string};
 export type Page = {items: Message[]; before: string | null};
@@ -31,7 +31,9 @@ function messageId(value: unknown): string {
 
 function decodeRoom(value: unknown): Room {
   const row = record(value);
-  return {id: uuid(row.id), started: boolean(row.started)};
+  const age=row.patient_age;
+  if(age!==undefined&&age!==null&&(typeof age!=='number'||!Number.isInteger(age)||age<0||age>125))throw new Error('Invalid age');
+  return {id: uuid(row.id), started: boolean(row.started), ...(row.patient_name!==undefined?{patientName:string(row.patient_name),patientAge:age as number|null}: {})};
 }
 
 function decodeStatus(value: unknown): TalkStatus {
@@ -86,7 +88,7 @@ export function doctorTalkApi(origin: string, accountId: string, doctor: boolean
 
   return {
     status: () => get(route, decodeStatus),
-    start: (terms: Terms) => post(route + '/rooms', {agreed: true, proof: terms.proof}),
+    start: (terms: Terms,details?:{name:string;age:number}) => post(route + '/rooms', {agreed: true, proof: terms.proof,...details}),
     availability: (available: boolean, terms?: Terms) => post(route + '/availability', {
       available, ...(terms ? {agreed: true, proof: terms.proof} : {}),
     }),

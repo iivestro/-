@@ -29,6 +29,11 @@ app.conf.update(
             "schedule": 900.0,
             "options": {"expires": 850},
         },
+        "clear-expired-ambulance-requests": {
+            "task": "native.tasks.clear_expired_ambulance_requests",
+            "schedule": 900.0,
+            "options": {"expires": 850},
+        },
         "clear-expired-sessions": {
             "task": "native.tasks.clear_expired_sessions",
             "schedule": 3600.0,

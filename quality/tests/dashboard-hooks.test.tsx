@@ -204,3 +204,42 @@ test('professional booking conflict refreshes authorized rows instead of leaving
   expect(state().rows).toHaveLength(2);
   expect(state().message).toContain('تم تحديث القائمة');
 });
+
+test('patient can leave a slow read without stale results or duplicate mutations', async () => {
+  const demo = createPatientDemo();
+  const doctors = await demo.patient.doctors();
+  let finish!: (value: typeof doctors) => void;
+  jest.spyOn(demo.patient, 'doctors').mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const state = await renderHook(() => usePatientDashboard({account: demoAccount, demo, onLogout: async () => undefined}));
+  await act(async () => { state().go('doctors'); });
+  expect(state().busy).toBe(true);
+  expect(state().writing).toBe(false);
+  const write = jest.fn(async () => undefined);
+  await act(async () => { await state().run(write); });
+  expect(write).not.toHaveBeenCalled();
+  await act(async () => { state().go('bookings'); });
+  expect(state().data?.kind).toBe('bookings');
+  await act(async () => { finish(doctors); });
+  expect(state().data?.kind).toBe('bookings');
+  expect(state().busy).toBe(false);
+});
+
+test('professional can leave slow bookings and late errors cannot clear the new view', async () => {
+  const demo = createProDemo('doctor');
+  let reject!: (reason: Error) => void;
+  jest.spyOn(demo, 'bookings').mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+  const state = await renderHook(() => useProDashboard({account:{id:accountId,full_name:'Synthetic',role:'doctor'},portal:'doctor',roles:['doctor'],demo,onLogout:async()=>undefined}));
+  await act(async () => { state().go('bookings'); });
+  expect(state().busy).toBe(true);
+  expect(state().writing).toBe(false);
+  await act(async () => { state().openMenu(); });
+  expect(state().menu).toBe(true);
+  expect(state().busy).toBe(false);
+  await act(async () => { reject(new Error('late fixture')); });
+  expect(state().menu).toBe(true);
+  expect(state().message).toBe('');
+  expect(state().rows).toEqual([]);
+  await act(async () => { state().go('queue'); });
+  expect(state().mode).toBe('queue');
+  expect(state().busy).toBe(false);
+});

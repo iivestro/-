@@ -35,7 +35,7 @@ def screen(request, status=200, *, template="portal.html", **context):
     context["admin_shell"] = (settings.HADER_MOBILE_ADMIN_ONLY and template != "admin_dashboard.html"
                               and context.get("admin", False))
     if context["admin_shell"]:
-        context["admin_nav"] = navigation(scopes_for(request.user))
+        context["admin_nav"] = navigation(scopes_for(request.user), request)
     response = render(request, template, context, status=status)
     response["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
@@ -318,6 +318,8 @@ def render_portal_section(request, feature, item, role, context):
             429: "طلبات كثيرة. حاول بعد دقيقة.",
         }
         context["error"] = errors.get(status, "تعذر تنفيذ العملية.")
+        if item == "home-admin" and status == 409:
+            context["error"] = "تعذر الاعتماد أو التعديل. تحقق من صلاحية الترخيص المهني وحالة الحساب."
     response = api_call(request, feature.view, "GET", **dict(feature.kwargs))
     if response.status_code >= 400:
         return screen(

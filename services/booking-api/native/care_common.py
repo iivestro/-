@@ -9,6 +9,17 @@ def require(request, *roles):
         raise PermissionDenied()
 
 
+def lock_active_patient(request):
+    """Serialize new care requests with administrative patient account closure."""
+    from .models import Account
+
+    # EXISTS still takes the row lock without reading or instantiating the
+    # account's unrelated fields. Archival continues to serialize on that row.
+    if not Account.objects.select_for_update().filter(
+            pk=request.user.pk, role="patient", is_active=True, archived_at__isnull=True).exists():
+        raise PermissionDenied()
+
+
 def read(form, request):
     serializer = form(data=request.data)
     serializer.is_valid(raise_exception=True)

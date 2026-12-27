@@ -298,7 +298,72 @@ class CareIntegrationTests(TestCase):
             self.assertEqual((booking.status, entry.status), ("completed", "completed"))
 
 
+class BookingQueryProjectionTests(TestCase):
+    def test_booking_response_does_not_fetch_deferred_profile_fields(self):
+        from django.utils.timezone import localdate
+        from .appointments import BookingData, booking_payload_rows
+        from .models import Clinic, Appointment
+        patient = Account.objects.create_user("projection-patient", full_name="Synthetic Patient")
+        doctor = Account.objects.create_user("projection-doctor", role="center_doctor", full_name="Synthetic Doctor")
+        center = Account.objects.create_user("projection-center", role="medical_center")
+        clinic = Clinic.objects.create(doctor=doctor, center=center, daily_limit=5, bio="Unused profile text")
+        booking = Appointment.objects.create(clinic=clinic, patient=patient, requested_date=localdate())
+        with self.assertNumQueries(1):
+            row = booking_payload_rows(Appointment.objects.filter(pk=booking.pk)).get()
+            data = BookingData(row).data
+        self.assertEqual((data["patient_name"], data["provider_name"], data["kind"]),
+                         ("Synthetic Patient", "Synthetic Doctor", "center"))
+        self.assertIn("password", row.patient.get_deferred_fields())
+        self.assertIn("password", row.clinic.doctor.get_deferred_fields())
+        self.assertIn("bio", row.clinic.get_deferred_fields())
+
+    def test_locked_schedule_combines_availability_and_capacity_in_one_query(self):
+        from datetime import timedelta
+        from django.utils.timezone import localdate
+        from .appointments import locked_clinic_schedule
+        from .models import Clinic, Shift
+        doctor = Account.objects.create_user("schedule-projection-doctor", role="doctor")
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=9)
+        today = localdate()
+        weekday = today.isoweekday() % 7
+        Shift.objects.create(clinic=clinic, weekday=weekday, starts="08:00", ends="10:00", daily_limit=5)
+        Shift.objects.create(clinic=clinic, weekday=weekday, starts="10:00", ends="12:00", daily_limit=3)
+        Shift.objects.create(clinic=clinic, weekday=weekday, starts="12:00", ends="14:00", daily_limit=1,
+                             is_available=False)
+        with self.assertNumQueries(1):
+            self.assertEqual(locked_clinic_schedule(clinic.pk, today), {"shifts": 2, "capacity": 3})
+        self.assertEqual(locked_clinic_schedule(clinic.pk, today + timedelta(days=1)),
+                         {"shifts": 0, "capacity": None})
+        doctor.is_active = False
+        doctor.save(update_fields=["is_active"])
+        self.assertIsNone(locked_clinic_schedule(clinic.pk, today))
+
+
 class ContendedBookingTests(TransactionTestCase):
+    def test_active_patient_existence_check_still_locks_the_account(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from types import SimpleNamespace
+        from django.db import DatabaseError, connections, transaction
+        from .care_common import lock_active_patient
+        patient = Account.objects.create_user("locked-patient")
+
+        def competing_archive_lock():
+            try:
+                with transaction.atomic():
+                    Account.objects.select_for_update(nowait=True).get(pk=patient.pk)
+                return False
+            except DatabaseError:
+                return True
+            finally:
+                connections.close_all()
+
+        with transaction.atomic():
+            lock_active_patient(SimpleNamespace(user=patient))
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                self.assertTrue(pool.submit(competing_archive_lock).result(timeout=10))
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            self.assertFalse(pool.submit(competing_archive_lock).result(timeout=10))
+
     def test_two_patients_compete_for_the_last_slot(self):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Barrier
@@ -426,6 +491,7 @@ class MobileCancellationTests(TestCase):
         self.assertEqual(self.client.get(url).json()["booking_days"], [
             {"day": today.isoformat(), "status": "existing"},
             {"day": tomorrow.isoformat(), "status": "closed"},
+            {"day": (today + timedelta(days=2)).isoformat(), "status": "closed"},
         ])
         self.client.force_login(another)
         self.assertEqual(self.client.get(url).json()["booking_days"][0]["status"], "full")

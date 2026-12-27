@@ -83,6 +83,18 @@ test('verified deletion sends only current account credentials and reports reque
   expect(button(r,'تأكيد إرسال طلب الحذف')).toBeUndefined();
 });
 
+test('hospital account can request permanent erasure and receives a tracking code',async()=>{
+  const r=await render(<AccountDeletion origin={origin} accountId={accountId} roles={['hospital']}/>);
+  await press(r,'طلب حذف الحساب والبيانات');
+  await password(r,'Synthetic-'+accountId);
+  await scenario([
+    {path:'/v2/session',response:account('hospital')},
+    {path:'/v2/account/deletion-request',method:'POST',status:202,response:{id:1,status:'requested',receipt:'a'.repeat(32)},body:{password:'Synthetic-'+accountId,confirm:true}},
+  ],()=>press(r,'تأكيد إرسال طلب الحذف'));
+  expect(message(r,'إشعار الإدارة')).toBe(true);
+  expect(message(r,'لم يُحذف الحساب بعد')).toBe(true);
+});
+
 test('deletion rejects unknown roles, other identities, bad password and invalid receipt',async()=>{
   const r=await render(<AccountDeletion origin={origin} accountId={accountId} roles={['unknown']}/>);
   await press(r,'طلب حذف الحساب والبيانات');

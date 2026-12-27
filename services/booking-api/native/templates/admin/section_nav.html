@@ -1,10 +1,16 @@
 <aside class="admin-section-nav">
-  <a class="admin-section-brand" href="{% url 'portal-start' %}"><img width="48" height="48" alt="شعار حاضر" src="{% url 'portrait-asset' 'hader-logo.webp' %}">حاضر · الإدارة المركزية</a>
+  <a class="admin-section-brand" href="{% url 'portal-start' %}">
+    <img width="48" height="48" alt="شعار حاضر" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
+    <span><strong>حاضر</strong><small>الإدارة المركزية</small></span>
+  </a>
   <details class="admin-section-menu" open>
-    <summary>مركز التحكم الإداري</summary>
+    <summary>أقسام الإدارة</summary>
     <nav aria-label="أقسام الإدارة">
-      {% for label, path in admin_nav %}<a href="/{{ path }}">{{ label }}</a>{% endfor %}
+      {% for link in admin_nav %}<a href="/{{ link.path }}" data-section="{{ link.key }}"{% if link.active %} aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ link.icon }}"/></svg><span>{{ link.label }}</span>
+      </a>{% endfor %}
     </nav>
   </details>
-  <form action="{% url 'portal-start' %}" method="post">{% csrf_token %}<button class="secondary" name="operation" value="logout">تسجيل الخروج</button></form>
+  <form action="{% url 'portal-start' %}" method="post">{% csrf_token %}<button class="secondary" name="operation" value="logout">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3H4v18h6M9 12h12M17 8l4 4-4 4"/></svg>تسجيل الخروج</button></form>
 </aside>

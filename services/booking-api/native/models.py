@@ -9,7 +9,7 @@ class Account(AbstractUser):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     role = models.CharField(max_length=32, default="patient", choices=[(r, r) for r in
         ("patient", "doctor", "center_doctor", "medical_center", "representative",
-         "home_service_provider", "staff", "talk_doctor", "admin")])
+         "home_service_provider", "staff", "talk_doctor", "admin", "hospital")])
     full_name = models.CharField(max_length=150, blank=True)
     governorate = models.CharField(max_length=80, blank=True)
     age = models.PositiveSmallIntegerField(null=True)
@@ -645,3 +645,23 @@ class LicenseFile(models.Model):
     mime = models.CharField(max_length=60)
     content = models.BinaryField()
     created = models.DateTimeField(auto_now_add=True)
+
+
+class HospitalProfile(models.Model):
+    account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
+    ambulance_phone = models.CharField(max_length=11)
+    approved = models.BooleanField(default=False)
+
+
+class AmbulanceRequest(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    hospital = models.ForeignKey(HospitalProfile, on_delete=models.CASCADE)
+    patient = models.ForeignKey(Account, on_delete=models.CASCADE)
+    name = models.CharField(max_length=150)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=16, default="pending")
+
+    class Meta:
+        indexes = [models.Index(fields=["hospital", "-created_at"], name="ambulance_hospital_time")]

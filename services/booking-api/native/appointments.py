@@ -14,6 +14,7 @@ from .models import Appointment, Clinic, Notice, QueueEntry
 from .views import PatientOnly
 from .directory import available
 from .care import require
+from .care_common import lock_active_patient
 
 
 class BookingData(serializers.ModelSerializer):
@@ -34,6 +35,29 @@ class BookingData(serializers.ModelSerializer):
         fields = ["id", "clinic_id", "patient_id", "requested_date", "appointment_at", "status",
                   "notes", "rejection_reason", "cancellation_reason", "patient_name", "provider_name", "kind", "patients_ahead",
                   "patient_age", "patient_governorate", "provider_specialty", "center_name", "queue_status"]
+
+
+def booking_payload_rows(rows):
+    # Avoid materializing full Account and Clinic records (including auth fields
+    # and profile/media text) for every read or cancellation. All fields read by
+    # BookingData are still selected, so serialization makes no extra queries.
+    return rows.select_related("patient", "clinic__doctor").only(
+        "id", "patient_id", "clinic_id", "requested_date", "appointment_at",
+        "status", "notes", "rejection_reason", "cancellation_reason",
+        "patient__full_name", "clinic__doctor_id", "clinic__center_id",
+        "clinic__doctor__full_name",
+    )
+
+
+def locked_clinic_schedule(clinic_id, day):
+    # Keep the post-lock eligibility check, but compute this day's shift count
+    # and capacity in the same database round trip. A missing eligible clinic
+    # and a closed clinic remain different outcomes.
+    open_shift = Q(shift__is_available=True, shift__weekday=day.isoweekday() % 7)
+    return Clinic.objects.filter(pk=clinic_id).filter(available("doctor__")).values("pk").annotate(
+        shifts=Count("shift", filter=open_shift),
+        capacity=Min("shift__daily_limit", filter=open_shift),
+    ).values("shifts", "capacity").order_by("pk").first()
 
 
 class BookingPages(CursorPagination):
@@ -92,7 +116,7 @@ class Bookings(APIView):
         else:
             raise PermissionDenied()
         pages = BookingPages()
-        rows = Appointment.objects.filter(scope).select_related("patient", "clinic__doctor").annotate(
+        rows = booking_payload_rows(Appointment.objects.filter(scope)).annotate(
             queue_status=F("queueentry__status"),
         )
         if account.role == "patient":
@@ -109,6 +133,7 @@ class Bookings(APIView):
     def post(self, request):
         if not PatientOnly().has_permission(request, self):
             raise PermissionDenied()
+        lock_active_patient(request)
         return self.create(request)
 
     @replayable_creation("booking")
@@ -119,11 +144,13 @@ class Bookings(APIView):
             doctor__role="doctor" if item.kind == "doctor" else "center_doctor")
         if item.kind == "center":
             clinic = clinic.filter(available("center__"), center__role="medical_center")
-        clinic = clinic.select_related("doctor").first()
-        if not clinic or not Clinic.objects.filter(pk=clinic.pk).filter(available("doctor__")).exists():
+        clinic = clinic.select_related("doctor").only(
+            "doctor_id", "center_id", "daily_limit", "doctor__full_name").first()
+        if not clinic:
             raise NotFound()
-        shifts = clinic.shift_set.filter(is_available=True, weekday=item.day.isoweekday() % 7)
-        schedule = shifts.aggregate(shifts=Count("id"), capacity=Min("daily_limit"))
+        schedule = locked_clinic_schedule(clinic.pk, item.day)
+        if schedule is None:
+            raise NotFound()
         if not schedule["shifts"]:
             return Response({"detail": "Clinic closed."}, status.HTTP_409_CONFLICT)
         occupied = occupancy(Appointment.objects.filter(clinic=clinic, requested_date=item.day), request.user.pk)
@@ -150,8 +177,8 @@ class Decide(APIView):
             scope = Q(clinic__doctor=account)
         else:
             raise PermissionDenied()
-        row = Appointment.objects.select_for_update(of=("self",)).filter(scope, pk=item.appointment_id,
-            clinic__center__isnull=item.kind == "doctor").select_related("patient", "clinic__doctor").first()
+        row = booking_payload_rows(Appointment.objects.select_for_update(of=("self",)).filter(
+            scope, pk=item.appointment_id, clinic__center__isnull=item.kind == "doctor")).first()
         if not row:
             raise NotFound()
         transitions = {"confirm": ({"pending"}, "confirmed"), "reject": ({"pending"}, "rejected"),
@@ -166,7 +193,7 @@ class Decide(APIView):
             stamp = datetime.fromisoformat(item.appointment_at)
             local = stamp.astimezone(BAGHDAD)
             today = datetime.now(BAGHDAD).date()
-            if local.date() != row.requested_date or local.date() not in (today, today + timedelta(days=1)):
+            if local.date() != row.requested_date or not today <= local.date() <= today + timedelta(days=2):
                 return Response({"detail": "Time outside clinic hours."}, status.HTTP_409_CONFLICT)
             clinic = Clinic.objects.select_for_update().get(pk=row.clinic_id)
             shifts = clinic.shift_set.filter(is_available=True, weekday=local.isoweekday() % 7)
@@ -258,7 +285,7 @@ class Schedules(APIView):
         if request.user.role == "patient":
             days = []
             today = datetime.now(BAGHDAD).date()
-            for day in (today, today + timedelta(days=1)):
+            for day in (today, today + timedelta(days=1), today + timedelta(days=2)):
                 schedule = clinic.shift_set.filter(
                     is_available=True, weekday=day.isoweekday() % 7,
                 ).aggregate(shifts=Count("id"), capacity=Min("daily_limit"))

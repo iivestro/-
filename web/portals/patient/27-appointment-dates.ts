@@ -2,6 +2,7 @@ function setPatientDayOptions(select: HTMLSelectElement) {
   select.replaceChildren(
     new Option("اليوم", baghdadDateOffset(0)),
     new Option("غداً", baghdadDateOffset(1)),
+    new Option("بعد غد", baghdadDateOffset(2)),
   );
 }
 function patientAppointmentDayTime(appointmentAt: string | null, requestedDate: string) {

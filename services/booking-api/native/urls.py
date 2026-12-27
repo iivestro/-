@@ -9,6 +9,7 @@ from . import representative_registration
 from .push import Devices
 from .account_access import AccountAccess
 from .appointments import Bookings, Decide, ManagedClinics, Schedules
+from .professional_overview import ProfessionalProfile, CenterOverview
 from django.urls import path
 from .http import health, ready
 from . import admin_accounts_portal, admin_bookings, care, clinical_portal, operations, portal_pages, portal_registration, portrait_portal
@@ -23,7 +24,12 @@ from .privacy_requests import RegistrationPolicies, DeletionRequest, PublicLegal
 from . import doctor_creation
 from . import compliance, doctor_talk, doctor_talk_admin, erasure_status, governance_cases
 from . import central_accounts, licenses, complaints, manual_credentials, provider_archive
+from . import ambulance
 urlpatterns = [
+    path("portal/admin/hospitals", ambulance.console, name="portal-hospitals"),
+    path("v2/ambulance/hospitals", ambulance.Hospitals.as_view()),
+    path("v2/ambulance/requests", ambulance.Requests.as_view()),
+    path("v2/ambulance/requests/<uuid:pk>/decision", ambulance.Decision.as_view()),
     path("portal/admin/complaints", complaints.console, name="portal-complaints"),
     path("portal/admin/complaints/<int:pk>/image", complaints.attachment, name="complaint-image"),
     path("portal/admin/accounts/<uuid:account_id>/office-approval", manual_credentials.approve, name="office-approval"),
@@ -115,6 +121,8 @@ urlpatterns = [
     path("v2/bookings/reminders", directory.Reminders.as_view()),
     path("v2/notifications/devices", Devices.as_view()),
     path("v2/clinics/managed", ManagedClinics.as_view()),
+    path("v2/clinics/profile", ProfessionalProfile.as_view()),
+    path("v2/clinics/center-overview", CenterOverview.as_view()),
     path("v2/clinics/<uuid:pk>/schedule", Schedules.as_view()),
     path("v2/bookings", Bookings.as_view()),
     path("v2/bookings/decision", Decide.as_view()),

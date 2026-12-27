@@ -340,3 +340,54 @@ test('home request rejects missing or excessive selected services',async()=>scen
  assert.throws(()=>api.requestHome(other,'fixture','test address',undefined,phone,[]),/Select home services/);
  assert.throws(()=>api.requestHome(other,'fixture','test address',undefined,phone,Array.from({length:51},(_,i)=>String(i))),/Select home services/);
 }));
+
+import {ambulanceApi} from '../mobile-shared/src/api/ambulance';
+test('ambulance request shares location only through a verified patient session', async()=>{
+ await scenario([session(),{path:'/v2/ambulance/requests',method:'POST',body:{hospital:other,name:'Fixture',latitude:'32.123457',longitude:'44.000000',consent:true},response:{id:other,phone:'07000000000'},status:201},session()],async()=>{
+  const row=await ambulanceApi(origin,uid,'patient').send(other,'Fixture',32.1234567,44);
+  assert.equal(row.phone,'07000000000');
+ });
+});
+test('hospital request list never exposes a response after a changed session',async()=>{
+ await scenario([session('hospital'),{path:'/v2/ambulance/requests',response:[{id:other,name:'Fixture',latitude:'32',longitude:'44',status:'pending',created_at:'2026-12-26'}]},session('hospital',other)],async()=>{
+  await assert.rejects(ambulanceApi(origin,uid,'hospital').requests(),/Session changed/);
+ });
+});
+
+test('booking compatibility accepts known days on older and updated servers',async()=>{
+ const doctor={id:other,name:'Fixture',specialty:'Internal',centerId:null};
+ const days=[{day:'2026-12-26',status:'available'},{day:'2026-12-27',status:'closed'}];
+ for(const booking_days of [days,[...days,{day:'2026-12-28',status:'available'}]]){
+  await scenario([session(),{path:'/v2/clinics/'+other+'/schedule',response:{booking_days}},session()],async()=>{
+   assert.deepEqual(await patientApi(origin,uid).bookingDays(doctor),booking_days);
+  });
+ }
+ await scenario([session(),{path:'/v2/clinics/'+other+'/schedule',response:{booking_days:[days[0],days[0]]}}],async()=>{
+  await assert.rejects(patientApi(origin,uid).bookingDays(doctor));
+ });
+});
+
+test('directory retains public doctor details from catalog and nearby',async()=>{
+ const fields={qualification:'MD',bio:'Fixture biography',experience_years:10,consultation_fee:'15000.00',practice__name:'Clinic',practice__address:'Najaf'};
+ await scenario([session(),{path:'/v2/catalog/doctors?q=',response:page([{doctor_id:other,doctor__full_name:'Doctor',center_id:null,...fields}])},session()],async()=>{
+  const d=(await patientApi(origin,uid).doctors()).items[0]!;
+  assert.equal(d.qualification,'MD');assert.equal(d.bio,'Fixture biography');
+  assert.equal(d.experience,'10');assert.equal(d.fee,'15000.00');assert.equal(d.address,'Najaf');
+ });
+ await scenario([session(),{path:'/v2/providers/nearby?kind=doctors',method:'POST',response:[{account_id:other,account__full_name:'Doctor',account__role:'doctor',distance_km:1,...fields}]},session()],async()=>{
+  assert.equal((await patientApi(origin,uid).nearby(32,44))[0]?.qualification,'MD');
+ });
+});
+
+test('professional profile and center overview are read-only and scoped',async()=>{
+ const profile={name:'Fixture Center',city:'Najaf'};
+ const totals={doctors:1,bookings:3,today_bookings:2,pending:1,confirmed:2};
+ const doctor={id:other,name:'Fixture doctor',specialty:'Internal',bookings:3,today_bookings:2,pending:1,confirmed:2,daily_limit:20,shifts:[]};
+ const client=careApi(origin,uid,['medical_center']);
+ await scenario([session('medical_center'),{path:'/v2/clinics/profile',response:profile},session('medical_center'),
+  session('medical_center'),{path:'/v2/clinics/center-overview',response:{profile,totals,results:[doctor],next:null}},session('medical_center')],async()=>{
+  assert.deepEqual(await client.professionalProfile(),profile);
+  const result=await client.centerOverview();assert.equal(result.totals.bookings,3);assert.equal(result.doctors[0]?.id,other);
+ });
+ await scenario([session('doctor')],async()=>{await assert.rejects(client.centerOverview())});
+});

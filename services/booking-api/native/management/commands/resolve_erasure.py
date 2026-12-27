@@ -12,10 +12,11 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from native.models import (
-    Account, Appointment, Clinic, DoctorTalkRoom, ErasureReceipt, HomeDocument,
+    Account, AmbulanceRequest, Appointment, Clinic, DoctorTalkRoom, ErasureReceipt, HomeDocument,
     HomeProvider, HomeRequest, QueueEntry, Record, Ticket, VerifiedErasure,
 )
 from native.views import storage
+from native.erasure_status import notify_privacy_admins
 
 
 def approval(number):
@@ -58,6 +59,9 @@ def remove_account(number, identity, digest, release_shared_care=False):
             Record.objects.filter(patient=account).values_list("pk", flat=True)]
     if DoctorTalkRoom.objects.filter(patient_id=account.pk).exists() or DoctorTalkRoom.objects.filter(doctor_id=account.pk).exists():
         raise CommandError("Doctor conversation evidence requires a separate retention review.")
+    ambulance = AmbulanceRequest.objects.filter(Q(patient=account) | Q(hospital__account=account))
+    if ambulance.exists() and (not release_shared_care or ambulance.exclude(status="completed").exists()):
+        raise CommandError("Ambulance records require an independent release and completed requests.")
     if account.role == "patient":
         bookings = Appointment.objects.filter(patient=account)
         visits = HomeRequest.objects.filter(patient=account)
@@ -114,7 +118,11 @@ class Command(BaseCommand):
         if not receipt.completed_at:
             for key in receipt.pending_keys:
                 purge_object(storage(), key)
-            receipt.pending_keys = []
-            receipt.completed_at = timezone.now()
-            receipt.save(update_fields=["pending_keys", "completed_at"])
+            with transaction.atomic():
+                receipt = ErasureReceipt.objects.select_for_update().get(pk=ticket)
+                if not receipt.completed_at:
+                    receipt.pending_keys = []
+                    receipt.completed_at = timezone.now()
+                    receipt.save(update_fields=["pending_keys", "completed_at"])
+                    notify_privacy_admins(ticket, "اكتمل حذف حساب", "أزيل الحساب وملفاته من التخزين النشط؛ راجع حالة الإبلاغ والنسخ الاحتياطية.")
         self.stdout.write("Active storage cleared. Confirm backup controls and notify requester.")

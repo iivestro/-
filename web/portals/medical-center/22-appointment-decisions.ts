@@ -3,7 +3,7 @@ function centerDayLabel(value: string | null) {
     ? "اليوم"
     : value === baghdadDateOffset(1)
       ? "غداً"
-      : "اليوم أو غداً";
+      : "اليوم أو غداً أو بعد غد";
 }
 
 async function openAppointmentDateTimePicker(
@@ -17,9 +17,9 @@ async function openAppointmentDateTimePicker(
       haderNode("div", { class: "appointment-picker-head" },
         haderNode("div", { class: "appointment-picker-icon" }, "▦"),
         haderNode("div", {}, haderNode("h3", {"id":"appointmentPickerTitle"}, "تحديد موعد المراجع"),
-          haderNode("p", {}, "اختر اليوم أو غداً ثم حدد ساعة الحضور"))),
+          haderNode("p", {}, "اختر اليوم أو غداً أو بعد غد ثم حدد ساعة الحضور"))),
       haderNode("label", { for: "appointmentPickerDate" }, "يوم المراجعة"),
-      haderNode("select", {"id":"appointmentPickerDate", required: ""}, new Option("اليوم", baghdadDateOffset(0)), new Option("غداً", baghdadDateOffset(1))),
+      haderNode("select", {"id":"appointmentPickerDate", required: ""}, new Option("اليوم", baghdadDateOffset(0)), new Option("غداً", baghdadDateOffset(1)), new Option("بعد غد", baghdadDateOffset(2))),
       haderNode("label", { for: "appointmentPickerTime" }, "ساعة الحضور"),
       haderNode("input", {"id":"appointmentPickerTime", type: "time", required: ""}),
       haderNode("p", { class: "appointment-picker-error", "aria-live": "polite" }),
@@ -37,8 +37,8 @@ async function openAppointmentDateTimePicker(
       error = overlay.querySelector(".appointment-picker-error");
     if (!form || !dateInput || !timeInput || !error) return resolve(null);
     const today = baghdadDateOffset(0),
-      tomorrow = baghdadDateOffset(1);
-    if (initialDate === tomorrow) dateInput.value = tomorrow;
+      tomorrow = baghdadDateOffset(1), afterTomorrow = baghdadDateOffset(2);
+    if ([tomorrow, afterTomorrow].includes(initialDate)) dateInput.value = initialDate;
     timeInput.value = initialTime || "09:00";
     const close = (value: AppointmentTime | null) => {
       overlay.remove();
@@ -50,10 +50,10 @@ async function openAppointmentDateTimePicker(
       const date = dateInput.value,
         time = timeInput.value;
       if (
-        ![today, tomorrow].includes(date) ||
+        ![today, tomorrow, afterTomorrow].includes(date) ||
         !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
       ) {
-        error.textContent = "اختر اليوم أو غداً وساعة صحيحة.";
+        error.textContent = "اختر اليوم أو غداً أو بعد غد وساعة صحيحة.";
         return;
       }
       const iso = new Date(date + "T" + time + ":00+03:00").toISOString();

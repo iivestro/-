@@ -1,8 +1,13 @@
-    <section aria-labelledby="summary">
-      <div class="dashboard-section-heading"><h2 id="summary">نظرة عامة على النشاط</h2><a href="{% url 'portal-admin-metrics' %}">المؤشرات التفصيلية</a></div>
-      {% if metrics %}
-      <dl class="dashboard-metrics">
-        {% for label, value in metrics %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
-      </dl>
-      {% else %}<p class="dashboard-unavailable" role="status">تعذر تحميل المؤشرات حالياً. يمكنك متابعة إدارة الأقسام.</p>{% endif %}
-    </section>
+<section aria-labelledby="summary" class="dashboard-summary">
+  <div class="dashboard-section-heading"><h2 id="summary">نظرة عامة على النشاط</h2><a href="{% url 'portal-admin-metrics' %}">المؤشرات التفصيلية</a></div>
+  {% if metrics %}
+  <dl class="dashboard-metrics">
+    {% for metric in metric_cards %}
+    <div class="dashboard-metric" data-metric="{{ metric.key }}">
+      <span class="dashboard-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ metric.icon }}"/></svg></span>
+      <dt>{{ metric.label }}</dt><dd>{{ metric.value }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+  {% else %}<p class="dashboard-unavailable" role="status">تعذر تحميل المؤشرات حالياً. يمكنك متابعة إدارة الأقسام.</p>{% endif %}
+</section>

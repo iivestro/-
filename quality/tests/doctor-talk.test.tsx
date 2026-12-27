@@ -164,6 +164,10 @@ afterEach(async () => {
 test('refusing the terms sends no request and each later consent starts unchecked', async () => {
   const api = fixture('patient', baseStatus);
   const renderer = await show();
+  await act(async()=> {
+    renderer.root.findAllByType(TextInput).find(node=>node.props.accessibilityLabel==='اسم المراجع المسجل في الحساب')?.props.onChangeText('Fixture Patient');
+    renderer.root.findAllByType(TextInput).find(node=>node.props.accessibilityLabel==='العمر المسجل في الحساب')?.props.onChangeText('30');
+  });
   await press(renderer, 'بدء محادثة');
   const checkbox = () =>
     renderer.root
@@ -183,7 +187,7 @@ test('refusing the terms sends no request and each later consent starts unchecke
   });
   await press(renderer, 'أوافق وأبدأ المحادثة');
   expect(api.writes).toEqual([
-    { route: path + '/rooms', body: { agreed: true, proof: terms.proof } },
+    { route: path + '/rooms', body: { agreed: true, proof: terms.proof, name: "Fixture Patient", age: 30 } },
   ]);
   expect(button(renderer, 'إنهاء المحادثة')).toBeDefined();
   expect(button(renderer, 'إرسال الرسالة')).toBeUndefined();

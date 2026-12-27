@@ -6,7 +6,7 @@
     <div class="chart-total"><span>الإجمالي</span><strong>{{ chart.total }}</strong></div>
   </header>
   <svg direction="ltr" viewBox="0 0 600 190" role="img" aria-label="{{ chart.title }}؛ الإجمالي {{ chart.total }}" width="600" height="190">
-    <defs><linearGradient id="sky-area-{{ chart.key }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8" stop-opacity=".38"/><stop offset="100%" stop-color="#e0f2fe" stop-opacity=".15"/></linearGradient></defs>
+    <defs><linearGradient id="sky-area-{{ chart.key }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#43bdb8" stop-opacity=".38"/><stop offset="100%" stop-color="#e4f3f1" stop-opacity=".15"/></linearGradient></defs>
     <g class="chart-guides" fill="none"><path d="M40 30H560M40 92H560M40 154H560M40 30V154"/></g>
     <polygon points="40,154 {{ chart.points }} 560,154" fill="url(#sky-area-{{ chart.key }})"/>
     <polyline points="{{ chart.points }}" fill="none" class="chart-line" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>

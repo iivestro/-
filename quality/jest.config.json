@@ -40,6 +40,7 @@
     "\\.(webp|png|jpg)$": "<rootDir>/quality/tests/asset-shim.ts",
     "^@hader/mobile-shared/privacy-controls$": "<rootDir>/apps/mobile-shared/src/privacy-controls.tsx",
     "^@hader/mobile-shared/legal-links$": "<rootDir>/apps/mobile-shared/src/legal-links.tsx",
+    "^@hader/mobile-shared/ambulance$": "<rootDir>/apps/mobile-shared/src/api/ambulance.ts",
     "^@hader/mobile-shared/doctor-talk$": "<rootDir>/apps/mobile-shared/src/doctor-talk.tsx",
     "^@maplibre/maplibre-react-native$": "<rootDir>/quality/tests/maplibre-shim.tsx"
   },

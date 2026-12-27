@@ -10,15 +10,16 @@ SCOPES = (
     ("home", "التمريض والمختبرات"), ("bookings", "الحجوزات والإلغاء"),
     ("representatives", "المندوبون"), ("talk", "أطباء المحادثة"),
     ("metrics", "المؤشرات"), ("notifications", "التنبيهات"), ("offers", "العروض"),
-    ("support", "الدعم الفني"), ("complaints", "الشكاوى"), ("privacy", "الخصوصية"),
+    ("support", "الدعم الفني"), ("complaints", "الشكاوى"), ("privacy", "الخصوصية"), ("hospital", "إدارة المستشفى"),
 )
 KEYS = frozenset(key for key, _ in SCOPES)
 ROLE_SCOPE = {"patient": "patients", "doctor": "providers", "center_doctor": "providers",
               "medical_center": "providers", "home_service_provider": "home",
-              "representative": "representatives", "talk_doctor": "talk"}
+              "representative": "representatives", "talk_doctor": "talk", "hospital": "hospital"}
 SECTION = {"rep-admin": "representatives", "home-admin": "home", "notifications": "notifications",
            "offers": "offers", "support": "support"}
 NAMES = {
+    "portal-hospitals": "hospital",
     "portal-admin-bookings": "bookings", "portal-admin-metrics": "metrics",
     "portal-create-doctor": "providers", "portal-center-profile": "providers",
     "portal-clinic-profile": "providers", "portal-patient-phone": "patients",
@@ -29,7 +30,8 @@ NAMES = {
     "portal-original-representative-admin": "representatives",
     "portal-original-home-admin": "home", "portal-original-notifications": "notifications",
 }
-TARGET_NAMES = {"portal-account-profile", "portal-account-access", "portal-membership",
+TARGET_NAMES = {
+    "portal-account-profile", "portal-account-access", "portal-membership",
                 "office-approval", "provider-archive"}
 API = {
     "v2/admin/bookings": "bookings", "v2/bookings/decision": "bookings",
@@ -47,7 +49,8 @@ API = {
 }
 TARGET_API = {"v2/admin/accounts/<uuid:pk>/access", "v2/admin/subscriptions/<uuid:pk>",
               "v2/admin/profiles/<uuid:pk>/phone"}
-PUBLIC_NAMES = {"portal-start", "portal-index", "portal-login", "portrait-asset",
+PUBLIC_NAMES = {
+    "portal-start", "portal-index", "portal-login", "portrait-asset",
                 "legal-privacy", "legal-terms", "legal-support", "visit-asset"}
 PUBLIC_ROUTES = {"admin.html", "v2/session", "health", "ready", "openapi.json"}
 
@@ -116,32 +119,43 @@ class AdminDelegationBoundary:
         return HttpResponseForbidden()
 
 
-def navigation(scopes):
+def navigation(scopes, request=None):
     from django.urls import reverse
+    from .admin_icons import icon
     accounts = reverse("portal-accounts")
     home = reverse("portal-section", args=["home-admin"])
     links = [
-        ("الرئيسية", reverse("portal-start")),
-        ("إدارة المراجعين", accounts + "?role=patient"),
-        ("إدارة الحجوزات", reverse("portal-admin-bookings")),
-        ("إضافة طبيب", reverse("portal-create-doctor")),
-        ("إدارة الأطباء", accounts + "?role=doctor"),
-        ("إدارة المندوبين", reverse("portal-section", args=["rep-admin"])),
-        ("إدارة المراكز الطبية", accounts + "?role=medical_center"),
-        ("إدارة أطباء المراكز", accounts + "?role=center_doctor"),
-        ("إدارة المختبرات", home + "?kind=laboratory"),
-        ("إدارة التمريض", home + "?kind=nursing"),
-        ("تحدث مع طبيب", reverse("portal-doctor-talk")),
-        ("لوحة المؤشرات الرئيسية", reverse("portal-admin-metrics")),
-        ("الحسابات والاشتراكات", accounts),
-        ("الخصوصية", reverse("portal-compliance")),
-        ("إدارة المستخدمين", reverse("managers")),
-        ("التنبيهات", reverse("portal-section", args=["notifications"])),
-        ("العروض", reverse("portal-section", args=["offers"])),
-        ("الشكاوى والمشاكل", reverse("portal-complaints")),
-        ("الدعم الفني", reverse("portal-section", args=["support"])),
+        ("overview", "الرئيسية", reverse("portal-start")),
+        ("patients", "إدارة المراجعين", accounts + "?role=patient"),
+        ("bookings", "إدارة الحجوزات", reverse("portal-admin-bookings")),
+        ("add_doctor", "إضافة طبيب", reverse("portal-create-doctor")),
+        ("doctors", "إدارة الأطباء", accounts + "?role=doctor"),
+        ("rep-admin", "إدارة المندوبين", reverse("portal-section", args=["rep-admin"])),
+        ("centers", "إدارة المراكز الطبية", accounts + "?role=medical_center"),
+        ("center_doctors", "إدارة أطباء المراكز", accounts + "?role=center_doctor"),
+        ("lab", "إدارة المختبرات", home + "?kind=laboratory"),
+        ("nursing", "إدارة التمريض", home + "?kind=nursing"),
+        ("talk", "تحدث مع طبيب", reverse("portal-doctor-talk")),
+        ("hospital", "إدارة المستشفى", reverse("portal-hospitals")),
+        ("metrics", "لوحة المؤشرات الرئيسية", reverse("portal-admin-metrics")),
+        ("accounts", "الحسابات والاشتراكات", accounts),
+        ("privacy", "الخصوصية", reverse("portal-compliance")),
+        ("managers", "إدارة المستخدمين", reverse("managers")),
+        ("notifications", "التنبيهات", reverse("portal-section", args=["notifications"])),
+        ("offers", "العروض", reverse("portal-section", args=["offers"])),
+        ("complaints", "الشكاوى والمشاكل", reverse("portal-complaints")),
+        ("support", "الدعم الفني", reverse("portal-section", args=["support"])),
     ]
     # Render only local paths; the template supplies the leading slash.
-    return [(label, url[1:]) for label, url in links
-            if url.startswith("/") and not url.startswith("//") and "\\" not in url
-            and allowed_url(scopes, url)]
+    results = []
+    for key, label, url in links:
+        if not url.startswith("/") or url.startswith("//") or chr(92) in url or not allowed_url(scopes, url):
+            continue
+        parts = urlsplit(url)
+        query = parse_qs(parts.query)
+        active = bool(request and request.path == parts.path and
+                      all(request.GET.getlist(name) == values for name, values in query.items()))
+        if request and key == "accounts" and request.GET.get("role"):
+            active = False
+        results.append({"label": label, "path": url[1:], "icon": icon(key), "key": key, "active": active})
+    return results

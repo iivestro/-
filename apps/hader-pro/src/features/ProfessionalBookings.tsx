@@ -17,7 +17,7 @@ export function ProfessionalBookings({mode,a,b,rows,busy,clinical,run,setAttachm
  const stamp=()=>appointmentTime(txt(r.requested_date)+' '+selected.time);
  const queueStatus=txt(r.queue_status);
  const bookingKind=r.kind==='center'?'center':r.kind==='doctor'?'doctor':kind;
- return <Card key={id}><ProfileRow title={txt(r.patient_name)} subtitle={txt(r.requested_date)} icon="bookings"/><PatientStatus status={txt(r.status)}/>
+ return <Card key={id}><ProfileRow title={txt(r.patient_name)} subtitle={txt(r.requested_date)} icon="bookings"/><PatientStatus status={txt(r.status)}/>{!canManage&&<PatientLine>الطبيب: {txt(r.provider_name)||'غير محدد'}</PatientLine>}
  {clinical&&['doctor','center_doctor'].includes(account.role??'')&&!!r.patient_id&&
   ['pending','confirmed','completed'].includes(txt(r.status))&&
   <Action label="تقارير المراجع" disabled={busy} secondary onPress={()=>void run(async()=>{

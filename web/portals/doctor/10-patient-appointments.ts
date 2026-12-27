@@ -228,14 +228,14 @@ function openAppointmentDateTimePicker(
     const overlay = document.createElement("div");
     overlay.className = "appointment-picker-overlay";
     const today = baghdadDateOffset(0),
-      tomorrow = baghdadDateOffset(1);
+      tomorrow = baghdadDateOffset(1), afterTomorrow = baghdadDateOffset(2);
     overlay.replaceChildren(haderNode("form", { class: "appointment-picker", role: "dialog", "aria-modal": "true", "aria-labelledby": "appointmentPickerTitle" },
       haderNode("div", { class: "appointment-picker-head" },
         haderNode("div", { class: "appointment-picker-icon" }, "◷"),
         haderNode("div", {}, haderNode("h3", {"id":"appointmentPickerTitle"}, "تحديد موعد المراجع"),
-          haderNode("p", {}, "اختر اليوم أو غداً ثم حدد ساعة الحضور"))),
+          haderNode("p", {}, "اختر اليوم أو غداً أو بعد غد ثم حدد ساعة الحضور"))),
       haderNode("label", { for: "appointmentPickerDay" }, "يوم المراجعة"),
-      haderNode("select", {"id":"appointmentPickerDay"}, new Option("اليوم", today), new Option("غداً", tomorrow)),
+      haderNode("select", {"id":"appointmentPickerDay"}, new Option("اليوم", today), new Option("غداً", tomorrow), new Option("بعد غد", afterTomorrow)),
       haderNode("label", { for: "appointmentPickerTime" }, "ساعة الحضور"),
       haderNode("input", {"id":"appointmentPickerTime", type: "time", required: ""}),
       haderNode("p", { class: "appointment-picker-error", "aria-live": "polite" }),
@@ -252,7 +252,7 @@ function openAppointmentDateTimePicker(
       ),
       error = overlay.querySelector(".appointment-picker-error");
     if (!form || !dayInput || !timeInput || !error) return resolve(null);
-    if (initialDate === tomorrow) dayInput.value = tomorrow;
+    if ([tomorrow, afterTomorrow].includes(initialDate)) dayInput.value = initialDate;
     timeInput.value = initialTime || "09:00";
     const futureTime = () =>
       new Intl.DateTimeFormat("en-GB", {
@@ -280,8 +280,8 @@ function openAppointmentDateTimePicker(
       error.textContent = "";
       const date = dayInput.value,
         time = timeInput.value;
-      if (!date || !time || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-        error.textContent = "اختر اليوم أو غداً وساعة صحيحة.";
+      if (![today, tomorrow, afterTomorrow].includes(date) || !time || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+        error.textContent = "اختر اليوم أو غداً أو بعد غد وساعة صحيحة.";
         return;
       }
       const localDate = new Date(date + "T" + time + ":00+03:00");

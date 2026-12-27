@@ -1,22 +1,26 @@
 {% load hader_links %}
-  <aside class="dashboard-sidebar">
-    <a class="dashboard-brand" href="{% url 'portal-start' %}">
-      <img width="48" height="48" alt="" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
-      <span><strong>حاضر</strong><small>الإدارة المركزية</small></span>
+<aside class="dashboard-sidebar">
+  <a class="dashboard-brand" href="{% url 'portal-start' %}">
+    <img width="48" height="48" alt="" src="{% url 'portrait-asset' 'hader-logo.webp' %}">
+    <span><strong>حاضر</strong><small>الإدارة المركزية</small></span>
+  </a>
+  <a class="menu-switch" href="#sections-nav">عرض أقسام الإدارة</a>
+  <nav id="sections-nav" aria-label="أقسام البوابة" class="dashboard-nav">
+    <a class="dashboard-current" href="{% url 'portal-start' %}" aria-current="page">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+      <span>نظرة عامة</span>
     </a>
-    <a class="menu-switch" href="#sections-nav">عرض أقسام الإدارة</a>
-    <nav id="sections-nav" aria-label="أقسام البوابة" class="dashboard-nav">
-      <a class="dashboard-current" href="{% url 'portal-start' %}" aria-current="page">نظرة عامة</a>
-      {% for heading, links in groups %}
+    {% for heading, links in groups %}
       <span class="dashboard-nav-heading">{{ heading }}</span>
       {% for link in links %}
-      <a href="/{{ link.url|local_path }}">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ link.icon }}"/></svg>
-        <span>{{ link.label }}</span>
-      </a>
+        <a href="/{{ link.url|local_path }}" data-section="{{ link.key }}">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ link.icon }}"/></svg>
+          <span>{{ link.label }}</span>
+        </a>
       {% endfor %}
-      {% endfor %}
-    </nav>
-    <a class="menu-hide" href="#summary">إغلاق القائمة وعرض المؤشرات</a>
-    <form method="post" class="dashboard-logout">{% csrf_token %}<button name="operation" value="logout">تسجيل الخروج</button></form>
-  </aside>
+    {% endfor %}
+  </nav>
+  <a class="menu-hide" href="#summary">إغلاق القائمة وعرض المؤشرات</a>
+  <form method="post" class="dashboard-logout">{% csrf_token %}<button name="operation" value="logout">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3H4v18h6M9 12h12M17 8l4 4-4 4"/></svg>تسجيل الخروج</button></form>
+</aside>

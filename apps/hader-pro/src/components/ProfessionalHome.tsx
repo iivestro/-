@@ -1,9 +1,10 @@
+import {LinearGradient} from 'expo-linear-gradient';
 import {useEffect,useState} from 'react';
 import {View,Text,StyleSheet} from 'react-native';
 import {ServiceCard,SectionHeading,PatientAction as Action,PatientPanel,PatientLine,colors} from '@hader/mobile-shared/design';
 import {txt,type Row,type careApi} from '@hader/mobile-shared/care';
+import {CenterOverview} from '../features/CenterOverview';
 import {names,icons,descriptions,type Mode} from '../features/dashboard-config';
-import {dashboardStyles as s} from '../styles/dashboard.styles';
 
 function ClinicSummary({api}:{api:Pick<ReturnType<typeof careApi>,'clinicSummary'>}){
  const [rows,setRows]=useState<Row[]|null>(null),[failed,setFailed]=useState(false),[more,setMore]=useState(false),[attempt,setAttempt]=useState(0);
@@ -20,15 +21,16 @@ function ClinicSummary({api}:{api:Pick<ReturnType<typeof careApi>,'clinicSummary
  {more&&<PatientLine>تُعرض أول 50 عيادة مرتبطة بالحساب.</PatientLine>}</>;
 }
 
-export function ProfessionalHome({account,busy,go,tabs,clinical,openHours}:{account:{full_name:string;role?:string};busy:boolean;go:(mode:Mode)=>void;tabs:Mode[];clinical?:Pick<ReturnType<typeof careApi>,'clinicSummary'>|null;openHours?:()=>void}){
+export function ProfessionalHome({account,busy,go,tabs,clinical,openHours}:{account:{full_name:string;role?:string};busy:boolean;go:(mode:Mode)=>void;tabs:Mode[];clinical?:Pick<ReturnType<typeof careApi>,'clinicSummary'|'centerOverview'>|null;openHours?:()=>void}){
  const tiles=(modes:Mode[])=><View style={h.grid}>{modes.filter(t=>tabs.includes(t)).map(t=><View key={t} style={h.tile}><ServiceCard title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)} tile/></View>)}</View>;
  const clinic=tabs.some(t=>t==='bookings'||t==='queue')||!!openHours;
  const representatives=tabs.some(t=>t==='slots'||t==='visits');
- return <><View style={h.greeting}><Text style={h.greetingLabel}>حاضر برو • لوحة العمل</Text><Text style={h.greetingName}>{account.full_name}</Text><Text style={h.greetingLabel}>رعايتك، بإدارة أكثر احترافية.</Text></View>
- {clinical&&['doctor','center_doctor','medical_center'].includes(account.role??'')&&<ClinicSummary api={clinical}/>}
- {clinic&&<><SectionHeading title="العيادة والمراجعون"/>{tiles(['bookings','queue'])}{openHours&&<ServiceCard title="الدوام وسعة الحجوزات" description={account.role==="medical_center"?"عرض ساعات العمل":"اضبط ساعات العمل والفترات المتاحة للحجز"} icon="clock" disabled={busy} onPress={openHours}/>}</>}
- {representatives&&<><SectionHeading title="تنظيم زيارات المندوبين"/>{tiles(['slots','visits'])}</>}
- {tabs.includes('home')&&<><SectionHeading title="الخدمات المنزلية"/><ServiceCard title={names.home} description={descriptions.home} icon={icons.home} disabled={busy} onPress={()=>go('home')}/></>}
- <SectionHeading title="المتابعة"/><View style={s.shortcuts}><View style={s.shortcut}><Action label="الإشعارات" icon="notices" secondary disabled={busy} onPress={()=>go('notices')}/></View><View style={s.shortcut}><Action label="الدعم" icon="support" secondary disabled={busy} onPress={()=>go('support')}/></View></View></>;
+ return <><LinearGradient colors={[colors.navy,colors.teal]} style={h.greeting}><Text style={h.greetingLabel}>حاضر برو • لوحة العمل</Text><Text style={h.greetingName}>{account.full_name}</Text><Text style={h.greetingLabel}>رعايتك، بإدارة أكثر احترافية.</Text></LinearGradient>
+ {clinical&&account.role==='medical_center'&&<CenterOverview api={clinical}/>}
+ {clinical&&['doctor','center_doctor'].includes(account.role??'')&&<ClinicSummary api={clinical}/>}
+ {clinic&&<><SectionHeading title="العيادة والمراجعون" icon="doctors"/>{tiles(['bookings','queue'])}{openHours&&<ServiceCard title="الدوام وسعة الحجوزات" description={account.role==="medical_center"?"عرض ساعات العمل":"اضبط ساعات العمل والفترات المتاحة للحجز"} icon="clock" disabled={busy} onPress={openHours}/>}</>}
+ {representatives&&<><SectionHeading title="المندوبين" icon="representative"/>{tiles(['slots','visits'])}</>}
+ {tabs.includes('home')&&<><SectionHeading title="الخدمات المنزلية" icon="home"/><ServiceCard title={names.home} description={descriptions.home} icon={icons.home} disabled={busy} onPress={()=>go('home')}/></>}
+ <SectionHeading title="الدعم" icon="support"/><ServiceCard title="الدعم" description="التواصل مع الدعم" icon="support" disabled={busy} onPress={()=>go('support')}/></>;
 }
-const h=StyleSheet.create({greeting:{gap:8,padding:24,backgroundColor:colors.pale,borderRadius:26,borderWidth:1,borderColor:colors.border},greetingLabel:{fontSize:15,color:colors.muted,textAlign:"right"},greetingName:{fontSize:28,fontWeight:"800",color:colors.ink,textAlign:"right"},grid:{flexDirection:'row-reverse',flexWrap:'wrap',gap:12},tile:{flexBasis:'46%',flexGrow:1,minWidth:132}});
+const h=StyleSheet.create({greeting:{gap:8,padding:24,backgroundColor:colors.pale,borderRadius:26,borderWidth:1,borderColor:colors.border},greetingLabel:{fontSize:15,color:'#D7F2EF',textAlign:"right"},greetingName:{fontSize:28,fontWeight:"800",color:colors.white,textAlign:"right"},grid:{direction:'ltr',flexDirection:'row-reverse',flexWrap:'wrap',gap:12},tile:{flexBasis:'46%',flexGrow:1,minWidth:132}});

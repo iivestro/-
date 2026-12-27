@@ -135,6 +135,7 @@ await test("Patient and pro mobile session transport", async () => {
           await clinical.decision(String(booking.id), "doctor", "reschedule", arrival);
           const moved = (await clinical.bookings()).items.find(row => row.id === booking.id);
           assert.equal(moved?.status, "confirmed");
+          assert.equal(moved?.requested_date, booking.requested_date);
           assert.equal(new Date(String(moved?.appointment_at)).toISOString(), new Date(arrival).toISOString());
           console.log("PASS HADER Pro booking reschedule through authenticated HTTPS transport");
           console.log("PASS HADER Pro schedules: list owned clinics, save booking capacity, reload unchanged periods");

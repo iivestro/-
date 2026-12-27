@@ -67,7 +67,7 @@
       "/v2/home/requests/{id}",
       "/v2/home/requests/{id}/files"
     ],
-    "behaviour": "Django serves the original home-care pages. The patient books with GPS and selects a service. The assigned provider accepts with a future visit time and no quote, completes the visit and publishes a private result whose downloaded bytes match."
+    "behaviour": "Django serves the original home-care pages. The patient books with GPS and selects catalog services; the assigned provider accepts with a future appointment, without a price quote, completes the visit and publishes a private result whose downloaded bytes match."
   },
   {
     "contracts": [

@@ -43,7 +43,7 @@ def admin_template(request, template, status=200, **context):
     context["admin_shell"] = (settings.HADER_MOBILE_ADMIN_ONLY and request.user.is_authenticated
                               and request.user.role == "admin")
     if context["admin_shell"]:
-        context["admin_nav"] = navigation(scopes_for(request.user))
+        context["admin_nav"] = navigation(scopes_for(request.user), request)
     response = render(request, template, context, status=status)
     response["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'self'; "
@@ -171,8 +171,8 @@ def accounts(request):
     for account in page.object_list:
         membership = getattr(account, "membership", None)
         account.subscription = subscription_display(membership.starts if membership else None, membership.ends if membership else None)
-        account.may_archive = account.role in ("doctor", "center_doctor", "medical_center", "home_service_provider")
-        account.portal_role_label = ROLE_LABELS[account.role]
+        account.may_archive = account.role in ("patient", "doctor", "center_doctor", "medical_center", "home_service_provider")
+        account.portal_role_label = ROLE_LABELS.get(account.role, "بوابة المستشفى" if account.role == "hospital" else "حساب مقدم الخدمة")
         account.may_edit_profile = account.role in EDITABLE_PROFILES
         account.may_edit_membership = account.role not in ("admin", "patient")
         account.may_toggle_access = account.role in MANAGED_ROLES and account.has_usable_password()

@@ -29,7 +29,17 @@ export function integer(value: unknown): number {
 }
 
 type PublicLocation={latitude?:number;longitude?:number};
-export type Doctor = { id: string; name: string; specialty: string; centerId: string | null } & PublicLocation;
+export type Doctor = { id: string; name: string; specialty: string; centerId: string | null;
+  qualification?:string; bio?:string; experience?:string; fee?:string; practice?:string; address?:string; centerName?:string;
+} & PublicLocation;
+function displayValue(value:unknown):string {
+  return typeof value==='number'&&Number.isFinite(value)?String(value):optional(value);
+}
+function doctorDetails(data:Row) {
+  return Object.fromEntries(Object.entries({qualification:optional(data.qualification),bio:optional(data.bio),experience:displayValue(data.experience_years),
+    fee:displayValue(data.consultation_fee),practice:optional(data.practice__name),address:optional(data.center_address)||optional(data.practice__address),
+    centerName:optional(data.center_name)}).filter(([,value])=>value!==''));
+}
 export type Center = { id: string; name: string; address: string } & PublicLocation;
 export type Booking = {
   id: string;
@@ -72,6 +82,7 @@ export function decodeDoctor(data: Row): Doctor {
     specialty: optional(data.specialty__name_ar) || optional(data.specialty_name),
     centerId: data.center_id === null ? null : uuid(data.center_id),
     ...publicLocation(data),
+    ...doctorDetails(data),
   };
 }
 
@@ -133,7 +144,7 @@ export function decodeNearby(value: unknown): NearbyDoctor[] {
     const coordinates=publicLocation(item);
     return {
       id: uuid(item.account_id), name: string(item.account__full_name),
-      specialty: optional(item.specialty), centerId: item.account__role==='center_doctor'?uuid(item.center_id):null, distanceKm,...coordinates,
+      specialty: optional(item.specialty), centerId: item.account__role==='center_doctor'?uuid(item.center_id):null, distanceKm,...coordinates,...doctorDetails(item),
     };
   }).sort((a, b) => a.distanceKm - b.distanceKm);
 }

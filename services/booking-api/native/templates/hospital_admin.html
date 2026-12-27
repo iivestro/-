@@ -1,0 +1,15 @@
+{% extends "admin_base.html" %}
+{% block title %}إدارة المستشفى{% endblock %}
+{% block content %}
+<h1>إدارة المستشفى</h1>
+<section class="card"><h2>إضافة حساب</h2>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button name="action" value="create">إضافة حساب غير معتمد</button></form></section>
+<section class="card"><h2>حسابات المستشفيات والإسعاف</h2>
+{% for hospital in hospitals %}
+<p>{{ hospital.account.full_name }} · {{ hospital.account.governorate }} · {{ hospital.ambulance_phone }} · {% if hospital.approved %}معتمد{% else %}غير معتمد{% endif %}</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="hospital" value="{{ hospital.pk }}">
+{% if hospital.approved %}<button name="action" value="suspend">تعليق الخدمة</button>{% else %}
+<label><input type="checkbox" name="verified" value="yes" required> تحققت من جهة الإسعاف ورقمها واستعدادها لاستقبال الطلبات</label>
+<button name="action" value="approve">اعتماد المستشفى</button>{% endif %}</form>
+{% empty %}<p>لا توجد مستشفيات.</p>{% endfor %}
+</section>{% endblock %}

@@ -59,6 +59,12 @@ async function load() {
     f.append(h, a, b);
 
     if (nativeAdmin) {
+      if (independentHomeAdmin) {
+        const verifyLink = document.createElement("a");
+        verifyLink.href = "/portal/admin/accounts?role=home_service_provider";
+        verifyLink.textContent = "مراجعة الترخيص والاعتماد المكتبي";
+        f.append(verifyLink);
+      }
       const serviceLabel = document.createElement("label");
       serviceLabel.textContent = "الخدمات والتحاليل المتاحة";
 
@@ -122,7 +128,7 @@ async function load() {
         say("تم حفظ حالة الاعتماد");
       } catch (error) {
         c.checked = p.approved;
-        say(portalErrorMessage(error));
+        say("تعذر الاعتماد. تحقق من اعتماد الترخيص المهني الساري في إدارة الحسابات. " + portalErrorMessage(error));
       } finally { b.disabled = false; }
     };
     const renewal = document.createElement("div");
