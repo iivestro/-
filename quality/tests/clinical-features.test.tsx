@@ -213,7 +213,7 @@ test('representative visits expose different actions to doctors and representati
   const api = createProDemo('doctor');
   const common = { a: '10:00', setA: jest.fn(), busy: false, action, api };
   const renderer = await render(<RepresentativeSlots {...common} mode="slots" portal="doctor" b="11:00" setB={jest.fn()} rows={[]} />);
-  await press(renderer, 'إضافة فترة (سعة زيارة واحدة)');
+  await press(renderer, 'إضافة فترة');
   const slot = (await api.slots()).items.at(-1)!;
   await act(async () => { renderer.update(<RepresentativeSlots {...common} mode="slots" portal="representative" b="" setB={jest.fn()} rows={[slot]} />); });
   await press(renderer, 'طلب زيارة');

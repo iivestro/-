@@ -12,7 +12,7 @@ import {ProfessionalBookings} from './features/ProfessionalBookings';
 import {DeviceLockSetting} from '@hader/mobile-shared/device-lock';
 import {StageNotifications} from '@hader/mobile-shared/notifications';
 import {pushProjectId} from '@hader/mobile-shared/backend-build';
-import {ScrollView,View,Text,Pressable,ActivityIndicator} from 'react-native';
+import {ScrollView,View,Text,Pressable,ActivityIndicator,Image} from 'react-native';
 import {PatientAction as Action,PatientPanel as Card,PatientLine as Line,SectionHeading,ServiceCard,MedicalIcon,EmptyState,ProfileRow,colors,type Glyph} from '@hader/mobile-shared/design';
 import {ClinicHours} from './clinic-hours';
 import {names,icons,descriptions,type Props} from './features/dashboard-config';
@@ -34,13 +34,13 @@ export function ProDashboard(props:Props){
    {!!message&&<View accessibilityLiveRegion="polite"><Card><Line>{message}</Line></Card></View>}
    <Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/>
  </ScrollView>;
- return <View style={s.root}>{demo&&<View style={s.demo}><Text style={s.demoText}>معاينة محلية · بيانات وهمية فقط</Text></View>}<ScrollView key={showHours?'clinic-hours':menu?'menu':mode??'home'} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+ return <View style={s.root}><View style={s.top}><View style={s.topBrand}><Image source={require('../assets/hader-logo.webp')} style={s.logo}/><Text style={s.brand}>حاضر برو</Text></View><Pressable accessibilityRole="button" accessibilityLabel="الإشعارات" disabled={busy} onPress={()=>go('notices')} style={s.topIcon}><MedicalIcon name="notices" size={23}/></Pressable></View>{demo&&<View style={s.demo}><Text style={s.demoText}>معاينة محلية · بيانات وهمية فقط</Text></View>}<ScrollView key={showHours?'clinic-hours':menu?'menu':mode??'home'} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
  {showHours&&clinical&&<ClinicHours api={clinical} readOnly={account.role==='medical_center'}/>}
  {!showHours&&!mode&&!menu&&<ProfessionalHome account={account} busy={busy} go={go} tabs={tabs} clinical={clinical} openHours={clinical&&(portal==='doctor'||portal==='center')?()=>{setAttachments(null);setMenu(false);setShowHours(true)}:undefined}/>} 
  {!showHours&&menu&&<><SectionHeading title="حسابي"/><Card><ProfileRow title={account.full_name} subtitle="حساب مقدم الخدمة"/></Card><SectionHeading title="إدارة الحساب والخدمات"/>
  {clinical&&(portal==='doctor'||portal==='center')&&<ServiceCard title="الدوام وسعة الحجوزات" description={account.role==="medical_center"?"عرض الدوام":"تعديل الفترات الأسبوعية"} icon="clock"
-   disabled={busy} onPress={()=>{setAttachments(null);setMenu(false);setShowHours(true)}}/>}{tabs.map(t=><ServiceCard key={t} title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)}/>)}{!demo&&!!origin&&<LegalLinks origin={origin}/>}{!demo&&!!origin&&<AccountDeletion origin={origin} accountId={account.id} roles={roles} disabled={busy}/>}{!demo&&<DeviceLockSetting/>}<Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
- {!showHours&&mode&&!menu&&<><SectionHeading title={names[mode]} subtitle={descriptions[mode]}/><Action label="تحديث القائمة" secondary icon="refresh" disabled={busy} onPress={()=>go(mode)}/>{!busy&&rows.length===0&&mode!=='support'&&<EmptyState text="لا توجد عناصر في القائمة الحالية."/>}
+   disabled={busy} onPress={()=>{setAttachments(null);setMenu(false);setShowHours(true)}}/>}{tabs.filter(t=>t!=='notices').map(t=><ServiceCard key={t} title={names[t]} description={descriptions[t]} icon={icons[t]} disabled={busy} onPress={()=>go(t)}/>)}{!demo&&!!origin&&<LegalLinks origin={origin}/>}{!demo&&!!origin&&<AccountDeletion origin={origin} accountId={account.id} roles={roles} disabled={busy}/>}{!demo&&<DeviceLockSetting/>}<Action label="تسجيل الخروج" secondary icon="exit" disabled={busy} onPress={logout}/></>}
+ {!showHours&&mode&&!menu&&<><SectionHeading title={names[mode]} subtitle={descriptions[mode]} icon={icons[mode]}/><Action label="تحديث القائمة" secondary icon="refresh" disabled={busy} onPress={()=>go(mode)}/>{!busy&&rows.length===0&&mode!=='support'&&<EmptyState text="لا توجد عناصر في القائمة الحالية."/>}
 
  {canFilter&&<Action secondary label={pendingOnly?'عرض كل الحالات':'الطلبات بانتظار الموافقة فقط'} disabled={busy} onPress={togglePending}/>}
  {canFilter&&pendingOnly&&!visible.length&&<EmptyState text="لا توجد طلبات معلقة في الصفحة الحالية."/>}
@@ -84,6 +84,6 @@ export function ProDashboard(props:Props){
  {more&&<Line>تُعرض الصفحة الأولى فقط.</Line>}</>}
  {busy&&<ActivityIndicator accessibilityLabel="جارٍ تحميل البيانات" accessibilityState={{busy:true}} color={colors.teal}/>}
  {!!message&&<View accessibilityLiveRegion="polite"><Card><Line>{message}</Line></Card></View>}
- </ScrollView><View style={s.nav}><Nav title="الرئيسية" icon="main" active={!showHours&&!mode&&!menu} onPress={home} disabled={busy}/>{primary.map(t=><Nav key={t} title={t==='slots'?'الاستقبال':t==='visits'?'الزيارات':t==='home'?'الطلبات':t==='bookings'?'الحجوزات':'الدور'} icon={icons[t]} active={!showHours&&mode===t&&!menu} onPress={()=>go(t)} disabled={busy}/>)}<Nav title="التنبيهات" icon="notices" active={!showHours&&mode==='notices'&&!menu} onPress={()=>go('notices')} disabled={busy}/><Nav title="المزيد" icon="more" active={menu} onPress={()=>{setShowHours(false);setMode(null);setMenu(true);setRows([]);setMessage('')}} disabled={busy}/></View></View>
+ </ScrollView><View style={s.nav}><Nav title="الرئيسية" icon="main" active={!showHours&&!mode&&!menu} onPress={home} disabled={busy}/>{primary.map(t=><Nav key={t} title={t==='slots'?'الاستقبال':t==='visits'?'الزيارات':t==='home'?'الطلبات':t==='bookings'?'الحجوزات':'الدور'} icon={icons[t]} active={!showHours&&mode===t&&!menu} onPress={()=>go(t)} disabled={busy}/>)}<Nav title="المزيد" icon="account" active={menu} onPress={()=>{setShowHours(false);setMode(null);setMenu(true);setRows([]);setMessage('')}} disabled={busy}/></View></View>
 }
 function Nav({title,icon,active,onPress,disabled}:{title:string;icon:Glyph;active:boolean;onPress:()=>void;disabled:boolean}){return <Pressable accessibilityRole="tab" accessibilityState={{selected:active,disabled}} disabled={disabled} onPress={onPress} style={[s.item,active&&{backgroundColor:colors.pale}]}><MedicalIcon name={icon} color={active?colors.teal:colors.muted} size={22}/><Text style={[s.navText,active&&s.navTextSelected]}>{title}</Text></Pressable>}
