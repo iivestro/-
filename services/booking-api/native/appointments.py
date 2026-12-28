@@ -49,15 +49,30 @@ def booking_payload_rows(rows):
     )
 
 
-def locked_clinic_schedule(clinic_id, day):
-    # Keep the post-lock eligibility check, but compute this day's shift count
-    # and capacity in the same database round trip. A missing eligible clinic
-    # and a closed clinic remain different outcomes.
+def locked_clinic_schedule(clinic_id, day, patient_id=None):
+    # Read availability, schedule and (for creation) occupancy after the clinic
+    # lock is acquired. Independent aggregates avoid multiplying shift and
+    # booking rows, and combine the checks in one database round trip.
     open_shift = Q(shift__is_available=True, shift__weekday=day.isoweekday() % 7)
-    return Clinic.objects.filter(pk=clinic_id).filter(available("doctor__")).values("pk").annotate(
+    rows = Clinic.objects.filter(pk=clinic_id).filter(available("doctor__")).values("pk").annotate(
         shifts=Count("shift", filter=open_shift),
         capacity=Min("shift__daily_limit", filter=open_shift),
-    ).values("shifts", "capacity").order_by("pk").first()
+    )
+    fields = ["shifts", "capacity"]
+    if patient_id is not None:
+        active = Appointment.objects.filter(
+            clinic_id=OuterRef("pk"), requested_date=day,
+            status__in=["pending", "confirmed", "completed"],
+        ).order_by().values("clinic_id").annotate(
+            total=Count("id"),
+            existing=Count("id", filter=Q(patient_id=patient_id, status__in=["pending", "confirmed"])),
+        )
+        rows = rows.annotate(
+            total=Coalesce(Subquery(active.values("total")), Value(0)),
+            existing=Coalesce(Subquery(active.values("existing")), Value(0)),
+        )
+        fields += ["total", "existing"]
+    return rows.values(*fields).order_by("pk").first()
 
 
 class BookingPages(CursorPagination):
@@ -148,14 +163,13 @@ class Bookings(APIView):
             "doctor_id", "center_id", "daily_limit", "doctor__full_name").first()
         if not clinic:
             raise NotFound()
-        schedule = locked_clinic_schedule(clinic.pk, item.day)
+        schedule = locked_clinic_schedule(clinic.pk, item.day, request.user.pk)
         if schedule is None:
             raise NotFound()
         if not schedule["shifts"]:
             return Response({"detail": "Clinic closed."}, status.HTTP_409_CONFLICT)
-        occupied = occupancy(Appointment.objects.filter(clinic=clinic, requested_date=item.day), request.user.pk)
         capacity = clinic.daily_limit if schedule["capacity"] is None else schedule["capacity"]
-        if occupied["existing"] or occupied["total"] >= capacity:
+        if schedule["existing"] or schedule["total"] >= capacity:
             return Response({"detail": "Booking unavailable."}, status.HTTP_409_CONFLICT)
         row = Appointment.objects.create(patient=request.user, clinic=clinic, requested_date=item.day,
                                          notes=item.notes)
