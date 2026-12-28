@@ -649,7 +649,7 @@ class LicenseFile(models.Model):
 
 class HospitalProfile(models.Model):
     account = models.OneToOneField(Account, primary_key=True, on_delete=models.CASCADE)
-    ambulance_phone = models.CharField(max_length=11)
+    ambulance_phone = models.CharField(max_length=16)
     approved = models.BooleanField(default=False)
 
 

@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {Alert} from 'react-native';
 import * as Location from 'expo-location';
 import {requireNativeModule} from 'expo';
-import {ambulanceApi,type Hospital} from '@hader/mobile-shared/ambulance';
+import {ambulanceApi,validAmbulancePhone,type Hospital} from '@hader/mobile-shared/ambulance';
 import {PatientAction,PatientPanel,PatientLine,PatientField,ProfileRow,SectionHeading,ServiceCard} from '@hader/mobile-shared/design';
 
 export function Ambulance({origin,account,onBack}:{origin:string;account:{id:string;full_name:string};onBack:()=>void}){
@@ -17,7 +17,7 @@ export function Ambulance({origin,account,onBack}:{origin:string;account:{id:str
   const result=await api.send(selected,name,point.coords.latitude,point.coords.longitude);setPhone(result.phone);
  })}])}
  return <PatientPanel><ProfileRow icon="ambulance" title="اطلب إسعاف الآن"/><PatientLine>في الحالات الطارئة اتصل بخدمات الطوارئ مباشرة، ولا تنتظر استجابة التطبيق.</PatientLine>
- {phone?<><SectionHeading title="تم تسجيل طلبك"/><PatientLine>اتصل بجهة الإسعاف لتأكيد الاستجابة. لم يتم تأكيد تحرك سيارة الإسعاف.</PatientLine><ProfileRow title={phone}/><PatientAction label="الاتصال بالإسعاف" disabled={busy} onPress={()=>void run(async()=>{await api.check();if(!/^07[0-9]{9}$/.test(phone))throw new Error('Invalid phone');await requireNativeModule<{dialPatient(phone:string):Promise<void>}>('HaderVisitMaps').dialPatient(phone)})}/></>:<>
+ {phone?<><SectionHeading title="تم تسجيل طلبك"/><PatientLine>اتصل بجهة الإسعاف لتأكيد الاستجابة. لم يتم تأكيد تحرك سيارة الإسعاف.</PatientLine><ProfileRow title={phone}/><PatientAction label="الاتصال بالإسعاف" disabled={busy} onPress={()=>void run(async()=>{await api.check();if(!validAmbulancePhone(phone))throw new Error('Invalid phone');await requireNativeModule<{dialAmbulance(phone:string):Promise<void>}>('HaderVisitMaps').dialAmbulance(phone)})}/></>:<>
  {!busy&&!hospitals.length&&<PatientLine>لا توجد جهة إسعاف معتمدة ومتاحة في محافظتك حالياً.</PatientLine>}
  {hospitals.map(h=><ServiceCard key={h.id} title={h.name} description={selected===h.id?'تم الاختيار':'اختر جهة الإسعاف'} icon="ambulance" disabled={busy} onPress={()=>setSelected(h.id)}/>)}
  <PatientField label="اسم المراجع" value={name} onChange={setName} maxLength={150} disabled={busy}/>

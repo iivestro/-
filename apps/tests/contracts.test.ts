@@ -341,11 +341,15 @@ test('home request rejects missing or excessive selected services',async()=>scen
  assert.throws(()=>api.requestHome(other,'fixture','test address',undefined,phone,Array.from({length:51},(_,i)=>String(i))),/Select home services/);
 }));
 
-import {ambulanceApi} from '../mobile-shared/src/api/ambulance';
+import {ambulanceApi,validAmbulancePhone} from '../mobile-shared/src/api/ambulance';
+test('ambulance phone supports short, local, and international numbers without URL injection',()=>{
+ for(const phone of ['1','12345','021234567','07000000000','+9647700000000','123456789012345'])assert.equal(validAmbulancePhone(phone),true);
+ for(const phone of ['','+','123#','tel:123','123;45','+123\n','1234567890123456','12 34','++123'])assert.equal(validAmbulancePhone(phone),false);
+});
 test('ambulance request shares location only through a verified patient session', async()=>{
- await scenario([session(),{path:'/v2/ambulance/requests',method:'POST',body:{hospital:other,name:'Fixture',latitude:'32.123457',longitude:'44.000000',consent:true},response:{id:other,phone:'07000000000'},status:201},session()],async()=>{
+ for(const phone of ['07000000000','12345','021234567','+9647700000000']) await scenario([session(),{path:'/v2/ambulance/requests',method:'POST',body:{hospital:other,name:'Fixture',latitude:'32.123457',longitude:'44.000000',consent:true},response:{id:other,phone},status:201},session()],async()=>{
   const row=await ambulanceApi(origin,uid,'patient').send(other,'Fixture',32.1234567,44);
-  assert.equal(row.phone,'07000000000');
+  assert.equal(row.phone,phone);
  });
 });
 test('hospital request list never exposes a response after a changed session',async()=>{

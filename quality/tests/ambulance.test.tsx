@@ -37,7 +37,7 @@ function text(r:ReactTestRenderer,value:string){return JSON.stringify(r.toJSON()
 afterEach(async()=>{await act(async()=>{for(const r of mounted.splice(0))r.unmount()});jest.restoreAllMocks()});
 
 test('patient chooses provider, consents, sends location and dials the returned verified number',async()=>{
-  const onBack=jest.fn();const alert=jest.spyOn(Alert,'alert');const dial=jest.spyOn(nativeVisitMaps,'dialPatient');
+  const onBack=jest.fn();const alert=jest.spyOn(Alert,'alert');const dial=jest.spyOn(nativeVisitMaps,'dialAmbulance');
   let r!:ReactTestRenderer;
   await scenario(list('patient','/v2/ambulance/hospitals',hospitals),async()=>{r=await show(<Ambulance origin={origin} account={person} onBack={onBack}/>)});
   await act(async()=>r.root.findAllByType(ServiceCard)[0]?.props.onPress());
@@ -47,10 +47,10 @@ test('patient chooses provider, consents, sends location and dials the returned 
   const actions=alert.mock.calls[0]?.[2] as {onPress?:()=>void}[];
   const send=actions[1]?.onPress;
   expect(send).toBeDefined();
-  await scenario([session(),{path:'/v2/ambulance/requests',method:'POST',body:{hospital:otherId,name:'Updated fixture',latitude:'32.000000',longitude:'44.000000',consent:true},response:{id:otherId,phone:'07000000000'},status:201},session()],async()=>{await act(async()=>send?.())});
-  expect(text(r,'07000000000')).toBe(true);
+  await scenario([session(),{path:'/v2/ambulance/requests',method:'POST',body:{hospital:otherId,name:'Updated fixture',latitude:'32.000000',longitude:'44.000000',consent:true},response:{id:otherId,phone:'12345'},status:201},session()],async()=>{await act(async()=>send?.())});
+  expect(text(r,'12345')).toBe(true);
   await scenario([session()],()=>press(r,'الاتصال بالإسعاف'));
-  expect(dial).toHaveBeenCalledWith('07000000000');
+  expect(dial).toHaveBeenCalledWith('12345');
   await press(r,'العودة إلى الرئيسية');expect(onBack).toHaveBeenCalledTimes(1);
 });
 test('refused location permission never sends an ambulance request',async()=>{

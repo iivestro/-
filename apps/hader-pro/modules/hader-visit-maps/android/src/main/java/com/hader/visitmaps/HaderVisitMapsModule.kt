@@ -15,13 +15,14 @@ class HaderVisitMapsModule : Module() {
       require(Regex("07[0-9]{9}").matches(phone)) {
         "Invalid patient phone"
       }
-      val activity = appContext.currentActivity
-        ?: throw IllegalStateException("No active visit screen")
-      check(!activity.isFinishing && !activity.isDestroyed && activity.hasWindowFocus()) {
-        "No active visit screen"
+      openDialer(phone)
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("dialAmbulance") { phone: String ->
+      require(Regex("[+]?[0-9]{1,15}").matches(phone)) {
+        "Invalid ambulance phone"
       }
-      val destination = Uri.fromParts("tel", phone, null)
-      activity.startActivity(Intent(Intent.ACTION_DIAL, destination))
+      openDialer(phone)
     }.runOnQueue(Queues.MAIN)
 
 
@@ -35,6 +36,16 @@ class HaderVisitMapsModule : Module() {
     AsyncFunction("openClinic") { latitude: Double, longitude: Double ->
       openDestination(latitude, longitude, "clinic")
     }.runOnQueue(Queues.MAIN)
+  }
+
+  private fun openDialer(phone: String) {
+    val activity = appContext.currentActivity
+      ?: throw IllegalStateException("No active visit screen")
+    check(!activity.isFinishing && !activity.isDestroyed && activity.hasWindowFocus()) {
+      "No active visit screen"
+    }
+    val destination = Uri.fromParts("tel", phone, null)
+    activity.startActivity(Intent(Intent.ACTION_DIAL, destination))
   }
 
   private fun openDestination(latitude: Double, longitude: Double, provider: String) {

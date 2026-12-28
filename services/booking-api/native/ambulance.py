@@ -99,7 +99,12 @@ class HospitalForm(forms.Form):
     email = forms.EmailField(label="البريد الإلكتروني", max_length=150)
     password = forms.CharField(label="كلمة المرور", min_length=10, max_length=128, widget=forms.PasswordInput)
     governorate = forms.CharField(label="المحافظة", max_length=80)
-    phone = forms.RegexField(r"^07[0-9]{9}$", label="رقم الإسعاف")
+    phone = forms.RegexField(
+        r"\A\+?[0-9]{1,15}\Z", max_length=16, label="رقم الإسعاف",
+        widget=forms.TextInput(attrs={"type": "tel", "inputmode": "tel"}),
+        help_text="رقم قصير أو محلي أو دولي (حتى 15 رقماً، مع + اختيارية).",
+        error_messages={"invalid": "أدخل رقم إسعاف صالحاً بالأرقام فقط، مع + اختيارية في البداية."},
+    )
 
 
 @never_cache

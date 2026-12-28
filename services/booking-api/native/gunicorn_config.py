@@ -19,5 +19,5 @@ def positive_setting(name, default):
     return value
 
 
-workers = positive_setting("HADER_WEB_WORKERS", 2)
+workers = positive_setting("HADER_WEB_WORKERS", 4)
 threads = positive_setting("HADER_WEB_THREADS", 4)

@@ -338,6 +338,29 @@ class BookingQueryProjectionTests(TestCase):
         doctor.save(update_fields=["is_active"])
         self.assertIsNone(locked_clinic_schedule(clinic.pk, today))
 
+    def test_booking_creation_snapshot_counts_occupancy_without_multiplying_shifts(self):
+        from django.utils.timezone import localdate
+        from .appointments import locked_clinic_schedule
+        from .models import Appointment, Clinic, Shift
+        doctor = Account.objects.create_user("snapshot-doctor", role="doctor")
+        patient = Account.objects.create_user("snapshot-patient")
+        other = Account.objects.create_user("snapshot-other")
+        clinic = Clinic.objects.create(doctor=doctor, daily_limit=9)
+        today = localdate()
+        weekday = today.isoweekday() % 7
+        Shift.objects.create(clinic=clinic, weekday=weekday, starts="08:00", ends="10:00", daily_limit=5)
+        Shift.objects.create(clinic=clinic, weekday=weekday, starts="10:00", ends="12:00", daily_limit=3)
+        with self.assertNumQueries(1):
+            self.assertEqual(locked_clinic_schedule(clinic.pk, today, patient.pk),
+                             {"shifts": 2, "capacity": 3, "total": 0, "existing": 0})
+        for owner, state in ((patient, "pending"), (other, "completed"), (other, "cancelled")):
+            Appointment.objects.create(clinic=clinic, patient=owner, requested_date=today, status=state)
+        with self.assertNumQueries(1):
+            self.assertEqual(locked_clinic_schedule(clinic.pk, today, patient.pk),
+                             {"shifts": 2, "capacity": 3, "total": 2, "existing": 1})
+        self.assertEqual(locked_clinic_schedule(clinic.pk, today, other.pk),
+                         {"shifts": 2, "capacity": 3, "total": 2, "existing": 0})
+
 
 class ContendedBookingTests(TransactionTestCase):
     def test_active_patient_existence_check_still_locks_the_account(self):
