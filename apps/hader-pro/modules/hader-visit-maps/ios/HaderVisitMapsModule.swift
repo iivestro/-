@@ -15,29 +15,18 @@ public final class HaderVisitMapsModule: Module {
         return
       }
 
-      var destination = URLComponents()
-      destination.scheme = "tel"
-      destination.path = phone
+      self.openDialer(phone, promise: promise)
+    }
 
-      guard let url = destination.url else {
-        promise.reject("ERR_PHONE", "Invalid phone destination")
+    AsyncFunction("dialAmbulance") { (phone: String, promise: Promise) in
+      let bytes = Array(phone.utf8)
+      let digits = bytes.first == 43 ? Array(bytes.dropFirst()) : bytes
+      guard (1...15).contains(digits.count),
+            digits.allSatisfy({ $0 >= 48 && $0 <= 57 }) else {
+        promise.reject("ERR_PHONE", "Invalid ambulance phone")
         return
       }
-
-      DispatchQueue.main.async {
-        guard UIApplication.shared.applicationState == .active else {
-          promise.reject("ERR_PHONE", "No active visit screen")
-          return
-        }
-
-        UIApplication.shared.open(url, options: [:]) { success in
-          if success {
-            promise.resolve(nil)
-          } else {
-            promise.reject("ERR_PHONE", "Unable to open phone dialer")
-          }
-        }
-      }
+      self.openDialer(phone, promise: promise)
     }
 
 
@@ -50,6 +39,32 @@ public final class HaderVisitMapsModule: Module {
     }
     AsyncFunction("openClinic") { (latitude: Double, longitude: Double, promise: Promise) in
       self.openDestination(latitude, longitude, provider: .clinic, promise: promise)
+    }
+  }
+
+  private func openDialer(_ phone: String, promise: Promise) {
+    var destination = URLComponents()
+    destination.scheme = "tel"
+    destination.path = phone
+
+    guard let url = destination.url else {
+      promise.reject("ERR_PHONE", "Invalid phone destination")
+      return
+    }
+
+    DispatchQueue.main.async {
+      guard UIApplication.shared.applicationState == .active else {
+        promise.reject("ERR_PHONE", "No active visit screen")
+        return
+      }
+
+      UIApplication.shared.open(url, options: [:]) { success in
+        if success {
+          promise.resolve(nil)
+        } else {
+          promise.reject("ERR_PHONE", "Unable to open phone dialer")
+        }
+      }
     }
   }
 

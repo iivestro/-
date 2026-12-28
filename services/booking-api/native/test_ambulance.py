@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from .ambulance import HospitalForm
 from .tasks import clear_expired_ambulance_requests
 from .models import Account, AmbulanceRequest, HospitalProfile, Notice, Delegation
 
@@ -14,7 +15,7 @@ class AmbulanceTests(TestCase):
         self.patient = Account.objects.create_user("fixture-patient", governorate="Najaf")
         self.operator = Account.objects.create_user("fixture-hospital", role="hospital", governorate="Najaf")
         self.outside = Account.objects.create_user("fixture-other-hospital", role="hospital", governorate="Najaf")
-        self.hospital = HospitalProfile.objects.create(account=self.operator, ambulance_phone="07000000000")
+        self.hospital = HospitalProfile.objects.create(account=self.operator, ambulance_phone="+9647000000000")
         HospitalProfile.objects.create(account=self.outside, ambulance_phone="07000000001", approved=True)
         self.body = {"hospital": str(self.hospital.pk), "name": "Synthetic Patient",
                      "latitude": "32.000000", "longitude": "44.000000", "consent": True}
@@ -68,16 +69,27 @@ class AmbulanceTests(TestCase):
         self.client.force_login(self.operator)
         self.assertEqual(self.client.get("/v2/ambulance/hospitals").status_code, 403)
 
+    def test_ambulance_phone_formats(self):
+        field = HospitalForm().fields["phone"]
+        from django.core.exceptions import ValidationError
+        for phone in ("1", "12345", "021234567", "07000000000", "+9647000000000", "123456789012345"):
+            with self.subTest(phone=phone):
+                self.assertEqual(field.clean(phone), phone)
+        for phone in ("", "+", "tel:123", "123#", "123;45", "12 34", "++123", "1234567890123456"):
+            with self.subTest(phone=phone), self.assertRaises(ValidationError):
+                field.clean(phone)
+
     def test_admin_creates_approves_and_suspends_hospital(self):
         admin = Account.objects.create_user("fixture-hospital-admin", role="admin")
         self.client.force_login(admin)
         route="/portal/admin/hospitals"
         data={"action":"create", "name":"Fixture hospital", "email":"dispatch@fixture.invalid",
-              "password":"FixtureA1!" + token_urlsafe(24), "governorate":"Najaf", "phone":"07000000002"}
+              "password":"FixtureA1!" + token_urlsafe(24), "governorate":"Najaf", "phone":"12345"}
         self.assertEqual(self.client.post(route, {**data,"phone":"invalid"}).status_code, 200)
         self.assertEqual(self.client.post(route, data).status_code, 302)
         self.assertEqual(self.client.post(route, data).status_code, 200)
         hospital = HospitalProfile.objects.get(account__email=data["email"])
+        self.assertEqual(hospital.ambulance_phone, data["phone"])
         self.assertFalse(hospital.approved)
         self.assertFalse(hospital.account.is_active)
         self.assertEqual(self.client.post(route, {"action":"approve","hospital":hospital.pk,
