@@ -1,0 +1,67 @@
+name: HADER iOS simulator review
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hader-ios-simulator-review.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [hader-patient, hader-pro]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies and security backports
+        working-directory: apps
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run security:patch
+      - name: Generate iOS project
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          ../node_modules/.bin/expo install --check
+          ../node_modules/.bin/expo prebuild --no-install --platform ios
+          (cd ios && pod install)
+      - name: Build unsigned simulator app
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          workspace="$(find ios -maxdepth 1 -type d -name '*.xcworkspace' -print -quit)"
+          test -n "$workspace"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/hader-derived" -jobs 2 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
+          app="$(find "$RUNNER_TEMP/hader-derived/Build/Products/Release-iphonesimulator" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$app"
+          expected="com.hader.patient"
+          if [[ "${{ matrix.app }}" == "hader-pro" ]]; then expected="com.hader.pro"; fi
+          actual="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
+          test "$actual" = "$expected"
+          test -f "$app/main.jsbundle"
+          mkdir -p "$GITHUB_WORKSPACE/ios-simulator-artifacts"
+          ditto -c -k --keepParent "$app" "$GITHUB_WORKSPACE/ios-simulator-artifacts/${{ matrix.app }}-ios-simulator.app.zip"
+          shasum -a 256 "$GITHUB_WORKSPACE/ios-simulator-artifacts/${{ matrix.app }}-ios-simulator.app.zip" > "$GITHUB_WORKSPACE/ios-simulator-artifacts/SHA256SUMS.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-ios-simulator-${{ github.run_id }}
+          path: ios-simulator-artifacts/
+          if-no-files-found: error
+          retention-days: 7
